@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Banc du kit 1.3.0, module Vidéo</title>
+<link rel="stylesheet" href="/vendor/kaona-kit/1.3.0/kaona-motion.css">
+<link rel="stylesheet" href="/src/app/kaona-kit.css">
+<link rel="stylesheet" href="/h/harness.css">
+<script type="module" src="/h/harness.js"></script>
+</head>
+<body>
+<nav><button type="button" id="nav-fav" data-kv-nav="#/favorites">Mes favoris</button></nav>
+<section class="detail-hero">
+  <div class="detail-hero__poster" id="poster"></div>
+  <div class="kv-actions">
+    <button type="button" id="fav" class="btn btn--fav" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"><path d="M12 20s-7-4.4-9-9C1.6 7.5 4 4.5 7.2 4.4c2-.1 3.6 1 4.8 2.6 1.2-1.6 2.8-2.7 4.8-2.6C20 4.5 22.4 7.5 21 11c-2 4.6-9 9-9 9z"/></svg> Favoris</button>
+    <span id="towatch-slot"></span>
+    <button type="button" id="ask" class="btn btn--primary">Demander sur mon NAS</button>
+    <button type="button" id="ask-fail" class="btn">Demander (échec)</button>
+  </div>
+</section>
+<div class="osd"><button type="button" id="osd-play-btn" class="osd-btn osd-btn--play"></button><button type="button" id="vol-up">Volume +</button></div>
+<div class="kv-search"><div class="kv-search__chips"><div class="kv-seg" id="seg" role="radiogroup">
+  <button type="button" class="btn kv-seg__b is-on" aria-checked="true">Tout</button><button type="button" class="btn kv-seg__b" aria-checked="false">Films</button><button type="button" class="btn kv-seg__b" aria-checked="false">Séries</button>
+</div></div>
+<input type="search" id="q" class="search-input">
+<div id="slot" class="kv-search-slot"></div></div>
+<div class="season-chips" id="seasons"><button type="button" class="btn kv-chip btn--primary" data-s="1">Saison 1</button><button type="button" class="btn kv-chip" data-s="2">Saison 2</button></div>
+<div id="episodes"><div class="ep">S1 E1</div><div class="ep">S1 E2</div></div>
+<label class="check-row" id="cb-row"><input type="checkbox" id="cb"> <span>Nouvel épisode</span></label>
+<div id="towatch-list"></div>
+<button type="button" id="accent" class="theme-swatch">Accent</button>
+<div id="sounds" class="card-panel kv-sounds-card"></div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+/* La pastille « déjà dans une de mes playlists » (row-playlists.js), au bout droit de la cellule Album : la cellule lui garde
+   la place (elle garde son ellipse), la pastille est posée à droite. */
+.row__sub.has-pls { position: relative; padding-right: 58px; }
+.row__pls { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; }
+.row__pls[hidden] { display: none; }
+.row__pl { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-left: -6px; border-radius: 50%; overflow: hidden; box-sizing: border-box;
+    border: 1.5px solid var(--k-bg, #0b0c10); background: var(--k-panel-2); color: var(--k-muted); text-decoration: none; }
+.row__pl:first-child { margin-left: 0; }
+.row__pl:hover { z-index: 1; border-color: rgba(255, 255, 255, .5); }
+.row__pl-art { display: block; width: 100%; height: 100%; object-fit: cover; }
+.row__pl-letter { font-size: 10px; font-weight: 700; line-height: 1; }
+.row__pl-more { margin-left: 4px; font-size: 10.5px; color: var(--k-dim); }
+/* The phone's rows have no album column. */
+@media (max-width: 860px) { .row__pls { display: none; } }

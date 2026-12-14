@@ -1,0 +1,60 @@
+[package]
+name = "kaona-video"
+version = "0.3.59"
+license = "FSL-1.1-ALv2"
+description = "Kaona Video Player : lecteur vidéo Dolby Vision & HDR10 (libmpv gpu-next / libplacebo) pour Jellyfin et fichiers locaux."
+authors = ["Lucas Moreau (Kaonaya)"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "kaona_video_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "image-png", "macos-private-api"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+tauri-plugin-http = "2"
+tauri-plugin-opener = "~2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Les attentes interruptibles du téléchargement hors ligne (offline.rs) : le tokio que tauri compile déjà.
+tokio = { version = "1", features = ["time"] }
+walkdir = "2"
+libloading = "0.8"
+raw-window-handle = "0.6"
+
+# La place libre avant de convertir un fichier d'origine (offline.rs, statvfs) : le libc que tauri compile déjà.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Desktop only: the updates outside any store (src/update.rs), as in Kaona Music.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+# La télé LG du salon (src/lgtv.rs) : WebSocket chiffré, certificat auto-signé du réseau local.
+tungstenite = { version = "0.24", features = ["native-tls"] }
+native-tls = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Devices_Display",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# macOS: the OpenGL view libmpv renders into (src/mac_render.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

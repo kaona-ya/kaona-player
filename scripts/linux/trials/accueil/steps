@@ -1,0 +1,27 @@
+# L'accueil de Kaona Music sous WebKitGTK (retours de Lucas du 16 nov., venus de Windows) : accueil A sur trois
+# rangées qui défilent, pochettes, « Tout voir », « Pour toi » sur une ligne. Bibliothèque muette (before.sh).
+note Accueil
+# La pilule au démarrage (retour du 17 nov. : elle attend sa place sur la barre, cachée).
+wait 1
+js pill.js
+wait 1
+shot 00-demarrage
+wait 13
+js addmusic.js
+wait 20
+js home.js
+wait 3
+shot 01-accueil-1280
+xdo windowsize WIN 1600 1000
+wait 3
+js home.js
+wait 3
+shot 02-accueil-1600
+js scrolldown.js
+wait 2
+shot 03-etageres
+xdo windowsize WIN 1000 760
+wait 3
+js home.js
+wait 3
+shot 04-accueil-1000

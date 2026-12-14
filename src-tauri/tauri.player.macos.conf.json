@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "mainBinaryName": "kaona-player",
+  "app": {
+    "windows": [
+      {
+        "title": "Kaona Player",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 920,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "theme": "Dark",
+        "transparent": true,
+        "backgroundColor": "#00000000",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "kaona"
+        ]
+      }
+    },
+    "updater": {
+      "endpoints": [
+        "https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+      ]
+    }
+  },
+  "bundle": {
+    "category": "public.app-category.music",
+    "copyright": "© Lucas Moreau (Kaonaya)",
+    "resources": {
+      "lib/*": "lib/",
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../NOTICE": "NOTICE",
+      "../licenses/*": "licenses/"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "flac",
+          "wav",
+          "m4a",
+          "aac",
+          "ogg",
+          "opus",
+          "aif",
+          "aiff",
+          "alac",
+          "wma",
+          "ape"
+        ],
+        "name": "Audio",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "hardenedRuntime": true
+    },
+    "icon": [
+      "icons-player/32x32.png",
+      "icons-player/128x128.png",
+      "icons-player/128x128@2x.png",
+      "icons-player/icon.icns",
+      "icons-player/icon.ico"
+    ]
+  }
+}

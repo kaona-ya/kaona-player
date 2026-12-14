@@ -1,0 +1,106 @@
+/* La passerelle (passerelle.js) : un seul écran, par-dessus l'appli, qui renvoie vers Kaona Player. */
+.kv-passerelle-open,
+.kv-passerelle-open body {
+    overflow: hidden;
+}
+.kv-passerelle {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background:
+        radial-gradient(120% 80% at 50% 0%, rgba(var(--k-accent-rgb, 196, 168, 255), 0.18), transparent 60%),
+        var(--k-bg, #0b0c10);
+    color: var(--k-fg, #f3f4f8);
+    overflow-y: auto;
+}
+.kv-passerelle__card {
+    width: min(520px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    text-align: center;
+}
+.kv-passerelle__orb {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+}
+.kv-passerelle__title {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 30px);
+    font-weight: 600;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+.kv-passerelle__text,
+.kv-passerelle__hint {
+    margin: 0;
+    color: var(--k-muted, rgba(243, 244, 248, 0.72));
+    font-size: 15px;
+    line-height: 1.5;
+}
+.kv-passerelle__hint {
+    font-size: 14px;
+    color: var(--k-dim, rgba(243, 244, 248, 0.56));
+}
+.kv-passerelle__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(340px, 100%);
+    margin-top: 8px;
+}
+.kv-passerelle__btn {
+    appearance: none;
+    border: 1px solid var(--k-line, rgba(255, 255, 255, 0.08));
+    border-radius: 999px;
+    padding: 12px 20px;
+    background: var(--k-panel-2, rgba(255, 255, 255, 0.07));
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+.kv-passerelle__btn--main {
+    border-color: transparent;
+    background: var(--k-accent, #c4a8ff);
+    color: #12101a;
+    font-weight: 600;
+}
+.kv-passerelle__btn:focus-visible,
+.kv-passerelle__later:focus-visible {
+    outline: 3px solid var(--k-accent-2, #8fd3ff);
+    outline-offset: 3px;
+}
+.kv-passerelle__status:empty {
+    display: none;
+}
+.kv-passerelle__status {
+    margin: 0;
+    font-size: 14px;
+    color: var(--k-accent-2, #8fd3ff);
+}
+.kv-passerelle__later {
+    appearance: none;
+    border: 0;
+    background: none;
+    color: var(--k-dim, rgba(243, 244, 248, 0.56));
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    padding: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+    .kv-passerelle__btn:hover {
+        filter: brightness(1.08);
+    }
+    .kv-passerelle__later:hover {
+        color: var(--k-fg, #f3f4f8);
+    }
+}

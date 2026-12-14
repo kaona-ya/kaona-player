@@ -1,0 +1,409 @@
+/* Le mode fluide (app/smooth.js) : la ligne du menu « Vidéo », sa jauge, ses choix en segments, et l'écran de
+   préparation. Verre léger et translucide, rien d'opaque, pas d'icône dans les boutons ; l'accent du thème. */
+
+.smooth-toggle__val {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* La jauge : une pastille de verre, discrète, à côté de l'état. */
+.smooth-gauge {
+    --smooth-tone: 255, 255, 255;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgba(var(--smooth-tone), 0.92);
+    background: rgba(var(--smooth-tone), 0.1);
+    border: 1px solid rgba(var(--smooth-tone), 0.28);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
+}
+.smooth-gauge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(var(--smooth-tone), 0.95);
+    box-shadow: 0 0 8px rgba(var(--smooth-tone), 0.6);
+}
+.smooth-gauge.is-green {
+    --smooth-tone: 139, 227, 176;
+}
+.smooth-gauge.is-orange {
+    --smooth-tone: 255, 190, 110;
+}
+.smooth-gauge.is-red {
+    --smooth-tone: 255, 138, 138;
+}
+.smooth-gauge.is-none {
+    --smooth-tone: 255, 255, 255;
+    font-weight: 500;
+}
+
+/* Une ligne « Source » ou « Avance » : son nom, puis des segments de verre. */
+.smooth-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px 6px 14px;
+}
+.smooth-line__label {
+    flex: 0 0 auto;
+    min-width: 58px;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.56);
+}
+.smooth-seg {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-end;
+}
+.smooth-seg__btn {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.smooth-seg__btn:hover:not(:disabled),
+.smooth-seg__btn:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+    outline: none;
+}
+.smooth-seg__btn.is-selected {
+    color: #fff;
+    background: rgba(var(--k-accent-rgb), 0.18);
+    border-color: rgba(var(--k-accent-rgb), 0.55);
+}
+.smooth-seg__btn:disabled {
+    cursor: default;
+    opacity: 0.42;
+}
+.smooth-seg__note {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* Un conseil sous la jauge (orange), ou la question du retour à la lecture normale (rouge). */
+.smooth-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 4px 12px 6px 14px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.smooth-hint.is-orange {
+    border-color: rgba(255, 190, 110, 0.32);
+    background: rgba(255, 190, 110, 0.07);
+}
+.smooth-hint.is-red {
+    border-color: rgba(255, 138, 138, 0.34);
+    background: rgba(255, 138, 138, 0.07);
+}
+.smooth-hint > span {
+    flex: 1 1 auto;
+}
+.smooth-hint__btn,
+.smooth-prep__cancel {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12.5px;
+    color: #fff;
+    background: rgba(var(--k-accent-rgb), 0.16);
+    border: 1px solid rgba(var(--k-accent-rgb), 0.5);
+    cursor: pointer;
+}
+.smooth-hint__btn:hover,
+.smooth-hint__btn:focus-visible,
+.smooth-prep__cancel:hover,
+.smooth-prep__cancel:focus-visible {
+    background: rgba(var(--k-accent-rgb), 0.26);
+    outline: none;
+}
+.smooth-note {
+    margin: -2px 8px 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* L'écran de préparation : une carte de verre au centre, au-dessus du film en pause (sans voile derrière). */
+.smooth-prep {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 2147483000;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: min(360px, calc(100vw - 32px));
+    padding: 16px 18px 14px;
+    border-radius: 18px;
+    color: rgba(255, 255, 255, 0.92);
+    background: rgba(18, 18, 24, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    animation: smooth-prep-in 0.25s ease both;
+}
+.smooth-prep__text {
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.smooth-prep__bar {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(var(--k-accent-rgb), 0.14);
+}
+.smooth-prep__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    border-radius: inherit;
+    background: var(--k-accent);
+    box-shadow: 0 0 10px rgba(var(--k-accent-rgb), 0.55);
+    transition: width 0.6s ease;
+}
+@keyframes smooth-prep-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, calc(-50% + 6px));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .smooth-prep {
+        animation: none;
+    }
+    .smooth-prep__fill {
+        transition: none;
+    }
+}
+
+/* Le bouton « 60 » de la barre du lecteur : le même cadre que la qualité (4K), à l'accent quand le mode tourne. */
+.theater .osd-btn.osd-btn--smooth.is-active,
+.theater.osd-minimal .osd-btn.osd-btn--smooth.is-active {
+    color: var(--k-accent);
+}
+.theater .osd-btn.osd-btn--smooth.is-active .osd-btn__quality {
+    box-shadow: 0 0 10px rgba(var(--k-accent-rgb), 0.45);
+}
+
+/* Sa fenêtre : verre léger, en bas à droite comme les autres, sans voile sur le film. */
+.osd-popover--smooth {
+    width: min(400px, calc(100vw - 48px));
+}
+.smooth-pop__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 8px 6px;
+}
+.smooth-pop__title {
+    font-size: 15px;
+    font-weight: 650;
+    color: rgba(255, 255, 255, 0.94);
+}
+.smooth-beta {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--k-accent);
+    background: rgba(var(--k-accent-rgb), 0.12);
+    border: 1px solid rgba(var(--k-accent-rgb), 0.45);
+}
+.smooth-pop__desc {
+    margin: 0 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+/* La préparation du moteur dans le menu : la barre sous la ligne ; passé le temps prévu, une barre sans fin. */
+.smooth-prepare-bar {
+    width: auto;
+    margin: 2px 14px 8px;
+}
+.smooth-prep__bar.is-indeterminate .smooth-prep__fill {
+    width: 35%;
+    transition: none;
+    animation: smooth-indeterminate 1.6s ease-in-out infinite;
+}
+@keyframes smooth-indeterminate {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(290%);
+    }
+}
+.smooth-prepare-cancel {
+    margin: 0 14px 8px;
+}
+.smooth-hint-slot:empty {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .smooth-prep__bar.is-indeterminate .smooth-prep__fill {
+        animation: none;
+        width: 100%;
+        opacity: 0.5;
+    }
+}
+
+/* ── La fenêtre « 60 » en témoin en direct (Lucas, 24 nov. soir) ── */
+/* Le bouton : la même pastille que la qualité (1080p, 4K), collée à elle, sans libellé écrit (il reste en bulle
+   dans le thème minimal et pour les lecteurs d'écran). */
+.theater:not(.osd-minimal) .osd-btn--pill .osd-btn__label {
+    display: none;
+}
+.theater:not(.osd-minimal) .osd-btn.osd-btn--pill {
+    padding: 0 10px;
+}
+.theater__left > .osd-btn--pill,
+.theater__right > .osd-btn--pill {
+    margin-left: -2px;
+}
+
+/* Verre clair : translucide, un léger flou, un liseré fin (comme les menus du clic droit). La TV garde le fond plein. */
+html:not(.is-tv) .osd-popover--smooth {
+    width: min(340px, calc(100vw - 48px));
+    padding: 12px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)), rgba(14, 16, 24, 0.38);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.osd-popover--smooth .smooth-pop__desc {
+    margin-bottom: 6px;
+}
+
+/* L'interrupteur : un vrai bouton à bascule, à droite de l'état. */
+.smooth-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+.smooth-switch__knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.86);
+    transition: transform 0.18s ease;
+}
+.smooth-switch.is-on {
+    background: rgba(var(--k-accent-rgb), 0.45);
+    border-color: rgba(var(--k-accent-rgb), 0.7);
+}
+.smooth-switch.is-on .smooth-switch__knob {
+    transform: translateX(14px);
+    background: #fff;
+}
+
+/* Le témoin : le verdict (point de couleur, mot, cadence), puis le moteur, l'image, les pertes, la réserve. */
+.smooth-live {
+    margin: 4px 6px 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12.5px;
+}
+.smooth-live__verdict {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.smooth-live__word {
+    font-weight: 650;
+    font-size: 14px;
+    color: #fff;
+}
+.smooth-live__fps {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.72);
+}
+.smooth-dot {
+    --smooth-tone: 255, 255, 255;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(var(--smooth-tone), 0.95);
+    box-shadow: 0 0 8px rgba(var(--smooth-tone), 0.6);
+}
+.smooth-dot.is-green {
+    --smooth-tone: 139, 227, 176;
+}
+.smooth-dot.is-orange {
+    --smooth-tone: 255, 190, 110;
+}
+.smooth-dot.is-red {
+    --smooth-tone: 255, 138, 138;
+}
+.smooth-dot.is-none {
+    --smooth-tone: 200, 200, 210;
+    box-shadow: none;
+}
+.smooth-live__grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 12px;
+}
+.smooth-live__key {
+    color: rgba(255, 255, 255, 0.52);
+    white-space: nowrap;
+}
+.smooth-live__val {
+    color: rgba(255, 255, 255, 0.88);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+    .smooth-switch,
+    .smooth-switch__knob {
+        transition: none;
+    }
+}

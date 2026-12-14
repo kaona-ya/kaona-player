@@ -1,0 +1,22 @@
+Extension FFmpeg de Media3 (androidx/media, libraries/decoder_ffmpeg), son seulement.
+Construite par scripts/android-ffmpeg/build.sh (Kaona Player).
+
+androidx/media : https://github.com/androidx/media étiquette 1.8.0, commit b7bbc6e2bc3e45ff3ed99884c114c50f03bba5c9 (Apache-2.0)
+FFmpeg : https://github.com/FFmpeg/FFmpeg étiquette n6.0.1, commit c41ff724ede7da657762d61097e26fac296c53bf (LGPL-2.1 ou ultérieure)
+  sources : https://ffmpeg.org/releases/ffmpeg-6.0.1.tar.xz
+NDK : 26.1.10909125 (r26b), API 26 ; CMake 3.22.1 ; plateforme android-35 ; build-tools 35.0.0
+ABI : armeabi-v7a arm64-v8a
+Décodeurs : vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd
+FFmpeg lié en statique dans libffmpegJNI.so (comme le prévoit le module).
+Construction : docker debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+Licence de FFmpeg lue dans config.h (une copie par ABI, config-<abi>.h) :
+  armeabi-v7a : "LGPL version 2.1 or later", CONFIG_GPL=0 CONFIG_NONFREE=0 CONFIG_VERSION3=0 
+  arm64-v8a : "LGPL version 2.1 or later", CONFIG_GPL=0 CONFIG_NONFREE=0 CONFIG_VERSION3=0 
+
+SHA-256 :
+  04ba74ef45f0eab58642443d2462ad0ae1ff808080ad827382a166266d9b113b  media3-ffmpeg-1.8.0.aar
+  636baf72eacc951c72bc239fec9d76357788075e4c11ca2c7001638ffd503117  config-arm64-v8a.h
+  46673b70b0262fdb6238ca019c9f0aaa6ead0f804d3c7212f4250d018a9e37c7  config-armeabi-v7a.h
+  bc72de3e0a67ca2ab25c8e34736cd4ac71e4994ea11c952d4f2a12e3cf295c78  config-arm64-v8a.mak
+  149ddecea68f613f75fe1ba42028ef8e4af1aa811f66aeaddfab289b3f02e7d8  config-armeabi-v7a.mak

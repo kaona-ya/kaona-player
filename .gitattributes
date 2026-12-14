@@ -1,0 +1,7 @@
+# Kaona Kit: copied byte for byte from kaona-os (scripts/check-kaona-kit.mjs checks its sha256): no line-ending conversion.
+vendor/kaona-kit/** -text
+
+# Scripts lancés sous Linux (Docker, WSL) : toujours en LF.
+scripts/android-ffmpeg/*.sh text eol=lf
+# Extension FFmpeg de Media3 (AAR, config.h, SOURCE.txt) : octet pour octet, les empreintes de SOURCE.txt en dépendent.
+vendor/media3-ffmpeg/** -text

@@ -1,0 +1,135 @@
+[package]
+name = "kaona-app"
+version = "0.3.8"
+license = "FSL-1.1-ALv2"
+description = "Kaona : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
+authors = ["Lucas Moreau (Kaonaya) <contact@lucasmoreau.fr>"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "kaona_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# unstable: a second webview in the main window (embed.rs, MyDiscover).
+# macos-private-api: Kaona Player's transparent window on the Mac, where mpv
+# draws under the page. tauri-build wants the same in tauri.conf.json itself
+# (app.macOSPrivateApi), or a plain cargo build stops: there for every build.
+tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "unstable", "macos-private-api"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+lofty = "0.22"
+walkdir = "2"
+notify = "8.2.0"
+notify-debouncer-mini = "0.7.0"
+tauri-plugin-http = "2"
+tauri-plugin-opener = "~2.5"
+# Migration 1's checksum across line endings (db_checksum.rs): the sqlx and
+# sha2 tauri-plugin-sql already builds, nothing more compiled.
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sha2 = "0.10"
+# The radios' relay token (live_relay.rs): the system's randomness. The 0.3
+# the dependency tree already builds (Cargo.lock), nothing more compiled.
+getrandom = "0.3"
+# Kaona Video's offline.rs (video-src/): its waits that a cancel interrupts.
+# The tokio tauri already builds.
+tokio = { version = "1", features = ["time"] }
+
+# The Kaona ID token in the system's keychain (secret_store.rs): the Credential
+# Manager, the Mac's and the iPhone's Keychain. Android and Linux keep it as before.
+[target.'cfg(windows)'.dependencies.keyring]
+version = "3.6.3"
+features = ["windows-native"]
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.keyring]
+version = "3.6.3"
+features = ["apple-native"]
+
+# Kaona Video's offline.rs (video-src/): the free space before a film's
+# original file is converted on the iPhone (statvfs). The libc tauri already
+# builds.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Desktop only: the notification-area icon is a tauri feature, the global
+# shortcuts a plugin that does not build for phones.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
+# deep-link: a kaona:// link that reaches the open Kaona (open_url.rs).
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = "2"
+# The system's notifications (a Quick Connect request, a followed artist's
+# release): WebView2 refuses the web's Notification. Desktop only, phones
+# would need their own permission and setup.
+tauri-plugin-notification = "2"
+discord-rich-presence = "1.1"
+
+# Windows: the taskbar preview's buttons (taskbar.rs) and the startup list
+# (startup.rs). The same version as tauri's own, so it is built once.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Foundation", "Media", "Storage_Streams", "Win32_System_WinRT", "Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Registry", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+# The native audio engine (engine/): WASAPI plays in exclusive mode at the
+# file's own format (bit-perfect). wasapi brings its own windows 0.62 next to
+# the one above.
+wasapi = "0.26"
+
+# The native audio engine's decoder (engine/decode.rs), Windows and macOS.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+symphonia = { version = "0.5", default-features = false, features = ["flac", "mp3", "aac", "isomp4", "wav", "alac", "vorbis", "ogg", "pcm"] }
+
+# Kaona Player: Kaona Video's own player on a computer (video.rs, video-src/mpv.rs,
+# lgtv.rs; on the Mac mac_render.rs, under Linux linux_render.rs), the same crates as in Kaona Video.
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+libloading = "0.8"
+raw-window-handle = "0.6"
+tungstenite = { version = "0.24", features = ["native-tls"] }
+native-tls = "0.2"
+
+# macOS (macos.rs): the Dock menu (a muda menu, the version tauri uses),
+# « Ouvrir à la connexion » (SMAppService) and the launch's Apple event.
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.20", default-features = false }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSError", "NSString", "NSUserDefaults", "NSBundle", "NSProcessInfo", "NSArray", "NSDictionary", "NSValue", "NSData", "NSGeometry", "objc2-core-services"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSMenu", "NSWindow", "NSButton", "NSControl", "NSView", "NSImage"] }
+# « À l'écoute » and the media keys while the bit-perfect engine plays, with
+# the cover (mac_now_playing.rs).
+objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent"] }
+block2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
+# The engine's output (out_coreaudio.rs): the resampler for a device that does
+# not have the file's rate (the HAL does not resample for an IO proc).
+rubato = "0.15"
+
+# Linux: Digging's webview laid over the page (embed.rs), in a gtk::Overlay.
+# The version tauri's own runtime uses, so it is built once. webkit2gtk, wry's
+# own: the page's settings (linux.rs, a test build's console).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+webkit2gtk = "2.0"
+# The system's notification with its hints (linux_notify.rs); the same crate
+# tauri-plugin-notification already brings.
+notify-rust = "4.18"
+
+# Android: the hash of a downloaded update (android.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+sha2 = "0.10"
+
+[features]
+# Test builds only (src/test_hook.rs): scripts run in the page from a folder.
+# Never in a build given to anyone.
+kaona-test = []
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

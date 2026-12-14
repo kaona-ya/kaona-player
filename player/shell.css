@@ -1,0 +1,473 @@
+/* Kaona Player's shell: two frames, one on screen, and « Musique | Vidéo ».
+   No inline style anywhere (the app's CSP is style-src 'self'). */
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0c10;
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* Kaona Music and Kaona Video, each over the whole screen (the page is
+   viewport-fit=cover: the safe areas reach the frames, which handle them). */
+.p-frame {
+    position: fixed;
+    top: 0;
+    left: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #0b0c10;
+}
+/* A computer: a film is drawn by mpv under the page, in a transparent window.
+   While one plays, the shell paints nothing over it (shell.js, nativeFilm). */
+html[data-native-film],
+html[data-native-film] body,
+html[data-native-film] #frame-video {
+    background: transparent;
+}
+/* The mode out of sight stays alive: hidden, never display: none (a frame of
+   0 × 0, and WebKit would slow its timers). */
+.p-frame.is-hidden {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* « Musique | Vidéo », under the clock: the glass pill of Kaona Music's bare
+   Home bar (src/mobile.css, .kaona__top.is-bare .k-switch), same sizes. */
+.p-switch {
+    position: fixed;
+    top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 6px);
+    right: calc(16px + var(--k-sa-right, env(safe-area-inset-right, 0px)));
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin: 0;
+    padding: 3px;
+    border-radius: 999px;
+    /* Light translucent glass (Lucas, 25 Nov.: the grey under « Vidéo » too opaque): a white sheen over a
+       faint dark tint (the words stay readable over a bright film), a thin light border, a little blur. */
+    /* Lighter again (Lucas, 29 Nov. evening: « un peu trop opaques, moins translucides que les autres pilules »): no dark
+       tint under it, a fainter sheen, a thinner border and shadow: the glass of the app's other pills. */
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015));
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.p-switch[hidden] { display: none; }
+.p-switch__seg {
+    min-width: 72px;
+    margin: 0;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: rgba(255, 255, 255, 0.62);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.p-switch__seg:hover:not(.is-on) { color: rgba(255, 255, 255, 0.9); }
+/* The mode on screen: a soft tint of the accent, see-through, a hairline of light (never a grey block). */
+.p-switch__seg.is-on {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)), rgba(var(--k-accent-rgb, 196, 168, 255), 0.12);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: default;
+}
+/* Inter, the font of both apps' words on a computer (Kaona Music's files, which Kaona Video has too,
+   copied into fonts/ by build-player.mjs). Fetched only where it is used: a computer, below. */
+@font-face {
+    font-family: 'Kaona Inter';
+    src: url('fonts/inter-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Kaona Inter';
+    src: url('fonts/inter-latin-ext.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* A computer (a mouse): both apps draw their window buttons at the top right, in
+   a bar 30 px high. The pill sits in the middle of that bar and stays inside it. */
+@media (hover: hover) and (pointer: fine) {
+    /* The words of the tabs beside it (Lucas, 13 Nov.: the two modes identical). */
+    html .p-switch,
+    html .p-settings-bar,
+    html .p-modal { font-family: 'Kaona Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    /* On the line of a bar at the top (shell.js, dockPill): the size of its buttons. */
+    html[data-pill-docked] .p-switch {
+        top: var(--p-pill-top, 42px);
+        left: var(--p-pill-left, 50%);
+        transform: none;
+        padding: 3px;
+    }
+    /* At start, until the bar of the mode on screen is drawn (shell.js, dockPill): not the small pill in
+       the middle first, then the one on the bar (Lucas, 17 Nov.). */
+    html[data-pill-wait] .p-switch { visibility: hidden; }
+    html[data-pill-docked] .p-switch__seg {
+        min-width: 72px;
+        padding: 7px 15px;
+        font-size: 13.5px;
+    }
+    .p-switch {
+        top: 1px;
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 2px;
+        box-shadow: none;
+    }
+    .p-switch__seg {
+        min-width: 64px;
+        padding: 2px 12px;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+/* Unified Settings top bar: « Général | Musique | Vidéo » + discrete Bug Report button. */
+.p-settings-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 6px) calc(14px + var(--k-sa-right, env(safe-area-inset-right, 0px))) 8px calc(14px + var(--k-sa-left, env(safe-area-inset-left, 0px)));
+    background: linear-gradient(180deg, rgba(11, 12, 16, 0.92) 0%, rgba(11, 12, 16, 0.74) 78%, rgba(11, 12, 16, 0) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.p-settings-bar[hidden] { display: none; }
+
+.p-rubrics {
+    flex: 1;
+    min-width: 0;
+    max-width: 340px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(22, 23, 32, 0.62);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+.p-rubrics__seg {
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: rgba(255, 255, 255, 0.7);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.p-rubrics__seg.is-on {
+    background: rgba(var(--k-accent-rgb, 196, 168, 255), 0.24);
+    color: #fff;
+}
+
+.p-bug-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 35px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(22, 23, 32, 0.62);
+    color: rgba(255, 255, 255, 0.82);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.p-bug-btn:active {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+.p-bug-btn svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.p-bug-btn__label {
+    max-width: 112px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (max-width: 390px) {
+    .p-bug-btn { padding: 0 9px; }
+    .p-bug-btn__label { display: none; }
+}
+
+/* Sober Bug Report modal (-> POST https://os.lucasmoreau.fr/api/kaona-os/bug-report). */
+.p-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    padding: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 16px) 16px calc(var(--k-sa-bottom, env(safe-area-inset-bottom, 0px)) + 16px);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.p-modal[hidden] { display: none; }
+.p-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 6, 10, 0.68);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.p-modal__card {
+    position: relative;
+    z-index: 1;
+    width: min(440px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 18px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(20, 21, 30, 0.94);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    color: #f3f4f8;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.p-modal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.p-modal__title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+}
+.p-modal__close {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.p-modal__sub {
+    margin: -4px 0 2px;
+    font-size: 12.5px;
+    color: rgba(243, 244, 248, 0.66);
+}
+.p-modal__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(243, 244, 248, 0.85);
+}
+.p-modal__input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+}
+.p-modal__textarea {
+    resize: vertical;
+    min-height: 88px;
+}
+/* What goes with the message, as it is sent (shell.js bugEnvelope). */
+.p-modal__data {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(243, 244, 248, 0.85);
+}
+.p-modal__pre {
+    margin: 0;
+    max-height: 132px;
+    overflow: auto;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.28);
+    color: rgba(243, 244, 248, 0.78);
+    font: 400 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.p-modal__check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
+    color: rgba(243, 244, 248, 0.78);
+}
+.p-modal__check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--k-accent, #c4a8ff);
+}
+.p-modal__status {
+    min-height: 16px;
+    font-size: 12.5px;
+    color: var(--k-accent, #c4a8ff);
+}
+.p-modal__status.is-error {
+    color: #ff8a80;
+}
+.p-modal__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}
+.p-modal__btn {
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.p-modal__btn--primary {
+    border-color: transparent;
+    background: var(--k-accent, #c4a8ff);
+    color: #0b0c10;
+}
+.p-modal__btn[disabled] {
+    opacity: 0.55;
+    cursor: default;
+}
+
+html[dir="rtl"] .p-switch {
+    right: auto;
+    left: calc(16px + var(--k-sa-left, env(safe-area-inset-left, 0px)));
+}
+
+/* The self-test's answer (?selftest=1), over everything. */
+.p-selftest {
+    position: fixed;
+    top: 0;
+    left: 0;
+    inset: 0;
+    z-index: 100;
+    box-sizing: border-box;
+    margin: 0;
+    padding: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 12px) 12px calc(var(--k-sa-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    background: rgba(8, 9, 12, 0.94);
+    color: #d7f7d0;
+    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.p-selftest__text {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.p-selftest__close {
+    position: sticky;
+    top: 0;
+    float: right;
+    margin: 0 0 8px 8px;
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(20, 20, 28, 0.9);
+    color: #fff;
+    font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    cursor: pointer;
+}
+
+/* « Bande originale » offered when a film ends (shell.js, offerSoundtrack): a small card, bottom right. */
+.p-ost {
+    position: fixed;
+    right: calc(22px + var(--k-sa-right, env(safe-area-inset-right, 0px)));
+    bottom: calc(22px + var(--k-sa-bottom, env(safe-area-inset-bottom, 0px)));
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(460px, calc(100vw - 44px));
+    padding: 10px 10px 10px 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(22, 23, 32, 0.92);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-family: 'Kaona Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+}
+/* Music on screen: above its player bar, whose buttons it would cover. */
+html[data-mode='music'] .p-ost { bottom: calc(116px + var(--k-sa-bottom, env(safe-area-inset-bottom, 0px))); }
+.p-ost__title { min-width: 0; flex: 1 1 auto; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-ost__go { flex: none; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--k-accent, #c4a8ff); color: #0b0c10; font: inherit; font-weight: 700; cursor: pointer; }
+.p-ost__x { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.p-ost__x:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }

@@ -1,0 +1,12 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Android 12+ draws its own splash: the orb on Kaona's background. -->
+    <style name="Theme.kaona_app" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/kaona_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/kaona_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_orb</item>
+    </style>
+</resources>

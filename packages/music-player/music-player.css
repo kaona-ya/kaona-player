@@ -1,0 +1,897 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   uppwind-music-player — Standalone Player Bar & Full-Screen Stylesheet
+   ───────────────────────────────────────────────────────────────────────────
+   Themeable via `--mp-*` CSS custom properties (with automatic fallback to
+   `--mu-*` when mounted inside Uppwind Music).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root,
+.mp-bar,
+.mu-bar,
+.mp-npfs {
+    --mp-accent: var(--mu-accent, var(--uw-accent, #3d7bfd));
+    --mp-fg: var(--mu-fg, rgba(255, 255, 255, 0.94));
+    --mp-dim: var(--mu-dim, rgba(255, 255, 255, 0.6));
+    --mp-faint: var(--mu-faint, rgba(255, 255, 255, 0.4));
+    --mp-line: var(--mu-line, rgba(255, 255, 255, 0.08));
+    --mp-panel: var(--mu-panel, rgba(255, 255, 255, 0.045));
+    --mp-hover: var(--mu-hover, rgba(255, 255, 255, 0.075));
+    --mp-radius: 8px;
+    --mp-blur: 34px;
+    --mp-font: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif);
+    --mp-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* ── Standalone primitives when .mu-bar is mounted outside .mu ─────────────
+   (Inside a .mu window the host stylesheet provides these primitives: applying
+   them there too would override what .mu passes down — font, line-height,
+   colour — and add properties the host never set, like the Live pill border.) */
+:where(.mu-bar:not(.mu .mu-bar)) {
+    color: var(--mp-fg);
+    font-family: var(--mp-font);
+    font-size: 13px;
+    line-height: 1.38;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+:where(.mu-bar:not(.mu .mu-bar)) *,
+:where(.mu-bar:not(.mu .mu-bar)) *::before,
+:where(.mu-bar:not(.mu .mu-bar)) *::after {
+    box-sizing: border-box;
+}
+:where(.mu-bar:not(.mu .mu-bar)) button,
+:where(.mu-bar:not(.mu .mu-bar)) input {
+    font: inherit;
+    color: inherit;
+}
+:where(.mu-bar:not(.mu .mu-bar)) a {
+    color: inherit;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-dim {
+    color: var(--mp-dim);
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-link {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+/* Only with a real pointer: on a touch screen :hover sticks after a tap. */
+@media (hover: hover) {
+    :where(.mu-bar:not(.mu .mu-bar)) .mu-link:hover {
+        text-decoration: underline;
+        color: #fff;
+    }
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-i {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+    display: block;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-i[data-fill] {
+    fill: currentColor;
+    stroke: none;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-i [data-solid] {
+    fill: currentColor;
+    stroke: none;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mp-dim);
+    cursor: pointer;
+    transition: color 0.12s ease, background-color 0.12s ease, transform 0.12s ease;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib:hover:not(:disabled) {
+    color: #fff;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib:active:not(:disabled) {
+    transform: scale(0.94);
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib:focus-visible,
+:where(.mu-bar:not(.mu .mu-bar)) .mu-play:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mp-accent) 85%, transparent);
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib.is-on,
+:where(.mu-bar:not(.mu .mu-bar)) .mu-ib[aria-pressed="true"] {
+    color: var(--mp-accent);
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 77, 94, 0.2);
+    border: 1px solid rgba(255, 77, 94, 0.48);
+    color: #ffd5da;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-live--inline {
+    padding: 1px 6px;
+    margin-right: 4px;
+    vertical-align: 1px;
+}
+:where(.mu-bar:not(.mu .mu-bar)) .mu-tilemini {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(140deg, var(--t1, #ff5a7a), var(--t2, #a3155f));
+    color: #fff;
+}
+
+/* ═══ Player Bar (.mu-bar) ════════════════════════════════════════════════ */
+.mu-bar {
+    display: grid;
+    grid-template-columns: minmax(180px, 30%) minmax(0, 1fr) minmax(180px, 30%);
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px 0 12px;
+}
+.mu-np {
+    display: grid;
+    grid-template-columns: 56px minmax(0, auto) auto;
+    align-items: center;
+    justify-content: start;
+    gap: 12px;
+    min-width: 0;
+}
+.mu-np__acts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.mu-np__add .mu-i {
+    width: 19px;
+    height: 19px;
+}
+.mu-np__add[aria-expanded="true"] {
+    color: #fff;
+}
+.mu-np__art {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+    box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.6);
+}
+.mu-np__art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.mu-np__art .mu-tilemini .mu-i {
+    width: 46%;
+    height: 46%;
+}
+.mu-np__none {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    color: var(--mp-faint);
+}
+.mu-np__none .mu-i {
+    width: 46%;
+    height: 46%;
+}
+.mu-np__txt {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+}
+/* (.mu-link too: the title is also a .mu-link, whose `color: inherit` in a host
+   stylesheet loaded after this one must not win) */
+.mu-np__t,
+.mu-np__t.mu-link {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mu-np__t.is-off {
+    color: var(--mp-dim);
+    pointer-events: none;
+}
+.mu-np__a {
+    font-size: 12px;
+    color: var(--mp-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mu-np__like .mu-i {
+    width: 19px;
+    height: 19px;
+}
+.mu-np__like.is-on {
+    color: var(--mp-accent);
+}
+.mu-ctl {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.mu-ctl__btns {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.mu-ctl__btns .mu-ib {
+    width: 32px;
+    height: 32px;
+}
+.mu-ctl__btns .mu-ib .mu-i {
+    width: 18px;
+    height: 18px;
+}
+.mu-ctl__sh.is-on,
+.mu-ctl__rp.is-on {
+    position: relative;
+}
+.mu-ctl__sh.is-on::after,
+.mu-ctl__rp.is-on::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--mp-accent);
+}
+.mu-play {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: #0b0b10;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+.mu-play .mu-i {
+    width: 17px;
+    height: 17px;
+}
+.mu-play:hover {
+    transform: scale(1.06);
+}
+.mu-play:active {
+    transform: scale(0.96);
+}
+.mu-play.is-loading {
+    animation: mu-pulse 1s ease-in-out infinite;
+}
+@keyframes mu-pulse {
+    50% {
+        box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16);
+    }
+}
+.mu-prog {
+    position: relative;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 640px;
+}
+.mu-time {
+    font-size: 11px;
+    color: var(--mp-dim);
+    font-variant-numeric: tabular-nums;
+}
+.mu-time--a {
+    text-align: right;
+}
+.mu-prog.is-live .mu-range--seek {
+    pointer-events: none;
+}
+.mu-extra {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+}
+.mu-extra .mu-ib .mu-i {
+    width: 19px;
+    height: 19px;
+}
+.mu-vol {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.mu-range--vol {
+    width: 96px;
+}
+
+/* ── Range Sliders (.mu-range) ──────────────────────────────────────────── */
+.mu-range {
+    --p: 0%;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+}
+.mu-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, #fff var(--p), rgba(255, 255, 255, 0.24) var(--p));
+}
+.mu-range::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, #fff var(--p), rgba(255, 255, 255, 0.24) var(--p));
+}
+.mu-range:hover::-webkit-slider-runnable-track,
+.mu-range:focus-visible::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.24) var(--p));
+}
+.mu-range:hover::-moz-range-track,
+.mu-range:focus-visible::-moz-range-track {
+    background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.24) var(--p));
+}
+.mu-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+.mu-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+.mu-range:hover::-webkit-slider-thumb,
+.mu-range:focus-visible::-webkit-slider-thumb,
+.mu-range:active::-webkit-slider-thumb {
+    opacity: 1;
+}
+.mu-range:hover::-moz-range-thumb,
+.mu-range:focus-visible::-moz-range-thumb,
+.mu-range:active::-moz-range-thumb {
+    opacity: 1;
+}
+.mu-range:disabled {
+    cursor: default;
+}
+.mu-range:disabled::-webkit-slider-thumb {
+    opacity: 0;
+}
+
+/* ── Container & Phone Responsive Rules ─────────────────────────────────── */
+@container mu (max-width: 900px) {
+    .mu-range--vol {
+        width: 72px;
+    }
+}
+
+@media (max-width: 1000px) {
+    .mu-bar {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr) auto;
+        margin: 0 8px;
+        padding: 0 8px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.09);
+    }
+    .mu-np {
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        gap: 10px;
+    }
+    .mu-np__add {
+        display: none;
+    }
+    .mu-np__art {
+        width: 44px;
+        height: 44px;
+    }
+    .mu-ctl {
+        position: static;
+        grid-auto-flow: column;
+    }
+    .mu-ctl__btns {
+        gap: 4px;
+    }
+    .mu-ctl__btns .mu-ib {
+        display: none;
+    }
+    .mu-play {
+        width: 40px;
+        height: 40px;
+        background: transparent;
+        color: #fff;
+    }
+    .mu-play .mu-i {
+        width: 22px;
+        height: 22px;
+    }
+    .mu-prog {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 0;
+        width: auto;
+        max-width: none;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .mu-time {
+        display: none;
+    }
+    .mu-range--seek {
+        height: 4px;
+    }
+    .mu-range--seek::-webkit-slider-runnable-track {
+        height: 2px;
+    }
+    .mu-range--seek::-moz-range-track {
+        height: 2px;
+    }
+    .mu-extra {
+        display: none;
+    }
+}
+
+/* ═══ Built-in Fullscreen View (.mp-npfs) ═════════════════════════════════ */
+.mp-npfs {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #07080d;
+    color: var(--mp-fg);
+    font-family: var(--mp-font);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+    overflow: hidden;
+    user-select: none;
+}
+.mp-npfs.is-on {
+    opacity: 1;
+    pointer-events: auto;
+}
+.mp-npfs .npfs__cv {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.mp-npfs .npfs__shade {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(7, 8, 13, 0.15), rgba(7, 8, 13, 0.78));
+    pointer-events: none;
+}
+.mp-npfs .npfs__top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 26px;
+}
+.mp-npfs .npfs__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    font-family: var(--mp-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+.mp-npfs .npfs__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mp-accent);
+    box-shadow: 0 0 8px var(--mp-accent);
+}
+.mp-npfs .npfs__top-r {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mp-npfs .npfs__gear,
+.mp-npfs .npfs__close {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.mp-npfs .npfs__gear svg,
+.mp-npfs .npfs__close svg {
+    width: 18px;
+    height: 18px;
+}
+.mp-npfs .npfs__set {
+    position: absolute;
+    top: 72px;
+    right: 26px;
+    z-index: 5;
+    width: 280px;
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(18, 20, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(24px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.mp-npfs .npfs__set[hidden] {
+    display: none;
+}
+.mp-npfs .npfs__modes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+}
+.mp-npfs .npfs__mode {
+    padding: 5px 6px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--mp-dim);
+    font-size: 11px;
+    cursor: pointer;
+}
+.mp-npfs .npfs__mode[aria-checked="true"] {
+    background: var(--mp-accent);
+    border-color: var(--mp-accent);
+    color: #fff;
+}
+.mp-npfs .npfs__set-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 40px;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+}
+.mp-npfs .npfs__stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(24px, 5vw, 64px);
+    padding: 24px clamp(20px, 5vw, 64px) 48px;
+}
+.mp-npfs .npfs__art {
+    width: min(40vh, 38vw, 420px);
+    aspect-ratio: 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75);
+    position: relative;
+    flex-shrink: 0;
+}
+.mp-npfs .npfs__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.mp-npfs .npfs__art[data-empty="1"] .npfs__img {
+    display: none;
+}
+.mp-npfs .npfs__vinyl {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-items: center;
+    background: radial-gradient(circle at 30% 30%, #2a2d3d, #0f1118 75%);
+}
+.mp-npfs .npfs__art[data-empty="1"] .npfs__vinyl {
+    display: grid;
+}
+.mp-npfs .npfs__vinyl span {
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: var(--mp-accent);
+    box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.35);
+}
+.mp-npfs .npfs__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    max-width: 520px;
+    width: 100%;
+}
+.mp-npfs .npfs__kicker {
+    font-family: var(--mp-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--mp-dim);
+}
+.mp-npfs .npfs__title {
+    margin: 8px 0 4px;
+    font-size: clamp(24px, 3.8vw, 48px);
+    font-weight: 800;
+    line-height: 1.08;
+    color: #fff;
+}
+.mp-npfs .npfs__artist {
+    font-size: clamp(15px, 1.8vw, 22px);
+    color: var(--mp-dim);
+}
+.mp-npfs .npfs__rel {
+    margin-top: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    color: var(--mp-dim);
+}
+.mp-npfs .npfs__prog {
+    position: relative;
+    width: 100%;
+    margin-top: 22px;
+}
+.mp-npfs .npfs__bar {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+}
+.mp-npfs .npfs__fill {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    transform-origin: left;
+    transform: scaleX(0);
+}
+.mp-npfs .npfs__seek {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -7px;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.mp-npfs .npfs__times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-family: var(--mp-mono);
+    font-size: 11px;
+    color: var(--mp-dim);
+}
+.mp-npfs .npfs__ctl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+}
+.mp-npfs .npfs__step,
+.mp-npfs .npfs__mute {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.mp-npfs .npfs__step:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.mp-npfs .npfs__step svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+.mp-npfs .npfs__modebtn svg {
+    fill: none;
+    stroke: currentColor;
+}
+.mp-npfs .npfs__modebtn[aria-pressed="true"] {
+    color: var(--mp-accent);
+    background: rgba(255, 77, 94, 0.16);
+}
+.mp-npfs .npfs__ic-rp1 {
+    display: none;
+}
+.mp-npfs .npfs__modebtn.is-one .npfs__ic-rp {
+    display: none;
+}
+.mp-npfs .npfs__modebtn.is-one .npfs__ic-rp1 {
+    display: block;
+}
+.mp-npfs .npfs__play {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 0;
+    background: #fff;
+    color: #090a0f;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.mp-npfs .npfs__play svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+.mp-npfs .npfs__ic-pause {
+    display: none;
+}
+.mp-npfs.is-playing .npfs__ic-play {
+    display: none;
+}
+.mp-npfs.is-playing .npfs__ic-pause {
+    display: block;
+}
+.mp-npfs .npfs__volw {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+    padding: 0 12px 0 4px;
+    height: 44px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+}
+.mp-npfs .npfs__mute {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+}
+.mp-npfs .npfs__mute svg {
+    width: 18px;
+    height: 18px;
+}
+.mp-npfs .npfs__ic-voff {
+    display: none;
+}
+.mp-npfs.is-muted .npfs__ic-von {
+    display: none;
+}
+.mp-npfs.is-muted .npfs__ic-voff {
+    display: block;
+}
+.mp-npfs .npfs__vol {
+    width: 96px;
+    accent-color: #fff;
+    cursor: pointer;
+}
+
+@media (max-width: 760px) {
+    .mp-npfs .npfs__stage {
+        flex-direction: column;
+        text-align: center;
+        gap: 20px;
+    }
+    .mp-npfs .npfs__art {
+        width: min(68vw, 38vh);
+    }
+    .mp-npfs .npfs__meta {
+        align-items: center;
+    }
+    .mp-npfs .npfs__ctl {
+        justify-content: center;
+    }
+}
+
+/* ── (1.5.0) Petits mouvements de la barre ─────────────────────────────── */
+/* la pochette d'avant, qui s'en va pendant que la nouvelle arrive (music-player.js, paint) */
+.mu-np__art .mp-art-old { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Lecture <-> Pause : un seul dessin (ses coins adoucis par un trait de la meme couleur) ; une onde quand on l'enfonce */
+.mu-play { position: relative; }
+.mu-play .mu-i--pp path { fill: currentColor; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+.mu-play::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid currentColor; opacity: 0; pointer-events: none; }
+.mu-play.is-onde::after { animation: mp-onde 0.55s ease-out; }
+@keyframes mp-onde { from { opacity: 0.45; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+.mu-play:active { transform: scale(0.9); }
+/* la barre de lecture s'epaissit au survol ; la bulle donne le temps vise */
+.mu-range--seek:hover::-webkit-slider-runnable-track { height: 6px; }
+.mu-range--seek:hover::-webkit-slider-thumb { margin-top: -3px; }
+.mu-range--seek:hover::-moz-range-track { height: 6px; }
+.mp-seek-bub {
+    position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 3; padding: 3px 7px; border-radius: 6px;
+    background: rgba(28, 26, 38, 0.94); color: #fff; font-size: 11.5px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.mp-seek-bub.is-on { opacity: 1; transform: translate(-50%, 0); }
+.mu-prog.is-live .mp-seek-bub { display: none; }
+@media (prefers-reduced-motion: reduce) { .mu-play.is-onde::after { animation: none; } .mp-seek-bub { transition: none; } }
+@media (hover: none) { .mp-seek-bub { display: none; } }
+/* (1.6.0) le haut-parleur qui suit le volume : les ondes s'eteignent une a une, la barre du muet se trace (et rien d'autre) */
+.mu-i--vol .mp-w1, .mu-i--vol .mp-w2 { transform-box: view-box; transform-origin: 12px 12px; transition: opacity 0.2s ease, transform 0.25s ease; }
+.mu-i--vol .mp-sl { stroke-dasharray: 25; stroke-dashoffset: 25; transition: stroke-dashoffset 0.3s ease; }
+[data-vol="1"] > .mu-i--vol .mp-w2, [data-vol="0"] > .mu-i--vol .mp-w2, [data-vol="0"] > .mu-i--vol .mp-w1 { opacity: 0; transform: scale(0.6); }
+[data-vol="0"] > .mu-i--vol .mp-sl { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) { .mu-i--vol .mp-w1, .mu-i--vol .mp-w2, .mu-i--vol .mp-sl { transition: none; } }
+/* (1.7.0) la bulle du volume */
+.mu-vol { position: relative; }
+.mp-vol-bub { position: absolute; bottom: calc(100% + 2px); left: 0; z-index: 3; padding: 2px 7px; border-radius: 6px; background: rgba(28, 26, 38, 0.94); color: #fff; font-size: 11.5px; line-height: 1.3; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity 0.15s ease, transform 0.15s ease; }
+.mp-vol-bub.is-on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .mp-vol-bub { transition: none; } }
+/* (1.8.0) le volume qui chauffe : son remplissage passe du bleu a un violet lumineux en montant (--pn, 0 a 1), avec un halo */
+.mu-range--vol::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--mp-accent, #7aa2ff), hsl(calc(220 + var(--pn, 0.5) * 50) 90% calc(65% + var(--pn, 0.5) * 6%)) var(--p), rgba(255, 255, 255, 0.24) var(--p)); box-shadow: 0 0 calc(var(--pn, 0) * 12px) hsla(calc(220 + var(--pn, 0.5) * 50), 90%, 70%, calc(var(--pn, 0) * 0.55)); }
+.mu-range--vol::-moz-range-track { background: linear-gradient(to right, var(--mp-accent, #7aa2ff), hsl(calc(220 + var(--pn, 0.5) * 50) 90% calc(65% + var(--pn, 0.5) * 6%)) var(--p), rgba(255, 255, 255, 0.24) var(--p)); }
+/* (1.8.0) le temps qui se retourne : le temps ecoule est un bouton (temps restant, « −2:50 », et inversement) */
+.mu-time--a { cursor: pointer; border-radius: 4px; user-select: none; -webkit-user-select: none; transition: color 0.15s ease; }
+.mu-time--a:hover { color: var(--mp-fg); }
+.mu-time--a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--mp-accent, #7aa2ff); }

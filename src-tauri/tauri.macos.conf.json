@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona Music",
+  "identifier": "fr.lucasmoreau.kaona.player",
+  "bundle": {
+    "category": "public.app-category.music",
+    "copyright": "© Lucas Moreau (Kaonaya)",
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "hardenedRuntime": true
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "flac",
+          "wav",
+          "m4a",
+          "aac",
+          "ogg",
+          "opus",
+          "aif",
+          "aiff",
+          "alac",
+          "wma",
+          "ape"
+        ],
+        "name": "Audio",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Kaona Music",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#0b0c10",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "kaona"
+        ]
+      }
+    }
+  }
+}

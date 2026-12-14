@@ -1,0 +1,77 @@
+/* « Soirée film à deux » (movie-night.js) : verre léger comme « Partager », rien de voilé derrière, traits fins,
+   l'accent par var(--k-accent) seulement. */
+.kvmn-btn { display: inline-flex; align-items: center; gap: 7px; }
+.kvmn-icon { display: inline-grid; place-items: center; flex: 0 0 auto; }
+
+.kvmn-sheet, .kvmn-panel {
+    color: var(--k-fg, #f2f2f5); font-size: 13.5px; border-radius: 18px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.kvmn-sheet {
+    position: fixed; z-index: 1200; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.kvmn-sheet::-webkit-scrollbar { display: none; }
+.kvmn-panel { margin: 0 0 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+
+.kvmn-head { display: flex; align-items: center; gap: 10px; }
+.kvmn-head__txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.kvmn-head__txt small { color: rgba(255, 255, 255, .6); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kvmn-x { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); color: inherit; cursor: pointer; }
+.kvmn-x:hover { background: rgba(255, 255, 255, .12); }
+
+.kvmn-field { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; outline: none; color-scheme: dark; }
+.kvmn-field:focus { border-color: color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .2)); }
+.kvmn-field--date { width: auto; flex: 1 1 130px; padding: 6px 10px; }
+.kvmn-field--time { width: 96px; flex: 0 0 auto; padding: 6px 10px; }
+.kvmn-list { max-height: 210px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; }
+.kvmn-list::-webkit-scrollbar { display: none; }
+.kvmn-note { margin: 6px 8px; color: rgba(255, 255, 255, .7); font-size: 12.5px; }
+.kvmn-person { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kvmn-person:hover { background: rgba(255, 255, 255, .07); }
+.kvmn-person.is-on { background: color-mix(in srgb, var(--k-accent) 16%, transparent); border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
+.kvmn-person__txt { display: flex; flex-direction: column; min-width: 0; }
+.kvmn-person__txt small { color: rgba(255, 255, 255, .55); font-size: 11.5px; }
+.kvmn-pic { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, .10); font-weight: 600; }
+.kvmn-pic img { width: 100%; height: 100%; object-fit: cover; }
+
+.kvmn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kvmn-chips { display: flex; align-items: center; gap: 6px; flex: 1; flex-wrap: wrap; min-width: 0; }
+.kvmn-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.kvmn-chip:hover { background: rgba(255, 255, 255, .07); }
+.kvmn-chip.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); background: color-mix(in srgb, var(--k-accent) 12%, transparent); }
+.kvmn-when { margin: 0; color: rgba(255, 255, 255, .75); font-size: 12.5px; }
+.kvmn-when.is-bad, .kvmn-mine.is-bad { color: #ffb4a8; }
+
+.kvmn-send, .kvmn-ghost { padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.kvmn-send { align-self: flex-end; background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25)); }
+.kvmn-send:disabled { opacity: .45; cursor: default; }
+.kvmn-ghost { background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, .18); font-weight: 500; }
+.kvmn-ghost:hover { background: rgba(255, 255, 255, .07); }
+.kvmn-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.kvmn-state, .kvmn-mine { margin: 0; display: flex; align-items: center; gap: 8px; }
+.kvmn-mine { color: rgba(255, 255, 255, .7); font-size: 12.5px; }
+.kvmn-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: rgba(255, 255, 255, .35); }
+.kvmn-dot.is-on { background: var(--k-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-accent) 22%, transparent); }
+
+/* La pastille du lecteur, en haut au centre, discrète. */
+.kvmn-osd {
+    position: absolute; z-index: 30; top: 18px; left: 50%; transform: translate(-50%, -6px);
+    display: none; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 999px;
+    color: #f2f2f5; font-size: 12.5px; pointer-events: auto; opacity: 0; transition: opacity .25s, transform .25s;
+    background: rgba(20, 22, 32, .38); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, .14);
+}
+.kvmn-osd.is-visible { display: inline-flex; opacity: 1; transform: translate(-50%, 0); }
+/* Ensemble et les commandes cachées : la pastille s'efface presque. */
+.theater.is-idle .kvmn-osd.is-sync { opacity: .35; }
+.kvmn-mini { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.kvmn-mini:hover { background: rgba(255, 255, 255, .1); }
+.kvmn-mini--x { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; }
+.kvmn-film { display: flex; align-items: center; gap: 12px; }
+.kvmn-film img { width: 54px; height: 81px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .12); }

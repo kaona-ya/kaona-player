@@ -1,0 +1,11 @@
+# iPhone (avec CARGO_PROFILE_RELEASE_PANIC=unwind dans la phase Rust d'Xcode, project.yml : Tauri remplace les
+# rustflags, ce fichier ne suffit pas seul) : les paniques Rust se déroulent (« unwind ») au lieu de tuer l'app (« abort », profil release).
+# Lucas, 26 nov. : l'app plantait en passant de Musique à Vidéo. wry répondait à une requête d'un cadre déjà
+# fermé ; iOS lève alors une exception Objective-C que wry attrape (objc2::exception::catch), mais en « abort »
+# le code Rust n'a pas de tables de déroulement : l'exception ne peut pas le traverser et iOS arrête l'app
+# (rapports « Kaona Player-2026-11-26-09*.ips » : SIGABRT dans WKURLSchemeTask didReceiveData, fil tokio).
+[target.aarch64-apple-ios]
+rustflags = ["-C", "panic=unwind"]
+
+[target.aarch64-apple-ios-sim]
+rustflags = ["-C", "panic=unwind"]

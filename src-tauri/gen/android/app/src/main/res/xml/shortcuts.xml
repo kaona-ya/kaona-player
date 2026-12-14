@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on the icon: what the iPhone's Action button and Siri give (MainActivity.handle). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="liked" android:enabled="true" android:icon="@drawable/ic_sc_heart"
+        android:shortcutShortLabel="@string/sc_liked" android:shortcutLongLabel="@string/sc_liked_long">
+        <intent android:action="fr.lucasmoreau.kaona.player.PLAY_LIKED"
+            android:targetPackage="fr.lucasmoreau.kaona.player" android:targetClass="fr.lucasmoreau.kaona.player.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="resume" android:enabled="true" android:icon="@drawable/ic_sc_play"
+        android:shortcutShortLabel="@string/sc_resume" android:shortcutLongLabel="@string/sc_resume_long">
+        <intent android:action="fr.lucasmoreau.kaona.player.RESUME"
+            android:targetPackage="fr.lucasmoreau.kaona.player" android:targetClass="fr.lucasmoreau.kaona.player.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_sc_search"
+        android:shortcutShortLabel="@string/sc_search" android:shortcutLongLabel="@string/sc_search">
+        <intent android:action="fr.lucasmoreau.kaona.player.SEARCH"
+            android:targetPackage="fr.lucasmoreau.kaona.player" android:targetClass="fr.lucasmoreau.kaona.player.MainActivity" />
+    </shortcut>
+</shortcuts>

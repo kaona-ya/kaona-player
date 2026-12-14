@@ -1,0 +1,192 @@
+/* Kaona Kit 1.2.0 — Kaona Player gesture styles (GPU-only: transform / opacity).
+   Respects prefers-reduced-motion, html.kaona-calm, html.kaona-lite, html[data-perf="low"], html.is-tv.
+   Zero infinite animations at rest; every gesture finishes on its own. The motion itself is the kit's
+   (vendor/kaona-kit/1.2.0/kaona-motion.css); here, Kaona Player's colours and where its gestures sit. */
+
+/* Theme alignment: the kit's colours are Kaona Player's (never Uppwind's gold). */
+:root {
+    --kaona-accent: var(--k-accent, #c4a8ff);
+    /* The heart: the app's accent (Lucas, 27 Nov.). */
+    --kaona-like: var(--kaona-accent);
+    --kaona-mark: color-mix(in srgb, var(--kaona-accent) 40%, transparent);
+    --ktg-on: var(--kaona-accent);
+    --kring-on: var(--k-accent, #c4a8ff);
+    --kring-off: rgba(255, 255, 255, 0.2);
+    --kring-fg: var(--k-fg, #f5f5f7);
+    --kring-dim: var(--k-muted, rgba(255, 255, 255, 0.6));
+    /* Above the bar and the sheets, under the dialogs' own layer. */
+    --kaona-hud-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    --kaona-undo-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+
+/* s2·m2: the bar's play button wears the kit's icon (kit-gestures.js dressPlayButton), at the player's size. */
+.mu-play.km-has-pp svg.kpp { width: 17px; height: 17px; }
+/* The full screen's: its two drawings stay in the page, hidden; the kit's icon goes beside them. */
+.mp-npfs .npfs__play.km-has-pp > svg:not(.kpp) { display: none !important; }
+.mp-npfs .npfs__play.km-has-pp > svg.kpp { width: 24px; height: 24px; }
+
+/* s3·a1, s5·a5, s15·g10: the kit's volume control over the bar's range (a façade: the range stays, hidden). */
+.mu-vol.km-vol-on > input[type="range"],
+.mu-vol.km-vol-on > [data-mu="mute"] { display: none !important; }
+/* The player's own bubble (uppwind-music-player 1.7.0+) is placed from the hidden range: it lands at the window's left
+   edge. The kit's control shows the value itself (.kvol__bub). */
+.mu-vol.km-vol-on > .mp-vol-bub { display: none !important; }
+.mu-vol.km-vol-on {
+    display: flex;
+    align-items: center;
+    /* The player's width for its mute button and its 96 px range (music-player.css .mu-range--vol); in a narrow
+       right part it gives way first, as the range did (theme.css: the buttons keep their room). */
+    flex: 0 1 134px;
+    min-width: 98px;
+    /* The kit's knob travels in a box as wide as the track (.kvol__run): clipped sideways only, so a window of 1024 px
+       does not scroll; the knob and the bubble stay inside (padding), the bubble above is not cut (y visible). */
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-inline-end: 7px;
+    box-sizing: border-box;
+}
+.mu-vol .km-vol {
+    --kvol-w: 100%;
+    --kvol-fg: var(--k-fg, #f5f5f7);
+    --kvol-fill: var(--k-fg, #f5f5f7);
+    --kvol-rail: rgba(255, 255, 255, 0.2);
+}
+
+/* s2·m1, s10·m1: the count of songs added « À suivre », on the bar's queue button. */
+.mu-bar [data-mu="queue"] { position: relative; }
+.km-qcount {
+    position: absolute;
+    top: -2px;
+    inset-inline-end: -4px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--kaona-accent);
+    color: #0b0c10;
+    font: 600 10px/15px var(--k-font, inherit);
+    text-align: center;
+    pointer-events: none;
+}
+.km-qcount[hidden] { display: none; }
+
+/* s3·a3: the sliding pastille under the active chip of a tab row (kit-gestures.js enhanceTabs). */
+.chips.kpill-host {
+    --kpill-bg: var(--kaona-accent);
+    --kpill-radius: 999px;
+    --kpill-shadow: none;
+}
+.chips.kpill-host > .chip.is-on,
+.chips.kpill-host > .chip[aria-selected="true"] {
+    background: transparent;
+    border-color: transparent;
+}
+
+/* s2·d2: a switch row (label.check) dressed with the kit's « goutte »: the switch at the end of the line. */
+label.check.km-switch { display: flex; align-items: center; gap: 10px; }
+/* À gauche, contre son texte (Lucas, 29 nov. soir : « alignés sur la droite » : l'ancienne marge automatique les plaquait au bord). */
+label.check.km-switch > .ktoggle { margin-inline-start: 0; flex: none; }
+
+/* The four guards (HANDOFFS/27 §3.4, §5): the app's and the player's own transitions stop too, not only the kit's
+   (the play button's press, the buttons' colours, the theme's background...): the result at once. No code waits for
+   a transitionend (checked 27 Nov.). Google TV is data-perf="low" (kaona-kit.js initKaonaKit): its focus moves at once. */
+html.kaona-calm *, html.kaona-calm *::before, html.kaona-calm *::after,
+html.kaona-lite *, html.kaona-lite *::before, html.kaona-lite *::after,
+html[data-perf="low"] *, html[data-perf="low"] *::before, html[data-perf="low"] *::after {
+    transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+}
+
+/* s2·m4 / s9·a5: Seek bar hover thickness via transform scaleY (never height) */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    html:not(.kaona-calm):not(.kaona-lite):not([data-perf="low"]):not(.is-tv) .mu-bar input[type="range"] {
+        transition: transform 160ms cubic-bezier(0.22, 0.8, 0.22, 1);
+    }
+    html:not(.kaona-calm):not(.kaona-lite):not([data-perf="low"]):not(.is-tv) .mu-bar input[type="range"]:hover {
+        transform: scaleY(1.25);
+    }
+}
+
+/* s4·a5: Loading indicator on play button ONLY while buffering */
+.mu-play.km-is-loading {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--k-accent, #c4a8ff) 65%, transparent);
+}
+
+/* s8·a3 / s15·m1: Sleep timer moon tilt in final 30 s */
+.k-sleepbtn.is-ending svg {
+    transform: rotate(-18deg) scale(0.92);
+    opacity: 0.72;
+    transition: transform 320ms cubic-bezier(0.22, 0.8, 0.22, 1), opacity 320ms ease;
+}
+
+/* Google TV: no glass that blurs (the box is modest). */
+html.is-tv .khud,
+html.is-tv .kundo {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(24, 24, 30, 0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+    .k-sleepbtn.is-ending svg { transition: none !important; }
+}
+html.kaona-calm .k-sleepbtn.is-ending svg,
+html.kaona-lite .k-sleepbtn.is-ending svg,
+html[data-perf="low"] .k-sleepbtn.is-ending svg {
+    transition: none !important;
+}
+
+/* ── Kaona Kit 1.1.0: the lists (<select>) as the kit's glass menu (kaona-select.js) ─────────────────────
+   Lucas's rule for Kaona (popups and menus): clear translucent glass, NO blur and no veil over the app
+   behind. The kit puts a backdrop-filter on its button and its menu: taken off here, never in vendor/.
+   The app is dark in all its themes: the menu stays dark even on a light system (the kit follows
+   prefers-color-scheme), in the page's own font. */
+html .kselect.k-sel {
+    --ks-fg: var(--k-fg, rgba(246, 248, 255, 0.94));
+    --ks-dim: var(--k-muted, rgba(215, 224, 240, 0.62));
+    --ks-glass: rgba(20, 22, 32, 0.93);
+    --ks-solid: rgba(24, 26, 36, 0.97);
+    --ks-btn: rgba(255, 255, 255, 0.06);
+    --ks-btn-hi: rgba(255, 255, 255, 0.11);
+    --ks-hover: rgba(255, 255, 255, 0.09);
+    --ks-edge: rgba(255, 255, 255, 0.14);
+    --ks-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 42px -12px rgba(0, 0, 0, 0.6);
+    --kaona-accent: var(--k-accent, #c4a8ff);
+    font-family: inherit;
+    max-width: 260px;
+    vertical-align: middle;
+}
+html .kselect.k-sel .kselect__btn,
+html .kselect.k-sel .kselect__menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html .kselect.k-sel .kselect__btn { font-weight: 500; }
+html .kselect.k-sel .kselect__menu {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--ks-glass);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+/* Over the settings rows and the dialogs (radio alarm, profile, bug report). */
+html .kselect.k-sel.is-open { z-index: 40; }
+/* A phone's page header: the list takes the row, as the native one did (theme.css, .page__actions .select). */
+@media (max-width: 860px) {
+    .page__actions .kselect.k-sel { flex: 1; min-width: 0; max-width: none; }
+}
+/* The radio alarm's rows and the bug report's field: the full width of their column. */
+.kselect.k-sel--rk-alarm__sel, .kselect.k-sel--bug__input { display: block; max-width: none; }
+
+/* « Profil · Kaona ID » and « Sources & comptes »: one short line under each title says what is inside. */
+.section__sub { margin: -4px 0 12px; font-size: 12px; }
+.lf-head + .section__sub { margin-top: 2px; }
+
+/* Réglages › Mises à jour (views.js updatesSection, 27 Nov.): « À jour · vX.Y.Z » with the kit's drawn tick,
+   « Vérifier à nouveau » quiet beside it; a waiting version's notes in 3 or 4 short bullets. */
+.updates__state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--k-fg); }
+.updates__state .kcheck { color: #6ee7a8; width: 1.05em; height: 1.05em; }
+.updates__again { opacity: 0.75; font-weight: 400; }
+.updates__again:hover { opacity: 1; }
+.updates__notes { margin: 6px 0 10px; font-size: 13px; }
+.updates__notes-title { font-weight: 600; margin-bottom: 4px; }
+.updates__notes ul { margin: 0; padding-inline-start: 18px; color: var(--k-muted, rgba(255, 255, 255, 0.7)); }
+.updates__notes li { margin: 2px 0; }

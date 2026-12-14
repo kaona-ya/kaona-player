@@ -1,0 +1,2584 @@
+/* Kaona theme. The player's own variables (--mp-*) are set here; the README of
+   uppwind-music-player lists them. Dark glass, one accent. */
+
+/* Android: Inter, the closest free font to the iPhone's San Francisco (the
+   iPhone and the desktop keep theirs: the font is only fetched where it is
+   used). Inter's licence: src/assets/fonts/OFL.txt. ?no-inline: the CSP has
+   no data: fonts. */
+@font-face {
+    font-family: 'Kaona Inter';
+    src: url('./assets/fonts/inter-latin.woff2?no-inline') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Kaona Inter';
+    src: url('./assets/fonts/inter-latin-ext.woff2?no-inline') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ♥ ☁ ⏸ as plain text glyphs: Android only has them as colour emoji, even
+   after U+FE0E (scripts/make-symbol-font.py). Nothing else uses this font.
+   ?no-inline: a file, the CSP has no data: fonts. */
+@font-face {
+    font-family: 'Kaona Symbols';
+    src: url('./assets/kaona-symbols.otf?no-inline') format('opentype');
+    unicode-range: U+2601, U+2665, U+23F8;
+    font-display: block;
+}
+
+:root {
+    /* Sombre, the default: a breath of the orb's lavender (#c4a8ff) in the blacks (suite standard, 8 Dec.). */
+    --k-bg: #0c0b12;
+    --k-bg-2: #14131d;
+    --k-panel: rgba(255, 255, 255, 0.04);
+    --k-panel-2: rgba(255, 255, 255, 0.07);
+    --k-line: rgba(255, 255, 255, 0.08);
+    --k-fg: #f3f4f8;
+    --k-muted: rgba(243, 244, 248, 0.72);
+    --k-dim: rgba(243, 244, 248, 0.56);
+    --k-accent: #c4a8ff;
+    --k-accent-2: #8fd3ff;
+    --k-accent-rgb: 196, 168, 255;
+    --k-accent-2-rgb: 143, 211, 255;
+    --k-radius: 14px;
+    --k-font: 'Kaona Symbols', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --k-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* uppwind-music-player */
+    --mp-bg: var(--k-bg-2);
+    --mp-panel: rgba(18, 20, 27, 0.86);
+    --mp-fg: var(--k-fg);
+    --mp-text: var(--k-fg);
+    --mp-muted: var(--k-muted);
+    --mp-dim: var(--k-dim);
+    --mp-faint: rgba(243, 244, 248, 0.22);
+    --mp-line: var(--k-line);
+    --mp-hover: rgba(255, 255, 255, 0.08);
+    --mp-accent: var(--k-accent);
+    --mp-accent-2: var(--k-accent-2);
+    --mp-play-bg: #ffffff;
+    --mp-play-fg: #0b0c10;
+    --mp-radius: 12px;
+    --mp-blur: 18px;
+    --mp-font: var(--k-font);
+    --mp-mono: var(--k-mono);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+/* iOS: no grey flash on tap, no text inflation in landscape. */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body {
+    background: radial-gradient(1200px 700px at 20% -10%, rgba(var(--k-accent-rgb), 0.14), transparent 60%),
+                radial-gradient(900px 600px at 100% 100%, rgba(var(--k-accent-2-rgb), 0.10), transparent 55%),
+                var(--k-bg);
+    transition: background 0.8s ease;
+    color: var(--k-fg);
+    font: 14px/1.45 var(--k-font);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, select { font: inherit; }
+button:focus-visible, a:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible, input[type="range"]:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
+    outline: 2px solid var(--k-accent);
+    outline-offset: 2px;
+}
+/* Sliders in the accent, not the system's blue. */
+input[type=range] { accent-color: var(--k-accent); }
+::selection { background: rgba(var(--k-accent-rgb), 0.35); }
+
+.kaona {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--side-w, 256px) 1fr;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: 'side main' 'bar bar';
+    height: 100vh;
+    height: 100dvh;
+}
+.kaona__top, .kaona__scrim, .kaona__tabs { display: none; }
+.kaona__side { grid-area: side; overflow: auto; padding: 18px 12px 12px; border-right: 1px solid var(--k-line); background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(18px); }
+.kaona__main { grid-area: main; overflow: auto; padding: 22px 26px 40px; }
+.kaona__bar { grid-area: bar; border-top: 1px solid var(--k-line); padding-bottom: var(--k-sa-bottom, env(safe-area-inset-bottom)); }
+
+/* Sidebar */
+/* The same corner in Kaona Music and Kaona Video (docs/PONT-MUSIQUE-VIDEO.md §1): the orb at 28 px, the name at 12.5 px. */
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; }
+/* The soft orb, as on the phone's top bar (brand.png stays the app icon). */
+.brand__dot { width: 28px; height: 28px; background: url("./orb.png") center / contain no-repeat; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+/* « Musique | Vidéo » (app-switch.js): the two modes, under the brand. */
+.k-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: -6px 6px 12px; padding: 3px; border-radius: 11px; border: 1px solid var(--k-line); background: rgba(255, 255, 255, 0.04); }
+.k-switch__seg { min-width: 0; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--k-muted); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.k-switch__seg:hover { background: rgba(255, 255, 255, 0.05); color: var(--k-fg); }
+.k-switch__seg.is-on { background: rgba(255, 255, 255, 0.1); color: var(--k-fg); cursor: default; }
+.k-switch.is-busy .k-switch__seg:not(.is-on) { pointer-events: none; animation: k-switch-wait 1s ease-in-out infinite; }
+@keyframes k-switch-wait { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .k-switch.is-busy .k-switch__seg:not(.is-on) { animation: none; opacity: .6; } }
+.nav__title { margin: 14px 10px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--k-dim); }
+.nav__title--first { margin-top: 2px; }
+/* « Ouvrir un fichier… » under the name, as in Kaona Video (Lucas, 5 nov.). */
+.side__open-btn { display: flex; align-items: center; gap: 9px; margin: 0 6px 10px; padding: 9px 12px; border-radius: 11px; border: 1px solid rgba(var(--k-accent-rgb), 0.28); background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.18), rgba(var(--k-accent-2-rgb), 0.12)); color: var(--k-fg); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.side__open-btn:hover { background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.28), rgba(var(--k-accent-2-rgb), 0.2)); border-color: rgba(var(--k-accent-rgb), 0.5); }
+.side__open-btn > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.side__open-btn kbd { margin-left: auto; font: 10px var(--k-mono, ui-monospace, monospace); color: var(--k-dim); background: rgba(0, 0, 0, 0.3); padding: 2px 5px; border-radius: 5px; }
+/* A source's playlist dragged to another place (nav-sort.js). */
+.nav__group.is-sorting .nav__item { transition: transform 0.12s ease; }
+.nav__group .nav__item.is-dragging { transition: none; position: relative; z-index: 2; background: rgba(255, 255, 255, 0.08); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: grabbing; }
+.nav__item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--k-muted); text-align: left; width: 100%; }
+.nav__item:hover, .nav__item:focus-visible { background: var(--k-panel-2); color: var(--k-fg); }
+.nav__icon { display: inline-flex; flex: none; width: 18px; height: 18px; opacity: 0.85; }
+.nav__item.is-active .nav__icon { opacity: 1; color: var(--k-accent); }
+.nav__item.is-active { background: rgba(var(--k-accent-rgb), 0.14); color: var(--k-fg); }
+.nav__item small { margin-left: auto; color: var(--k-dim); font-size: 11px; }
+.nav__item--sub { padding-left: 18px; font-size: 13px; }
+.nav__item .nav__remove { margin-left: auto; opacity: 0; color: var(--k-dim); padding: 0 4px; }
+.nav__item:hover .nav__remove, .nav__item:focus-within .nav__remove { opacity: 1; }
+.nav__add { color: var(--k-accent); }
+.nav__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Playlist folders: Kaona, then one per source with its mark. */
+.nav__folder { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 10px; color: var(--k-fg); font-size: 13px; font-weight: 600; text-align: left; }
+.nav__folder:hover, .nav__folder:focus-visible { background: var(--k-panel-2); }
+.nav__folder small { color: var(--k-dim); font-weight: 400; }
+.nav__chev { width: 10px; flex: none; color: var(--k-dim); transition: transform 0.15s ease; }
+.nav__folder.is-open .nav__chev { transform: rotate(90deg); }
+/* A kind of music inside « Radios » (app.js radioFolders): a smaller folder, its radios a step further in. */
+.nav__subfold { gap: 6px; color: var(--k-muted); font-size: 12.5px; font-weight: 600; }
+.nav__subfold.is-open .nav__chev { transform: rotate(90deg); }
+.nav__subfold.is-playing .nav__label { color: var(--k-accent); }
+.nav__group--radios { padding-left: 10px; }
+.nav__group { display: flex; flex-direction: column; gap: 1px; margin-left: 10px; padding-left: 6px; border-left: 1px solid var(--k-line); }
+.nav__group .nav__item--sub { padding-left: 10px; }
+.nav__mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.nav__mark svg { width: 16px; height: 16px; }
+.nav__mark--sc svg { width: 18px; height: 9px; }
+.nav__mark--orb { background: url("./orb.png") center / contain no-repeat; }
+/* A radio's logo in its folder (app.js radioItems), the radios' folder mark. */
+.nav__mark--logo { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; }
+.nav__mark--radio { color: var(--k-muted); }
+.nav__mark--radio svg { width: 15px; height: 15px; }
+/* Its icon is an inline box: on the text's baseline it sat above the word « Radios » (Lucas, 21 Nov.). */
+.nav__mark--radio > .icon { display: block; line-height: 0; }
+.nav__mark--radio svg { display: block; }
+/* A radio of the bar: its name, then what it plays now, dimmer, cut where the row ends (app.js radioItems). */
+.nav__radio .nav__label { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+.nav__radioname { flex: none; }
+.nav__radionow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-dim); font-size: 11.5px; font-weight: 400; }
+.nav__radionow:empty { display: none; }
+/* The station's style, on the right of its row (app.js radioItems): small, dim, cut before the name is. */
+/* Two lines when it plays something known: its name, then the song under it; its style on the right, whole. */
+.nav__radio .nav__label { flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 1px; }
+.nav__radio .nav__radioname, .nav__radio .nav__radionow { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav__radio .nav__radionow { font-size: 11px; line-height: 1.25; }
+.nav__radiogenre { flex: 0 1 auto; max-width: 42%; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-dim); font-size: 10.5px; letter-spacing: .01em; opacity: .85; }
+/* A pinned playlist (library:pinned): a thin dim pin after its name (app.js pinMark). */
+.nav__pin { flex: none; display: inline-grid; place-items: center; margin-left: 6px; color: var(--k-dim); opacity: .75; line-height: 0; transform: rotate(35deg); }
+.nav__pin svg { display: block; }
+.nav__item.is-active .nav__pin { color: var(--k-muted); }
+/* The folders dragged into another order (nav-sort.js makeFolderSortable): a thin accent line where it goes. */
+.nav__fold { position: relative; }
+.nav__fold.is-dragging { opacity: .45; }
+.nav__folds.is-sorting .nav__folder { cursor: grabbing; }
+.nav__fold.is-drop-before::before, .nav__fold.is-drop-after::after {
+    content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: var(--k-accent); pointer-events: none;
+}
+.nav__fold.is-drop-before::before { top: -1px; }
+.nav__fold.is-drop-after::after { bottom: -1px; }
+/* A part of Réglages reached from a folder's menu (app.js openPlatformSettings): shown a moment. */
+.is-flash { animation: k-flash 1.6s ease; }
+@keyframes k-flash { 0%, 60% { color: var(--k-accent); } 100% { color: inherit; } }
+/* « Trouver où écouter » on a Spotify playlist: what was found where. */
+.homes { margin-top: 10px; font-size: 13px; color: var(--k-muted); }
+.homes:empty { display: none; }
+.hero__kind .sp-mark { margin-right: 6px; vertical-align: -3px; }
+.kaona__side { display: flex; flex-direction: column; }
+.kaona__side > .nav { flex: 1 0 auto; padding-bottom: 14px; }
+/* Réglages at the foot of the sidebar, always in view with a clean opaque separation. */
+.side__foot { position: sticky; bottom: -12px; z-index: 4; flex: none; margin: 14px -12px -12px; padding: 10px 12px 12px; display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--k-line); background: var(--k-bg-2, #10121a); }
+html:not([data-desk-layout]) .kaona__side { overflow: hidden; }
+html:not([data-desk-layout]) .kaona__side > .nav { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-inline: -12px; padding-inline: 12px; padding-bottom: 16px; }
+html:not([data-desk-layout]) .side__foot { position: relative; bottom: auto; margin: 0 -12px -12px; }
+html[data-theme="glass"] .side__foot { background: rgba(14, 17, 26, 0.92); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); }
+.side__foot .nav__item { flex: 1; }
+.side__who { color: var(--k-dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+
+/* Main */
+.page__head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 18px; }
+.page__title { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.page__count { color: var(--k-dim); font-size: 13px; }
+.page__actions { margin-left: auto; display: flex; gap: 8px; }
+/* Recherche: the field on the title's line, the rest of the width (Lucas, 17 Nov.). */
+.page--search > .page__head { align-items: center; }
+.page--search > .page__head > .search-home { flex: 1; min-width: 0; max-width: 560px; }
+.page--search > .page__head > .search-home .search-wrap { max-width: none; margin: 0; }
+.page--search > .page__head > .search-home .search { max-width: none; }
+.search { width: 100%; max-width: 480px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-fg); outline: none; }
+.search:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+/* The filter chips under the field: clear of it (.chips pulls itself up by 4 px). */
+.search-wrap + .search-filters, .search-home + .search-filters { margin-top: 12px; }
+.search-home:empty + .search-filters { margin-top: 0; }
+/* The songs found, one chip per source (views.js songResults). */
+.song-filters { margin: 4px 0 12px; }
+.song-filters .chip { display: inline-flex; align-items: center; gap: 6px; }
+/* The search's rules: a drawn icon before a few labels (« Hors ligne », « Favoris »), centred on the text. */
+.search-filters .chip { display: inline-flex; align-items: center; gap: 6px; }
+.search-filters .chip > .icon { display: inline-flex; flex: none; }
+.search-filters .chip > .icon svg { display: block; }
+.chip__mark { display: inline-flex; width: 14px; height: 14px; }
+.chip__mark svg { width: 14px; height: 14px; }
+.chip__n { opacity: .7; font-variant-numeric: tabular-nums; }
+.chip--ask { border-style: dashed; }
+.song-notes .catalog__note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.btn { padding: 8px 14px; border-radius: 10px; background: var(--k-panel-2); color: var(--k-fg); border: 1px solid var(--k-line); }
+/* A button with a drawn icon (Lucas, 17 Nov.: the emoji beside « Aléatoire », « Blend », « Collaborer » looked cheap
+   and sat off the line): icon and words on one centre line. */
+.btn--ico { display: inline-flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.2; }
+.btn--ico > .icon { display: inline-flex; flex: none; opacity: .9; }
+.btn--ico > .icon svg { display: block; }
+.select { padding: 8px 12px; border-radius: 10px; background: var(--k-panel-2); color: var(--k-fg); border: 1px solid var(--k-line); max-width: 220px; cursor: pointer; color-scheme: dark; }
+.select:hover { background: rgba(255, 255, 255, 0.11); }
+/* The list a <select> opens (Lucas, 17 Nov.: grey on white, unreadable on Windows): its own dark colours. */
+.select option, .select optgroup { background: #1c1e2a; color: #f2f2f7; }
+.select option:checked { background: #3b2f63; color: #fff; }
+.select:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+.btn:hover { background: rgba(255, 255, 255, 0.11); }
+.btn--primary { background: var(--k-accent); color: #0b0c10; border-color: transparent; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+
+/* The playlist chooser: a dialog, centered on desktop, a bottom sheet on a phone. */
+/* Light glass (Lucas, 21 Nov.: every popup): translucent, a little blur, a thin light border, its buttons translucent
+   too, and the app behind as it is (no dimming, no blur: ::backdrop transparent). */
+.sheet { border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; padding: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .48); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); color: var(--k-fg); width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 560px); box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10); }
+.sheet::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet .btn, .ask .btn { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); }
+.sheet .btn:hover:not(:disabled), .ask .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.sheet .btn--primary, .ask .btn--primary { background: color-mix(in srgb, var(--k-accent) 70%, transparent); border-color: color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .25)); color: #0b0c10; }
+.sheet .btn--primary:hover:not(:disabled), .ask .btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-accent) 86%, transparent); }
+.sheet .btn--danger, .ask .btn--danger { background: rgba(255, 107, 107, .10); border-color: rgba(255, 107, 107, .28); color: #ff8a8a; }
+.sheet .btn--danger:hover:not(:disabled), .ask .btn--danger:hover:not(:disabled) { background: rgba(255, 107, 107, .18); }
+.sheet__head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; font-weight: 600; }
+.sheet__head small { color: var(--k-dim); font-weight: 400; margin-left: auto; }
+.sheet__list { display: flex; flex-direction: column; padding: 0 8px 8px; overflow: auto; max-height: calc(70vh - 140px); }
+.sheet__item { display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 10px; text-align: left; width: 100%; color: var(--k-fg); }
+.sheet__item:hover, .sheet__item:focus-visible { background: var(--k-panel-2); }
+.sheet__item small { margin-left: auto; color: var(--k-dim); }
+/* One song's chooser (Lucas, 6 nov.): a tick where the song already is. */
+.sheet__tick { flex: 0 0 auto; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.25px solid var(--k-dim); font-size: 12px; font-weight: 700; line-height: 1; color: #0b0b0e; }
+.sheet__tick.is-on { background: var(--k-accent); border-color: var(--k-accent); }
+/* The ring a little under the line's text (Lucas, 29 Nov. evening: « trop gros comparé au titre »): 16 px, its tick 10 px. */
+.sheet__tick .icon, .sheet__tick svg { width: 10px; height: 10px; display: block; }
+.sheet__item--check .sheet__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet__item--check:disabled { opacity: .6; }
+/* A track's menu at the pointer (a right click, the « ⋯ » with a mouse), not a sheet from the bottom. */
+.asheet-wrap--menu .asheet-scrim { background: transparent; }
+.asheet-wrap .asheet.asheet--menu { position: fixed; left: 0; top: 0; right: auto; bottom: auto; width: 280px; max-height: min(80vh, 560px); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); padding: 4px 0; opacity: 0; transform: scale(.97); transform-origin: top left; transition: transform .12s ease, opacity .12s ease; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
+.asheet-wrap.is-on .asheet.asheet--menu { opacity: 1; transform: none; }
+/* Glass, like visionOS (Lucas, 18 Nov.: « plutôt opaque comme ça » → translucent). */
+.asheet-wrap .asheet.asheet--menu { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .48); -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8); border-color: rgba(255, 255, 255, .16); box-shadow: 0 22px 60px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .10); }
+.asheet--menu .asheet__item:hover, .asheet--menu .asheet__item:focus-visible { background: rgba(255, 255, 255, .10); }
+.asheet--menu .asheet__head { border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.asheet--menu .asheet__grip { display: none; }
+.asheet--menu .asheet__head { padding: 8px 12px; gap: 10px; }
+.asheet--menu .asheet__art { width: 36px; height: 36px; }
+.asheet--menu .asheet__title { font-size: 13px; }
+.asheet--menu .asheet__sub { font-size: 12px; }
+.asheet--menu .asheet__items { padding: 4px 0; }
+.asheet--menu .asheet__item { padding: 7px 14px; gap: 10px; font-size: 13px; }
+.asheet--menu .asheet__item:hover, .asheet--menu .asheet__item:focus-visible { background: rgba(255, 255, 255, 0.07); }
+.asheet--menu .asheet__item.is-danger { color: #ff6b6b; }
+.sheet__new { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.sheet__new input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); outline: none; }
+.sheet__new input:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+@media (max-width: 860px) {
+    .sheet { margin: auto 0 0; width: 100vw; max-width: none; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: var(--k-sa-bottom, env(safe-area-inset-bottom)); }
+}
+
+/* Statistics */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+.stat { padding: 14px 16px; border-radius: var(--k-radius); background: var(--k-panel); border: 1px solid var(--k-line); }
+.stat__v { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.stat__k { color: var(--k-dim); font-size: 12px; margin-top: 2px; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 8px 4px 22px; position: relative; }
+.bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.bar__fill { background: linear-gradient(180deg, var(--k-accent), rgba(var(--k-accent-rgb), 0.45)); border-radius: 6px 6px 2px 2px; min-height: 2px; }
+.bar__label { position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); font-size: 10px; color: var(--k-dim); white-space: nowrap; }
+.stat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.stat-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; }
+.stat-row:hover { background: var(--k-panel-2); }
+/* Statistiques › Last.fm (stats-lastfm.js). */
+.lf-tabs { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 20px; border-radius: 999px; background: var(--k-panel-2); border: 1px solid var(--k-line); }
+.lf-tab { padding: 7px 16px; border-radius: 999px; font-size: 13px; color: var(--k-muted); }
+.lf-tab.is-on { background: rgba(var(--k-accent-rgb), 0.18); color: var(--k-fg); }
+.lf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lf-head .section__title { margin: 0; }
+.lf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lf-chip { padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--k-muted); background: var(--k-panel-2); border: 1px solid var(--k-line); }
+.lf-chip:hover { color: var(--k-fg); }
+.lf-chip.is-on { background: var(--k-accent); color: #0b0c10; border-color: transparent; font-weight: 600; }
+.lfstats.is-loading { opacity: 0.55; transition: opacity .2s; }
+.bars--tall { height: 160px; }
+.lf-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; margin: 14px 0 24px; }
+.lf-album { min-width: 0; }
+.lf-album__art { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: var(--k-panel-2); display: grid; place-items: center; color: var(--k-dim); font-weight: 600; }
+.lf-album__title { margin-top: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-album__sub { font-size: 12px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-artist { display: grid; grid-template-columns: 28px 40px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; }
+.lf-artist:hover { background: var(--k-panel-2); }
+.lf-artist__pic { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.lf-artist__pic--none { display: grid; place-items: center; background: var(--k-panel-2); color: var(--k-muted); font-size: 12px; font-weight: 600; }
+.lf-artist__main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.lf-artist__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-meter { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.lf-meter__fill { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, rgba(var(--k-accent-rgb), 0.5), var(--k-accent)); }
+.stat-row__n { color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.stat-row__main { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-row__main small { display: block; color: var(--k-muted); }
+.stat-row__v { color: var(--k-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Lyrics, over the stage of the "now playing" screen (uppwind-music-player). */
+.mp-npfs .lyr { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: min(78%, 100% - 72px); display: flex; flex-direction: column; background: rgba(7, 8, 13, 0.92); backdrop-filter: blur(24px); border-top: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px 22px 0 0; transform: translateY(104%); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+.mp-npfs .lyr.is-open { transform: none; pointer-events: auto; }
+.mp-npfs .lyr__grip { width: 44px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); margin: 10px auto 0; }
+.mp-npfs .lyr__head { display: flex; align-items: center; gap: 10px; padding: 8px 20px 6px; }
+.mp-npfs .lyr__title { font-weight: 600; }
+.mp-npfs .lyr__source { color: rgba(255, 255, 255, 0.45); font-size: 12px; }
+/* Lyrics tools (offset, .lrc, edit): small and quiet, beside the source. */
+.mp-npfs .lyr__tool { padding: 4px 8px; border-radius: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.06); }
+.mp-npfs .lyr__tool:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.mp-npfs .lyr__close { margin-left: auto; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 18px; line-height: 1; }
+.mp-npfs .lyr__close svg { width: 16px; height: 16px; display: block; }
+.mp-npfs .lyr__body { flex: 1; overflow: auto; padding: 10px 24px calc(40px + var(--k-sa-bottom, env(safe-area-inset-bottom))); scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+.mp-npfs .lyr__line { margin: 0 0 14px; font-size: 22px; line-height: 1.3; font-weight: 600; color: rgba(255, 255, 255, 0.4); transition: color 0.25s ease, transform 0.25s ease; cursor: pointer; transform-origin: left center; }
+.mp-npfs .lyr__line.is-active { color: #fff; transform: scale(1.02); }
+.mp-npfs .lyr__line--plain { cursor: default; color: rgba(255, 255, 255, 0.85); font-weight: 500; font-size: 18px; margin-bottom: 6px; }
+.mp-npfs .lyr__empty { color: rgba(255, 255, 255, 0.6); padding: 20px 0; }
+.mp-npfs .lyr__btn { font-size: 16px; }
+/* The album then the quality on one line, small (mobile.js, deskNowPlaying; Lucas, 17 Nov.: the quality in big
+   « fait trop vibecodé »). The TV has its own sizes (tv.css). */
+.mp-npfs .npfs__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.mp-npfs .npfs__pills > * { margin: 0; }
+html:not(.is-tv) .mp-npfs .npfs__pills .npfs__rel { font-size: 13px; padding: 4px 12px; }
+html:not(.is-tv) .mp-npfs .npfs__pills .np-fmt { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; color: rgba(255, 255, 255, 0.62); border-color: rgba(255, 255, 255, 0.16); }
+/* The cover that leans (cover-tilt.js): smooth edges while it turns. */
+.mp-npfs .npfs__art.k-tilt { outline: 1px solid transparent; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+/* On, in the living cover's colour (--mp-accent, from the cover), not the app's (Lucas, 17 Nov.). */
+.mp-npfs .lyr__btn[aria-pressed="true"] { background: var(--mp-accent, var(--k-accent)); color: #0b0c10; border-color: transparent; }
+@media (max-width: 860px) {
+    .mp-npfs .lyr { height: min(85%, 100% - 56px); }
+    .mp-npfs .lyr__line { font-size: 20px; }
+}
+
+/* Rows that can be dragged to reorder (queue, playlists). */
+.row[draggable="true"] { cursor: grab; }
+/* A row being moved (makeSortable): it floats over the others, which make room. */
+.row.is-dragging { position: relative; z-index: 3; background: var(--k-panel-2); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); transition: none; }
+.list--sortable.is-sorting .row:not(.is-dragging) { transition: transform 0.14s ease; }
+.list--sortable.is-sorting { user-select: none; cursor: grabbing; }
+.row--off { opacity: 0.55; cursor: default; }
+.row--off .row__title { text-decoration: line-through; text-decoration-color: var(--k-dim); }
+.row.is-over { box-shadow: inset 0 2px 0 var(--k-accent); }
+.row__grip { color: var(--k-dim); font-size: 14px; cursor: grab; user-select: none; margin-right: 10px; }
+/* With a mouse the whole row drags: no grip to show (the phone has its own, mobile.css). */
+.row__grip { display: none; }
+.btn--primary:hover { background: color-mix(in srgb, var(--k-accent) 86%, #fff); }
+.btn--danger { color: #ff7a7a; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 18px; }
+.card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 10px; border-radius: var(--k-radius); background: var(--k-panel); border: 1px solid transparent; transition: transform .15s ease, background .15s ease; }
+.card:hover, .card:focus-visible { background: var(--k-panel-2); transform: translateY(-2px); border-color: var(--k-line); }
+.card__art { aspect-ratio: 1; width: 100%; border-radius: 10px; object-fit: cover; background: linear-gradient(135deg, #1b1d27, #2a2d3a); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+/* An artist no song of his confirmed, and no cover to show (artist-photos.js noPhoto, 8 Dec.): a neutral
+   silhouette, never a namesake's face. Drawn in CSS: no image to load, no address for the CSP. */
+img.is-none:not([src]), img.is-none[src=''] {
+    background:
+        radial-gradient(circle at 50% 39%, rgba(255, 255, 255, 0.16) 0 17%, transparent 17.5%),
+        radial-gradient(ellipse 34% 30% at 50% 88%, rgba(255, 255, 255, 0.16) 0 99%, transparent 100%),
+        linear-gradient(135deg, #1b1d27, #2a2d3a);
+}
+/* Kaona Player, « En vidéo » on an artist's page (cross.js): a film's poster, not a square cover. */
+.card--video .card__art { aspect-ratio: 2 / 3; }
+.artist-videos-slot:empty { display: none; }
+.card__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card__sub { color: var(--k-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: baseline; }
+.card__source { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--k-dim); }
+.art--empty { display: flex; align-items: center; justify-content: center; color: var(--k-dim); font-size: 28px; }
+
+.list { display: flex; flex-direction: column; }
+/* Rows off screen are neither laid out nor painted: long lists scroll smoothly. */
+.list > .row:not(.row--head) { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.row { display: grid; grid-template-columns: 36px 1fr 1fr auto 64px 36px; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; color: var(--k-muted); text-align: left; width: 100%; }
+.row:hover, .row:focus-visible { background: var(--k-panel-2); color: var(--k-fg); }
+.row.is-playing { color: var(--k-accent); }
+/* A click selects (a double click plays, views.js trackRows). */
+.row.is-selected { background: rgba(255, 255, 255, 0.1); color: var(--k-fg); }
+@media (hover: hover) and (pointer: fine) { .row { user-select: none; -webkit-user-select: none; } }
+.row__link { color: inherit; text-decoration: none; }
+.row__link:hover { color: var(--k-fg); text-decoration: underline; text-underline-offset: 3px; }
+.row__n { color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.row__title { color: var(--k-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row__title small { display: block; color: var(--k-muted); font-weight: 400; }
+.row__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row__time { text-align: right; font-variant-numeric: tabular-nums; color: var(--k-dim); font-family: var(--k-mono); font-size: 12px; }
+.row__like { color: var(--k-dim); }
+.row__like.is-on { color: var(--k-accent); }
+.row--head { color: var(--k-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+.row--head:hover { background: none; }
+.row__acts { display: flex; gap: 4px; opacity: 0; transition: opacity .12s ease; }
+.row:hover .row__acts, .row:focus-within .row__acts, .row__acts--show { opacity: 1; }
+.btn--mini { padding: 3px 8px; font-size: 11px; border-radius: 8px; white-space: nowrap; }
+
+.hero { display: flex; gap: 22px; align-items: flex-end; margin-bottom: 22px; }
+.hero__art { width: 200px; height: 200px; border-radius: 16px; object-fit: cover; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); background: linear-gradient(135deg, #1b1d27, #2a2d3a); }
+.hero__kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--k-dim); }
+.hero__title { margin: 4px 0 6px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+.hero__sub { color: var(--k-muted); }
+.hero__album { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 3px; }
+.hero__album:hover { color: var(--k-fg); }
+.hero__actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* The text column of a hero never pushes the page wider than the screen. */
+.hero > div:not([class]) { min-width: 0; max-width: 100%; }
+.hero--now { align-items: center; }
+.hero__art--sm { width: 120px; height: 120px; border-radius: 12px; }
+.hero__title--sm { font-size: 22px; }
+
+.section { margin-top: 28px; }
+
+/* Home: the grid of recent shortcuts, a cover beside a title. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.tile { display: flex; align-items: center; gap: 10px; min-width: 0; height: 56px; padding: 0 8px 0 0; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.07); text-align: left; transition: background .15s ease; }
+.tile:hover, .tile:focus-visible { background: rgba(255, 255, 255, 0.12); }
+.tile__art { flex: none; width: 56px; height: 56px; object-fit: cover; background: linear-gradient(135deg, #1b1d27, #2a2d3a); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }
+.tile__art.art--empty { font-size: 20px; }
+.tile__art--icon { display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; background: linear-gradient(135deg, #6b4bd8, #b9a4ff 60%, #8fd3ff); }
+.tile__txt { display: flex; flex-direction: column; min-width: 0; }
+.tile__title { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--k-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile__sub { font-size: 11px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Library: one row per kind of thing the user owns. */
+.shelves { display: flex; flex-direction: column; gap: 4px; }
+.shelf { display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 10px; text-align: left; width: 100%; }
+.shelf:hover, .shelf:focus-visible { background: var(--k-panel-2); }
+.shelf__icon { flex: none; width: 52px; height: 52px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--k-panel-2); color: var(--k-muted); }
+.shelf:first-child .shelf__icon { color: #fff; background: linear-gradient(135deg, #6b4bd8, #b9a4ff 60%, #8fd3ff); }
+.shelf__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shelf__title { font-weight: 600; color: var(--k-fg); }
+.shelf__sub { font-size: 12px; color: var(--k-dim); }
+.shelf__go { color: var(--k-dim); font-size: 22px; }
+.section__title { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+
+.form { display: grid; gap: 10px; max-width: 460px; padding: 16px; border-radius: var(--k-radius); background: var(--k-panel); border: 1px solid var(--k-line); }
+.form label { display: grid; gap: 4px; font-size: 12px; color: var(--k-muted); }
+.form input { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--k-line); background: rgba(0, 0, 0, 0.25); color: var(--k-fg); outline: none; }
+.form input:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+.form__row { display: flex; gap: 8px; align-items: center; }
+/* Réglages › Données › « Éléments masqués de l'accueil » (home-hide.js, views.js hiddenOnHomeRow). */
+.home-hidden { display: grid; gap: 8px; }
+.home-hidden__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.home-hidden__item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--k-panel); }
+.home-hidden__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-hidden__kind { font-size: 12px; flex: none; }
+.home-hidden__item .btn { flex: none; height: 28px; padding: 0 12px; font-size: 12.5px; }
+.form[hidden], .form [hidden] { display: none; }
+/* Emby / Plex in « Serveurs de musique » (views.js viewSources) */
+.plex-box { display: grid; gap: 10px; }
+.plex-pick { display: grid; gap: 8px; justify-items: start; }
+.plex-pick:empty { display: none; }
+.form__error { color: #ff7a7a; font-size: 12px; }
+.form__ok { color: #8ff0b0; font-size: 12px; }
+
+.source { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--k-panel); border: 1px solid var(--k-line); margin-bottom: 8px; }
+.source__main { flex: 1; min-width: 0; }
+.source__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.source__meta { color: var(--k-dim); font-size: 12px; font-family: var(--k-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.source__pass { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--k-line); background: rgba(0, 0, 0, 0.25); color: var(--k-fg); outline: none; width: 170px; }
+.source__pass:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+.progress { height: 4px; border-radius: 4px; background: var(--k-line); overflow: hidden; margin-top: 8px; }
+.progress__bar { height: 100%; background: var(--k-accent); transition: width .2s ease; }
+
+.empty { padding: 40px 20px; text-align: center; color: var(--k-dim); border: 1px dashed var(--k-line); border-radius: var(--k-radius); }
+.empty strong { display: block; color: var(--k-muted); margin-bottom: 6px; }
+.muted { color: var(--k-muted); }
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 14px; font-size: 13px; }
+.kv dt { color: var(--k-dim); }
+.kv dd { margin: 0; font-family: var(--k-mono); }
+
+.discord input[type="text"] { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-fg); outline: none; width: 280px; }
+.discord input[type="text"]:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+.updates { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--k-line); }
+.update-banner { position: fixed; top: 14px; right: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 14px; background: rgba(18, 20, 27, 0.96); border: 1px solid var(--k-line); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); font-size: 13px; }
+/* Offline: the album's download icon, the mark on a downloaded track. */
+.hero__dl.is-on { color: var(--k-accent); border-color: rgba(var(--k-accent-rgb), 0.5); }
+.hero__dl[disabled] { opacity: 1; font-size: 11px; font-variant-numeric: tabular-nums; }
+.row__off { color: var(--k-accent); font-size: 11px; }
+
+
+.toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: rgba(18, 20, 27, 0.92); border: 1px solid var(--k-line); backdrop-filter: blur(12px); z-index: 50; font-size: 13px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+/* A Quick Connect code waiting for another device's approval (app.js): it stays, above the passing toasts. */
+.toast--sticky { bottom: 160px; text-align: center; font-variant-numeric: tabular-nums; }
+.boot-error { padding: 40px; }
+.boot-error pre { white-space: pre-wrap; color: #ff9a9a; font-family: var(--k-mono); font-size: 12px; }
+
+/* Touch: what hover reveals on desktop is simply there. */
+@media (hover: none) {
+    .row__acts, .nav__item .nav__remove { opacity: 1; }
+    .card:hover { transform: none; }
+}
+@media (pointer: coarse) {
+    /* iOS zooms the page on focus when a field's text is under 16 px. */
+    input:not([type="range"]):not([type="checkbox"]), select, textarea { font-size: 16px; }
+    .row { min-height: 48px; }
+    .nav__item { min-height: 44px; }
+    .btn { min-height: 40px; }
+}
+
+/* Under 1000 px the player turns its bar into a pill (music-player.css)
+   whose cover and title open the "now playing" screen (src/app/app.js): give
+   the pill room around its cover and keep it off the screen's edges (the
+   footer is the pill itself, hence margins for the safe areas). */
+@media (max-width: 1000px) {
+    .kaona__bar.mu-bar {
+        border-top: 0;
+        margin: 4px calc(8px + var(--k-sa-right, env(safe-area-inset-right))) calc(8px + var(--k-sa-bottom, env(safe-area-inset-bottom))) calc(8px + var(--k-sa-left, env(safe-area-inset-left)));
+        padding: 6px 8px;
+        cursor: pointer;
+    }
+}
+
+/* The "now playing" screen covers everything, notch and home bar included. */
+.mp-npfs .npfs__top {
+    padding-top: calc(20px + var(--k-sa-top, env(safe-area-inset-top)));
+    padding-left: calc(26px + var(--k-sa-left, env(safe-area-inset-left)));
+    padding-right: calc(26px + var(--k-sa-right, env(safe-area-inset-right)));
+}
+.mp-npfs .npfs__stage { padding-bottom: calc(48px + var(--k-sa-bottom, env(safe-area-inset-bottom))); }
+/* No « Musique » pill at the top left (Lucas, 6 nov.): the buttons stay at the right. */
+.mp-npfs .npfs__pill { visibility: hidden; }
+/* iOS ignores a page's audio volume: only the mute button works there.
+   Android does the same, as the iPhone: the phone's volume keys rule. */
+@supports (-webkit-touch-callout: none) {
+    .mp-npfs .npfs__vol { display: none; }
+}
+.os-android .mp-npfs .npfs__vol { display: none; }
+
+/* Scrollbars (Lucas, 20 Nov., on the -43): thin, light, rounded, no arrows, and seen only while
+   a box scrolls, then fading out. scroll-reveal.js gives the box that scrolls « k-scrolling » and
+   --k-sb (1, then down to 0 after 900 ms); under the pointer the thumb shows, to be caught. No
+   scrollbar-width / scrollbar-color here: set on a box, they replace these in Chromium (WebView2).
+   Android keeps its own scrollbars, which fade like the iPhone's (a styled one stays). */
+@property --k-sb { syntax: '<number>'; inherits: false; initial-value: 0; }
+:root:not(.os-android) ::-webkit-scrollbar { --k-sb: inherit; width: 10px; height: 10px; }
+:root:not(.os-android) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:root:not(.os-android) ::-webkit-scrollbar-track, :root:not(.os-android) ::-webkit-scrollbar-corner { background: transparent; }
+:root:not(.os-android) ::-webkit-scrollbar-thumb { --k-sb: inherit; background-color: rgba(255, 255, 255, calc(0.3 * var(--k-sb, 0))); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+:root:not(.os-android) .k-scrolling::-webkit-scrollbar-thumb,
+:root.k-scrolling:not(.os-android)::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.3); }
+:root:not(.os-android) ::-webkit-scrollbar-thumb:hover,
+:root:not(.os-android) ::-webkit-scrollbar-thumb:active { background-color: rgba(255, 255, 255, 0.4); }
+
+/* The sidebar's edge, dragged to widen it (side-resize.js). */
+.side-resize { position: absolute; top: 0; bottom: 0; left: calc(var(--side-w, 256px) - 3px); width: 6px; cursor: col-resize; z-index: 5; grid-area: side; }
+.side-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; transition: background .15s; }
+.side-resize:hover::after, .kaona.is-resizing .side-resize::after { background: rgba(var(--k-accent-rgb), 0.45); }
+.kaona.is-resizing { cursor: col-resize; user-select: none; }
+
+/* The player bar: the progress takes the room the middle has. */
+@media (min-width: 1001px) {
+    /* The left part holds the title, the quality pill, the heart, « + », the
+       moon and the thumbs (Lucas, 4 nov.): wider, and the title keeps room. */
+    .kaona__bar.mu-bar { grid-template-columns: minmax(420px, 42%) minmax(0, 1fr) minmax(210px, 22%); }
+    /* The pill and the buttons just after the title, as before (Lucas, 4 nov.): no gap pushing them right. */
+    .kaona__bar .mu-np { grid-template-columns: 56px minmax(72px, max-content) auto; justify-content: start; }
+    .kaona__bar .mu-np__acts .mu-ib { width: 30px; }
+    .kaona__bar .mu-prog { max-width: 980px; }
+}
+/* A window wide enough: both sides as wide, so that the buttons and the
+   progress sit in the middle of the bar (Lucas, 6 nov., on the Mac: they
+   leaned to the right). Narrower, the left keeps the room it needs. */
+@media (min-width: 1240px) {
+    .kaona__bar.mu-bar { grid-template-columns: minmax(470px, 1fr) minmax(0, 1fr) minmax(470px, 1fr); }
+}
+
+/* Phones and narrow windows: the sidebar becomes a drawer behind a menu
+   button in a top bar; the player bar stays at the bottom. */
+@media (max-width: 860px) {
+    .side-resize { display: none; }
+    .kaona { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: 'top' 'main' 'bar' 'tabs'; }
+    /* Top bar: the orb opens the drawer, the greeting follows the hour. */
+    .kaona__top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: calc(10px + var(--k-sa-top, env(safe-area-inset-top))) calc(16px + var(--k-sa-right, env(safe-area-inset-right))) 6px calc(16px + var(--k-sa-left, env(safe-area-inset-left))); }
+    .orb-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; background: url("./orb.png") center / cover no-repeat; }
+    .orb-btn:active { transform: scale(0.94); }
+    .greeting { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Tab bar under the player: Home, Search, Library, Friends. */
+    .kaona__tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px var(--k-sa-right, env(safe-area-inset-right)) calc(4px + var(--k-sa-bottom, env(safe-area-inset-bottom))) var(--k-sa-left, env(safe-area-inset-left)); background: linear-gradient(to bottom, rgba(11, 12, 16, 0.6), #0b0c10 45%); }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; color: var(--k-dim); font-size: 10px; }
+    .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .tab.is-active { color: var(--k-fg); }
+    .tab.is-active svg { stroke-width: 2.4; }
+    .kaona__bar.mu-bar { margin-bottom: 4px; }
+    .kaona__side { position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); z-index: 40; transform: translateX(-105%); transition: transform .2s ease; background: rgba(11, 12, 16, 0.97); padding-top: calc(18px + var(--k-sa-top, env(safe-area-inset-top))); padding-bottom: calc(12px + var(--k-sa-bottom, env(safe-area-inset-bottom))); padding-left: calc(12px + var(--k-sa-left, env(safe-area-inset-left))); }
+    .kaona.is-menu-open .kaona__side { transform: none; }
+    .kaona__scrim { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, 0.55); }
+    .kaona.is-menu-open .kaona__scrim { display: block; }
+    .kaona__main { padding: 12px calc(16px + var(--k-sa-right, env(safe-area-inset-right))) 24px calc(16px + var(--k-sa-left, env(safe-area-inset-left))); }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .page__title { font-size: 22px; }
+    .page__head { flex-wrap: wrap; }
+    .page__actions { width: 100%; margin-left: 0; }
+    .page__actions .select { flex: 1; min-width: 0; max-width: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+    /* A track on two lines: title, then its queue actions; number, time
+       and heart span both. */
+    .row { grid-template-columns: 24px minmax(0, 1fr) 44px 32px; grid-template-rows: auto auto; gap: 2px 10px; padding: 8px 6px; }
+    .row__n { grid-column: 1; grid-row: 1 / span 2; }
+    .row__title { grid-column: 2; grid-row: 1; }
+    .row__sub { display: none; }
+    .row__acts { grid-column: 2; grid-row: 2; }
+    .row__acts .btn, .row__acts button { padding: 3px 8px; font-size: 12px; }
+    .row__time { grid-column: 3; grid-row: 1 / span 2; }
+    .row__like { grid-column: 4; grid-row: 1 / span 2; }
+    .row--head { grid-template-rows: auto; }
+    .row--head span:nth-child(3), .row--head span:nth-child(4) { display: none; }
+    .row--head .row__time { grid-row: 1; }
+    .hero { flex-direction: column; align-items: flex-start; }
+    .hero__art { width: 140px; height: 140px; }
+    .kv { grid-template-columns: 1fr; gap: 2px 0; }
+    .kv dd { margin-bottom: 8px; }
+    .toast { bottom: calc(150px + var(--k-sa-bottom, env(safe-area-inset-bottom))); max-width: calc(100vw - 32px); }
+    .toast--sticky { bottom: calc(200px + var(--k-sa-bottom, env(safe-area-inset-bottom))); }
+}
+
+/* ----- Fallback: « lu depuis … », « Remplacer par… », YouTube's player ----- */
+/* Where the song plays from, under its title: plain small text (fallback.js). */
+/* The computer's bar: no third line any more, the platform's mark is in the
+   quality pill beside the heart, and a click on it does « Remplacer par… » (Lucas, 4 nov.). */
+@media (min-width: 861px) { .mp-bar .k-via { display: none; } }
+.k-via { display: inline-block; align-self: flex-start; width: auto; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--k-dim); font: 500 11px/1.4 var(--k-font); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-via:hover { color: var(--k-fg); text-decoration: underline; }
+.k-via--yt { color: #ff8a80; }
+.k-via[hidden] { display: none; }
+/* What plays, as the common pill (« FLAC 24/96 », « MP3 320 », track-info.js
+   qualityBadge): in the computer's bar (quality-badge.js) and on its full
+   screen (mobile.js deskNowPlaying). Accent when lossless, dashed when a server
+   converted it, green when the card gets it bit-perfect. A click opens the
+   technical sheet. Narrower, mobile.css's look. */
+@media (min-width: 861px) {
+    .np-fmt { display: inline-block; margin: 6px 6px 0 0; padding: 2px 8px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; background: none; color: rgba(255, 255, 255, 0.72); font: 600 11px/1.4 var(--k-font); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+    .np-fmt:hover { color: var(--k-fg); border-color: rgba(255, 255, 255, 0.4); }
+    .np-fmt.is-lossless { border-color: color-mix(in srgb, var(--k-accent, #b58cff) 70%, transparent); color: var(--k-accent, #b58cff); }
+    .np-fmt.is-converted { border-style: dashed; }
+    .np-fmt.is-bitperfect { border-color: rgba(96, 220, 140, 0.8); color: #7ee8a4; }
+    .np-fmt.is-resampled { border-color: rgba(255, 190, 90, 0.8); color: #ffc46b; }
+    /* The bar's text is a column: the pill keeps its own width, under « lu depuis … »,
+       and the column keeps the bar's (the player's grid would widen it to the pill's
+       whole word): with no room, paintPill shows the first part alone. */
+    .mp-bar .mu-np__txt { grid-template-columns: minmax(0, 1fr); }
+    .mp-bar .np-fmt--mini { align-self: flex-start; justify-self: start; width: max-content; max-width: 100%; margin: 3px 0 0; padding: 0 5px; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+}
+.np-fmt[hidden] { display: none; }
+/* The computer's bar: the pill sits just left of the heart, the platform's mark
+   at its right (quality-badge.js, Lucas 4 nov., as on the iPhone). */
+.mp-bar .np-fmt--bar { display: inline-flex; align-items: center; gap: 0; align-self: center; margin: 0 6px 0 0; padding: 1px 6px; font-size: 10px; line-height: 1.5; max-width: 230px; overflow: hidden; }
+.mp-bar .np-fmt--bar[hidden] { display: none; }
+.np-fmt--bar.is-mark-only .np-fmt__src { margin-left: 0; padding-left: 0; border-left: 0; }
+.np-fmt__src { display: inline-flex; align-items: center; margin-left: 5px; padding-left: 5px; border-left: 1px solid rgba(255, 255, 255, 0.18); line-height: 1; color: rgba(255, 255, 255, 0.82); }
+.np-fmt__src svg, .np-fmt__src .np-fmt__mark { width: 11px; height: 11px; flex: none; }
+.np-fmt__src .np-fmt__mark--txt { width: auto; height: auto; font-size: 10px; }
+.np-fmt__mark--txt::before { content: attr(data-glyph); }
+.np-fmt__src[data-kind="spotify"] { color: #1ed760; }
+.np-fmt__src[data-kind="soundcloud"] { color: #ff5500; }
+.np-fmt__src[data-kind="jellyfin"] { color: #aa5cc3; }
+.np-fmt__src[data-kind="youtube"] { color: #ff3b30; }
+.np-fmt:focus-visible { outline: 2px solid rgba(var(--k-accent-rgb), 0.7); outline-offset: 2px; }
+/* The quality sheet behind the pill (mobile.js openQualitySheet): its title
+   wears the pill's colour, a value can take two lines. */
+/* The computer: the technical sheet behind the bar's pill, compact (Lucas, 4 nov.):
+   a glass panel over the bar at the right, one line per fact, the value on the right. */
+@media (min-width: 861px) {
+    .asheet-wrap .asheet.asheet--info { left: 16px; right: auto; bottom: 96px; width: min(480px, calc(100vw - 32px)); max-height: min(70vh, 640px); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12); padding: 0 0 8px; opacity: 0; transform: translateY(10px); transition: transform .18s ease, opacity .18s ease; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+    .asheet-wrap.is-on .asheet.asheet--info { opacity: 1; transform: none; }
+    .asheet-wrap:has(.asheet--info) .asheet-scrim { background: rgba(0, 0, 0, 0.2); }
+    .asheet--info .asheet__grip { display: none; }
+    .asheet--info .asheet__head { padding: 12px 16px 10px; }
+    .asheet--info .asheet__art { width: 40px; height: 40px; }
+    .asheet--info .asheet__items { padding: 4px 0; }
+    .asheet--info .asheet__item { padding: 5px 16px; gap: 10px; font-size: 13px; }
+    .asheet--info .asheet__item:hover { background: rgba(255, 255, 255, 0.06); }
+    .asheet--info .asheet__item .asheet__label { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 14px; width: 100%; min-width: 0; }
+    .asheet--info .asheet__label > span:first-child { flex: 0 0 auto; color: var(--k-dim); font-size: 12px; }
+    .asheet--info .asheet__label > small { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--k-fg); white-space: normal; }
+}
+.asheet--quality .asheet__title { font-variant-numeric: tabular-nums; }
+.asheet--quality.is-lossless .asheet__title { color: var(--k-accent); }
+.asheet--quality.is-bitperfect .asheet__title { color: #5ff29b; }
+.asheet--quality .asheet__label small { white-space: normal; }
+/* The card gets the file as it is (Windows' exclusive mode at the file's rate). */
+.np-fmt.is-lossless.is-bitperfect { color: #5ff29b; border-color: rgba(59, 227, 130, 0.55); background: rgba(59, 227, 130, 0.12); }
+.row__via { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; color: var(--k-accent); background: rgba(var(--k-accent-rgb), 0.12); }
+.row__via--yt { color: #ff8a80; background: rgba(255, 78, 69, 0.12); }
+.row__via--off { color: var(--k-dim); background: var(--k-panel-2); }
+/* « FLAC » / « Hi-Res » after a title: a thin tag in the row's colour, the accent above the CD. */
+.row__hr { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 4px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; line-height: 1.5; color: var(--k-dim); vertical-align: 1px; }
+.row__hr--hi { color: var(--k-accent); }
+
+.sheet--wide { width: min(520px, calc(100vw - 32px)); max-height: min(80vh, 680px); }
+.sheet__status { margin: 0 16px 8px; padding: 8px 10px; border-radius: 10px; background: var(--k-panel); color: var(--k-muted); font-size: 12px; }
+.sheet__sub { display: flex; align-items: center; gap: 10px; padding: 8px 16px 6px; color: var(--k-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.sheet__sub .btn { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.sheet__p { padding: 4px 10px 8px; margin: 0; font-size: 12px; }
+.sheet--wide .sheet__new { flex-wrap: wrap; }
+.alt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
+.alt:hover { background: var(--k-panel-2); }
+.alt__art { width: 44px; height: 44px; flex: none; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: var(--k-panel-2); color: var(--k-dim); }
+.alt__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.alt__txt strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alt__txt small { color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alt__link { font-size: 11px; color: var(--k-accent-2); }
+.alt__acts { display: flex; gap: 4px; flex: none; }
+.alt__on { font-size: 11px; color: var(--k-accent); padding: 3px 6px; }
+
+/* YouTube's own embedded player: always on screen while it plays, never
+   under 200 × 200 px (YouTube's minimum); in a corner while browsing, large
+   over « en cours ». */
+.ytdock { position: fixed; right: 16px; bottom: 112px; z-index: 9600; width: min(380px, calc(100vw - 24px)); display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(12, 13, 18, 0.97); border: 1px solid var(--k-line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); }
+.ytdock[hidden] { display: none; }
+.ytdock__frame { position: relative; width: 100%; height: max(200px, calc(min(380px, 100vw - 24px) * 9 / 16)); background: #000; }
+.ytdock__iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ytdock__info { padding: 8px 40px 10px 12px; font-size: 12px; line-height: 1.4; min-width: 0; }
+.ytdock__badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: #ff0033; color: #fff; font-weight: 700; font-size: 10px; letter-spacing: .02em; margin-bottom: 3px; }
+.ytdock__t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytdock__meta { color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytdock__link { color: var(--k-accent-2); }
+.ytdock__hint { margin-top: 4px; color: #ffd27a; }
+.ytdock__hint[hidden] { display: none; }
+.ytdock__note { margin-top: 4px; color: var(--k-dim); font-size: 11px; }
+.ytdock__close { position: absolute; right: 8px; bottom: 10px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--k-line); background: var(--k-panel-2); color: var(--k-fg); font-size: 16px; line-height: 1; cursor: pointer; }
+/* .is-stage: placed over the cover of « en cours » by youtube-dock.js. */
+.ytdock.is-stage { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+@media (max-width: 860px) {
+    .ytdock { right: 12px; left: 12px; width: auto; bottom: calc(150px + var(--k-sa-bottom, env(safe-area-inset-bottom))); }
+    .ytdock__frame { height: max(200px, calc((100vw - 24px) * 9 / 16)); }
+}
+/* Réglages › Repli: where the YouTube search goes. */
+.ytmode { margin: 4px 0 0; font-size: 13px; color: var(--k-muted); }
+.ytmode--ok { color: var(--k-fg); }
+.ytmode small { display: block; color: var(--k-dim); font-size: 12px; margin-top: 2px; }
+/* Quick Connect: the code to approve from another device. */
+.qc { flex-basis: 100%; }
+.source:has(> .qc:not(:empty)) { flex-wrap: wrap; }
+.source:has(> .qc:not(:empty)) > .source__main { min-width: 160px; }
+/* « Ne pas ajouter sur cet appareil »: one button more, the row may wrap. */
+.source:has(> .source__decline:not([hidden])) { flex-wrap: wrap; }
+.qc:empty { display: none; }
+.qc__code { font-size: 28px; font-weight: 700; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
+/* Search: the services' catalogues under the library's results. */
+.catalog__title { display: flex; align-items: center; gap: 8px; margin-top: 26px; }
+.catalog__title .sc-mark svg { width: 26px; height: 12px; }
+.catalog__note { margin: -4px 0 8px; font-size: 12px; }
+.catalog__yt { margin-top: 22px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Appareils (Kaona Connect): one card per device, with its remote. */
+.devices__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.device { padding: 14px; border-radius: 14px; background: var(--k-panel); border: 1px solid var(--k-line); display: flex; flex-direction: column; gap: 12px; }
+.device.is-playing { border-color: rgba(var(--k-accent-rgb), 0.5); }
+.device__head { display: flex; align-items: center; gap: 10px; }
+.device__icon { display: inline-flex; width: 40px; height: 40px; border-radius: 12px; place-items: center; justify-content: center; align-items: center; background: rgba(255, 255, 255, 0.06); color: var(--k-fg); flex: none; }
+.device.is-playing .device__icon { background: rgba(var(--k-accent-rgb), 0.18); color: var(--k-accent); }
+.device__controls .btn--icon { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+.device__actions .btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; font-size: 13px; }
+.device__name { font-weight: 600; display: flex; flex-direction: column; }
+.device__name small { font-weight: 400; color: var(--k-dim); font-size: 12px; }
+.device__now { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.device__art { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: none; display: grid; place-items: center; }
+.device__track { display: flex; flex-direction: column; min-width: 0; }
+.device__track > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device__progress { display: flex; align-items: center; gap: 10px; }
+.device__seek { flex: 1; min-width: 0; }
+.device__time { font-size: 12px; color: var(--k-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.device__controls { display: flex; align-items: center; gap: 8px; }
+.device__vol { flex: 1; min-width: 60px; }
+.device__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn--icon { min-width: 40px; justify-content: center; }
+@media (max-width: 560px) { .connect-strip__art { display: none; } .connect-strip__here { padding: 6px 8px; font-size: 12px; } }
+/* Réglages › Scrobbling. */
+.scrobble { display: flex; flex-direction: column; gap: 10px; }
+.scrobble__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.scrobble__row > strong { min-width: 110px; }
+.scrobble__row input { flex: 1; min-width: 180px; max-width: 360px; }
+.scrobble__row--lb small { flex-basis: 100%; }
+/* « Historique Kaona » (history-import-view.js) */
+.hist-import { display: flex; flex-direction: column; gap: 10px; }
+.hist-import__summary { margin: 0; font-weight: 600; }
+.hist-import__actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.hist-import__help summary { cursor: pointer; color: var(--k-muted, rgba(255,255,255,.6)); }
+.hist-import__help ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.hist-import__work:empty, .hist-import__list:empty { display: none; }
+.hist-import__work { display: flex; flex-direction: column; gap: 8px; }
+.hist-import__work progress { width: 100%; max-width: 420px; }
+.hist-import__card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.hist-import__list { display: flex; flex-direction: column; gap: 6px; }
+.hist-import__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hist-import__row > strong { min-width: 110px; }
+.hist-import__row > span { flex: 1 1 260px; min-width: 0; }
+
+/* Réglages › Son de cet ordinateur: the equalizer's ten bands (audio-output-view.js). */
+.eq { display: flex; gap: 6px; align-items: flex-end; padding: 12px 4px 4px; overflow-x: auto; }
+.eq__band { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 38px; font-size: 11px; color: var(--k-muted, #9a9aa6); cursor: pointer; }
+.eq__range { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 120px; accent-color: var(--k-accent, #c4a8ff); cursor: pointer; }
+.eq__val { font-variant-numeric: tabular-nums; color: var(--k-fg); min-height: 14px; }
+.eq__f { font-variant-numeric: tabular-nums; }
+
+/* A drop on the window (drop.js). */
+.drop-veil { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(11, 12, 16, 0.72); backdrop-filter: blur(4px); pointer-events: none; }
+.drop-veil[hidden] { display: none; }
+.drop-veil__box { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 34px 48px; border: 2px dashed rgba(var(--k-accent-rgb), 0.7); border-radius: 18px; color: var(--k-fg); font-size: 15px; text-align: center; }
+.drop-veil__box strong { font-size: 22px; }
+
+/* Symbols used as icons (♥ ☁ ◼ ↗ ▶ ⏸ ⏭ …) stay text, in their element's
+   colour, where the browser follows this (some Windows fonts draw them as
+   colour emoji otherwise; Android needs Kaona Symbols, above). User text
+   (titles, playlist names) keeps its emoji. */
+.btn, .row__like, [aria-hidden="true"], [class*="__icon"], .tile__art--icon, .art--empty { font-variant-emoji: text; }
+
+/* « ? »: the keyboard shortcuts (shortcuts-help.js). */
+.keys-veil { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; background: rgba(11, 12, 16, 0.6); backdrop-filter: blur(6px); }
+.keys { width: min(520px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; padding: 18px 20px; border-radius: 16px; background: rgba(24, 24, 30, 0.96); border: 1px solid var(--k-line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.keys__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 16px; }
+.keys__list { display: grid; grid-template-columns: max-content 1fr; gap: 9px 16px; margin: 0; font-size: 13px; }
+.keys__list dt { text-align: right; }
+.keys__list dd { margin: 0; color: var(--k-muted); align-self: center; }
+.keys kbd { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--k-line); border-bottom-width: 2px; font: 600 12px/1.3 var(--k-font, inherit); color: var(--k-fg); white-space: nowrap; }
+
+/* Réglages › Sources (views.js, sourcesSummary). */
+.src-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.src-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; }
+.src-row:hover { background: var(--k-panel-2); }
+.src-row__mark { display: inline-flex; width: 18px; height: 18px; color: var(--k-muted); }
+.src-row__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.src-row__kind { color: var(--k-dim); font-size: 12px; white-space: nowrap; }
+.src-row__state { font-size: 12px; color: var(--k-dim); }
+.src-row__state.is-down { color: #ffb38a; }
+
+/* The bar's devices button and its menu (devices-menu.js). */
+.k-outbtn[aria-expanded="true"] { color: var(--k-accent); }
+.k-devmenu { position: fixed; z-index: 9650; /* over the YouTube dock (9600), Lucas 4 nov. */ width: min(360px, calc(100vw - 16px)); max-height: 70vh; overflow: auto; padding: 12px; border-radius: 14px; background: rgba(24, 24, 30, 0.97); border: 1px solid var(--k-line); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); backdrop-filter: blur(16px); }
+.k-devmenu__head, .k-devmenu__dev { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; }
+.k-devmenu__head { background: rgba(var(--k-accent-rgb), 0.12); }
+.k-devmenu__head .k-devmenu__icon { color: var(--k-accent); }
+.k-devmenu__icon { display: inline-flex; flex: none; color: var(--k-muted); }
+.k-devmenu__txt { flex: 1; min-width: 0; }
+.k-devmenu__name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-devmenu__sub { font-size: 12px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-devmenu__dev.is-playing .k-devmenu__icon { color: var(--k-accent); }
+.k-devmenu__acts { display: flex; gap: 4px; flex: none; }
+.k-devmenu__outs { display: flex; flex-direction: column; margin: 4px 0 6px 30px; }
+.k-devmenu__out { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 13px; color: var(--k-muted); text-align: left; }
+.k-devmenu__out:hover, .k-devmenu__out:focus-visible { background: var(--k-panel-2); color: var(--k-fg); }
+.k-devmenu__out.is-on { color: var(--k-fg); }
+.k-devmenu__dot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--k-dim); flex: none; }
+.k-devmenu__out.is-on .k-devmenu__dot { background: var(--k-accent); border-color: var(--k-accent); }
+.k-devmenu__title { margin: 12px 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--k-dim); }
+.k-devmenu__empty { margin: 4px 8px; font-size: 12px; color: var(--k-dim); }
+.k-devmenu__more { display: block; margin: 8px 8px 2px; font-size: 12px; color: var(--k-muted); text-decoration: underline; }
+.k-devmenu__together { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 4px; }
+.k-devmenu__together > .k-devmenu__sub { margin: 0 8px; }
+.k-devmenu__together .k-devmenu__out .k-devmenu__txt { display: flex; flex-direction: column; }
+.k-devmenu__row { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.k-devmenu__link { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-fg); font-size: 12px; outline: none; }
+.k-devmenu__link:focus { border-color: rgba(var(--k-accent-rgb), 0.5); }
+#player-bar .k-outbtn.is-together { color: var(--k-accent); }
+/* The bar: room above and below the title and the cover. */
+@media (min-width: 1001px) {
+    .kaona__bar.mu-bar { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* Kaona's own confirmation (dialog.js), instead of the system's. */
+/* askConfirm (dialog.js): the same light glass as .sheet, the app behind as it is (21 Nov.: every popup). */
+.ask-veil { position: fixed; inset: 0; z-index: 2200; display: grid; place-items: center; background: transparent; }
+.ask { width: min(420px, calc(100vw - 32px)); padding: 18px 20px 16px; border-radius: 16px; background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .50); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10); }
+.ask__text { margin: 0 0 16px; line-height: 1.45; }
+/* What the question will do, listed (askConfirm `body`: a playlist's duplicates, dedupe-view.js). */
+.ask__body { margin: -6px 0 16px; max-height: min(46vh, 340px); overflow: auto; font-size: 12.5px; }
+.ask__row { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+.ask__row:first-child { border-top: 0; }
+.ask__row-main { color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask__row-sub { color: var(--k-muted); }
+.ask__row--note { color: var(--k-muted); line-height: 1.4; }
+.ask__acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* A song dragged onto a playlist (drag-to-playlist.js). */
+.song-chip { position: fixed; left: 0; top: 0; z-index: 2300; pointer-events: none; max-width: 320px; padding: 7px 12px; border-radius: 10px; background: rgba(var(--k-accent-rgb), 0.95); color: #0b0c10; font: 600 13px/1.3 var(--k-font, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+body.is-dragging-song { cursor: grabbing; user-select: none; }
+.nav__item.is-drop { background: rgba(var(--k-accent-rgb), 0.22); color: var(--k-fg); box-shadow: inset 0 0 0 1px rgba(var(--k-accent-rgb), 0.6); }
+
+/* A list's column titles sort it (views.js, trackRows). */
+.row__sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.row__sort:hover, .row__sort.is-on { color: var(--k-fg); }
+.row__sort.row__time { text-align: right; }
+.row__sort-dir { font-size: 9px; }
+/* A column's edge, dragged to change its width (row-cols.js, Lucas, 21 Nov.): a thin line under the pointer,
+   the resize cursor; a computer only. */
+.row__sort { position: relative; }
+.row__resize { position: absolute; top: -6px; bottom: -6px; width: 13px; cursor: col-resize; touch-action: none; z-index: 1; }
+.row__resize--title { right: -7px; }
+.row__resize--added { left: -10px; }
+.row__resize::after { content: ''; position: absolute; top: 4px; bottom: 4px; left: 6px; width: 1px; background: currentColor; opacity: 0; transition: opacity .12s; }
+.row--head:hover .row__resize::after { opacity: .22; }
+.row__resize:hover::after, .list.is-resizing .row__resize::after { opacity: .7; }
+.list.is-resizing { cursor: col-resize; user-select: none; }
+.row--head > .row__added { overflow: visible; }
+@media (max-width: 860px) { .row__resize { display: none; } }
+/* Where a page hides the columns' titles (an artist's songs, the search's lists), there is no handle to change a
+   width back: the columns keep their own widths there, whatever was kept (the list carries it in its style). */
+:is(.page--artist, .search-top__list, .search-mixed-all) .list, .list:is(.search-top__list, .search-mixed-all) { --col-title: 1fr !important; --col-sub: 1fr !important; --col-added: 136px !important; }
+
+/* A row's third line: its source (views.js, sourceLine). */
+.row__src { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 11px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row__src-mark { display: inline-flex; flex: none; width: 13px; height: 13px; }
+.row__src-mark svg { width: 13px; height: 13px; }
+.row__src--yt { color: #ff8a80; }
+.row__src--off { font-style: italic; }
+.row__title .sc-credit--compact { display: flex; flex-wrap: nowrap; margin-top: 2px; font-size: 11px; white-space: nowrap; }
+.row__sub.is-none { color: var(--k-dim); }
+/* The grip shows on the row under the pointer only. */
+
+/* An album's or a playlist's actions on a computer: a big
+   round « Lire », then round icons (shuffle, pin, download, more), each with
+   its tooltip; the text buttons after them, quieter. The phone has its own
+   (mobile.css). */
+@media (min-width: 861px) {
+    .hero__actions { align-items: center; gap: 10px; margin-top: 18px; }
+    .hero__play { width: 56px; height: 56px; padding: 0; border-radius: 50%; font-size: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); transition: transform .12s ease, filter .12s; }
+    .hero__play::before { content: ''; width: 18px; height: 20px; margin-left: 4px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .hero__play:hover:not([disabled]) { transform: scale(1.06); filter: brightness(1.08); }
+    .hero__actions .hero__mix, .hero__actions .hero__icon, .hero__actions .hero__icon.hero__pin, .hero__actions .hero__icon.hero__dl { width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; color: var(--k-muted); font-size: 0; cursor: pointer; }
+    .hero__mix:hover:not([disabled]), .hero__icon:hover:not([disabled]) { color: var(--k-fg); background: var(--k-panel-2); }
+    .hero__mix .hero__label { display: none; }
+    .hero__ico { display: inline-flex; }
+    .hero__dl.is-on { color: var(--k-accent); }
+    .hero__actions .hero__icon.hero__dl[disabled] { font-size: 11px; width: auto; padding: 0 10px; border-radius: 999px; }
+    .hero__dl[disabled] .hero__ico { display: none; }
+    .hero__pin svg { width: 22px; height: 22px; }
+    .hero__pin.is-on { color: var(--k-accent); }
+    .hero__more { font-size: 22px; line-height: 1; }
+    .hero__wide { padding: 7px 14px; font-size: 13px; background: none; border-color: var(--k-line); color: var(--k-muted); }
+    .hero__wide:hover:not([disabled]) { color: var(--k-fg); border-color: rgba(255, 255, 255, 0.25); }
+}
+
+/* Windows and the Mac: no title bar of their own (window-controls.js). The top strip drags the window,
+   the buttons sit in its right corner; pages start a little lower. */
+.k-winbar { position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 60; }
+.k-winbtns { position: absolute; top: 0; right: 0; display: flex; }
+/* Speed and effects in the bar and its panel (fx-popover.js, fx-view.js). */
+.k-fxbtn.is-on { color: var(--k-accent); }
+.k-fxpop { width: min(460px, calc(100vw - 16px)); }
+.k-fxpop .section { margin: 0; }
+.fx--compact .section__title { font-size: 15px; margin-bottom: 4px; }
+.fx--compact > .muted { font-size: 12px; }
+.fx__status { font-size: 12px; margin: 6px 0; min-height: 1em; }
+/* « EQ » in the bar and its panel (eq-popover.js). */
+.k-eqbtn { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.k-eqpop { width: min(560px, calc(100vw - 16px)); }
+.k-eqpop .section { margin: 0; }
+/* Speed, effects and the equalizer in one glass panel (sound-popover.js). */
+.k-soundbtn { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 6px; }
+.k-soundbtn.is-on { color: var(--k-accent); }
+.k-soundbtn__eq { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.k-soundpop {
+    width: min(560px, calc(100vw - 16px)); max-height: min(78vh, 720px); padding: 10px 14px 14px;
+    border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 42%), rgba(20, 20, 30, 0.58);
+    backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    animation: k-soundpop-in .16s ease-out;
+}
+@keyframes k-soundpop-in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+.k-soundpop .section { margin: 0; background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+/* The tab already names the section: its own title is not repeated (a lone section keeps it). */
+.k-soundpop__tabs + .k-soundpop__body > .section > .section__title:first-child { display: none; }
+.k-soundpop__tabs { display: flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); width: max-content; }
+.k-soundpop__tab { padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--k-muted); font: 600 12px/1.2 var(--k-font); cursor: pointer; }
+.k-soundpop__tab:hover { color: var(--k-fg); }
+.k-soundpop__tab.is-on { color: var(--k-fg); background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+/* The sleep timer in the bar (bar-sleep.js): a moon over an invisible select. */
+.k-sleepbtn { position: relative; display: inline-grid; place-items: center; }
+.k-sleepbtn.is-on { color: var(--k-accent); }
+/* On, as the player's shuffle and repeat: the accent and a dot under it (Lucas, 13 Nov.: lit, it only
+   looked a little brighter than the rest). */
+.k-sleepbtn.is-on::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--mp-accent, var(--k-accent)); pointer-events: none; }
+.k-sleepbtn__select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.k-winbtn { width: 46px; height: 30px; padding: 0; border: 0; background: none; color: var(--k-muted); display: grid; place-items: center; cursor: default; transition: background .1s, color .1s; }
+/* The settings' cog in the window bar (Windows): the sidebar's « Réglages » box goes. */
+.has-winbar-settings .side__foot { display: none; }
+.k-winbtn:hover { background: rgba(255, 255, 255, 0.08); color: var(--k-fg); }
+.k-winbtn:active { background: rgba(255, 255, 255, 0.14); }
+.k-winbtn--close:hover { background: #c42b1c; color: #fff; }
+.k-winbtn--close:active { background: #b22a1b; color: #fff; }
+.k-winbtn svg { display: block; }
+/* « Mise à jour disponible » (8 Dec.): beside « Réduire », in the accent, only while a version waits. */
+.k-winbtn[hidden] { display: none; }
+.k-winbtn--update, .kaona.is-unfocused .k-winbtn--update:not(:hover) { color: var(--k-accent); }
+.kaona.is-unfocused .k-winbtn:not(:hover) { color: var(--k-dim); }
+.kaona.has-winbar .kaona__side { padding-top: 30px; }
+.kaona.has-winbar .kaona__main { padding-top: 34px; }
+.kaona.has-winbar .kaona__main::-webkit-scrollbar-track { margin-top: 30px; }
+.kaona.is-fullscreen .k-winbar { display: none; }
+/* A Mac in full screen: Thème and Réglages stay in the corner, the window's own buttons go
+   (the system's menu bar slides down over the top edge). */
+.kaona.is-mac-fullscreen .k-winbtn--min,
+.kaona.is-mac-fullscreen .k-winbtn--max,
+.kaona.is-mac-fullscreen .k-winbtn--close { display: none; }
+.kaona.is-mac-fullscreen:not(.has-winbar-settings) .k-winbar { display: none; }
+.kaona.is-mac-fullscreen:not(.has-winbar-settings) .kaona__side { padding-top: 0; }
+.kaona.is-mac-fullscreen:not(.has-winbar-settings) .kaona__main { padding-top: 0; }
+.kaona.is-mac-fullscreen:not(.has-winbar-settings) .kaona__main::-webkit-scrollbar-track { margin-top: 0; }
+
+/* Another device plays (remote-bar.js): the bar's song and buttons are its
+   own, over the left and middle of the grid; the right stays this device's.
+   Under 1001 px the phone's own remote mini-player shows instead. */
+.k-rbar { display: none; }
+@media (min-width: 1001px) {
+    #player-bar.is-remote-desk > .mu-np, #player-bar.is-remote-desk > .mu-ctl { visibility: hidden; }
+    #player-bar.is-remote-desk > .mu-np { grid-area: 1 / 1; }
+    #player-bar.is-remote-desk > .mu-ctl { grid-area: 1 / 2; }
+    #player-bar.is-remote-desk > .mu-extra { grid-area: 1 / 3; }
+    #player-bar.is-remote-desk .k-rbar:not([hidden]) { grid-column: 1 / 3; grid-row: 1; display: grid; grid-template-columns: subgrid; align-items: center; min-width: 0; }
+    .k-rbar__np { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .k-rbar__art { flex: none; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: var(--k-panel-2); }
+    .k-rbar__txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+    .k-rbar__t { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .k-rbar__a { font-size: 12px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .k-rbar__where { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 11px; font-weight: 600; color: var(--k-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .k-rbar__where svg { flex: none; }
+    .k-rbar__ctl { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+    .k-rbar__btns { display: flex; align-items: center; gap: 14px; }
+    .k-rbar__prog { display: flex; align-items: center; gap: 8px; width: 100%; }
+    .k-rbar__prog .mu-range--seek { flex: 1; }
+    .k-rbar__prog .mu-range--seek::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--k-accent) var(--p, 0%), rgba(255, 255, 255, 0.24) var(--p, 0%)); }
+    #player-bar .k-outbtn.is-remote { color: var(--k-accent); }
+}
+
+/* A wide list: number, title, album, the heart, then « Ensuite », « + File
+   d'attente », « + Playlist » (shown under the pointer), then the duration.
+   The buttons' column has one width for the whole list (--acts-w, measured
+   by trackRows), so the header's columns are the rows' columns. */
+@media (min-width: 861px) {
+    .row { grid-template-columns: 36px minmax(0, var(--col-title, 1fr)) minmax(0, var(--col-sub, 1fr)) 36px var(--acts-w, max-content) 64px; }
+    .row > .row__like { grid-column: 4; grid-row: 1; }
+    .row > .row__acts { grid-column: 5; grid-row: 1; }
+    .row > .row__time { grid-column: 6; grid-row: 1; }
+    .row--head > span:nth-child(4) { grid-column: 5; grid-row: 1; }
+}
+
+/* Command palette (Ctrl+K / ⌘K, command-palette.js). */
+.cmd-palette { width: min(560px, 92vw); max-height: 76vh; display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+.cmd-palette__head { display: flex; }
+.cmd-palette__input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); background: var(--k-panel-2); color: var(--k-fg); font-size: 14px; outline: none; }
+.cmd-palette__input:focus { border-color: var(--k-accent); }
+.cmd-palette__list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 52vh; }
+.cmd-palette__item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--k-fg); text-align: left; cursor: pointer; }
+.cmd-palette__item:hover, .cmd-palette__item.is-active { background: rgba(255, 255, 255, 0.09); }
+.cmd-palette__icon { width: 24px; text-align: center; color: var(--k-muted); flex: none; }
+.cmd-palette__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cmd-palette__title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-palette__sub { font-size: 11px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-palette__empty { padding: 18px 10px; text-align: center; font-size: 13px; }
+.cmd-palette__foot { font-size: 11px; padding: 4px 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+/* ─── Uppwind Visual Themes (OLED Black, Warm Amber; Light Glass waits for a pass over hand-written colours) ─── */
+html[data-theme="oled"] {
+    --k-bg: #000000;
+    --k-bg-2: #060608;
+    --k-panel: rgba(255, 255, 255, 0.035);
+    --k-panel-2: rgba(255, 255, 255, 0.065);
+    --k-line: rgba(255, 255, 255, 0.075);
+    --mp-bg: #000000;
+    --mp-panel: rgba(8, 8, 12, 0.94);
+}
+html[data-theme="oled"] body {
+    background: radial-gradient(900px 520px at 20% -10%, rgba(var(--k-accent-rgb), 0.09), transparent 60%), #000000;
+}
+
+html[data-theme="warm"] {
+    --k-bg: #13100d;
+    --k-bg-2: #1c1713;
+    --k-panel: rgba(255, 244, 230, 0.045);
+    --k-panel-2: rgba(255, 244, 230, 0.08);
+    --k-line: rgba(255, 238, 218, 0.09);
+    --k-fg: #f9f3ec;
+    --k-muted: rgba(249, 243, 236, 0.65);
+    --k-dim: rgba(249, 243, 236, 0.42);
+    --mp-bg: #1c1713;
+    --mp-panel: rgba(28, 23, 19, 0.90);
+}
+
+/* ─── Theme Swatches & Living Cover (wall-glow) ─── */
+.theme-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.theme-swatch {
+    width: 26px; height: 26px; border-radius: 50%; padding: 0;
+    background: var(--sw-color, #9b8cff);
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.theme-swatch:hover { transform: scale(1.1); }
+.theme-swatch.is-on {
+    border-color: var(--k-fg);
+    box-shadow: 0 0 0 2px var(--k-bg), 0 0 0 4px var(--sw-color, var(--k-accent));
+    transform: scale(1.08);
+}
+.theme-color-picker {
+    width: 28px; height: 28px; padding: 0; border: 1px solid var(--k-line);
+    border-radius: 50%; background: none; cursor: pointer; overflow: hidden;
+}
+
+.living-cover {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    opacity: 0; transition: opacity 0.9s ease;
+    --lc-0: 155, 140, 255;
+    --lc-1: 255, 122, 182;
+    --lc-2: 100, 210, 255;
+    --lc-opacity: 0.55;
+}
+.living-cover.is-on { opacity: 1; }
+/* No blur and no layer opacity: a blur's output and an opacity are not
+   dithered, and on this dark ground the glow had only a few dozen shades,
+   seen as rings (banding). Radial gradients are dithered as they are drawn,
+   so the strength (--lc-opacity) is in their colours, and each fades out
+   before the blob's edge in eased steps instead of being blurred. */
+.living-cover__blob {
+    position: absolute; border-radius: 42% 58% 65% 35% / 45% 40% 60% 55%;
+    mix-blend-mode: screen;
+    transition: background 1.2s ease;
+    animation: lc-drift 18s linear infinite;
+    will-change: transform;
+}
+/* Off-centre colour in shapes that change as they turn: the blobs swirl and
+   warp rather than glide. */
+.living-cover__blob--0 {
+    width: 96vw; height: 96vw; left: -30vw; top: -42vh;
+    background: radial-gradient(closest-side at 42% 46%, rgba(var(--lc-0), calc(0.4 * var(--lc-opacity))) 0%, rgba(var(--lc-0), calc(0.312 * var(--lc-opacity))) 28%, rgba(var(--lc-0), calc(0.2 * var(--lc-opacity))) 52%, rgba(var(--lc-0), calc(0.088 * var(--lc-opacity))) 74%, rgba(var(--lc-0), calc(0.028 * var(--lc-opacity))) 88%, rgba(var(--lc-0), calc(0 * var(--lc-opacity))) 100%);
+}
+.living-cover__blob--1 {
+    width: 86vw; height: 86vw; right: -26vw; top: -10vh;
+    background: radial-gradient(closest-side at 58% 44%, rgba(var(--lc-1), calc(0.36 * var(--lc-opacity))) 0%, rgba(var(--lc-1), calc(0.281 * var(--lc-opacity))) 28%, rgba(var(--lc-1), calc(0.18 * var(--lc-opacity))) 52%, rgba(var(--lc-1), calc(0.079 * var(--lc-opacity))) 74%, rgba(var(--lc-1), calc(0.025 * var(--lc-opacity))) 88%, rgba(var(--lc-1), calc(0 * var(--lc-opacity))) 100%);
+    animation-duration: 23s; animation-delay: -7s; animation-direction: reverse;
+}
+.living-cover__blob--2 {
+    width: 92vw; height: 92vw; left: 0; bottom: -50vh;
+    background: radial-gradient(closest-side at 46% 56%, rgba(var(--lc-2), calc(0.38 * var(--lc-opacity))) 0%, rgba(var(--lc-2), calc(0.296 * var(--lc-opacity))) 28%, rgba(var(--lc-2), calc(0.19 * var(--lc-opacity))) 52%, rgba(var(--lc-2), calc(0.084 * var(--lc-opacity))) 74%, rgba(var(--lc-2), calc(0.027 * var(--lc-opacity))) 88%, rgba(var(--lc-2), calc(0 * var(--lc-opacity))) 100%);
+    animation-duration: 27s; animation-delay: -15s;
+}
+/* A slow colour wheel under the blobs: the whole glow turns. A square wider
+   than the screen's diagonal, so no corner shows as it turns; its centre is
+   faded so the wheel's point does not show either. */
+.living-cover::before {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax;
+    background: conic-gradient(from 0deg, rgba(var(--lc-0), calc(0.2 * var(--lc-opacity))), rgba(var(--lc-1), calc(0.16 * var(--lc-opacity))), rgba(var(--lc-2), calc(0.2 * var(--lc-opacity))), rgba(var(--lc-1), calc(0.13 * var(--lc-opacity))), rgba(var(--lc-0), calc(0.2 * var(--lc-opacity))));
+    -webkit-mask-image: radial-gradient(closest-side, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.6) 22%, #000 55%);
+    mask-image: radial-gradient(closest-side, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.6) 22%, #000 55%);
+    mix-blend-mode: screen;
+    animation: lc-spin 34s linear infinite;
+}
+@keyframes lc-drift {
+    /* transform only (Lucas, 8 nov.: fluidité): the border-radius that moved
+       too was painted again at each frame behind the whole app, a GPU-only
+       transform is not; the gradient fades before the edge, the shape barely showed. */
+    0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    25% { transform: translate3d(10vw, -7vh, 0) rotate(90deg) scale(1.22); }
+    50% { transform: translate3d(-5vw, 11vh, 0) rotate(180deg) scale(0.86); }
+    75% { transform: translate3d(-11vw, -5vh, 0) rotate(270deg) scale(1.15); }
+    100% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
+}
+@keyframes lc-spin {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .living-cover__blob, .living-cover::before { animation: none; }
+}
+/* Off (opacity 0, its default), the glow is still in the page: its endless drift waits, nothing turns at rest
+   (Kaona Kit rule, 27 Nov.: 0 animation running 2 s after a gesture). It goes on where it stopped. */
+.living-cover:not(.is-on) .living-cover__blob, .living-cover:not(.is-on)::before { animation-play-state: paused; }
+/* Above the glow on a wide screen only: under 860 px the drawer is fixed
+   (and the phone's bars have their own places), so the glow is not drawn. */
+@media (min-width: 861px) {
+    .kaona > .kaona__side, .kaona > .kaona__main, .kaona > .kaona__bar, .kaona > .kaona__top, .kaona > .kaona__tabs {
+        position: relative; z-index: 1;
+    }
+}
+/* On the phone the glow goes under every block instead (z-index -1: above
+   the page's background, below the content, .kaona making no stacking
+   context). */
+@media (max-width: 860px) {
+    .living-cover { z-index: -1; }
+}
+/* Pochette vivante on: a missing cover is glass tinted with its colours (the
+   accent follows them, app.js), not a grey square with a grey note. */
+html[data-living="on"] .art--empty {
+    background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.42), rgba(var(--k-accent-2-rgb), 0.24));
+    backdrop-filter: blur(14px) saturate(1.3);
+    color: rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Android looks like the iPhone: Inter for San Francisco. */
+:root.os-android {
+    --k-font: 'Kaona Symbols', 'Kaona Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* « Suite automatique »: who suggested the song (recommend.js), under the title and in the queue. */
+.k-reco { display: block; margin-top: 2px; color: var(--k-dim); font: 500 11px/1.4 var(--k-font); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-reco[hidden] { display: none; }
+.reco-tag { color: var(--k-dim); font-weight: 500; }
+/* 👍 / 👎 on a suggested song of the queue (views.js viewQueue) */
+.reco-rate { display: inline-flex; gap: 2px; margin-left: auto; padding-left: 8px; flex: none; }
+.row__sub--rate { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.row__sub--rate .row__album { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reco-rate__btn { width: 30px; height: 30px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--k-fg); opacity: .55; transition: opacity .12s ease, background .12s ease, color .12s ease; }
+.reco-rate__btn .icon { display: grid; }
+.reco-rate__btn:hover, .reco-rate__btn:focus-visible { opacity: 1; background: var(--k-line); }
+.reco-rate__btn.is-on { opacity: 1; color: var(--k-accent); background: rgba(var(--k-accent-rgb), .18); }
+.reco-rate__btn.is-on svg { fill: rgba(var(--k-accent-rgb), .25); }
+/* « Pourquoi ce titre ? » (reco-why.js): the badges open it; one card, over the bar or under a tag. */
+.k-reco[data-why-id], .reco-tag[data-why-id] { cursor: help; border-radius: 4px; }
+.k-reco[data-why-id]:hover, .reco-tag[data-why-id]:hover { color: var(--k-muted); }
+.k-reco:focus-visible, .reco-tag:focus-visible { outline: 2px solid rgba(var(--k-accent-rgb), 0.7); outline-offset: 2px; }
+.k-why { position: fixed; z-index: 1600; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px; border-radius: 12px; background: var(--mp-panel); border: 1px solid var(--k-line); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); backdrop-filter: blur(16px); color: var(--k-fg); font: 12px/1.45 var(--k-font); }
+.k-why[hidden] { display: none; }
+.k-why__head { margin-bottom: 6px; color: var(--k-dim); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.k-why__seed { margin-bottom: 6px; font-weight: 600; }
+.k-why__part, .k-why__fb { padding: 5px 0; border-top: 1px solid var(--k-line); }
+.k-why__line { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.k-why__src { font-weight: 600; }
+.k-why__pts { flex: none; color: var(--k-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.k-why__sub { color: var(--k-dim); }
+.k-why__total { padding: 6px 0 2px; border-top: 1px solid var(--k-line); font-weight: 600; }
+.k-why__note { margin-top: 4px; color: var(--k-muted); }
+.k-why__stats { display: inline-block; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--k-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.k-why__stats:hover { text-decoration: underline; }
+.k-why__list { margin: 0; padding-left: 18px; }
+.k-why__list li { padding: 2px 0; }
+.k-why__a { display: block; color: var(--k-dim); }
+/* « Choisir la suite » in the queue: one chip per lane (reco-why.js laneChips), the one playing lit. */
+.reco-lanes { margin: 0 0 14px; }
+.reco-lanes__title { margin-bottom: 8px; color: var(--k-dim); font-size: 12px; }
+.reco-lanes__chips { margin: 0; }
+.reco-lanes .chip { cursor: pointer; }
+.chip__n { margin-left: 6px; opacity: .7; font-variant-numeric: tabular-nums; }
+.reco-lanes__wait { margin: 6px 0 0; font-size: 12px; }
+@media (min-width: 861px) { .reco-lanes__chips { flex-wrap: wrap; } }
+/* A toast with something to do (a song's radio: « Choisir »): over « en cours »
+   (.mp-npfs, 9500), where a song's radio starts, under the sheets (.asheet-wrap, 9800). */
+.toast--act { display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); z-index: 9700; }
+.toast__act { flex: none; padding: 5px 12px; border: 0; border-radius: 999px; background: var(--k-accent); color: #0b0c10; font: 600 12px/1.2 var(--k-font); cursor: pointer; }
+.reco-scores__row { display: grid; grid-template-columns: 1.6fr repeat(6, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.reco-scores__row > span:not(:first-child) { text-align: right; }
+.reco-scores__row--head { color: var(--k-dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.reco-scores__row:not(.reco-scores__row--head):hover { background: rgba(255, 255, 255, 0.04); }
+
+/* MyDiscover: an empty page under its webview (mydiscover-view.js). */
+.embed-host { min-height: 100%; }
+
+
+/* ----- Découvrir v2 (discover-page.js) ----- */
+.d2-seed { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; margin-bottom: 14px; }
+/* Nothing listened to yet: the sentence spans the row, not the cover's 132 px column. */
+.d2-seed > .muted { grid-column: 1 / -1; }
+.d2-seed__art { width: 132px; height: 132px; border-radius: 14px; object-fit: cover; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.d2-seed__kind { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); }
+.d2-seed__title { font-size: 24px; font-weight: 650; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-seed__sub { color: var(--k-muted); margin-top: 2px; }
+.d2-seed__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* « Autre graine » (↻) and « À partir du titre en cours » (a spectrum, moving while a song plays): their sign drawn,
+   their words beside it (hidden on a phone, mobile.css). */
+.d2-seed__ico { display: inline-flex; align-items: center; gap: 6px; }
+.d2-seed__ico > .icon { display: grid; place-items: center; line-height: 0; }
+.d2-seed__ico svg { display: block; }
+.d2-spectrum.is-live path { transform-box: fill-box; transform-origin: center; animation: d2-bars .9s ease-in-out infinite alternate; }
+.d2-spectrum.is-live path:nth-child(2) { animation-delay: -.45s; }
+.d2-spectrum.is-live path:nth-child(3) { animation-delay: -.2s; }
+.d2-spectrum.is-live path:nth-child(4) { animation-delay: -.7s; }
+.d2-spectrum.is-live path:nth-child(5) { animation-delay: -.35s; }
+@keyframes d2-bars { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .d2-spectrum.is-live path { animation: none; } }
+.d2-seeds { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.d2-seeds__one { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-chips { margin-top: 6px; }
+.d2-chips__new { margin-left: auto; }
+.d2-rail { margin-top: 18px; }
+.d2-rail__head { display: flex; align-items: baseline; gap: 12px; }
+.d2-rail__n { color: var(--k-dim); font-weight: 400; font-size: 13px; }
+.d2-rail__all { margin-left: auto; color: var(--k-muted); font-size: 13px; }
+.d2-rail__all:hover { color: var(--k-fg); }
+.d2-rail__row { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; }
+/* A thin bar in the accent (the living cover's colour when it is on), seen when the row is. */
+.d2-rail__row::-webkit-scrollbar, .d2-people::-webkit-scrollbar { height: 5px; }
+.d2-rail__row::-webkit-scrollbar-thumb, .d2-people::-webkit-scrollbar-thumb { border: 0; border-radius: 5px; background: rgba(var(--k-accent-rgb), .22); }
+.d2-rail__row.k-scrolling::-webkit-scrollbar-thumb, .d2-people.k-scrolling::-webkit-scrollbar-thumb { background: rgba(var(--k-accent-rgb), .55); }
+.d2-rail__row::-webkit-scrollbar-thumb:active { background: rgba(var(--k-accent-rgb), .8); }
+.d2-rail__row::-webkit-scrollbar-track { margin: 0 4px; }
+.d2-rail__row--wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-columns: auto; overflow: visible; }
+.d2-card { position: relative; display: block; text-align: left; min-width: 0; cursor: pointer; border-radius: 12px; padding: 6px; transition: background .12s ease; }
+.d2-card:hover, .d2-card:focus-visible { background: var(--k-line); }
+.d2-card__art { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, rgba(var(--k-accent-rgb), .55), rgba(var(--k-accent-2-rgb, 143, 211, 255), .3)); }
+.d2-card__art--soundcloud { background: linear-gradient(135deg, #ff7a1a, #ff3d00); }
+.d2-card__art--lastfm { background: linear-gradient(135deg, #d51007, #7a0a05); }
+.d2-card__art--lbsimilar, .d2-card__art--listenbrainz { background: linear-gradient(135deg, #eb743b, #353070); }
+.d2-card__art--deezer { background: linear-gradient(135deg, #a238ff, #ef5466); }
+.d2-card__art--lbpeers, .d2-card__art--neighbours { background: linear-gradient(135deg, #2bb3a3, #1f5f8b); }
+.d2-card__img { width: 100%; height: 100%; object-fit: cover; }
+.d2-card__initial { font-size: 44px; font-weight: 700; color: rgba(255, 255, 255, .85); }
+.d2-card__play { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--k-accent); color: #0b0c10; font-size: 14px; opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+.d2-card:hover .d2-card__play, .d2-card:focus-visible .d2-card__play { opacity: 1; transform: none; }
+.d2-card__state { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: rgba(0, 0, 0, .55); color: #fff; backdrop-filter: blur(6px); }
+.d2-card__state--own { background: rgba(var(--k-accent-rgb), .85); color: #0b0c10; }
+.d2-card__state--sc { background: rgba(255, 85, 0, .85); }
+.d2-card__state--limit, .d2-card__state--missing, .d2-card__state--off { background: rgba(120, 120, 120, .7); }
+.d2-card__title { margin-top: 8px; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-fg); }
+.d2-card__sub, .d2-card__why { font-size: 12.5px; color: var(--k-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-card__why { color: var(--k-dim); font-size: 11.5px; display: block; max-width: 100%; padding: 0; background: none; border: 0; text-align: left; cursor: help; }
+.d2-card__why:hover, .d2-card__why:focus-visible { color: var(--k-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+.d2-card__why-n { opacity: .7; }
+.d2-seeds__pick { border-style: dashed; opacity: .85; }
+.d2-pick { grid-column: 1 / -1; display: grid; gap: 8px; max-width: 560px; }
+.d2-pick__input { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-fg); font: inherit; }
+.d2-pick__input:focus { outline: none; border-color: rgba(var(--k-accent-rgb), .6); }
+.d2-pick__list { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; }
+.d2-pick__one { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 8px; background: none; border: 0; color: var(--k-fg); cursor: pointer; }
+.d2-pick__one:hover, .d2-pick__one:focus-visible { background: var(--k-line); }
+.d2-pick__art { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 6px; object-fit: cover; font-size: 14px; display: grid; place-items: center; }
+.d2-pick__t { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-pick__a { font-size: 12px; color: var(--k-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-pick__one--typed { grid-template-columns: 1fr; padding: 9px 10px; color: var(--k-accent); }
+.d2-pick__none { margin: 4px 8px; }
+.d2-card__rate { position: absolute; right: 8px; top: 8px; display: flex; gap: 2px; opacity: 0; transition: opacity .12s ease; }
+.d2-card:hover .d2-card__rate, .d2-card:focus-within .d2-card__rate, .d2-card__rate:has(.is-on) { opacity: 1; }
+.d2-card__rate .reco-rate__btn { background: rgba(0, 0, 0, .5); color: #fff; opacity: .9; backdrop-filter: blur(6px); }
+.d2-card__rate .reco-rate__btn.is-on { color: var(--k-accent); background: rgba(0, 0, 0, .6); }
+.d2-card__play .icon, .btn .icon { display: inline-grid; vertical-align: -2px; }
+.d2-card--n { position: relative; text-align: left; }
+.d2-shuffle { display: inline-flex; align-items: center; gap: 4px; }
+.d2-lane__list { margin-top: 16px; }
+.d2-lane__list summary { cursor: pointer; color: var(--k-muted); }
+.d2-neighbours { margin-top: 28px; }
+.d2-people .chip__n { opacity: .7; }
+.d2-foot { margin-top: 28px; font-size: 12px; }
+@media (hover: none) { .d2-card__rate { opacity: 1; } }
+/* Lucas, 5 nov.: « À chercher » / « SoundCloud » and 👍 👎 overlapped. The
+   label goes to the bottom left of the cover, the thumbs stay top right, apart. */
+.d2-card__state { top: auto; bottom: 6px; max-width: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-card__rate { gap: 6px; }
+@media (max-width: 860px) {
+    .d2-seed { grid-template-columns: 88px 1fr; gap: 12px; }
+    .d2-seed__art { width: 88px; height: 88px; }
+    .d2-seed__title { font-size: 19px; }
+    .d2-rail__row { grid-auto-columns: 132px; }
+    .d2-chips__new { margin-left: 0; }
+}
+
+/* « Titres similaires » on the desktop's full-screen « now playing » (similar-panel.js):
+   a see-through card under its button, over the stage (Lucas, 6 nov.: not an opaque drawer). */
+.mp-npfs .sim__btn .icon { display: grid; place-items: center; line-height: 0; }
+.mp-npfs .sim__btn svg { width: 18px; height: 18px; }
+.mp-npfs .sim { position: absolute; top: calc(72px + var(--k-sa-top, env(safe-area-inset-top))); right: calc(26px + var(--k-sa-right, env(safe-area-inset-right))); z-index: 4; width: min(600px, calc(100% - 52px)); max-height: min(72vh, calc(100% - 112px)); display: flex; flex-direction: column; border-radius: 20px; background: rgba(18, 16, 28, 0.42); backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06); opacity: 0; transform: translateY(-8px) scale(0.98); transform-origin: top right; transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+.mp-npfs .sim.is-open { opacity: 1; transform: none; pointer-events: auto; }
+.mp-npfs .sim__head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 4px 20px; }
+.mp-npfs .sim__title { font-weight: 600; }
+.mp-npfs .sim__close { margin-left: auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.mp-npfs .sim__close:hover { background: rgba(255, 255, 255, 0.16); }
+.mp-npfs .sim__close svg { width: 14px; height: 14px; display: block; }
+.mp-npfs .sim__body { overflow: auto; padding: 6px 12px 14px; }
+.mp-npfs .sim__empty { color: rgba(255, 255, 255, 0.7); padding: 14px 8px; margin: 0; }
+.mp-npfs .sim__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
+.mp-npfs .sim__card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 12px; cursor: pointer; min-width: 0; transition: background 0.15s ease; }
+.mp-npfs .sim__card:hover, .mp-npfs .sim__card:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }
+.mp-npfs .sim__art { width: 100%; aspect-ratio: 1; border-radius: 8px; object-fit: cover; background: rgba(255, 255, 255, 0.06); }
+.mp-npfs .sim__t { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-npfs .sim__a { font-size: 12px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-npfs .sim__next { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(7, 8, 13, 0.7); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; font-size: 17px; line-height: 1; opacity: 0; transition: opacity 0.15s ease; }
+.mp-npfs .sim__card:hover .sim__next, .mp-npfs .sim__next:focus-visible { opacity: 1; }
+.mp-npfs .sim__next:disabled { opacity: 0.4; cursor: default; }
+
+/* The desktop's full-screen « now playing » with the phone's extras (mobile.js deskNowPlaying):
+   where it plays from, title and artist as links, the source, and a row under the controls. */
+.mp-npfs.np-desk .npd-ctx { display: flex; gap: 8px; align-items: baseline; min-width: 0; margin-bottom: 6px; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.mp-npfs.np-desk .npd-ctx__k { letter-spacing: 0.14em; text-transform: uppercase; font-size: 10.5px; }
+.mp-npfs.np-desk .npd-ctx__t { font-weight: 600; color: rgba(255, 255, 255, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-npfs.np-desk .npd-ctx.is-why { cursor: pointer; }
+.mp-npfs.np-desk .npd-ctx.is-why:hover .npd-ctx__t { text-decoration: underline; }
+.mp-npfs.np-desk .npd-ctx.is-why .npd-ctx__k::after { content: 'ⓘ'; margin-left: .5em; letter-spacing: 0; opacity: .8; }
+.mp-npfs.np-desk .npd-link { cursor: pointer; }
+.mp-npfs.np-desk .npd-link:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.mp-npfs.np-desk .npd-via { display: inline-block; margin-top: 6px; padding: 3px 10px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.8); font-size: 12px; }
+.mp-npfs.np-desk .npd-via[hidden] { display: none; }
+.mp-npfs.np-desk .npd-via.is-yt { background: rgba(255, 60, 60, 0.22); }
+.mp-npfs.np-desk .npd-row { display: flex; gap: 4px; align-items: center; margin-top: 14px; }
+.mp-npfs.np-desk .npd-btn { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.7); font-size: 20px; line-height: 1; transition: background .15s ease, color .15s ease; }
+.mp-npfs.np-desk .npd-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.mp-npfs.np-desk .npd-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.mp-npfs.np-desk .npd-btn.is-on { color: var(--k-accent); }
+.mp-npfs.np-desk .npd-like.is-on svg { fill: currentColor; }
+.mp-npfs.np-desk .npd-thumb.is-on svg { fill: currentColor; fill-opacity: .25; }
+.mp-npfs.np-desk.npd-idle .npd-row, .mp-npfs.np-desk.npd-idle .npd-ctx { display: none; }
+
+/* « Plus / moins comme ça » next to the bar's repeat button (bar-thumbs.js). */
+.k-thumb svg { width: 18px; height: 18px; }
+.k-thumb.is-on { color: var(--k-accent); }
+.k-thumb.is-on svg { fill: currentColor; fill-opacity: .25; }
+.k-thumb:disabled { opacity: .35; cursor: default; }
+
+/* Découvrir: the seeds' and the lanes' rows scroll sideways, which clips; room for the lit chip's shadow (Lucas, 30 oct.). */
+.d2-seeds { padding: 6px 10px 24px; margin: -6px -10px -24px; }
+.chips.d2-chips { padding: 6px 10px 24px; margin: -10px -10px -8px; }
+
+
+/* ===== Suite 30 oct (A1, A2, B7, C10, C11, D14) ===== */
+
+/* B7 — Skins: Violet (lucasmoreau.fr), Glass, Dynamic & Card/Hero Tinting */
+html[data-theme="violet"] {
+    --k-bg: #110d1b;
+    --k-bg-2: #191327;
+    --k-panel: rgba(208, 188, 255, 0.06);
+    --k-panel-2: rgba(208, 188, 255, 0.11);
+    --k-line: rgba(208, 188, 255, 0.14);
+    --k-fg: #f6f2ff;
+    --k-muted: rgba(246, 242, 255, 0.74);
+    --k-dim: rgba(246, 242, 255, 0.56);
+    --mp-bg: #191327;
+    --mp-panel: rgba(25, 19, 39, 0.88);
+}
+
+html[data-theme="glass"] {
+    --k-bg: #080a10;
+    --k-bg-2: rgba(18, 22, 34, 0.62);
+    --k-panel: rgba(255, 255, 255, 0.065);
+    --k-panel-2: rgba(255, 255, 255, 0.11);
+    --k-line: rgba(255, 255, 255, 0.13);
+    --mp-panel: rgba(14, 18, 28, 0.68);
+}
+html[data-theme="glass"] .kaona__side,
+html[data-theme="glass"] .kaona__bar,
+html[data-theme="glass"] .card {
+    backdrop-filter: blur(26px) saturate(1.45);
+    -webkit-backdrop-filter: blur(26px) saturate(1.45);
+}
+
+html[data-theme="dynamic"] {
+    --k-bg: var(--dyn-bg, #0d0e15);
+    --k-bg-2: var(--dyn-bg-2, #151722);
+    --mp-bg: var(--dyn-bg-2, #151722);
+}
+
+.dynamic-backdrop {
+    position: fixed;
+    inset: -12%;
+    z-index: 0;
+    pointer-events: none;
+    background-position: center;
+    background-size: cover;
+    filter: blur(68px) saturate(1.55) brightness(0.32);
+    opacity: 0;
+    transition: opacity 0.9s ease, background-image 0.9s ease;
+}
+.dynamic-backdrop.is-on {
+    opacity: 0.55;
+}
+
+html[data-card-tint="on"] .card[style*="--card-tint-rgb"]:hover {
+    background: linear-gradient(145deg, rgba(var(--card-tint-rgb), 0.22), var(--k-panel-2));
+    border-color: rgba(var(--card-tint-rgb), 0.36);
+    box-shadow: 0 10px 28px -10px rgba(var(--card-tint-rgb), 0.32);
+}
+/* The cover's colour as a halo behind the cover and the title. Lucas (4 nov.):
+   no rectangle cut on a line of pixels above them, so the halo fades out to
+   nothing before any edge (closest-side), and the hero has no glass box. */
+html[data-card-tint="on"] .hero.is-tinted[style*="--hero-tint-rgb"] { position: relative; isolation: isolate; }
+html[data-card-tint="on"] .hero.is-tinted[style*="--hero-tint-rgb"]::before {
+    content: ''; position: absolute; inset: -24px -12px -16px -24px; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side at 30% 50%, rgba(var(--hero-tint-rgb), 0.26), rgba(var(--hero-tint-rgb), 0.1) 60%, transparent);
+}
+
+/* Bit-perfect (bit-perfect-view.js, audio-output.js lockBarVolume): what may
+   not touch the samples stays in sight, greyed and out of reach. */
+.is-disabled { opacity: .42; filter: grayscale(1); pointer-events: none; user-select: none; }
+
+/* A1 — Signature EQ (Crayon, Nœuds, Glue, FFT Spectrum, A/B) */
+.sig-eq {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 10px 0 14px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--k-panel);
+    border: 1px solid var(--k-line);
+}
+.sig-eq__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.sig-eq__modes, .sig-eq__actions, .sig-eq__presets, .sig-eq__user-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.sig-eq__mode, .sig-eq__btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    background: var(--k-panel-2);
+    border: 1px solid var(--k-line);
+    color: var(--k-muted);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.sig-eq__mode.is-on, .sig-eq__btn.is-on {
+    background: rgba(var(--k-accent-rgb), 0.2);
+    border-color: var(--k-accent);
+    color: var(--k-fg);
+}
+.sig-eq__gr {
+    font: 11px/1 var(--k-mono);
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: rgba(var(--k-accent-rgb), 0.14);
+    color: var(--k-accent);
+}
+.sig-eq__canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 180px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--k-line);
+}
+.sig-eq__canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+/* A2 — Club outside Door / Distance slider */
+.fx-club__door {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+/* D14 — Lyrics Romanization & Visual Lyrics Card Modal */
+.lyr__sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.78em;
+    font-weight: 400;
+    color: var(--k-muted);
+    opacity: 0.85;
+    letter-spacing: 0.01em;
+}
+.lyr-card-modal {
+    max-width: 520px;
+    width: calc(100vw - 32px);
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--k-bg-2);
+    color: var(--k-fg);
+    border: 1px solid var(--k-line);
+}
+.lyr-card-modal__preview {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #0b0c10;
+    margin: 10px 0;
+}
+.lyr-card-modal__lines {
+    max-height: 160px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+.lyr-card-modal__line {
+    padding: 6px 10px;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 13px;
+    background: var(--k-panel);
+    color: var(--k-muted);
+}
+.lyr-card-modal__line.is-on {
+    background: rgba(var(--k-accent-rgb), 0.22);
+    color: var(--k-fg);
+    border: 1px solid var(--k-accent);
+}
+.lyr-card-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+/* C11 — Multi-Platform Artist Catalog */
+.artist-cat__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.artist-cat__chips, .artist-cat__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.artist-cat__tabs {
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--k-line);
+    padding-bottom: 8px;
+}
+.artist-cat__tab {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    color: var(--k-muted);
+    background: transparent;
+}
+.artist-cat__tab.is-on {
+    background: var(--k-panel-2);
+    color: var(--k-fg);
+}
+.artist-cat__count {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.08);
+}
+.artist-cat__badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+.artist-cat__badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: var(--k-panel-2);
+    color: var(--k-muted);
+    border: 1px solid var(--k-line);
+}
+
+/* C10 — Collaborative Playlists & Blend */
+.collab-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    background: rgba(var(--k-accent-rgb), 0.16);
+    color: var(--k-accent);
+    margin-left: 6px;
+}
+.collab-badge--shared {
+    background: rgba(255, 122, 182, 0.2);
+    color: #ff9ec7;
+}
+.row__collab-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.collab-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 4px;
+}
+.collab-modal__section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.collab-modal__row, .collab-modal__code-row, .collab-modal__contributors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.collab-modal__code {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--k-panel-2);
+    font-family: var(--k-mono);
+}
+.blend__setup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    margin-bottom: 18px;
+}
+.blend__setup-row, .blend__neighbours, .blend__saved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.blend__input {
+    flex: 1;
+    min-width: 200px;
+}
+.blend__orbs {
+    display: flex;
+    align-items: center;
+}
+.blend__orb {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 18px;
+    background: linear-gradient(135deg, var(--k-accent), var(--k-accent-2));
+    color: #0b0c10;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.blend__orb--friend {
+    margin-left: -18px;
+    background: linear-gradient(135deg, #ff7ab6, #ffb86c);
+}
+.blend__affinity {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 6px 0;
+}
+.blend__affinity-pct {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--k-accent);
+}
+
+/* A Kaona playlist's picture: its first four album covers (dom.js mosaic). */
+.art-mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; overflow: hidden; }
+.art-mosaic__cell { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; min-width: 0; min-height: 0; }
+.art-mosaic .art--empty.art-mosaic__cell { display: grid; place-items: center; font-size: 0.8em; }
+
+/* A cover leaning toward the pointer (cover-tilt.js): the playlist's opened one
+   and the computer's full-screen « now playing » (Lucas, 6 nov.). */
+.k-tilt { transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
+.k-tilt.is-tilting { transition: transform 0.12s ease-out; }
+.mp-npfs .npfs__art.k-tilt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(circle at var(--tilt-gx, 50%) var(--tilt-gy, 50%), rgba(255, 255, 255, 0.16), transparent 55%); opacity: 0; transition: opacity 0.4s ease; }
+.mp-npfs .npfs__art.k-tilt.is-tilting::after { opacity: 1; }
+
+/* A playlist's cover, opened in the middle of the window (cover-zoom.js). */
+.page--playlist .hero > .hero__art:not(.art--empty) { cursor: zoom-in; }
+.k-czoom { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(6, 6, 12, 0.6); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
+.k-czoom.is-on { opacity: 1; }
+.k-czoom__card { position: relative; width: min(70vmin, 640px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6); scale: 0.92; transition: scale 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.k-czoom.is-on .k-czoom__card { scale: 1; }
+.k-czoom__card.is-tilting { transition: scale 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.12s ease-out; }
+.k-czoom__img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; user-select: none; -webkit-user-drag: none; }
+.k-czoom__mosaic { display: grid; }
+.k-czoom__sheen { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--tilt-gx, 50%) var(--tilt-gy, 50%), rgba(255, 255, 255, 0.18), transparent 55%); opacity: 0; transition: opacity 0.4s ease; }
+.k-czoom__card.is-tilting .k-czoom__sheen { opacity: 1; }
+
+/* ── Kaona Player's layouts on a computer (desk-layout.js; Lucas, 13 Nov.) ───────────────────────────────
+   a (default): the navigation as a bar at the top, the corner and the row of buttons where Kaona Video has
+   them (its bar: 94 px, the orb at 32 px and the name at 19 px, from x = 30), Home on a poster; b: the same
+   bar, the poster across the width; c: a thin rail of icons; d: the side bar as it was. */
+.desk-menu { display: none; }
+.desk-menu.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: fixed;
+    z-index: 70;
+    width: 320px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 14px;
+    background: #15161e;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.desk-menu.is-open .nav__item,
+.desk-menu.is-open .side__open-btn { width: 100%; justify-content: flex-start; }
+.desk-menu.is-open { overflow-x: hidden; }
+.desk-menu.is-open .side__open-btn { margin: 0; border: 0; background: none; box-shadow: none; font-weight: 500; }
+
+html[data-desk-layout='a'] .kaona,
+html[data-desk-layout='b'] .kaona {
+    /* minmax(0, …): the bar never makes the page wider than the window (at 900 px it was 942 px wide, the
+       page with it: the profile and the player's bar cut at the right). */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 94px 1fr auto;
+    grid-template-areas: 'side' 'main' 'bar';
+}
+html[data-desk-layout='a'] .kaona__side,
+html[data-desk-layout='b'] .kaona__side {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 30px 30px 0;
+    overflow: visible;
+    border-right: 0;
+    /* No veil (Lucas, 21 Nov.: « j'aime pas le fait qu'il y ait un gradient vers le noir » at the top of the window):
+       the page's own background shows through, as in Kaona Video's bar. */
+    background: none;
+    backdrop-filter: none;
+    position: relative;
+    z-index: 30;
+}
+html[data-desk-layout='a'] .kaona__side > .account,
+html[data-desk-layout='b'] .kaona__side > .account,
+html[data-desk-layout='a'] .kaona__side > .k-switch,
+html[data-desk-layout='b'] .kaona__side > .k-switch,
+html[data-desk-layout='a'] .kaona__side .nav > .nav__title,
+html[data-desk-layout='b'] .kaona__side .nav > .nav__title,
+html[data-desk-layout='a'] .side__who,
+html[data-desk-layout='b'] .side__who { display: none; }
+html[data-desk-layout='a'] .kaona__side > .brand,
+html[data-desk-layout='b'] .kaona__side > .brand,
+html[data-desk-layout='c'] .kaona__side > .brand { padding: 0; margin-right: 18px; gap: 10px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; flex: none; }
+html[data-desk-layout] .kaona__side > .brand .brand__dot { width: 32px; height: 32px; }
+html[data-desk-layout='a'] .kaona__side > .nav,
+html[data-desk-layout='b'] .kaona__side > .nav { flex: 1 1 auto; flex-direction: row; align-items: center; gap: 2px; min-width: 0; padding: 0; }
+/* Lucas, 27 Nov.: the tabs on the very line of « Kaona Player », as in Video. The side bar's 14 px at the foot of
+   its list (.kaona__side > .nav, for the sticky Réglages) lifted the whole row 7 px in a and b. */
+/* The tabs are Kaona Video's (its bar « barre », Lucas, 13 Nov.: « vraiment identique entre les deux
+   modes »): no background, the active one underlined in the accent, Inter. */
+html[data-desk-layout='a'] .kaona__side > .nav > .nav__item,
+html[data-desk-layout='b'] .kaona__side > .nav > .nav__item { position: relative; width: auto; flex: none; gap: 8px; height: 38px; padding: 0 12px; border-radius: 999px; font-size: 15px; font-weight: 600; white-space: nowrap; background: none; transition: color 0.15s ease; }
+html[data-desk-layout='a'] .kaona__side > .nav > .nav__item .nav__icon,
+html[data-desk-layout='b'] .kaona__side > .nav > .nav__item .nav__icon { display: none; }
+html[data-desk-layout='a'] .kaona__side > .nav > .nav__item:hover,
+html[data-desk-layout='b'] .kaona__side > .nav > .nav__item:hover,
+html[data-desk-layout='a'] .kaona__side > .nav > .nav__item.is-active,
+html[data-desk-layout='b'] .kaona__side > .nav > .nav__item.is-active { color: var(--k-fg); background: none; }
+html[data-desk-layout='a'] .kaona__side > .nav > .nav__item.is-active::after,
+html[data-desk-layout='b'] .kaona__side > .nav > .nav__item.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 1px; height: 2px; border-radius: 2px; background: rgb(var(--k-accent-rgb)); }
+/* A window under 1440 px: the tabs a little closer, so that with « Radios » the Musique | Vidéo pill still has
+   its place on the bar, left of the round buttons (shell-lib.js pillDock; 21 Nov.). */
+@media (max-width: 1439px) {
+    html[data-desk-layout='a'] .kaona__side > .nav > .nav__item,
+    html[data-desk-layout='b'] .kaona__side > .nav > .nav__item { padding: 0 8px; }
+    html[data-desk-layout='a'] .kaona__side > .nav > .nav__item.is-active::after,
+    html[data-desk-layout='b'] .kaona__side > .nav > .nav__item.is-active::after { left: 8px; right: 8px; }
+}
+/* Under 1340 px, with Digging and Radios both there (measured at 1280: one pixel short at 6 px). */
+@media (max-width: 1339px) {
+    html[data-desk-layout='a'] .kaona__side > .nav > .nav__item,
+    html[data-desk-layout='b'] .kaona__side > .nav > .nav__item { padding: 0 6px; font-size: 14px; }
+    html[data-desk-layout='a'] .kaona__side > .nav > .nav__item.is-active::after,
+    html[data-desk-layout='b'] .kaona__side > .nav > .nav__item.is-active::after { left: 6px; right: 6px; }
+}
+/* « Plus » shows only with something in it (desk-layout.js fitDeskTabs: a narrow window folds tabs into it). */
+.desk-menu__btn[hidden] { display: none !important; }
+.desk-caret { display: inline-flex; opacity: 0.7; margin-left: -3px; }
+/* « Kaona » bold, « Player » light (Lucas, 13 Nov.: « pas trop thin, mais juste light »). */
+.brand__light { font-weight: 300; }
+.brand__name { white-space: nowrap; }
+/* The Kaona ID's avatar (Kaona OS) over the letter; the round the same as Kaona Video's (frame-boot.js). */
+.desk-avatar__dot { position: relative; overflow: hidden; }
+.desk-avatar__dot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+html[data-desk-layout] { --k-font: 'Kaona Symbols', 'Kaona Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+/* a and b: Réglages is the bar's round button and the theme is in Réglages, so the window's corner keeps
+   only its three buttons, as in Kaona Video. */
+html[data-desk-layout='a'] .k-winbtn--theme,
+html[data-desk-layout='a'] .k-winbtn--settings,
+html[data-desk-layout='b'] .k-winbtn--theme,
+html[data-desk-layout='b'] .k-winbtn--settings { display: none; }
+/* The profile, as Kaona Video's (.nav-avatar): a round of the accent with the initial. */
+.desk-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 1px 6px; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+.desk-avatar__dot { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--k-accent), color-mix(in srgb, var(--k-accent) 62%, #000)); color: #0b0c10; font-size: 15px; font-weight: 800; line-height: 1.45; }
+.desk-avatar:hover .desk-avatar__dot,
+.desk-avatar:focus-visible .desk-avatar__dot { filter: brightness(1.08); }
+.desk-right { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+html[data-desk-layout] .desk-right .side__foot { display: flex; position: static; margin: 0; padding: 0; border: 0; background: none; }
+.desk-right .nav__item { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+.desk-right .nav__item .nav__label { display: none; }
+/* The cog: the grey of Kaona Video's (0.72 of the text's colour, its own colour here) at full strength, not
+   the sidebar icons' 0.85 of it (Lucas, 14 Nov., on the Mac: « une légère distinction de luminosité »). */
+.desk-right .nav__item .nav__icon { display: inline-flex; margin: 0; opacity: 1; }
+/* The cog drawn as Kaona Video's (its icons' stroke, 1.75; Lucas, 16 Nov., on Windows: « une légère distinction »). */
+/* Not the side bar's 85 % (Lucas, 17 Nov., on Windows: the cog a shade paler than in Kaona Video). */
+html[data-desk-layout] .desk-right .nav__item .nav__icon { opacity: 1; }
+.desk-right .nav__item .nav__icon svg { stroke-width: 1.75; }
+/* Messages and the friends' activity: the cog's round button, centred on the same line, the same circle when
+   hovered (Lucas, 21 Nov.: « les trois ont la même surbrillance en cercle que l'icône réglage »). */
+.desk-right .desk-icon { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; line-height: 0; }
+.desk-right .desk-icon > .icon { display: inline-flex; line-height: 0; }
+.desk-right .desk-icon svg { display: block; stroke-width: 1.75; }
+.desk-right .desk-icon:hover, .desk-right .desk-icon:focus-visible { background: rgba(255, 255, 255, 0.1); color: var(--k-fg); }
+.desk-right .desk-icon.is-on, .desk-right .desk-icon[aria-expanded="true"] { color: var(--k-accent); }
+/* « Zéro différence » with Kaona Video's bar (Lucas, 4 Dec.), as Kaona Player draws it on a computer, not as
+   Kaona Video's own sources do: frame-boot.js restyles Video's round buttons there (its muted grey, rgba of the text
+   at 0.72; white when hovered or open, on a light circle; every icon 18 px with a 1.7 stroke). The same values
+   here for the bell, Messages, the friends and the cog, measured in the built Kaona Player (dist-player) in both
+   modes. The bubbles where Video puts them (inbox-video.css .vinbox__dot, theme.css .p60-bell__dot: 2 px from the
+   top, 1 from the right). */
+html[data-desk-layout] .desk-right .desk-icon,
+html[data-desk-layout] .desk-right .nav__item { color: rgba(243, 244, 248, 0.72); background: none; transition: background-color 0.15s ease; }
+html[data-desk-layout] .desk-right .desk-icon:hover,
+html[data-desk-layout] .desk-right .desk-icon:focus-visible,
+html[data-desk-layout] .desk-right .desk-icon[aria-expanded="true"],
+html[data-desk-layout] .desk-right .nav__item:hover,
+html[data-desk-layout] .desk-right .nav__item:focus-visible,
+html[data-desk-layout] .desk-right .nav__item.is-active { background: rgba(255, 255, 255, 0.1); color: rgb(243, 244, 248); }
+html[data-desk-layout] .desk-right .desk-icon.is-on { color: var(--k-accent); }
+html[data-desk-layout] .desk-right .nav__item.is-active .nav__icon { color: inherit; }
+html[data-desk-layout] .desk-right .desk-icon svg,
+html[data-desk-layout] .desk-right .nav__item .nav__icon svg { width: 18px; height: 18px; stroke-width: 1.7; }
+/* The bell (music-bell.js): Kaona Video's red bubble and its list in light glass (theme.css of video/, .p60-bell). */
+.kbell { position: relative; }
+.kbell__dot { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #ff4d5e; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; pointer-events: none; }
+.kbell__dot[hidden] { display: none; }
+.kbell-pop { position: fixed; z-index: 100001; width: min(360px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow: auto; padding: 12px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(22, 24, 32, 0.58); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35); color: var(--k-fg); }
+.kbell-pop__title { font-size: 13px; font-weight: 700; margin: 2px 4px 8px; }
+.kbell-pop__list { display: flex; flex-direction: column; gap: 4px; }
+.kbell-pop__row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 9px 10px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kbell-pop__row:hover { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); }
+.kbell-pop__name { font-size: 13px; font-weight: 600; }
+.kbell-pop__sub { font-size: 12px; color: var(--k-dim); }
+.kbell-pop__empty { margin: 4px; font-size: 13px; color: var(--k-dim); }
+/* The pages start where Kaona Video's do (its titles at 112 px, its left edge at 26 px): the bar's 94 px,
+   then 18, the window bar's own room (.has-winbar, 34 px) being in the bar already. */
+html[data-desk-layout='a'] .kaona .kaona__main,
+html[data-desk-layout='b'] .kaona .kaona__main { padding: 18px 26px 40px; }
+/* The update banner (updates.js) inside Kaona Player: the shell lays its « Musique | Vidéo » over this page
+   (player/shell.css), in the middle of the window strip or, in a and b, on the bar's line left of its round
+   buttons (shell.js, dockPill). At the top right, the banner went under the pill, which hid most of
+   « Installer et relancer » (Linux, 14 Nov.). It starts under the strip's 30 px instead (42 px, Kaona Video's
+   place), and in a and b under the bar (its 94 px, then 10): the pill, the bar's buttons and the window's
+   stay free. Kaona Music alone keeps its own place (no data-desk-layout there). */
+html[data-desk-layout] .update-banner { top: 42px; }
+html[data-desk-layout='a'] .update-banner,
+html[data-desk-layout='b'] .update-banner { top: 104px; }
+/* A narrow window, as Kaona Video's bar (its theme.css, 901 to 1120 px): the name goes, only the orb stays, and
+   the tabs close up. From 1160 px down, where these longer tabs leave the pill no room beside the round buttons
+   (shell-lib.js, pillDock); frame-boot.js closes up Kaona Video's bar from the same width, so that both modes stay
+   the same at every width. */
+@media (max-width: 1160px) {
+    html[data-desk-layout='a'] .kaona__side,
+    html[data-desk-layout='b'] .kaona__side { padding-left: 20px; padding-right: 20px; }
+    html[data-desk-layout='a'] .kaona__side > .brand,
+    html[data-desk-layout='b'] .kaona__side > .brand { margin-right: 8px; }
+    html[data-desk-layout='a'] .kaona__side > .brand .brand__name,
+    html[data-desk-layout='b'] .kaona__side > .brand .brand__name { display: none; }
+    html[data-desk-layout='a'] .kaona__side > .nav > .nav__item,
+    html[data-desk-layout='b'] .kaona__side > .nav > .nav__item { padding: 0 9px; font-size: 14px; }
+}
+
+/* a and b: Home opens on a poster. */
+.desk-hero { display: none; }
+html[data-desk-layout='a'] .page--home,
+html[data-desk-layout='b'] .page--home { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 24px; align-items: start; }
+html[data-desk-layout='a'] .page--home > *,
+html[data-desk-layout='b'] .page--home > * { grid-column: 1 / -1; min-width: 0; }
+html[data-desk-layout='a'] .page--home > .desk-hero {
+    grid-column: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 240px;
+    padding: 28px 30px;
+    border-radius: 22px;
+    overflow: hidden;
+    background: linear-gradient(120deg, #1e1b4b 0%, #6d28d9 60%, #c084fc 115%);
+}
+html[data-desk-layout='a'] .page--home > .tiles { grid-column: 2; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+/* Mockup A (Lucas, 17 Nov.): four rows of two, eight tiles, no scroll bar, a narrower column. */
+html[data-desk-layout='a'] .page--home > .tiles { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(46px, 1fr)); gap: 8px; overflow: hidden; }
+html[data-desk-layout='a'] .page--home > .tiles > .tile:nth-child(n + 9) { display: none; }
+/* The poster and the grid beside it the same size (Lucas, 13 Nov.: the three rows were not as tall as
+   « Mix du jour »): two equal columns, and from three tiles on the rows share the poster's height. */
+html[data-desk-layout='a'] .page--home:has(> .desk-hero) { grid-template-columns: minmax(0, 1fr) clamp(320px, 36%, 460px); }
+/* The carousel (desk-layout.js, heroCarousel): the posters side by side, one in view. */
+html[data-desk-layout='a'] .page--home > .desk-hero--carousel { position: relative; display: block; padding: 0; background: #14162a; touch-action: pan-y; user-select: none; }
+.desk-hero__track { display: flex; height: 100%; min-height: 240px; transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
+/* The posters out of view (desk-layout.js show): hidden once the slide is over, so that none bleeds a pixel. */
+.desk-hero__slide.is-off { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .desk-hero__track { transition: none; } }
+.desk-hero__slide { flex: 0 0 100%; min-width: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 28px 30px 38px; background: linear-gradient(120deg, #1e1b4b 0%, #6d28d9 60%, #c084fc 115%); }
+.desk-hero__slide--discover { background: linear-gradient(120deg, #0b2a3a 0%, #0f766e 60%, #5eead4 120%); }
+.desk-hero__slide--hour { background: linear-gradient(120deg, #3b1d0e 0%, #b45309 60%, #fcd34d 125%); }
+.desk-hero__slide--new { background: linear-gradient(120deg, #3b0a24 0%, #be185d 60%, #f9a8d4 125%); }
+.desk-hero__slide--top { background: linear-gradient(120deg, #0f2a17 0%, #15803d 60%, #86efac 125%); }
+.desk-hero__art--empty { display: none; }
+.desk-hero__dots { position: absolute; left: 30px; bottom: 14px; display: flex; gap: 6px; }
+.desk-hero__dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: width .3s ease, background .3s ease; }
+.desk-hero__dot.is-on { width: 20px; background: #fff; }
+.desk-hero__arrow { position: absolute; top: 50%; width: 34px; height: 34px; margin-top: -17px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s ease; }
+.desk-hero__arrow--prev { left: 10px; }
+.desk-hero__arrow--next { right: 10px; }
+.desk-hero--carousel:hover .desk-hero__arrow, .desk-hero__arrow:focus-visible { opacity: 1; }
+html[data-desk-layout='a'] .page--home > .desk-hero ~ .tiles:has(> .tile:nth-child(3)) { align-self: stretch; grid-auto-rows: minmax(56px, 1fr); }
+/* The picture as tall as its tile, read from the tile's own size (a size container, cqh): WebKit (the Mac)
+   let a picture's natural size into the rows with « height: 100%; aspect-ratio: 1 », and one cover of
+   1200 px found later made every row 1200 px tall (Lucas, 14 Nov.). The tile, a size container, gives its
+   content no say in the rows: they share the poster's height. */
+html[data-desk-layout='a'] .page--home > .desk-hero ~ .tiles:has(> .tile:nth-child(3)) .tile { height: auto; container-type: size; }
+html[data-desk-layout='a'] .page--home > .desk-hero ~ .tiles:has(> .tile:nth-child(3)) .tile__art { width: 100cqh; height: 100cqh; aspect-ratio: auto; }
+.desk-hero__txt { min-width: 0; }
+.desk-hero__txt small { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.72); }
+.desk-hero__txt h1 { margin: 6px 0; font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; color: #fff; }
+.desk-hero__txt p { margin: 0 0 18px; font-size: 14px; color: rgba(255, 255, 255, 0.82); }
+.desk-hero__acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.desk-hero__go { height: 42px; padding: 0 22px; border-radius: 999px; border: 0; background: #fff; color: #0b0c10; font-size: 15px; font-weight: 700; cursor: pointer; }
+.desk-hero__see { height: 42px; padding: 0 20px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.desk-hero__art { flex: none; width: 170px; height: 170px; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+.desk-hero__art > * { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }
+.desk-hero__art:empty { display: none; }
+/* « Mix du jour »: four of its covers. */
+.desk-hero__grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 100%; height: 100%; }
+.desk-hero__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.desk-hero__grid--one { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+/* No tiles beside it (« Pour toi »'s « Tout voir », Lucas, 17 Nov.: an empty column on the right): the
+   whole width. */
+html[data-desk-layout='a'] .page--home:has(> .desk-hero):not(:has(> .tiles)) > .desk-hero { grid-column: 1 / -1; }
+/* Home's shelves on a computer: « Tout voir » at the title's right, the cards past two rows hidden (views.js,
+   fitRows), « Pour toi » one row that scrolls sideways. */
+.home__shelf-head { display: flex; align-items: baseline; gap: 12px; }
+.home__shelf-head .section__title { margin-right: auto; }
+.home__shelf-all { flex: none; padding: 4px 2px; border: 0; background: none; color: var(--k-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.home__shelf-all:hover, .home__shelf-all:focus-visible { color: var(--k-fg); }
+.grid > [hidden] { display: none !important; }
+@media (min-width: 861px) {
+    .grid--row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: clamp(168px, calc((100% - 6 * 18px) / 7), 260px); overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+    .grid--row > * { scroll-snap-align: start; }
+}
+
+/* b: the poster across the width, in the colours of its cover. */
+html[data-desk-layout='b'] .page--home > .desk-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+    min-height: 330px;
+    padding: 30px 60px 30px 8px;
+    position: relative;
+    isolation: isolate;
+}
+html[data-desk-layout='b'] .page--home > .desk-hero::before {
+    content: '';
+    position: absolute;
+    inset: -40px -30px -20px;
+    z-index: -1;
+    background:
+        linear-gradient(180deg, rgba(10, 11, 15, 0.35) 0%, rgba(10, 11, 15, 0.55) 55%, var(--k-bg, #0b0c10) 100%),
+        var(--desk-hero-img, linear-gradient(120deg, #1e1b4b, #6d28d9 60%, #f0abfc)) center / cover no-repeat;
+    opacity: 0.9;
+}
+html[data-desk-layout='b'] .desk-hero__txt h1 { font-size: 56px; }
+html[data-desk-layout='b'] .desk-hero__art { width: 260px; height: 260px; border-radius: 22px; }
+html[data-desk-layout='b'] .page--home > .tiles { grid-template-columns: repeat(4, 1fr); }
+html[data-desk-layout='b'] .page--home > .tiles .tile:nth-child(n + 5) { display: none; }
+
+/* c: the thin rail. */
+html[data-desk-layout='c'] .kaona { --side-w: 76px; }
+html[data-desk-layout='c'] .kaona__side { padding: 40px 8px 10px; align-items: center; overflow: visible; }
+html[data-desk-layout='c'] .kaona__side > .account,
+html[data-desk-layout='c'] .kaona__side > .k-switch,
+html[data-desk-layout='c'] .kaona__side > .side__open-btn,
+html[data-desk-layout='c'] .kaona__side .nav > .nav__title,
+html[data-desk-layout='c'] .side__who,
+html[data-desk-layout='c'] .kaona__side > .nav > .nav__item .nav__label,
+html[data-desk-layout='c'] .kaona__side > .nav > .nav__item small,
+html[data-desk-layout='c'] .side__foot .nav__label { display: none; }
+html[data-desk-layout='c'] .kaona__side > .brand { margin: 0 0 14px; font-size: 0; gap: 0; }
+html[data-desk-layout='c'] .kaona__side > .nav { align-items: center; gap: 4px; }
+html[data-desk-layout='c'] .kaona__side > .nav > .nav__item,
+html[data-desk-layout='c'] .side__foot .nav__item { width: 50px; height: 50px; padding: 0; justify-content: center; border-radius: 14px; }
+html[data-desk-layout='c'] .side__foot { position: static; margin: 0; padding: 0; border: 0; background: none; }
+
+/* A song a search found on several sources (search-merge.js): its source, then a small mark for each
+   other one it is on (Lucas, 17 nov.). */
+.row__srcs { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.row__also { display: inline-flex; align-items: center; gap: 3px; opacity: .75; }
+.row__also:empty { display: none; }
+.row__also-mark { display: inline-grid; place-items: center; width: 14px; height: 14px; font-size: 9px; line-height: 1; border-radius: 50%; background: rgba(255, 255, 255, .1); }
+.row__also-mark svg, .row__also-mark img { width: 10px; height: 10px; }
+
+/* A playlist's picture: a click chooses another (playlist-art.js, Lucas, 17 Nov.). */
+.hero__art--editable { cursor: pointer; transition: filter .15s ease; }
+.hero__art--editable:hover { filter: brightness(1.08); }
+
+/* An album's heart (album-likes.js, Lucas, 17 Nov.): on its cover when the pointer is over it (always when
+   liked), and in the album's header. */
+.card__artwrap { position: relative; display: block; }
+.card__artwrap > .card__art { display: block; }
+/* An album without a cover: its ♪ in the middle of the square (the line above had put it at the top left,
+   Lucas, 21 Nov.: « l'icône de notes n'est pas centrée »). */
+.card__artwrap > .card__art.art--empty { display: flex; align-items: center; justify-content: center; }
+/* The heart drawn in the middle of its round (its icon was an inline box sitting on the text's baseline:
+   high and to the side, Lucas, 21 Nov.); the outline's own box is a little low in its 24 px, hence -0.5 px. */
+.card__heart > .icon { display: block; line-height: 0; }
+.card__heart > .icon svg { display: block; transform: translateY(-0.5px); }
+.card__heart { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: rgba(12, 12, 20, 0.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; opacity: 0; transform: scale(.9); transition: opacity .15s ease, transform .15s ease; cursor: pointer; }
+.card:hover .card__heart, .card__heart:focus-visible, .card__heart.is-on { opacity: 1; transform: none; }
+.album-heart.is-on { color: var(--k-accent); }
+.hero__heart { display: inline-grid; place-items: center; cursor: pointer; }
+.albums__fav.is-on { border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); }
+@media (hover: none) { .card__heart:not(.is-on) { display: none; } }
+
+/* An artist's page, cleaner (Lucas, 17 Nov.: « la vue liste […] un peu plus compacte et minimaliste ») :
+   tighter rows, smaller covers, no column header, the numbers soft. */
+.page--artist .list .row { padding: 5px 10px; gap: 10px; }
+.page--artist .list .row__art { width: 34px; height: 34px; }
+.page--artist .list .row--head { display: none; }
+.page--artist .list .row__tt small { font-size: 11.5px; }
+.page--artist .list .row__n { color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.page--artist .artist-top .list .row:nth-child(n + 7) { display: none; }
+.page--artist .artist-top.is-open .list .row:nth-child(n + 7) { display: grid; }
+
+/* Follow and its bell (artist-follow.js). */
+.artist-follow { border-radius: 999px; padding: 7px 16px; }
+.artist-follow.is-on { background: transparent; border-color: color-mix(in srgb, var(--k-accent) 60%, transparent); color: var(--k-fg); }
+.artist-bell.is-on { color: var(--k-accent); }
+
+/* « En chiffres » (artist-stats.js): small tiles, one figure each. */
+.astats__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.astats__tile { padding: 14px 16px; border-radius: 14px; background: var(--k-panel); border: 1px solid var(--k-line); min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.astats__tile--wide { grid-column: span 2; }
+.astats__label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--k-dim); }
+.astats__value { font-size: 26px; font-weight: 700; color: var(--k-fg); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.astats__sub { font-size: 12px; color: var(--k-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.astats__bars { width: 100%; height: 30px; margin-top: 8px; }
+.astats__bars rect { fill: var(--k-accent); }
+.astats__bars rect.is-zero { fill: var(--k-line); }
+.astats__meter { display: block; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--k-line); overflow: hidden; }
+.astats__meter > span { display: block; height: 100%; background: var(--k-accent); border-radius: 2px; }
+.astats__tile--lastfm .astats__label::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #d51007; vertical-align: 1px; }
+.astats__tile--deezer .astats__label::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #a238ff; vertical-align: 1px; }
+@media (max-width: 860px) { .astats__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .astats__tile--wide { grid-column: 1 / -1; } }
+.artist-top__more { margin: 6px 0 0 10px; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--k-muted); background: none; border: 0; cursor: pointer; }
+.artist-top__more:hover { color: var(--k-fg); }
+
+/* ----- Artist page, maquette A (Lucas, 18 Nov.): a banner, the buttons under it, two columns. ----- */
+.artist-pick__card { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 1px solid var(--k-line); border-radius: 14px; background: var(--k-panel); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.artist-pick__card:hover { background: var(--k-panel-2); }
+.artist-pick__art { width: 64px; height: 64px; flex: none; border-radius: 8px; object-fit: cover; }
+.artist-pick__txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.artist-pick__txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artist-pick__txt small { color: var(--k-muted); font-size: 12px; }
+.artist-banner__glow { display: none; }
+@media (min-width: 861px) {
+    /* A round portrait over a soft glow of the same photo (18 Nov.): no banner cut from a square press photo,
+       no hard edge under the top bar. */
+    .page--artist.artist-a .artist-banner { position: relative; isolation: isolate; display: flex; align-items: center; gap: 32px; min-height: 0; margin: 0; padding: 26px 8px 8px; overflow: visible; background: none; }
+    /* The whole width, deeper (18 Nov.: « un petit peu plus étendu »), faded at the top and the bottom: no edge. */
+    .page--artist.artist-a .artist-banner__glow { display: block; position: absolute; z-index: -2; left: -26px; width: calc(100% + 52px); top: 0; height: calc(100% + 170px); object-fit: cover; object-position: center 30%; filter: blur(90px) saturate(1.4); opacity: .5; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 48%, transparent 100%), linear-gradient(to right, #000 0, #000 55%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 48%, transparent 100%), linear-gradient(to right, #000 0, #000 55%, transparent 100%); mask-composite: intersect; }
+    .page--artist.artist-a .artist-banner:has(.artist-banner__glow[src])::before { content: ''; position: absolute; z-index: -1; left: -26px; width: calc(100% + 52px); top: 0; height: calc(100% + 170px); pointer-events: none; opacity: .09; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 48%, transparent 100%), linear-gradient(to right, #000 0, #000 55%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 48%, transparent 100%), linear-gradient(to right, #000 0, #000 55%, transparent 100%); mask-composite: intersect; }
+    .page--artist.artist-a { overflow-x: clip; }
+    .page--artist.artist-a .artist-banner__glow:not([src]) { display: none; }
+    .page--artist.artist-a .artist-banner .hero__art { position: static; flex: none; width: clamp(150px, 15vw, 210px); height: clamp(150px, 15vw, 210px); border-radius: 50%; object-fit: cover; object-position: center 30%; box-shadow: 0 20px 50px rgba(0, 0, 0, .45); }
+    .page--artist.artist-a .artist-banner::after { content: none; }
+    .page--artist.artist-a .artist-banner__txt { min-width: 0; }
+    .page--artist.artist-a .artist-banner .hero__kind { color: var(--k-muted); }
+    .page--artist.artist-a .artist-banner .hero__title { font-size: clamp(40px, 5vw, 76px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; margin: 6px 0 12px; color: var(--k-fg); }
+    .page--artist.artist-a .artist-banner .hero__sub { color: var(--k-muted); }
+    .page--artist.artist-a .artist-acts { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; }
+    .page--artist.artist-a .artist-acts__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .page--artist.artist-a .artist-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 340px); gap: 32px; align-items: start; }
+    .page--artist.artist-a .artist-cols__side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; }
+    .page--artist.artist-a .artist-cols__side .astats__grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+    .page--artist.artist-a .artist-cols, .page--artist.artist-a .artist-cols__main, .page--artist.artist-a .artist-cols__side { display: contents; }
+    .page--artist.artist-a .artist-acts { margin: 0 0 12px; }
+}
+
+/* The artist page's play button (18 Nov.: « l'icône Play à l'intérieur n'est pas centrée »): the svg triangle,
+   centred by flex, nudged 2 px right for the eye; the generic ::before triangle off. */
+.page--artist .artist-acts .artist-acts__play { width: 54px; height: 54px; min-width: 54px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; gap: 0; position: relative; }
+.page--artist .artist-acts .artist-acts__play::before { content: none; display: none; }
+.page--artist .artist-acts .artist-acts__play svg { display: block; flex: none; margin: 0 0 0 2px; }
+.page--artist .artist-acts .artist-acts__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The artist's name in the play bar opens his page (18 Nov.). */
+.mu-np__a { cursor: pointer; }
+.mu-np__a:hover { color: var(--k-fg); text-decoration: underline; text-underline-offset: 2px; }
+
+/* A row's « also on » mark (search-merge.js): the logo centred in its circle (18 Nov.: SoundCloud's sat off). */
+.row__also-mark { display: inline-grid; place-items: center; line-height: 0; }
+.row__also-mark .row__src-mark { width: auto; height: auto; display: grid; place-items: center; margin: 0; }
+.row__also-mark[data-kind="soundcloud"] svg { width: 11px; height: auto; display: block; }
+
+/* Search, at the top: the best result and the best songs, his and the web's (18 Nov.). */
+.search-top { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 28px; margin-bottom: 18px; }
+.search-top[hidden] { display: none; }
+.search-best__card { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 230px; padding: 20px; border: 0; border-radius: 14px; background: var(--k-panel); color: var(--k-fg); text-align: left; cursor: pointer; font: inherit; transition: background .15s ease; }
+.search-best__card:hover { background: var(--k-panel-2); }
+.search-best__art { width: 104px; height: 104px; border-radius: 8px; object-fit: cover; box-shadow: 0 10px 28px rgba(0, 0, 0, .4); background: var(--k-panel-2); }
+.search-best__art--round { border-radius: 50%; }
+.search-best__t { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.search-best__k { font-size: 13px; color: var(--k-muted); }
+.search-best__play { position: absolute; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--k-accent); color: #fff; opacity: 0; transform: translateY(6px); transition: opacity .15s ease, transform .15s ease; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
+.search-best__play svg { display: block; margin-left: 2px; }
+.search-best__card:hover .search-best__play { opacity: 1; transform: none; }
+.search-top__list .row--head { display: none; }
+@media (max-width: 1000px) { .search-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* Search's filters and its one mixed list (18 Nov.). */
+.search-filter { margin: 4px 0 16px; }
+.search-all[hidden], .search-artists[hidden], .search-albums[hidden] { display: none; }
+.search-mixed-all { margin-top: 8px; }
+.search-mixed-all .row--head { display: none; }
+.search-mixed .shelf { width: 100%; }
+
+.search-link { max-width: 420px; margin-bottom: 18px; }
+.search-link__card .search-best__play { opacity: 1; transform: none; }
+
+/* The artist's glow inside its banner, faded on every side (18 Nov.: the page clipped it, hard edges). */
+@media (min-width: 861px) { .page--artist.artist-a .artist-banner__glow, .page--artist.artist-a .artist-banner:has(.artist-banner__glow[src])::before { top: 0; left: 0; width: 100%; height: calc(100% + 240px); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40%, #000 50%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 50%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 40%, #000 50%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 50%, transparent 100%); } }
+
+/* The playlists' side bar (playlists-sidebar.js): glass, as the friends' panel (profile.css .fpanel), on the left. */
+.plpanel-edge { position: fixed; left: 0; top: var(--fpanel-top, 116px); bottom: calc(var(--k-bar-h, 88px) + 12px); width: 10px; z-index: 39; }
+.plpanel { position: fixed; top: var(--fpanel-top, 116px); left: 12px; bottom: calc(var(--k-bar-h, 88px) + 12px); width: 280px; z-index: 41; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)), rgba(18, 20, 30, .55); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); transform: translateX(calc(-100% - 24px)); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.plpanel.is-open { transform: none; }
+.plpanel.is-pinned { background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)), rgba(18, 20, 30, .38); }
+.plpanel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 0 8px 0 16px; flex: none; }
+.plpanel__head h2 { font-size: 15px; line-height: 1; margin: 0; }
+.plpanel__acts { display: flex; gap: 2px; }
+.plpanel__btn { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: none; color: var(--k-muted); display: grid; place-items: center; cursor: pointer; line-height: 0; }
+.plpanel__btn svg { display: block; }
+.plpanel__btn:hover { background: rgba(255, 255, 255, .1); color: var(--k-fg); }
+.plpanel__pin.is-on { color: var(--k-accent); }
+/* The button that shows the bar (28 Nov.): a tab of glass on the window's left edge; it slides out of the way while the bar
+   is out. 1er déc. (Lucas : plus translucide, et il couvrait les titres de page) : 22 × 72 px au milieu de la hauteur,
+   presque transparent, il s'élargit au survol et au focus. */
+.plpanel-tab { position: fixed; left: 0; top: calc(50% - 36px); z-index: 40; width: 22px; height: 72px; padding: 0; border: 1px solid rgba(255, 255, 255, .16); border-left: 0; border-radius: 0 12px 12px 0; background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(18, 20, 30, .26); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 6px 18px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .1); color: var(--k-fg); display: grid; place-items: center; cursor: pointer; line-height: 0; opacity: .72; transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .18s ease, width .18s ease, background .15s ease, border-color .15s ease; }
+.plpanel-tab svg { display: block; width: 16px; height: 16px; }
+.plpanel-tab:hover, .plpanel-tab:focus-visible { width: 34px; opacity: 1; background: linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .08)), rgba(18, 20, 30, .5); border-color: rgba(var(--k-accent-rgb), .6); }
+.plpanel-tab:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.plpanel-tab.is-away { transform: translateX(-110%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .plpanel-tab { transition: none; } }
+html.kaona-calm .plpanel-tab, html.kaona-lite .plpanel-tab, html[data-perf='low'] .plpanel-tab { transition: none; }
+.plpanel__body { flex: 1; overflow-y: auto; padding: 0 6px 12px; }
+.plpanel__empty { color: var(--k-muted); font-size: 13px; padding: 14px 10px; }
+/* The menu's rows, as in its drop-down. */
+.plpanel__list { display: flex; flex-direction: column; gap: 1px; position: static !important; transform: none !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; max-height: none !important; width: auto !important; box-shadow: none !important; background: none !important; border: 0 !important; padding: 0 !important; }
+.plpanel__list .nav__item, .plpanel__list .nav__folder { width: 100%; text-align: left; border-radius: 10px; }
+.plpanel__list .nav__item.is-active { background: rgba(var(--k-accent-rgb), .14); }
+/* Pinned: the page makes room. */
+@media (min-width: 861px) { html.has-plpanel .kaona__main { margin-left: 304px; transition: margin-left .22s cubic-bezier(.2, .8, .2, 1); } }
+/* Under 860 px the bar is hidden (a phone has its own tabs), except for the product page's showcase
+   (?plpanel=open, html.plpanel-showcase, HANDOFFS/32 of kaona-studio): its window may be narrower. */
+@media (max-width: 860px) { html:not(.plpanel-showcase) .plpanel, html:not(.plpanel-showcase) .plpanel-edge, html:not(.plpanel-showcase) .plpanel-tab { display: none; } }
+@media (min-width: 600px) and (max-width: 860px) { html.plpanel-showcase.has-plpanel .kaona__main { margin-left: 304px; } }
+
+/* The source and the quality in one pill after the title (18 Nov.), the queue's one button, the date added. */
+.row__name { display: flex; align-items: center; gap: 0; min-width: 0; }
+.row__name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__pills { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: 8px; }
+.row__pill { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 5px; border: 1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius: 5px; font-size: 9.5px; font-weight: 600; letter-spacing: .05em; line-height: 1; color: var(--k-dim); text-decoration: none; opacity: .85; }
+.row__pill--mark { padding: 0 3px; }
+.row__pill--hi { color: var(--k-accent); }
+.row__pill .row__src-mark, .row__pill .row__src-mark svg { width: 10px; height: 10px; }
+.row__pill-yt { font-size: 8px; color: #ff8a80; }
+a.row__pill:hover { opacity: 1; color: var(--k-fg); }
+.row__pills .row__also { margin: 0; }
+.row__added { font-size: 12.5px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 861px) {
+    .list--added > .row { grid-template-columns: 36px minmax(0, var(--col-title, 1fr)) minmax(0, var(--col-sub, 1fr)) 36px var(--acts-w, max-content) var(--col-added, 136px) 64px; }
+    .list--added > .row > .row__added { grid-column: 6; grid-row: 1; }
+    .list--added > .row > .row__time { grid-column: 7; grid-row: 1; }
+}
+@media (max-width: 860px) { .row__added { display: none; } }
+
+/* ===== Découvrir: one list per seed (discover-page.js row), 18 Nov. =====
+   The seed first, then the sources mixed; each row's source a small, quiet
+   mark on its right. The cover box keeps .d2-card__art (the cover lookup
+   swaps it), sized down here. */
+.d2-list { margin-top: 18px; }
+.d2-list__rows { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.d2-row { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 8px; border-radius: 10px; cursor: pointer; transition: background .12s ease; }
+.d2-row:hover, .d2-row:focus-visible { background: var(--k-line); }
+.d2-row .d2-card__art { flex: 0 0 auto; width: 44px; height: 44px; aspect-ratio: auto; border-radius: 6px; }
+.d2-row .d2-card__initial { font-size: 18px; }
+.d2-row .d2-card__play { inset: 0; width: auto; height: auto; border-radius: 0; background: rgba(0, 0, 0, .45); color: #fff; transform: none; }
+.d2-row:hover .d2-card__play, .d2-row:focus-visible .d2-card__play { opacity: 1; }
+.d2-row__txt { flex: 1 1 auto; min-width: 0; }
+.d2-row__title { font-weight: 600; font-size: 14px; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-row__sub { font-size: 12.5px; color: var(--k-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-row__state { flex: 0 0 auto; font-size: 11px; color: var(--k-dim); white-space: nowrap; }
+.d2-row__state--own { color: var(--k-accent); }
+.d2-row .d2-card__rate { position: static; flex: 0 0 auto; }
+.d2-row:hover .d2-card__rate, .d2-row:focus-within .d2-card__rate { opacity: 1; }
+.d2-row .d2-card__rate .reco-rate__btn { background: none; color: var(--k-muted); backdrop-filter: none; }
+.d2-row .d2-card__rate .reco-rate__btn.is-on { color: var(--k-accent); background: none; }
+.d2-row__src { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 22px; padding: 0; border: 0; background: none; color: var(--k-dim); opacity: .55; cursor: help; transition: opacity .12s ease, color .12s ease; }
+.d2-row:hover .d2-row__src, .d2-row__src:focus-visible { opacity: .9; }
+.d2-row__src:hover { color: var(--k-fg); }
+.d2-row__glyph { display: inline-grid; place-items: center; line-height: 0; }
+.d2-row__glyph svg { width: 18px; height: 12px; }
+.d2-row__glyph--icon svg { width: 14px; height: 14px; }
+.d2-row__glyph--txt { line-height: 1; font-size: 10px; font-weight: 700; letter-spacing: -.02em; }
+.d2-row__seed { flex: 0 0 auto; width: auto; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--k-dim); }
+.d2-row--seed { background: rgba(var(--k-accent-rgb), .08); }
+.d2-row--seed:hover { background: rgba(var(--k-accent-rgb), .14); }
+@media (hover: none) { .d2-row .d2-card__rate { opacity: 1; } }
+@media (max-width: 600px) { .d2-row__state { display: none; } }
+/* ===== end Découvrir list ===== */
+
+/* « Populaires »: Last.fm's and Spotify's top songs, a mark each to switch (18 Nov.). */
+.artist-top__head { display: flex; align-items: center; gap: 12px; }
+.artist-top__srcs { display: inline-flex; gap: 6px; }
+.artist-top__src { display: inline-flex; align-items: center; justify-content: center; height: 26px; min-width: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); color: var(--k-muted); cursor: pointer; opacity: .6; }
+.artist-top__src:hover { opacity: .9; }
+.artist-top__src.is-on { opacity: 1; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .28); color: var(--k-fg); }
+.artist-top__lfmark { font: italic 700 12px/1 Georgia, serif; color: #e31b23; letter-spacing: -.02em; }
+.artist-top__spmark, .artist-top__spmark svg { width: 15px; height: 15px; display: block; color: #1ed760; }
+.artist-top__src--spotify { padding: 0 7px; }
+
+/* ---- Réglages: Kaona ID card, the cog's wrapper, « Dynamique (Pochette) » glass (18 Nov.) ---- */
+/* Réglages › Kaona ID as an account card (views.js settingsAccountCard). */
+.set-acct { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--k-line); background: var(--k-panel); }
+.set-acct__av { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, var(--k-accent), color-mix(in srgb, var(--k-accent) 62%, #000)); color: #0b0c10; font-size: 22px; font-weight: 800; }
+.set-acct__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.set-acct__txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-acct__name { font-size: 17px; font-weight: 700; color: var(--k-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-acct__handle, .set-acct__mail { font-size: 13px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-acct__mail { color: var(--k-dim); font-size: 12px; }
+.set-acct__edit { flex: none; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+@media (max-width: 520px) {
+    .set-acct { flex-wrap: wrap; }
+    .set-acct__edit { width: 100%; justify-content: center; }
+}
+/* The cog's wrapper (.side__foot) moved into the desk bar kept the sidebar's backdrop-filter: over the
+   dynamic theme's cover backdrop it showed as a square around the round button. */
+html[data-desk-layout] .desk-right .side__foot,
+html[data-desk-layout='c'] .side__foot { backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Dynamic theme: no dark veil at the top of the window (the desk bar's Kaona Video gradient read as a
+   black fade over the cover's colours). */
+html[data-theme="dynamic"][data-desk-layout='a'] .kaona__side,
+html[data-theme="dynamic"][data-desk-layout='b'] .kaona__side { background: none; }
+/* Its blurred cover reaches past every edge, so the blur's own transparent rim stays off screen. */
+html[data-theme="dynamic"] .dynamic-backdrop { inset: min(-12%, -220px); }
+/* Dynamic theme: the settings' rubrics and « Signaler un bug » (frame-boot.js) as light glass. */
+html[data-theme="dynamic"] .kp-set-rubrics,
+html[data-theme="dynamic"] .kp-set-bug,
+html[data-theme="dynamic"] .k-soundpop__tabs {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+html[data-theme="dynamic"] .kp-set-rubrics button.is-on { background: rgba(255, 255, 255, 0.2); }
+html[data-theme="dynamic"] .kp-set-bug:hover { background: rgba(255, 255, 255, 0.16); }
+html[data-theme="dynamic"] .set-acct { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
+/* ---- end Réglages (18 Nov.) ---- */
+
+/* Where a dragged song goes in the playlist it opened (drag-to-playlist.js, 18 Nov.). */
+.drop-line { position: fixed; left: 0; top: 0; z-index: 2299; height: 2px; border-radius: 2px; background: var(--k-accent); box-shadow: 0 0 0 1px rgba(var(--k-accent-rgb), .35), 0 0 12px rgba(var(--k-accent-rgb), .6); pointer-events: none; }
+.drop-line::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--k-accent); }
+
+/* Search results (18 Nov.): titles that open their list, a lighter play button on the best result. */
+.search-sec-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.search-sec-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.search-row { margin-top: 26px; }
+.search-best__card .search-best__play { border: 1px solid rgba(255, 255, 255, .22); padding: 0; background: rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); color: #fff; box-shadow: 0 8px 22px rgba(0, 0, 0, .28); cursor: pointer; }
+.search-best__card .search-best__play:hover { background: var(--k-accent); border-color: transparent; }
+.search-best__card .search-best__play svg { fill: currentColor; }
+
+.artist-top__src[hidden] { display: none; }
+
+/* « Titres » and « Téléchargés », one page (19 Nov.). */
+.tracks-tabs { margin: 0 0 14px; }
+/* « Titres » › its two tabs and « Téléchargés »' sorts (Lucas, 21 Nov.): the pills' shadow was cut by their
+   scrolling strip; room for it inside the strip, given back by a negative margin. */
+.chips.tracks-tabs { padding: 6px 14px 18px; margin: -6px -14px -4px; }
+.offline-tools .chips.offline-sorts { flex: 1 1 auto; min-width: 0; padding: 6px 14px 18px; margin: -6px 0 -18px -14px; }
+/* « Tout retirer »: a quiet word at the right end of the sorts' line, over the rows' « Retirer » (21 Nov.). */
+.offline-tools__row { display: flex; align-items: center; gap: 12px; }
+.offline-removeall { flex: none; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--k-muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.offline-removeall:hover, .offline-removeall:focus-visible { color: #ff8a8a; background: rgba(255, 107, 107, .08); }
+
+/* ---- Light glass and no cut edges over the Pochette vivante (Lucas, 20 Nov., on the -42) ---- */
+/* « Pour toi »'s poster (desk-layout.js heroCarousel): its gradients at about 78 % (88 % on the -42; Lucas,
+   20 Nov.: a little more), so the living cover or the dynamic theme's backdrop shows through it; no solid
+   ground under the slides. */
+html[data-desk-layout='a'] .page--home > .desk-hero { background: linear-gradient(120deg, #1e1b4bc7 0%, #6d28d9c7 60%, #c084fcc7 115%); }
+html[data-desk-layout='a'] .page--home > .desk-hero--carousel { background: none; }
+.desk-hero__slide { background: linear-gradient(120deg, #1e1b4bc7 0%, #6d28d9c7 60%, #c084fcc7 115%); }
+.desk-hero__slide--discover { background: linear-gradient(120deg, #0b2a3ac7 0%, #0f766ec7 60%, #5eead4c7 120%); }
+.desk-hero__slide--hour { background: linear-gradient(120deg, #3b1d0ec7 0%, #b45309c7 60%, #fcd34dc7 125%); }
+.desk-hero__slide--new { background: linear-gradient(120deg, #3b0a24c7 0%, #be185dc7 60%, #f9a8d4c7 125%); }
+.desk-hero__slide--top { background: linear-gradient(120deg, #0f2a17c7 0%, #15803dc7 60%, #86efacc7 125%); }
+
+/* The passing notices (app.js toast, « + File » among them): a light glass pill, as the phone's. */
+.toast {
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03)), rgba(22, 24, 34, 0.36);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-weight: 500;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+}
+.toast--act, .toast--sticky { border-radius: 18px; }
+
+/* « Plus »'s menu and the playlists' menu in the bar (desk-layout.js panelButton): light glass, not a dark bubble. */
+.desk-menu.is-open {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), rgba(20, 22, 32, 0.34);
+    -webkit-backdrop-filter: blur(28px) saturate(1.7);
+    backdrop-filter: blur(28px) saturate(1.7);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.desk-menu.is-open .nav__item:hover, .desk-menu.is-open .nav__item:focus-visible { background: rgba(255, 255, 255, 0.10); }
+
+/* The cut edge seen over the living cover (top-left of a playlist's cover, left of an artist's photo): the
+   cover's shadow (0 20px 60px) reached 60 px out, past the 26 px / 18 px of .kaona__main's padding, and
+   .kaona__main (overflow: auto) cut it there in a straight line; on the artist page .page--artist.artist-a
+   (overflow-x: clip) cut it 8 px from the photo. Dark on a dark ground it never showed; on the cover's
+   colours it drew the rectangle. The shadow now sits under the picture (negative spread, a shorter blur):
+   nothing left of it where a box clips. */
+.hero__art { box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.22); }
+@media (min-width: 861px) {
+    .page--artist.artist-a .artist-banner .hero__art { box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.2); }
+    /* Its clip on the main's own edge rather than 26 px inside it. */
+    .page--artist.artist-a { margin-inline: -26px; padding-inline: 26px; }
+}
+/* The cover's tint halo went 24 px above the hero, 6 px past the main's top padding (18 px): cut there too. */
+html[data-card-tint="on"] .hero.is-tinted[style*="--hero-tint-rgb"]::before { top: -16px; }
+/* Home's « Pour toi » cards and its tiles (Lucas, 20 Nov., on the -43): lighter still, the living cover
+   showing through them; the glass theme's frost thinner on them (its 26 px blur hid the glow). */
+.home__shelf .card { background: rgba(255, 255, 255, 0.025); border-color: rgba(255, 255, 255, 0.05); }
+.home__shelf .card:hover, .home__shelf .card:focus-visible { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); }
+html[data-theme="glass"] .home__shelf .card { -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3); }
+.page--home > .tiles > .tile { background: rgba(255, 255, 255, 0.05); }
+.page--home > .tiles > .tile:hover, .page--home > .tiles > .tile:focus-visible { background: rgba(255, 255, 255, 0.1); }
+/* ---- end light glass (20 Nov.) ---- */
+
+/* ---- The player bar and the playlists' side bar, lined up (Lucas, 20 Nov., on the -44) ---- */
+/* The liked heart in the accent chosen in Apparence, not blue: music-player.css gives .mp-bar, .mu-bar and
+   .mp-npfs their own --mp-accent (its #3d7bfd), which hid :root's. Set again on them here; the full screen's
+   cover tint (np-backdrop.js) is written inline and still wins. Shuffle, repeat, the sleep timer's dot and
+   the progress take the accent too. */
+.mp-bar, .mu-bar, .mp-npfs { --mp-accent: var(--k-accent); --mp-accent-2: var(--k-accent-2); }
+/* Every button of the bar: its picture in the middle of its box. Kaona's icon() wraps its svg in an inline
+   span, which sat on the text's baseline 2.5 px above the player's own icons (the thumbs, the devices). */
+.mp-bar .mu-ib { line-height: 0; }
+.mp-bar .mu-ib > .icon { display: block; }
+.mp-bar .mu-ib > .icon > svg, .mp-bar .mu-ib > svg { display: block; }
+@media (min-width: 1001px) {
+    /* The small buttons on both sides: one box (30 × 32), one icon size (19 px), one gap (2 px: the title
+       keeps its room beside the download button). */
+    .kaona__bar .mu-np__acts, .kaona__bar .mu-extra { gap: 2px; }
+    .kaona__bar .mu-np__acts .mu-ib, .kaona__bar .mu-extra > .mu-ib:not(.k-soundbtn) { width: 30px; height: 32px; }
+    .kaona__bar .mu-np__acts .mu-ib svg, .kaona__bar .mu-extra .mu-ib:not(.k-soundbtn) svg { width: 19px; height: 19px; }
+    .kaona__bar .mu-extra > .k-soundbtn { height: 32px; }
+    .kaona__bar .mu-vol > .mu-ib { flex: none; width: 30px; height: 32px; }
+    /* A narrow right part: the volume's slider gives way, not the buttons (the full screen's was 21 px wide at 1100 px). */
+    .kaona__bar .mu-extra > .mu-ib { flex: none; }
+    .kaona__bar .mu-vol { flex: 0 1 auto; min-width: 0; }
+    .kaona__bar .mu-range--vol { flex: 0 1 96px; min-width: 44px; }
+    /* One more button on the left (the download): the left part a little wider in a middling window. */
+    .kaona__bar.mu-bar { grid-template-columns: minmax(460px, 44%) minmax(0, 1fr) minmax(210px, 22%); }
+}
+@media (min-width: 1240px) {
+    .kaona__bar.mu-bar { grid-template-columns: minmax(470px, 1fr) minmax(0, 1fr) minmax(470px, 1fr); }
+}
+/* « Télécharger pour écouter hors ligne » (bar-offline.js): a ring and an arrow; the ring turning while
+   it comes down; a disc of the accent with a tick once it is on the device. */
+.k-offbtn[hidden] { display: none; }
+.k-offbtn__i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.k-offbtn.is-on { color: var(--k-accent); }
+.k-offbtn__disc { fill: currentColor; stroke: currentColor; }
+.k-offbtn__tick { stroke: var(--k-bg, #0b0c10); stroke-width: 2; }
+.k-offbtn.is-busy { color: var(--k-fg); cursor: progress; }
+.k-offbtn__track { opacity: 0.25; }
+.k-offbtn__arc { stroke-dasharray: 14 60; transform-origin: 12px 12px; animation: k-offbtn-spin 0.9s linear infinite; }
+@keyframes k-offbtn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .k-offbtn__arc { animation-duration: 2.4s; } }
+/* Layouts a and b: the playlists' side bar starts where the page does (the top bar's 94 px, then the main's
+   18 px), level with the top of a playlist's cover; the artist's round photo starts there too (its banner
+   had 26 px above it). */
+html[data-desk-layout='a'] .plpanel, html[data-desk-layout='b'] .plpanel,
+html[data-desk-layout='a'] .plpanel-edge, html[data-desk-layout='b'] .plpanel-edge { top: 112px; }
+/* 1er déc. (Lucas) : l'onglet des playlists reste au milieu de la hauteur, fin et translucide : il ne couvre plus les titres de page. */
+@media (min-width: 861px) {
+    html[data-desk-layout='a'] .page--artist.artist-a .artist-banner,
+    html[data-desk-layout='b'] .page--artist.artist-a .artist-banner { padding-top: 0; }
+    /* A long description makes the text taller than the cover: the cover keeps to the top all the same. */
+    html[data-desk-layout='a'] .page--playlist .hero > .hero__art,
+    html[data-desk-layout='b'] .page--playlist .hero > .hero__art,
+    html[data-desk-layout='a'] .page--artist.artist-a .artist-banner > .hero__art,
+    html[data-desk-layout='b'] .page--artist.artist-a .artist-banner > .hero__art { align-self: flex-start; }
+}
+/* ---- end bar and side bar (20 Nov.) ---- */
+/* « Modifier l'album » (album-menu.js): the line saying where the correction stays, quiet. */
+.album-edit__note { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--k-dim); }
+
+/* Long lists on a phone (« Titres likés », 3700 rows; Lucas, 24 Nov.): rows out of the screen are neither laid out
+   nor painted, their height remembered once seen. */
+@media (pointer: coarse) {
+    .list > .row:not(.row--head) {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 60px;
+    }
+}
+
+
+/* ---- Arabic, right to left (i18n.js sets html[dir="rtl"], 24 Nov.) ----
+   The page mirrors by itself (flex rows, text). Time stays left to right, as in
+   every RTL player: the seek bars, the times and the play/skip buttons keep
+   their direction, so « previous » stays on the left of « next ». */
+html[dir="rtl"] .mu-range--seek,
+html[dir="rtl"] .mu-time,
+html[dir="rtl"] .mu-ctl__btns,
+html[dir="rtl"] .npfs__seek,
+html[dir="rtl"] .npfs__times,
+html[dir="rtl"] .k-rnp__seek,
+html[dir="rtl"] .k-rnp__times,
+html[dir="rtl"] input[type="range"]:not(.eq__range) { direction: ltr; }
+/* Numbers, durations and Latin names inside Arabic text keep their own order. */
+html[dir="rtl"] .mu-time--a { unicode-bidi: isolate; }
+
+/* ---- « Signaler un bug » for Kaona Music alone (bug-report.js, 24 Nov.): beside the
+   Settings title, discreet; the form is the questions' glass card (.ask). ---- */
+.bug-btn { opacity: .72; gap: 6px; }
+.bug-btn:hover, .bug-btn:focus-visible { opacity: 1; }
+.bug-btn__icon { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; font-weight: 700; line-height: 1; }
+@media (max-width: 520px) { .bug-btn__label { display: none; } }
+.ask.bug { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; display: grid; gap: 10px; }
+.bug__title { margin: 0; font-size: 17px; }
+.bug__sub { margin: 0; font-size: 12.5px; }
+.bug__field { display: grid; gap: 5px; font-size: 13px; }
+.bug__input { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; }
+.bug__message { resize: vertical; min-height: 96px; }
+.bug__data { font-size: 12px; opacity: .8; }
+.bug__data pre { margin: 6px 0 0; padding: 8px; border-radius: 8px; background: rgba(0, 0, 0, .18); white-space: pre-wrap; word-break: break-word; direction: ltr; text-align: left; }
+.bug__status { margin: 0; min-height: 1.2em; font-size: 13px; }
+.bug__status.is-error { color: #ff8a80; }

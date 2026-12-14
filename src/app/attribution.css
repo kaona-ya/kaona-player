@@ -1,0 +1,39 @@
+/* SoundCloud attribution (attribution.js): logo, uploader, link to the track. */
+
+.sc-credit { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--k-muted, rgba(243, 244, 248, .62)); min-width: 0; }
+.sc-mark { display: inline-flex; color: #ff5500; flex: none; }
+.sc-mark svg { width: 26px; height: 12px; display: block; }
+.sc-credit__who { color: inherit; font-weight: 600; text-decoration: none; }
+.sc-credit__go { color: #ff7a33; text-decoration: none; white-space: nowrap; }
+.sc-credit a:hover { text-decoration: underline; }
+.sc-badge { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: rgba(255, 85, 0, .16); color: #ff9a5c; white-space: nowrap; }
+.sc-badge--off { background: rgba(255, 255, 255, .08); color: var(--k-dim, rgba(243, 244, 248, .38)); }
+
+/* In a row: under the artist, on its own line. */
+.row__title .sc-credit { display: flex; margin-top: 2px; }
+.sc-credit--compact .sc-mark svg { width: 22px; height: 10px; }
+
+/* The "now playing" screen of the player. */
+.np-credit { margin: 10px 0 4px; font-size: 13px; color: rgba(255, 255, 255, .78); }
+.np-credit .sc-mark svg { width: 34px; height: 16px; }
+.np-credit .sc-credit__go { color: #ff8a47; font-weight: 600; }
+
+/* The bar: one small line under the artist. */
+.bar-credit { display: flex; margin-top: 1px; font-size: 11px; }
+.bar-credit .sc-mark svg { width: 20px; height: 9px; }
+@media (max-width: 1000px) { .bar-credit .sc-credit__go { display: none; } }
+
+/* The SoundCloud section of Sources. */
+.sc-connect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn--soundcloud { background: #ff5500; color: #fff; border-color: transparent; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.btn--soundcloud:hover { background: #ff6a1f; }
+.btn--soundcloud .sc-mark { color: #fff; }
+
+/* Spotify: its mark (green circle, dark arcs), the button that links it. */
+.sp-mark { display: inline-flex; color: #1ed760; flex: none; }
+.sp-mark svg { width: 16px; height: 16px; display: block; }
+.btn--spotify { background: #1ed760; color: #000; border-color: transparent; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.btn--spotify:hover { background: #3be477; }
+.btn--spotify .sp-mark { color: #000; --sp-cut: #1ed760; }
+.jf-mark { display: inline-flex; flex: none; }
+.jf-mark svg { width: 15px; height: 15px; display: block; }

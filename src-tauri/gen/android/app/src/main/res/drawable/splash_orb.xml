@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: the splash icon sits in a 240dp box (a 160dp circle shows);
+     the inset leaves the orb at about 80dp, as on the iPhone. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_orb"
+    android:inset="33%" />

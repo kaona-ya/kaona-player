@@ -1,0 +1,13 @@
+/* The settings without the side panels, on a computer (settings-layout.js). Each panel slides out the way it
+   came (its own transition), the edge that would show the playlists' bar is gone, the page takes the room. */
+@media (min-width: 861px) {
+    html.is-settings-route .plpanel,
+    html.is-settings-route .plpanel.is-open { transform: translateX(calc(-100% - 24px)); pointer-events: none; }
+    html.is-settings-route .fpanel,
+    html.is-settings-route .fpanel.is-open { transform: translateX(calc(100% + 24px)); pointer-events: none; }
+    html.is-settings-route .plpanel-edge,
+    html.is-settings-route .plpanel-tab,
+    html.is-settings-route .fpanel-tip { display: none; }
+    html.is-settings-route.has-plpanel .kaona__main { margin-left: 0; }
+    html.is-settings-route.has-fpanel .kaona__main { margin-right: 0; }
+}

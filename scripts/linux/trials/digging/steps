@@ -1,0 +1,18 @@
+# Digging (embed.rs) dans les calques de la fenêtre (gtk_layers.rs) : posé, déplacé, caché.
+waitlog 120 player-selftest
+wait 2
+js closeselftest.js
+js embed.js
+wait 8
+shot 01-digging
+js move.js
+wait 3
+shot 02-digging-deplace
+js hide.js
+wait 2
+shot 03-digging-cache
+# Fermer la fenêtre après Digging : vers la zone de notification (tray::hide_main) ?
+js closewindow.js
+wait 3
+geom apres-fermeture
+shot 04-apres-fermeture

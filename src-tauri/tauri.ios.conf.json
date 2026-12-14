@@ -1,0 +1,5 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona Music",
+  "identifier": "fr.lucasmoreau.kaona.player"
+}

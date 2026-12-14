@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "notification",
+  "description": "The main window may show the system's notifications (a Quick Connect request, a followed artist's release). Desktop only: the plugin is not built for phones.",
+  "windows": ["main"],
+  "platforms": ["windows", "macOS", "linux"],
+  "permissions": ["notification:default"]
+}

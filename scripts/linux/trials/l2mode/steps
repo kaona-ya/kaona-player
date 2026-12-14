@@ -1,0 +1,23 @@
+# Quitter le mode Vidéo pendant un film : en pause (règle « un seul son ») ou arrêté ?
+film film 60
+waitlog 120 player-selftest
+wait 2
+js closeselftest.js
+js video.js
+wait 5
+js playfilm.js
+wait 8
+js mpvstate.js
+wait 1
+js music.js
+js mpvstate.js
+wait 1
+js mpvstate.js
+wait 3
+js mpvstate.js
+wait 1
+js video.js
+wait 3
+js mpvstate.js
+wait 1
+shot 01-retour-video

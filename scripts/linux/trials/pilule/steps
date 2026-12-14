@@ -1,0 +1,13 @@
+# La pilule au démarrage dans une fenêtre étroite (900 px) : pas de place sur la barre, elle doit se montrer au
+# milieu sans attendre les 6 s (shell.js, dockPill ; retour du 17 nov. venu de Windows).
+wait 12
+xdo windowsize WIN 900 700
+wait 3
+js pill.js
+wait 6
+shot 01-etroite
+restart
+wait 3
+js pill.js
+wait 8
+shot 02-apres-redemarrage

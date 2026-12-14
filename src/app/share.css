@@ -1,0 +1,270 @@
+/* « Partager » and the messages (share-menu.js, inbox.js; Lucas, 20 Nov.): light glass, translucent, a little blur,
+   a thin light border, airy; nothing dimmed or blurred behind; scroll bars hidden at rest; the accent is
+   var(--k-accent) only. */
+
+.kshare-pop, .kinbox {
+    position: fixed;
+    z-index: 1200;
+    color: var(--k-fg, #f2f2f5);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+    border-radius: 16px;
+    font-size: 13.5px;
+}
+
+/* ----- the share menu ----- */
+.kshare-pop { width: 240px; padding: 6px; display: flex; flex-direction: column; gap: 2px; animation: kshare-in .14s ease-out; }
+.kshare-pop--wide { width: 320px; padding: 10px; gap: 8px; }
+@keyframes kshare-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.kshare-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.kshare-item:hover, .kshare-item:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.kshare-item:disabled { opacity: .55; cursor: progress; }
+.kshare-item .icon { display: inline-grid; place-items: center; opacity: .9; }
+.kshare-note { margin: 6px 8px; color: var(--k-muted, #b9b8c6); font-size: 12.5px; line-height: 1.45; }
+.kshare-head { display: flex; align-items: center; gap: 6px; }
+.kshare-head b { font-weight: 600; }
+.kshare-back, .kinbox__back {
+    width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .06); color: inherit; font: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.kshare-back:hover, .kinbox__back:hover { background: rgba(255, 255, 255, .12); }
+.kshare-field {
+    width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .06); color: inherit; font: inherit; outline: none;
+}
+.kshare-field:focus { border-color: rgba(255, 255, 255, .32); }
+.kshare-list { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; }
+.kshare-list::-webkit-scrollbar, .kinbox__list::-webkit-scrollbar, .kinbox__thread::-webkit-scrollbar { display: none; }
+.kshare-person {
+    display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.kshare-person:hover, .kshare-person:focus-visible { background: rgba(255, 255, 255, .07); outline: none; }
+.kshare-person.is-on { background: color-mix(in srgb, var(--k-accent) 16%, transparent); border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
+.kshare-person__txt { display: flex; flex-direction: column; min-width: 0; }
+.kshare-person__txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kshare-person__txt small { color: var(--k-dim, #8f8e9c); font-size: 11.5px; }
+.kshare-pic {
+    flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+    background: rgba(255, 255, 255, .10); font-weight: 600; font-size: 13px;
+}
+.kshare-send {
+    align-self: flex-end; padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer;
+    background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10;
+    border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25));
+}
+.kshare-send:disabled { opacity: .45; cursor: default; }
+
+/* ----- the top bar's button ----- */
+.kinbox__btn { position: relative; }
+.kinbox__dot {
+    position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+    border-radius: 999px; background: var(--k-accent); color: #0b0c10; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+    pointer-events: none;
+}
+.kinbox__dot[hidden] { display: none; }
+
+/* ----- the inbox panel ----- */
+.kinbox { width: min(380px, calc(100vw - 16px)); max-height: min(72vh, 620px); display: none; flex-direction: column; overflow: hidden; }
+.kinbox.is-open { display: flex; animation: kshare-in .14s ease-out; }
+.kinbox__body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.kinbox__head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.kinbox__title { font-size: 15px; font-weight: 650; }
+.kinbox__who { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
+.kinbox__who:hover b { text-decoration: underline; }
+.kinbox__pic--s { width: 26px; height: 26px; font-size: 11px; }
+.kinbox__list, .kinbox__thread { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px; flex: 1 1 auto; min-height: 0; }
+.kinbox__thread { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.kinbox__empty { margin: 18px 12px; color: var(--k-muted, #b9b8c6); text-align: center; line-height: 1.45; }
+.kinbox__empty--s { margin: 4px; font-size: 12px; }
+.kinbox__conv {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 12px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.kinbox__conv:hover, .kinbox__conv:focus-visible { background: rgba(255, 255, 255, .07); outline: none; }
+.kinbox__pic { width: 40px; height: 40px; font-size: 15px; }
+.kinbox__conv-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kinbox__conv-top { display: flex; align-items: center; gap: 6px; }
+.kinbox__conv-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kinbox__conv-top small { margin-left: auto; color: var(--k-dim, #8f8e9c); font-size: 11px; flex: 0 0 auto; }
+.kinbox__conv-last { color: var(--k-muted, #b9b8c6); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kinbox__conv.is-unread .kinbox__conv-last { color: var(--k-fg, #f2f2f5); }
+.kinbox__count { flex: 0 0 auto; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--k-accent); color: #0b0c10; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.kinbox__tag { padding: 0 7px; border-radius: 999px; font-size: 10.5px; line-height: 17px; background: color-mix(in srgb, var(--k-accent) 22%, transparent); color: var(--k-fg, #f2f2f5); flex: 0 0 auto; }
+.kinbox__tag--dim { background: rgba(255, 255, 255, .08); color: var(--k-muted, #b9b8c6); }
+.kinbox__ask { padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.kinbox__ask p { margin: 0 0 10px; color: var(--k-muted, #b9b8c6); font-size: 12.5px; }
+.kinbox__ask-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.kinbox__ghost { padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); color: inherit; font: inherit; cursor: pointer; }
+.kinbox__ghost:hover { background: rgba(255, 255, 255, .1); }
+.kinbox__msg { align-self: flex-start; max-width: 88%; display: flex; flex-direction: column; gap: 4px; }
+.kinbox__msg.is-mine { align-self: flex-end; align-items: flex-end; }
+.kinbox__text { margin: 0; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, .08); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kinbox__msg.is-mine .kinbox__text { border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--k-accent) 20%, rgba(255, 255, 255, .05)); }
+.kinbox__at { color: var(--k-dim, #8f8e9c); font-size: 10.5px; padding: 0 4px; }
+.kinbox__seen { align-self: flex-end; margin: -6px 4px 0; color: var(--k-dim, #8f8e9c); font-size: 10.5px; }
+
+/* ----- a card ----- */
+.kcard {
+    display: flex; align-items: center; gap: 10px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 8px;
+    border-radius: 14px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05);
+}
+.kcard__art { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: rgba(255, 255, 255, .07); color: var(--k-dim, #8f8e9c); font-size: 18px; }
+.kcard--round .kcard__art { border-radius: 50%; }
+.kcard--tall .kcard__art { width: 44px; height: 66px; }
+.kcard__txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.kcard__txt small { color: var(--k-dim, #8f8e9c); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.kcard__txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard__txt span { color: var(--k-muted, #b9b8c6); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard__go {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25));
+}
+.kcard__go:disabled { opacity: .55; cursor: progress; }
+
+/* ----- the pages' button (share-hook.js), a round glass button by the others ----- */
+.kshare-hero {
+    width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); color: var(--k-fg, #f2f2f5);
+}
+.kshare-hero:hover, .kshare-hero:focus-visible, .kshare-hero[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
+
+/* ----- Lot 2: answering, the conversation's « ⋯ », blocking ----- */
+.kinbox__head .kinbox__more { margin-left: auto; font-size: 15px; }
+.kinbox__compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.kinbox__field {
+    flex: 1 1 auto; min-height: 36px; max-height: 120px; box-sizing: border-box; resize: none; padding: 8px 12px; border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; line-height: 1.35;
+    outline: none; overflow-y: auto; scrollbar-width: none;
+}
+.kinbox__field::-webkit-scrollbar { display: none; }
+.kinbox__field:focus { border-color: rgba(255, 255, 255, .32); }
+.kinbox__send {
+    flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+    background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25));
+}
+.kinbox__send:disabled { opacity: .4; cursor: default; }
+.kinbox__older { align-self: center; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--k-muted, #b9b8c6); font: inherit; font-size: 12px; cursor: pointer; }
+.kinbox__older:hover { background: rgba(255, 255, 255, .1); }
+.kinbox__menu { padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); display: flex; flex-direction: column; gap: 2px; }
+.kinbox__menu p { margin: 6px 8px 10px; color: var(--k-muted, #b9b8c6); font-size: 12.5px; line-height: 1.45; }
+.kinbox__item--danger { color: #ff8a8a; }
+.kinbox__danger { padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 120, 120, .35); background: rgba(255, 90, 90, .18); color: #ffd0d0; font: inherit; font-weight: 600; cursor: pointer; }
+.kinbox__danger:hover { background: rgba(255, 90, 90, .28); }
+.kinbox-pfmenu .kinbox__ask-btns { padding: 0 4px 4px; }
+.kinbox__pf-more { min-width: 40px; justify-content: center; }
+.kinbox-blocked { margin-top: 14px; }
+.kinbox-blocked__title { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+/* « Appareils connectés » (sessions-view.js), dans le même bloc que les personnes bloquées. */
+.ksessions__note { font-size: 12px; margin: 0 0 8px; }
+.ksessions__actions { margin-top: 8px; }
+/* Long device names (« Kaona Capture · DESKTOP-… (PC Windows) ») stay on one cut line: without this the settings'
+   grid took their full width and the page scrolled sideways on a phone (28 Nov.). */
+.kinbox-blocked { min-width: 0; }
+.kinbox-blocked__row > .btn { flex: none; }
+.kinbox-blocked__list { display: flex; flex-direction: column; gap: 6px; }
+.kinbox-blocked__row { display: flex; align-items: center; gap: 10px; }
+.kinbox-blocked__row .kshare-person__txt { flex: 1 1 auto; }
+
+/* ----- Lot 3: a song let go on a friend of the activity panel ----- */
+.fpanel__glass[data-drop-friend].is-drop, .fpanel__glass.is-drop-sent {
+    outline: 2px solid color-mix(in srgb, var(--k-accent) 70%, transparent); outline-offset: -2px;
+    background: color-mix(in srgb, var(--k-accent) 14%, rgba(255, 255, 255, .04));
+}
+.kdrop-pop__title { font-weight: 600; }
+.kdrop-pop__song { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
+.kdrop-pop__song span { color: var(--k-muted, #b9b8c6); font-size: 12px; }
+
+/* ----- Lot 4: a playlist received ----- */
+.kcard-pl { display: flex; flex-direction: column; gap: 6px; width: 300px; max-width: 100%; }
+.kcard__row { display: flex; gap: 6px; padding: 0 2px; }
+.kcard__mini { padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.kcard__mini:hover, .kcard__mini[aria-expanded="true"] { background: rgba(255, 255, 255, .1); }
+.kcard__mini:disabled { opacity: .55; cursor: progress; }
+.kcard__songs {
+    margin: 0; padding: 6px 10px 6px 30px; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03); font-size: 12.5px;
+}
+.kcard__songs::-webkit-scrollbar { display: none; }
+.kcard__songs[hidden], .kcard__note[hidden] { display: none; }
+.kcard__songs li { padding: 3px 0; color: var(--k-dim, #8f8e9c); }
+.kcard__songs li b { font-weight: 500; color: var(--k-fg, #f2f2f5); }
+.kcard__songs li span { margin-left: 6px; color: var(--k-muted, #b9b8c6); }
+.kcard__note { margin: 0 4px; font-size: 11.5px; color: var(--k-dim, #8f8e9c); }
+
+/* ----- Reactions, « Écouté », « À voir » (21 Nov.) ----- */
+.kinbox__meta { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.kinbox__msg.is-mine .kinbox__meta { justify-content: flex-end; }
+.kinbox__played { color: color-mix(in srgb, var(--k-accent) 80%, var(--k-fg, #f2f2f5)); font-size: 10.5px; }
+.kinbox__reacts { display: flex; gap: 4px; padding: 0 4px; }
+.kinbox__reacts[hidden] { display: none; }
+.kinbox__react { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .1); font-size: 13px; line-height: 20px; }
+.kinbox__react.is-mine { border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); }
+.kinbox__react-btn { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--k-dim, #8f8e9c); font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.kinbox__msg:hover .kinbox__react-btn, .kinbox__react-btn:focus-visible { opacity: 1; }
+.kinbox__react-btn:hover { background: rgba(255, 255, 255, .08); color: var(--k-fg, #f2f2f5); }
+.kinbox__picker { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(30, 32, 44, .7); border: 1px solid rgba(255, 255, 255, .14); align-self: flex-start; }
+.kinbox__picker[hidden] { display: none; }
+.kinbox__pick { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; font-size: 16px; cursor: pointer; }
+.kinbox__pick:hover { background: rgba(255, 255, 255, .1); }
+.kcard__mini.is-on { border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); }
+
+/* ----- a phone (Lucas, 21 nov.): the share menu as a glass sheet above the tab bar, the inbox full screen, its
+   button at the right of the home's top bar. Nothing dimmed behind. ----- */
+.kinbox__btn--phone {
+    margin-left: auto; flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: 50%; background: rgba(255, 255, 255, .07); color: var(--k-fg, #f2f2f5);
+}
+.kinbox__btn--phone .kinbox__dot { top: -2px; right: -3px; }
+@media (max-width: 860px) {
+    .kshare-pop.kshare-pop--sheet {
+        left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: auto; width: auto;
+        bottom: calc(76px + env(safe-area-inset-bottom)); padding: 8px; /* above the page's own tab bar */
+        z-index: 9900; /* above « en cours » and a sheet of actions */ border-radius: 18px; font-size: 15px;
+        background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .78);
+    }
+    html.has-native-tabbar .kshare-pop.kshare-pop--sheet { bottom: calc(var(--native-tabbar-h, 83px) + 10px); }
+    /* « Envoyer à un ami »: at the top, where the keyboard leaves it seen. */
+    .kshare-pop.kshare-pop--sheet.kshare-pop--wide { bottom: auto; top: calc(12px + var(--k-sa-top, env(safe-area-inset-top))); max-height: 62vh; }
+    .kshare-pop--sheet .kshare-item { padding: 13px 12px; }
+    .kshare-pop--sheet .kshare-list { max-height: 34vh; }
+    .kshare-pop--sheet .kshare-field { font-size: 16px; } /* no zoom of iOS on focus */
+    .kinbox.is-full {
+        inset: 0 !important; width: auto; max-height: none; border-radius: 0; border: 0; z-index: 9850;
+        padding: var(--k-sa-top, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+        background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)), rgba(14, 15, 22, .94);
+        font-size: 15px;
+    }
+    .kinbox.is-full { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
+    html.has-native-tabbar .kinbox.is-full { padding-bottom: var(--native-tabbar-h, 83px) !important; }
+    .kinbox.is-full .kinbox__head { padding: 12px 16px 10px; }
+    .kinbox.is-full .kinbox__title { font-size: 20px; }
+    .kinbox.is-full .kinbox__back { width: 34px; height: 34px; font-size: 22px; }
+    .kinbox.is-full .kinbox__thread { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .kinbox.is-full textarea, .kinbox.is-full input { font-size: 16px; }
+}
+
+/* His profile's « Messages » (inbox.js entryButton, Lucas 22 Nov.): a round glass button at the top right, its count on it. */
+.kinbox-btn {
+    position: relative; width: 38px; height: 38px; display: inline-grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
+    color: var(--k-fg, #f2f2f5); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14);
+}
+.kinbox-btn svg { display: block; }
+.kinbox-btn:active { background: rgba(255, 255, 255, .14); }
+.kinbox-btn .kinbox-btn__count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.kinbox-btn .kinbox-btn__count[hidden] { display: none; }
+/* A phone's « Messages » line at the top of Réglages' account (inbox.js entryRow). */
+.kinbox-entry {
+    display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 10px; padding: 13px 14px; box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; color: var(--k-fg, #f2f2f5); font: inherit; font-size: 15px; text-align: left;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)), rgba(20, 22, 32, .4); cursor: pointer;
+}
+.kinbox-entry__label { flex: 1 1 auto; font-weight: 600; }
+.kinbox-entry .kinbox__count[hidden] { display: none; }
+.kinbox-entry__chev { opacity: .55; font-size: 20px; line-height: 1; }

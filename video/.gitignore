@@ -1,0 +1,24 @@
+node_modules/
+dist/
+dist-web/
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/lib/*.dll
+src-tauri/lib/*.dylib
+src-tauri/lib/*.so*
+src-tauri/lib/*.7z
+src-tauri/lib/_extract/
+.DS_Store
+
+# Android : bibliothèques Rust copiées par la construction
+src-tauri/gen/android/app/src/main/jniLibs/
+
+# Android : journaux de Kotlin et APK construites
+src-tauri/gen/android/.kotlin/
+*.apk
+src-tauri/lib/*.exe
+src-tauri/lib/*.version
+src-tauri/lib/*-LICENSE.txt
+src-tauri/lib/TOOLS.txt
+src-tauri/lib/_*/
+src-tauri/lib/*-COPYING.txt

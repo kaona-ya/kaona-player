@@ -1,0 +1,151 @@
+/* Le tableau de bord de l'administrateur (admin-dash.js) : des blocs de verre léger, sans voile, l'accent par
+   var(--k-accent), les lignes qui demandent un regard (relances, pannes) marquées d'un liseré. */
+.kvdash__block {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+}
+.kvdash__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.kvdash__title {
+    margin: 0;
+    margin-right: auto;
+    font-size: 14px;
+    font-weight: 650;
+}
+.kvdash__refresh {
+    padding: 4px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.kvdash__refresh:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+.kvdash__select {
+    width: auto;
+    min-width: 130px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    font-size: 13px;
+}
+.kvdash__row {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 1px;
+    padding: 7px 0 7px 10px;
+    border-left: 2px solid transparent;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 13px;
+}
+.kvdash__row:first-child {
+    border-top: 0;
+}
+.kvdash__row > .kvdash__dim {
+    grid-column: 1 / -1;
+}
+.kvdash__row.is-warn {
+    border-left-color: var(--k-accent);
+}
+.kvdash__who,
+.kvdash__label,
+.kvdash__when {
+    color: var(--k-dim);
+    white-space: nowrap;
+}
+.kvdash__who {
+    color: inherit;
+    font-weight: 600;
+}
+.kvdash__what {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.kvdash__viewing,
+.kvdash__body > .kvdash__row:has(.kvdash__when + .kvdash__who) {
+    grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr);
+}
+.kvdash__seen {
+    color: var(--k-accent);
+}
+.kvdash__dim,
+.kvdash__subtitle {
+    margin: 2px 0;
+    color: var(--k-dim);
+    font-size: 12px;
+}
+.kvdash__subtitle {
+    margin-top: 10px;
+}
+.kvdash__error {
+    margin: 4px 0;
+    color: #ff8a8a;
+    font-size: 13px;
+}
+.kvdash__events {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--k-dim);
+}
+.kvdash__events .is-warn {
+    color: inherit;
+}
+@media (max-width: 640px) {
+    .kvdash__row,
+    .kvdash__viewing {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Les âges des profils (ageLimitsCard) */
+.kvages__row {
+    align-items: center;
+}
+.kvages__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+.kvages__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--k-dim);
+}
+.kvages__check[hidden] {
+    display: none;
+}
+
+/* La mention d'OpenSubtitles dans la recherche de sous-titres (app.js, conditions de leur clé gratuite) */
+.kv-subs-credit {
+    margin: 6px 0;
+    font-size: 12px;
+    color: var(--k-dim);
+}
+.kv-subs-credit a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* Le fichier d'un film sur le NAS (nasFileCard) */
+.kvfile__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.kvfile__danger { border-color: rgba(255, 120, 120, 0.45); }
+.kvfile__danger:hover:not(:disabled) { background: rgba(255, 120, 120, 0.12); }
+.kvfile__confirm { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(255, 120, 120, 0.3); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.kvfile__confirm p { margin: 0 0 8px; font-size: 13px; }

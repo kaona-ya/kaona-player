@@ -1,0 +1,18 @@
+/* Réglages, remis en forme (Lucas, 29 nov. soir) : rien de collé à droite d'une page de 1100 px (les interrupteurs,
+   « Gérer », le type des sources), un bloc Profil · Kaona ID sur deux colonnes au lieu d'une colonne de 2000 px.
+   Seule la page des réglages est visée (le seul `.page` qui porte `.section--profile`). */
+.page:has(> .section--profile) { max-width: 1040px; }
+.page:has(> .section--profile) .lf-head { justify-content: flex-start; gap: 14px; }
+.page:has(> .section--profile) .src-row { grid-template-columns: 24px minmax(0, 190px) auto auto; justify-content: start; }
+
+/* Profil · Kaona ID : le compte, ses chiffres et ses boutons à gauche ; les personnes bloquées et les appareils connectés
+   à droite (la liste des appareils est la partie haute du bloc). */
+@media (min-width: 1000px) {
+    .section--profile > .form { display: grid; grid-template-columns: minmax(300px, 430px) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 32px; align-items: start; max-width: none; }
+    .section--profile > .form > .set-acct { grid-column: 1; grid-row: 1; }
+    .section--profile > .form > .kv { grid-column: 1; grid-row: 2; }
+    .section--profile > .form > .form__row { grid-column: 1; grid-row: 3; }
+    .section--profile > .form > .form__row + .kinbox-blocked { grid-column: 2; grid-row: 1; margin-top: 0; }
+    .section--profile > .form > .kinbox-blocked + .kinbox-blocked { grid-column: 2; grid-row: 2 / span 4; margin-top: 14px; }
+    .section--profile > .form > :last-child:not(.kinbox-blocked) { grid-column: 1; grid-row: 4; }
+}

@@ -1,0 +1,96 @@
+// Kaona Video Player entry point:
+// 1. Detects Tauri Desktop (native libmpv Dolby Vision / HDR10) or Browser
+// 2. Opens SQLite database (`kaona-video.db`)
+// 3. Mounts the Kaona Video shell & Theater OSD
+
+import './theme.css';
+import './app/share-video.css';
+import './app/inbox-video.css';
+// Le panneau des films des amis (app/friends-video.js) : importé ici, app.js étant aussi lu par les tests de node.
+import './app/friends-video.css';
+// Le tableau de bord de l'administrateur (app/admin-dash.js).
+import './app/admin-dash.css';
+// « Vidéos en ligne » (app/online-videos.js) : YouTube et Twitch par leurs lecteurs officiels.
+import './app/online-videos.css';
+import './app/atelier.css';
+// La soirée film à deux (app/movie-night.js).
+import './app/movie-night.css';
+// L'avancement des demandes au NAS (app/request-progress.js).
+import './app/request-progress.css';
+// Le mode fluide, Smooth 60 i/s (app/smooth.js).
+import './app/smooth.css';
+import './app/swipe-video.css';
+// La fiche (app/fiche-actions.js, app/format-logos.js) et la recherche (app/search-core.js).
+import './app/fiche.css';
+import './app/search-view.css';
+// Masquer une rubrique de l'accueil (app/home-rows-hide.js).
+import './app/home-rows-hide.css';
+// Kaona Kit 1.3.0 (kaona-studio HANDOFFS/35) : copié tel quel dans vendor/. Les sons d'abord, enveloppés tout de suite par
+// app/kaona-gestes.js (seulement « drop », 0,5 au plus, jamais pendant une vidéo, Réglages › Sons), puis les gestes.
+// Le bloc des réglages (kaona-sons-reglages.js) est chargé dans boot(), APRÈS installSounds() : il retient le KaonaSons
+// qu'il trouve, et doit retenir la garde (ses sons d'essai suivent alors les règles du module).
+import '../vendor/kaona-kit/1.3.0/kaona-sons.js';
+import { installSounds } from './app/kaona-gestes.js';
+import '../vendor/kaona-kit/1.3.0/kaona-motion.css';
+import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
+import './app/kaona-kit.css';
+import { detectPlatform } from './platform.js';
+import { createApp } from './app/app.js';
+import { applyTvViewport, detectTvPanel } from './app/tv.js';
+import { installDragScroll } from './app/drag-scroll.js';
+import { installScrollReveal } from './app/scroll-reveal.js';
+import { startLang } from './app/i18n.js';
+import { installSelects } from './app/kaona-select.js';
+
+async function boot() {
+    // Les sons du kit derrière la garde du module Vidéo, avant le premier menu (app/kaona-gestes.js).
+    installSounds();
+    await import('../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js').catch((e) => console.error(e));
+    // La langue (celle de Kaona Player, sinon kaona:locale, sinon le système) avant le premier écran (app/i18n.js).
+    await startLang().catch((e) => console.error(e));
+    const platform = await detectPlatform();
+    // La passerelle vers Kaona Player (app/passerelle.js) : seulement dans l'appli Kaona Video publiée par
+    // ses propres scripts (VITE_KAONA_PASSERELLE=1), jamais dans Kaona Player (ni variable VITE_*, et
+    // data-in-player). Avant l'appli : elle paraît même si l'appli ne démarre pas.
+    if (import.meta.env.VITE_KAONA_PASSERELLE === '1' && document.documentElement.dataset.inPlayer !== '1') {
+        import('./app/passerelle.js').then((m) => m.showPasserelle({ platform })).catch((e) => console.error(e));
+    }
+    if (platform.os) document.documentElement.classList.add('os-' + platform.os);
+    if (platform.tv) {
+        document.documentElement.classList.add('is-tv');
+        // Box à 2 Go : les garde-fous du Kaona Kit (transitions et gestes coupés) valent aussi dans ce cadre, qui est
+        // une page à part de Musique (c'est initKaonaKit de Musique qui pose cet attribut chez elle). 29 nov. 2026.
+        if (!document.documentElement.dataset.perf) document.documentElement.dataset.perf = 'low';
+        applyTvViewport();
+        detectTvPanel();
+    }
+    // Android : les marges de l'écran (encoche, barre de navigation) en variables CSS.
+    try {
+        window.KaonaAndroidVideo?.requestInsets?.();
+    } catch {
+        /* rien */
+    }
+    // Les rangées horizontales défilent aussi en cliquant-glissant à la souris (pas sur la TV).
+    if (!platform.tv) installDragScroll();
+    // Les barres de défilement qui n'apparaissent qu'en défilant (theme.css ne s'en sert que dans Kaona Player).
+    if (!platform.tv) installScrollReveal();
+    const db = await platform.openDb();
+
+    const app = createApp({
+        root: document.getElementById('kaona'),
+        sidebar: document.getElementById('sidebar'),
+        main: document.getElementById('app'),
+        bar: document.getElementById('player-bar'),
+        theater: document.getElementById('theater'),
+        tabbar: document.getElementById('tabbar'),
+        platform,
+        db,
+    });
+
+    await app.init();
+    // Les listes habillées par le menu en verre du kit (kaona-select.js ; jamais sur Google TV).
+    installSelects();
+    window.kaonaVideo = app;
+}
+
+boot();

@@ -1,0 +1,53 @@
+# Fluidité des films sous Linux, sur la carte graphique de la machine Linux (linux-player.mjs --run fluidite --gpu : weston sans écran,
+# rendu GL) : films muets sans piste audio, aucun son. Les compteurs de mpv sur 3 × 10 s (counters.js) et ceux de
+# l'affichage (linux_render.rs, build de test : « film-stats »), comme sur le Mac (docs/KAONA-PLAYER-MAC.md, 15 nov.).
+note Fluidité des films
+film film 200
+film film25 120 25
+waitlog 120 player-selftest
+wait 2
+js closeselftest.js
+# Sur l'écran de la machine (--host-x11), la fenêtre s'ouvre derrière les autres : au premier plan.
+xdo windowactivate WIN
+js video.js
+wait 6
+js playfilm.js
+wait 10
+js mpvstate.js
+shot 01-film
+# 1. 24 i/s, cadence cinéma (le réglage par défaut de Kaona Video), dans la fenêtre.
+js counters.js
+wait 34
+# 2. 24 i/s, sans cadence (video-sync=audio).
+js cadence-off.js
+wait 3
+js counters.js
+wait 34
+# 3. 24 i/s, cadence cinéma, en plein écran.
+js cadence-on.js
+js fullscreen-on.js
+wait 4
+js counters.js
+wait 34
+js fullscreen-off.js
+wait 3
+shot 02-film-fenetre
+run cat /tmp/fluidite.log
+# 4. 25 i/s, cadence cinéma (le rapport à l'écran n'est pas entier : mpv interpole).
+js stopfilm.js
+wait 3
+js film25.js
+js playfilm.js
+wait 10
+js mpvstate.js
+js counters.js
+wait 34
+# 5. Ce que faisait le journal de fluidité de Kaona Video toutes les 10 s : demander les noms des écrans, que la
+# sortie vidéo de mpv donne entre deux images (displaynames.js : 3 fois, chronométré).
+js displaynames.js
+wait 1
+js counters.js
+wait 34
+run cat /tmp/fluidite.log
+js stopfilm.js
+wait 2

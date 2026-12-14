@@ -1,0 +1,21 @@
+# Kaona Player's Linux trials (scripts/linux-player.mjs --image, image
+# kaona-player-linux-test): Ubuntu 24.04 as on Lucas's NAS, what the app needs
+# to run (WebKitGTK, GTK, libmpv2, GStreamer), a virtual screen (Xvfb) with a
+# window manager (openbox: moving, maximizing and resizing are its work), and
+# the tools of a trial: xdotool, ImageMagick for the screenshots, ffmpeg for a
+# silent film. No sound server: nothing can be heard from here. With the host's
+# GPU (linux-player.mjs --gpu: its render node only), a headless Wayland
+# compositor (weston, GL renderer) shows what real hardware does.
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libwebkit2gtk-4.1-0 libgtk-3-0t64 libayatana-appindicator3-1 librsvg2-common \
+      libmpv2 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav \
+      libgl1-mesa-dri libegl1 libglx-mesa0 mesa-utils \
+      xvfb openbox xdotool x11-utils imagemagick dbus dbus-x11 \
+      ffmpeg fonts-dejavu-core fonts-noto-core locales ca-certificates xdg-utils \
+      weston mesa-va-drivers intel-media-va-driver vainfo \
+    && sed -i 's/^# *fr_FR.UTF-8/fr_FR.UTF-8/' /etc/locale.gen && locale-gen \
+    && rm -rf /var/lib/apt/lists/*
+ENV LANG=fr_FR.UTF-8 LANGUAGE=fr_FR:fr LC_ALL=fr_FR.UTF-8
+WORKDIR /w

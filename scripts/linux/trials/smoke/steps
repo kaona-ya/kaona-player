@@ -1,0 +1,7 @@
+# L'AppImage telle que Lucas la lancera (--appimage-extract-and-run, pas de FUSE) : elle démarre et s'affiche.
+# Version distribuée : ni auto-test, ni scripts d'essai ; on regarde l'écran et la fenêtre.
+wait 20
+geom depart
+shot 01-demarrage
+wait 5
+shot 02-apres-25s

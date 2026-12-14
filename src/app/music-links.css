@@ -1,0 +1,47 @@
+/* Les samples d'un titre et le travail d'une personne (music-links-view.js) : des lignes sobres, cliquables,
+   sans fond plein ; l'accent par var(--k-accent). */
+.mlinks__group {
+    display: grid;
+    grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 6px 0;
+}
+.mlinks__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.mlinks__list--wide {
+    max-width: 760px;
+}
+.mlinks__row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.mlinks__row:hover,
+.mlinks__row:focus-visible {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+}
+.mlinks__row b {
+    font-weight: 600;
+}
+.mlinks__row span {
+    font-size: 12px;
+    opacity: 0.7;
+}
+.mlinks__src {
+    margin-top: 6px;
+    font-size: 11px;
+}

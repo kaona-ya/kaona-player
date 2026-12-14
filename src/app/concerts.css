@@ -1,0 +1,37 @@
+/* The Concerts page (concerts-view.js): where, then the evenings by month. */
+.concerts__intro { margin: -8px 0 14px; }
+.concerts__where { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; }
+.concerts__where[hidden] { display: none; }
+.concerts__place { font-weight: 600; }
+.concerts__radius { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.concerts__find { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 560px; }
+.concerts__find .search { flex: 1 1 220px; max-width: none; }
+.concerts__results { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; }
+.concerts__results:empty { display: none; }
+.concerts__result { text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--k-panel); border: 1px solid var(--k-line); color: var(--k-fg); }
+.concerts__result:hover, .concerts__result:focus-visible { background: var(--k-panel-2); }
+.concerts__result small { color: var(--k-dim); margin-left: 8px; }
+.concerts__note { margin: -6px 0 14px; font-size: 13px; }
+.concerts__month { margin-top: 22px; }
+.concerts__month:first-child { margin-top: 0; }
+.concerts__list { display: flex; flex-direction: column; gap: 6px; }
+.concert { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 12px; background: var(--k-panel); border: 1px solid var(--k-line); }
+.concert__date { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0; border-radius: 10px; background: var(--k-panel-2); line-height: 1.1; }
+.concert__wd, .concert__mon { font-size: 10px; color: var(--k-dim); text-transform: uppercase; letter-spacing: .06em; }
+.concert__day { font-size: 20px; font-weight: 700; color: var(--k-fg); font-variant-numeric: tabular-nums; }
+.concert__main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.concert__artist { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; color: var(--k-fg); }
+.concert__name, .concert__where { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.concert__name { color: var(--k-muted); }
+.concert__where { color: var(--k-dim); }
+.concert__new, .concert__status { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: .05em; }
+.concert__new { background: var(--k-accent); color: #0b0c10; }
+.concert__status { border: 1px solid var(--k-line); color: var(--k-muted); }
+.concerts__foot { margin-top: 28px; font-size: 12px; }
+.concerts__foot p { margin: 4px 0; }
+.concerts__foot summary { cursor: pointer; }
+@media (max-width: 860px) {
+    .concert { grid-template-columns: 48px minmax(0, 1fr); gap: 4px 12px; }
+    .concert__date { grid-row: span 2; }
+    .concert__tix { grid-column: 2; justify-self: start; margin-top: 4px; }
+}

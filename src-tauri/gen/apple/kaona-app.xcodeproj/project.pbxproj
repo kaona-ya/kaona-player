@@ -1,0 +1,837 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		12592DF9D795875BBF4C85FE /* KaonaAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4B438FA5AFD7A9D71259DF /* KaonaAudio.swift */; };
+		17FB8EDAF859D6F34FF1A141 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 87A33A861542DD45F271FD76 /* libapp.a */; };
+		1AF03AEB6ACC008F02E95D48 /* KaonaWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 529A035758F22F4444BC9C59 /* KaonaWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1CEBC07BF7073027C00DA74B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 253FF7CACEA0AC91E928C944 /* PrivacyInfo.xcprivacy */; };
+		2A54FA071A82556C1AB0D3B2 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8802D65E1FBF00D1769FA4B0 /* Security.framework */; };
+		321A34DF40405E7FE2D3C7B6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A9627184F227C04547762A26 /* PrivacyInfo.xcprivacy */; };
+		3886988B58C99625E7AE282B /* KaonaFx.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C6A1DF06392FFCB8D7CF8A /* KaonaFx.swift */; };
+		3F5750B8C268E2FDCD6B6CBE /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 17AA686E3371B33FCBE0DD93 /* WebKit.framework */; };
+		3FF94606559BBFEE2B716502 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F53E18BE41419E79AA6ACA77 /* AVFoundation.framework */; };
+		4A0E0FD45C7DC296E3609406 /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B1208ECA891348C7CE8B1D /* WidgetBridge.swift */; };
+		4ABC00E3C544C55F145E6BE9 /* KaonaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A075265B079635D2311C282 /* KaonaWidget.swift */; };
+		4EB9A45337FF7C3C9D992DF7 /* KaonaShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4726EE584516DF165AA1FF /* KaonaShared.swift */; };
+		55F9D9DEFC4CD429A9788DB4 /* KaonaActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B4372FD1695754E973AC8D /* KaonaActivities.swift */; };
+		5700EDFEA5D93F394E196B71 /* KaonaActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A9C2108A8B8135DBFCF2100 /* KaonaActivityAttributes.swift */; };
+		61280F1E99AD509DBF4C45D9 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = EF8C461ED0419AFABDD506FB /* InfoPlist.strings */; };
+		69149B1073E7C4B1E7A66421 /* PlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CFDE09056F7BE1DAE22A1A2 /* PlaybackIntents.swift */; };
+		6F243CFF911A194629293DD8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4FF53DFE3E669D358326F73A /* PrivacyInfo.xcprivacy */; };
+		756CD123D0FA7C855CFF3B3C /* KaonaPip.m in Sources */ = {isa = PBXBuildFile; fileRef = B3083401C7D94E2A57ABB422 /* KaonaPip.m */; };
+		80112FAF4C953F9C623D4497 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = C96C6F367B661EA326CED15A /* SpotifyiOS */; };
+		807A76DA3ECACA98BDF6E6BE /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 684B61DE75D8A5274273C074 /* UIKit.framework */; };
+		8387BF748306D0B78AF8FD34 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 08721704CA653CABF5653BBC /* Assets.xcassets */; };
+		87C24C600D8AA8F10B3F7D2F /* KaonaTogether.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E28A94B5E78BCA719370AD2 /* KaonaTogether.swift */; };
+		969CD12A72C45652F6C10998 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D119DEE4DA75FCF2F0B90F0 /* QuartzCore.framework */; };
+		9B18E3BEDAFA12844BF5BAD0 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 958A98864DB2B2C947791ADA /* LaunchScreen.storyboard */; };
+		A20742576B22FA704D4B171E /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CAFB0E43D88F3AD1F25DEB5 /* Metal.framework */; };
+		A2E7DE3CDD6CC3BF9EEE7E93 /* SpotifyBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CAA25DEEC5E4642E4692136 /* SpotifyBridge.swift */; };
+		AD50CEDA4EDEF5327AC0C77A /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 90A866C815DB4B8A2B7214F9 /* assets */; };
+		B12BEBEB8DE1B20171C00B28 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3641A42E043967B1E58A596F /* MetalKit.framework */; };
+		C070CBD92283C7F4C05964A6 /* KaonaBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 1D771214C213F6566578021F /* KaonaBridge.m */; };
+		C2BCA36E822BFBD80C27A54F /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6B3DD7E81AF2C9BC21E0AA17 /* CoreGraphics.framework */; };
+		C719CD97EB3CA3059F648F33 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B782B92A83C5BF6445DC251 /* ShareViewController.swift */; };
+		CDF24FD60CE00FD345A29545 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 799977C96A889863B5E00653 /* main.mm */; };
+		D52AFE07EE3B1DEAB0F95E73 /* ShareBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEA9FE2D4E97659E3EF8CBE9 /* ShareBridge.swift */; };
+		D93FC5AFF1196174DC9BA076 /* KaonaActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A9C2108A8B8135DBFCF2100 /* KaonaActivityAttributes.swift */; };
+		DA365EFE5A39B1D817D7219F /* KaonaShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 64CBF7B1A432A543F66D0808 /* KaonaShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E06684DF4F9E0CBAB26091FD /* PlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CFDE09056F7BE1DAE22A1A2 /* PlaybackIntents.swift */; };
+		E6DF7354E255C0443AF17DFD /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B326C9CA9DCF16B4580145E /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
+		E8A6719D14CCE8887036BAF0 /* KaonaShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4726EE584516DF165AA1FF /* KaonaShared.swift */; };
+		EDC3C42FD15755DEF4AFBD0F /* KaonaVideoActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DA4B356E8317255C8FC56EF /* KaonaVideoActivity.swift */; };
+		F44A447356E3E0A57FBE28B5 /* KaonaShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4726EE584516DF165AA1FF /* KaonaShared.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A3EF63586EB7093632DEE7B3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4178210AFD36CA15E29B8BB4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 88DE950647E85F387C92762A;
+			remoteInfo = KaonaShare;
+		};
+		CD97EDAC1D0A50765B753D39 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4178210AFD36CA15E29B8BB4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F414C98EC1C6DC27600BB3BD;
+			remoteInfo = KaonaWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		658F05F56D8292D27C71F81D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1AF03AEB6ACC008F02E95D48 /* KaonaWidget.appex in Embed Foundation Extensions */,
+				DA365EFE5A39B1D817D7219F /* KaonaShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		03804780E6A5CF3FE4F678E4 /* open_url.rs */ = {isa = PBXFileReference; path = open_url.rs; sourceTree = "<group>"; };
+		08721704CA653CABF5653BBC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0CAA25DEEC5E4642E4692136 /* SpotifyBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyBridge.swift; sourceTree = "<group>"; };
+		0CFDE09056F7BE1DAE22A1A2 /* PlaybackIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackIntents.swift; sourceTree = "<group>"; };
+		0E725A27A0340253463204BA /* platform.rs */ = {isa = PBXFileReference; path = platform.rs; sourceTree = "<group>"; };
+		16DB3CECBCC1744F4573F147 /* watch.rs */ = {isa = PBXFileReference; path = watch.rs; sourceTree = "<group>"; };
+		17AA686E3371B33FCBE0DD93 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		1AB3887FE2963A9AACD83399 /* discord.rs */ = {isa = PBXFileReference; path = discord.rs; sourceTree = "<group>"; };
+		1C44D9DA513380B7DE3DB1D2 /* widget.rs */ = {isa = PBXFileReference; path = widget.rs; sourceTree = "<group>"; };
+		1D771214C213F6566578021F /* KaonaBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KaonaBridge.m; sourceTree = "<group>"; };
+		1DA4B356E8317255C8FC56EF /* KaonaVideoActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaVideoActivity.swift; sourceTree = "<group>"; };
+		253FF7CACEA0AC91E928C944 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2A075265B079635D2311C282 /* KaonaWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaWidget.swift; sourceTree = "<group>"; };
+		2A0B9A56CC74AB22DB09E8BD /* video.rs */ = {isa = PBXFileReference; path = video.rs; sourceTree = "<group>"; };
+		2B782B92A83C5BF6445DC251 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		2CB0F7EBE2E757A18D6FBEE0 /* mac_film.rs */ = {isa = PBXFileReference; path = mac_film.rs; sourceTree = "<group>"; };
+		2ECA8AC738A3B126CDB694CA /* test_hook.rs */ = {isa = PBXFileReference; path = test_hook.rs; sourceTree = "<group>"; };
+		336B37118A1B1D03FE105C18 /* out_coreaudio.rs */ = {isa = PBXFileReference; path = out_coreaudio.rs; sourceTree = "<group>"; };
+		3641A42E043967B1E58A596F /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		3864624B5C16790F800710B1 /* call_watch.rs */ = {isa = PBXFileReference; path = call_watch.rs; sourceTree = "<group>"; };
+		3B326C9CA9DCF16B4580145E /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		3BE837171A3D0B560F96F4C2 /* decode.rs */ = {isa = PBXFileReference; path = decode.rs; sourceTree = "<group>"; };
+		433711E745776BC8F55F9BA7 /* linux_notify.rs */ = {isa = PBXFileReference; path = linux_notify.rs; sourceTree = "<group>"; };
+		45FFF5F5F329A162D03D8093 /* local_media.rs */ = {isa = PBXFileReference; path = local_media.rs; sourceTree = "<group>"; };
+		478245438E55B7F9F384847F /* mp3_length.rs */ = {isa = PBXFileReference; path = mp3_length.rs; sourceTree = "<group>"; };
+		48B7768374343393EFC689D7 /* linux_output.rs */ = {isa = PBXFileReference; path = linux_output.rs; sourceTree = "<group>"; };
+		494585A92AD8B05CD21E4C1E /* media_scope.rs */ = {isa = PBXFileReference; path = media_scope.rs; sourceTree = "<group>"; };
+		4CAEBF7858F20AF0731BD370 /* offline.rs */ = {isa = PBXFileReference; path = offline.rs; sourceTree = "<group>"; };
+		4FF53DFE3E669D358326F73A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		50D4BD2718D6EBCCC3B74976 /* kaona-app_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "kaona-app_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		529A035758F22F4444BC9C59 /* KaonaWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KaonaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5CAFB0E43D88F3AD1F25DEB5 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		5D119DEE4DA75FCF2F0B90F0 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		5E28A94B5E78BCA719370AD2 /* KaonaTogether.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaTogether.swift; sourceTree = "<group>"; };
+		5EFA3D22E16844ED6B1AEBA6 /* files.rs */ = {isa = PBXFileReference; path = files.rs; sourceTree = "<group>"; };
+		62CAE3165FB00A533A3D4B88 /* taskbar.rs */ = {isa = PBXFileReference; path = taskbar.rs; sourceTree = "<group>"; };
+		64CBF7B1A432A543F66D0808 /* KaonaShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KaonaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		65C6A1DF06392FFCB8D7CF8A /* KaonaFx.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaFx.swift; sourceTree = "<group>"; };
+		684B61DE75D8A5274273C074 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		694E41D642938803204AAAF1 /* secret_store.rs */ = {isa = PBXFileReference; path = secret_store.rs; sourceTree = "<group>"; };
+		6AAF4DB20AFA06E04F693257 /* essai.rs */ = {isa = PBXFileReference; path = essai.rs; sourceTree = "<group>"; };
+		6B3DD7E81AF2C9BC21E0AA17 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		6F77F2F06571A13048EE20B6 /* tray.rs */ = {isa = PBXFileReference; path = tray.rs; sourceTree = "<group>"; };
+		72FAC647A085FB1F607C914C /* mac_now_playing.rs */ = {isa = PBXFileReference; path = mac_now_playing.rs; sourceTree = "<group>"; };
+		746B4B8DB7BC6FD3428DD3B8 /* linux_render.rs */ = {isa = PBXFileReference; path = linux_render.rs; sourceTree = "<group>"; };
+		76B4372FD1695754E973AC8D /* KaonaActivities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaActivities.swift; sourceTree = "<group>"; };
+		797D92A1EE604A170F050653 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		799977C96A889863B5E00653 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		860748FEAD1BC99028743AE1 /* app_switch.rs */ = {isa = PBXFileReference; path = app_switch.rs; sourceTree = "<group>"; };
+		87A33A861542DD45F271FD76 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		87E8B45810EBD06AF8934B16 /* scan.rs */ = {isa = PBXFileReference; path = scan.rs; sourceTree = "<group>"; };
+		8802D65E1FBF00D1769FA4B0 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		8817C32466A4FBF7F0237049 /* android.rs */ = {isa = PBXFileReference; path = android.rs; sourceTree = "<group>"; };
+		8A4726EE584516DF165AA1FF /* KaonaShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaShared.swift; sourceTree = "<group>"; };
+		8EF0EE81F62E249833557163 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		90A866C815DB4B8A2B7214F9 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		934059C42F78540230B18EF2 /* db_checksum.rs */ = {isa = PBXFileReference; path = db_checksum.rs; sourceTree = "<group>"; };
+		941669432035EC79B1BCC1CB /* shortcuts.rs */ = {isa = PBXFileReference; path = shortcuts.rs; sourceTree = "<group>"; };
+		943D1DC55FA33873509A9C4A /* linux.rs */ = {isa = PBXFileReference; path = linux.rs; sourceTree = "<group>"; };
+		958A98864DB2B2C947791ADA /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		96F64D95890326B1C28CBDD1 /* jumplist.rs */ = {isa = PBXFileReference; path = jumplist.rs; sourceTree = "<group>"; };
+		9A9C2108A8B8135DBFCF2100 /* KaonaActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaActivityAttributes.swift; sourceTree = "<group>"; };
+		A0CD611D0BC4CC4C7264D727 /* source.rs */ = {isa = PBXFileReference; path = source.rs; sourceTree = "<group>"; };
+		A4AE5F8D22836B7E028EA180 /* kaona-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "kaona-app_iOS.entitlements"; sourceTree = "<group>"; };
+		A7DB30CC1880589F8961329A /* macos.rs */ = {isa = PBXFileReference; path = macos.rs; sourceTree = "<group>"; };
+		A7E2E7A2CFB649D67386ED99 /* update.rs */ = {isa = PBXFileReference; path = update.rs; sourceTree = "<group>"; };
+		A7F0355691EA2AD610826FF7 /* mpris.rs */ = {isa = PBXFileReference; path = mpris.rs; sourceTree = "<group>"; };
+		A8B1208ECA891348C7CE8B1D /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
+		A9627184F227C04547762A26 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A9CDE1BC6750557DFC082C21 /* window_places.rs */ = {isa = PBXFileReference; path = window_places.rs; sourceTree = "<group>"; };
+		B3083401C7D94E2A57ABB422 /* KaonaPip.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KaonaPip.m; sourceTree = "<group>"; };
+		B50D72C60627F627EBB5E0E8 /* smtc.rs */ = {isa = PBXFileReference; path = smtc.rs; sourceTree = "<group>"; };
+		BEA9FE2D4E97659E3EF8CBE9 /* ShareBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareBridge.swift; sourceTree = "<group>"; };
+		C719C320037B9B07D954532A /* startup.rs */ = {isa = PBXFileReference; path = startup.rs; sourceTree = "<group>"; };
+		CEF1FDD01C0B274E1EB1A4FF /* proxy.rs */ = {isa = PBXFileReference; path = proxy.rs; sourceTree = "<group>"; };
+		D1CCFB538ACB61AB2AB967A6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		D39426575FB3F38FC0D49CE2 /* mac_output.rs */ = {isa = PBXFileReference; path = mac_output.rs; sourceTree = "<group>"; };
+		D4859A4ED5887852FA5C04C6 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D8545262672DA14946412FD5 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		DF4B438FA5AFD7A9D71259DF /* KaonaAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaonaAudio.swift; sourceTree = "<group>"; };
+		E4675AAC688BEF43C8B14624 /* live_relay.rs */ = {isa = PBXFileReference; path = live_relay.rs; sourceTree = "<group>"; };
+		F53E18BE41419E79AA6ACA77 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		F5E506269FA4769C46CB87B8 /* gtk_layers.rs */ = {isa = PBXFileReference; path = gtk_layers.rs; sourceTree = "<group>"; };
+		F60304D5E4FDEA9596B59685 /* out_wasapi.rs */ = {isa = PBXFileReference; path = out_wasapi.rs; sourceTree = "<group>"; };
+		F7C5C2289BD20598ECE20E5C /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		FDAF2F2749001049326A415A /* radio_icy.rs */ = {isa = PBXFileReference; path = radio_icy.rs; sourceTree = "<group>"; };
+		FF1F4501295A68FE3BCDB155 /* embed.rs */ = {isa = PBXFileReference; path = embed.rs; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BC2F4C6D032F12B4BBBDFF21 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				80112FAF4C953F9C623D4497 /* SpotifyiOS in Frameworks */,
+				17FB8EDAF859D6F34FF1A141 /* libapp.a in Frameworks */,
+				3FF94606559BBFEE2B716502 /* AVFoundation.framework in Frameworks */,
+				E6DF7354E255C0443AF17DFD /* ActivityKit.framework in Frameworks */,
+				C2BCA36E822BFBD80C27A54F /* CoreGraphics.framework in Frameworks */,
+				A20742576B22FA704D4B171E /* Metal.framework in Frameworks */,
+				B12BEBEB8DE1B20171C00B28 /* MetalKit.framework in Frameworks */,
+				969CD12A72C45652F6C10998 /* QuartzCore.framework in Frameworks */,
+				2A54FA071A82556C1AB0D3B2 /* Security.framework in Frameworks */,
+				807A76DA3ECACA98BDF6E6BE /* UIKit.framework in Frameworks */,
+				3F5750B8C268E2FDCD6B6CBE /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		10C6B9743C23293B669CBEAD = {
+			isa = PBXGroup;
+			children = (
+				90A866C815DB4B8A2B7214F9 /* assets */,
+				08721704CA653CABF5653BBC /* Assets.xcassets */,
+				958A98864DB2B2C947791ADA /* LaunchScreen.storyboard */,
+				686284B180E1195B56D41F95 /* Externals */,
+				6F59AB214D5803E86A594E72 /* kaona-app_iOS */,
+				A8704D09B8779C955028AD21 /* KaonaShare */,
+				2BB811EDDDF1055A69D53615 /* KaonaWidget */,
+				BD444C6126E0B364F804BB86 /* Shared */,
+				263C37A7B35FDD45316BD737 /* Sources */,
+				B76411BF70F4461F10A38700 /* src */,
+				E5B6A830625BFFE477F4689D /* Frameworks */,
+				D4033242EA6835A097EFA93E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		24F6540A7B43ACEE9867AFE0 /* kaona-app */ = {
+			isa = PBXGroup;
+			children = (
+				76B4372FD1695754E973AC8D /* KaonaActivities.swift */,
+				DF4B438FA5AFD7A9D71259DF /* KaonaAudio.swift */,
+				1D771214C213F6566578021F /* KaonaBridge.m */,
+				65C6A1DF06392FFCB8D7CF8A /* KaonaFx.swift */,
+				B3083401C7D94E2A57ABB422 /* KaonaPip.m */,
+				5E28A94B5E78BCA719370AD2 /* KaonaTogether.swift */,
+				799977C96A889863B5E00653 /* main.mm */,
+				BEA9FE2D4E97659E3EF8CBE9 /* ShareBridge.swift */,
+				0CAA25DEEC5E4642E4692136 /* SpotifyBridge.swift */,
+				A8B1208ECA891348C7CE8B1D /* WidgetBridge.swift */,
+				94D4C521B3425C71798509E4 /* bindings */,
+			);
+			path = "kaona-app";
+			sourceTree = "<group>";
+		};
+		263C37A7B35FDD45316BD737 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				24F6540A7B43ACEE9867AFE0 /* kaona-app */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		2BB811EDDDF1055A69D53615 /* KaonaWidget */ = {
+			isa = PBXGroup;
+			children = (
+				1DA4B356E8317255C8FC56EF /* KaonaVideoActivity.swift */,
+				2A075265B079635D2311C282 /* KaonaWidget.swift */,
+				4FF53DFE3E669D358326F73A /* PrivacyInfo.xcprivacy */,
+			);
+			path = KaonaWidget;
+			sourceTree = "<group>";
+		};
+		686284B180E1195B56D41F95 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		6F59AB214D5803E86A594E72 /* kaona-app_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				D1CCFB538ACB61AB2AB967A6 /* Info.plist */,
+				A4AE5F8D22836B7E028EA180 /* kaona-app_iOS.entitlements */,
+				A9627184F227C04547762A26 /* PrivacyInfo.xcprivacy */,
+				EF8C461ED0419AFABDD506FB /* InfoPlist.strings */,
+			);
+			path = "kaona-app_iOS";
+			sourceTree = "<group>";
+		};
+		728C680A66A400433D51219F /* engine */ = {
+			isa = PBXGroup;
+			children = (
+				3BE837171A3D0B560F96F4C2 /* decode.rs */,
+				F7C5C2289BD20598ECE20E5C /* mod.rs */,
+				336B37118A1B1D03FE105C18 /* out_coreaudio.rs */,
+				F60304D5E4FDEA9596B59685 /* out_wasapi.rs */,
+				A0CD611D0BC4CC4C7264D727 /* source.rs */,
+			);
+			path = engine;
+			sourceTree = "<group>";
+		};
+		94D4C521B3425C71798509E4 /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				D8545262672DA14946412FD5 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		A8704D09B8779C955028AD21 /* KaonaShare */ = {
+			isa = PBXGroup;
+			children = (
+				253FF7CACEA0AC91E928C944 /* PrivacyInfo.xcprivacy */,
+				2B782B92A83C5BF6445DC251 /* ShareViewController.swift */,
+			);
+			path = KaonaShare;
+			sourceTree = "<group>";
+		};
+		B76411BF70F4461F10A38700 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				8817C32466A4FBF7F0237049 /* android.rs */,
+				860748FEAD1BC99028743AE1 /* app_switch.rs */,
+				3864624B5C16790F800710B1 /* call_watch.rs */,
+				934059C42F78540230B18EF2 /* db_checksum.rs */,
+				1AB3887FE2963A9AACD83399 /* discord.rs */,
+				FF1F4501295A68FE3BCDB155 /* embed.rs */,
+				6AAF4DB20AFA06E04F693257 /* essai.rs */,
+				5EFA3D22E16844ED6B1AEBA6 /* files.rs */,
+				F5E506269FA4769C46CB87B8 /* gtk_layers.rs */,
+				96F64D95890326B1C28CBDD1 /* jumplist.rs */,
+				8EF0EE81F62E249833557163 /* lib.rs */,
+				433711E745776BC8F55F9BA7 /* linux_notify.rs */,
+				48B7768374343393EFC689D7 /* linux_output.rs */,
+				746B4B8DB7BC6FD3428DD3B8 /* linux_render.rs */,
+				943D1DC55FA33873509A9C4A /* linux.rs */,
+				E4675AAC688BEF43C8B14624 /* live_relay.rs */,
+				45FFF5F5F329A162D03D8093 /* local_media.rs */,
+				2CB0F7EBE2E757A18D6FBEE0 /* mac_film.rs */,
+				72FAC647A085FB1F607C914C /* mac_now_playing.rs */,
+				D39426575FB3F38FC0D49CE2 /* mac_output.rs */,
+				A7DB30CC1880589F8961329A /* macos.rs */,
+				797D92A1EE604A170F050653 /* main.rs */,
+				494585A92AD8B05CD21E4C1E /* media_scope.rs */,
+				478245438E55B7F9F384847F /* mp3_length.rs */,
+				A7F0355691EA2AD610826FF7 /* mpris.rs */,
+				4CAEBF7858F20AF0731BD370 /* offline.rs */,
+				03804780E6A5CF3FE4F678E4 /* open_url.rs */,
+				0E725A27A0340253463204BA /* platform.rs */,
+				CEF1FDD01C0B274E1EB1A4FF /* proxy.rs */,
+				FDAF2F2749001049326A415A /* radio_icy.rs */,
+				87E8B45810EBD06AF8934B16 /* scan.rs */,
+				694E41D642938803204AAAF1 /* secret_store.rs */,
+				941669432035EC79B1BCC1CB /* shortcuts.rs */,
+				B50D72C60627F627EBB5E0E8 /* smtc.rs */,
+				C719C320037B9B07D954532A /* startup.rs */,
+				62CAE3165FB00A533A3D4B88 /* taskbar.rs */,
+				2ECA8AC738A3B126CDB694CA /* test_hook.rs */,
+				6F77F2F06571A13048EE20B6 /* tray.rs */,
+				A7E2E7A2CFB649D67386ED99 /* update.rs */,
+				2A0B9A56CC74AB22DB09E8BD /* video.rs */,
+				16DB3CECBCC1744F4573F147 /* watch.rs */,
+				1C44D9DA513380B7DE3DB1D2 /* widget.rs */,
+				A9CDE1BC6750557DFC082C21 /* window_places.rs */,
+				728C680A66A400433D51219F /* engine */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		BD444C6126E0B364F804BB86 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				9A9C2108A8B8135DBFCF2100 /* KaonaActivityAttributes.swift */,
+				8A4726EE584516DF165AA1FF /* KaonaShared.swift */,
+				0CFDE09056F7BE1DAE22A1A2 /* PlaybackIntents.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D4033242EA6835A097EFA93E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				50D4BD2718D6EBCCC3B74976 /* kaona-app_iOS.app */,
+				64CBF7B1A432A543F66D0808 /* KaonaShare.appex */,
+				529A035758F22F4444BC9C59 /* KaonaWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E5B6A830625BFFE477F4689D /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				3B326C9CA9DCF16B4580145E /* ActivityKit.framework */,
+				F53E18BE41419E79AA6ACA77 /* AVFoundation.framework */,
+				6B3DD7E81AF2C9BC21E0AA17 /* CoreGraphics.framework */,
+				87A33A861542DD45F271FD76 /* libapp.a */,
+				5CAFB0E43D88F3AD1F25DEB5 /* Metal.framework */,
+				3641A42E043967B1E58A596F /* MetalKit.framework */,
+				5D119DEE4DA75FCF2F0B90F0 /* QuartzCore.framework */,
+				8802D65E1FBF00D1769FA4B0 /* Security.framework */,
+				684B61DE75D8A5274273C074 /* UIKit.framework */,
+				17AA686E3371B33FCBE0DD93 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		88DE950647E85F387C92762A /* KaonaShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B358B5DB52863C1E4B798471 /* Build configuration list for PBXNativeTarget "KaonaShare" */;
+			buildPhases = (
+				2AEFA55E8312D8075F6A610B /* Sources */,
+				4857876F0CCD7924B1116F74 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KaonaShare;
+			packageProductDependencies = (
+			);
+			productName = KaonaShare;
+			productReference = 64CBF7B1A432A543F66D0808 /* KaonaShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		894024139F036EEB069C5CE3 /* kaona-app_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C673A4211CAEFB3DF889AD84 /* Build configuration list for PBXNativeTarget "kaona-app_iOS" */;
+			buildPhases = (
+				61DFB154059DBC4E171BD147 /* Build Rust Code */,
+				59DE3D5B945CCC2BB46B149C /* Sources */,
+				BD21017A903C402A281A0AFB /* Resources */,
+				BC2F4C6D032F12B4BBBDFF21 /* Frameworks */,
+				658F05F56D8292D27C71F81D /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				73EBA71926310D221EFC93ED /* PBXTargetDependency */,
+				72DD5E9DC9F7F4C880E4633F /* PBXTargetDependency */,
+			);
+			name = "kaona-app_iOS";
+			packageProductDependencies = (
+				C96C6F367B661EA326CED15A /* SpotifyiOS */,
+			);
+			productName = "kaona-app_iOS";
+			productReference = 50D4BD2718D6EBCCC3B74976 /* kaona-app_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F414C98EC1C6DC27600BB3BD /* KaonaWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FA2B4D02101999398DF7DBAE /* Build configuration list for PBXNativeTarget "KaonaWidget" */;
+			buildPhases = (
+				5B2015E2670497FDF4145B66 /* Sources */,
+				3B69FBA2C56D457336033267 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KaonaWidget;
+			packageProductDependencies = (
+			);
+			productName = KaonaWidget;
+			productReference = 529A035758F22F4444BC9C59 /* KaonaWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4178210AFD36CA15E29B8BB4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					88DE950647E85F387C92762A = {
+						DevelopmentTeam = P5XGV7D886;
+						ProvisioningStyle = Automatic;
+					};
+					894024139F036EEB069C5CE3 = {
+						DevelopmentTeam = P5XGV7D886;
+						ProvisioningStyle = Automatic;
+					};
+					F414C98EC1C6DC27600BB3BD = {
+						DevelopmentTeam = P5XGV7D886;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 686FFCDDBDD0C6B157874FE4 /* Build configuration list for PBXProject "kaona-app" */;
+			developmentRegion = fr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				fr,
+			);
+			mainGroup = 10C6B9743C23293B669CBEAD;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				090DEC65CDC47D6CC073088E /* XCRemoteSwiftPackageReference "ios-sdk" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D4033242EA6835A097EFA93E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				894024139F036EEB069C5CE3 /* kaona-app_iOS */,
+				F414C98EC1C6DC27600BB3BD /* KaonaWidget */,
+				88DE950647E85F387C92762A /* KaonaShare */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3B69FBA2C56D457336033267 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F243CFF911A194629293DD8 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4857876F0CCD7924B1116F74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1CEBC07BF7073027C00DA74B /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD21017A903C402A281A0AFB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8387BF748306D0B78AF8FD34 /* Assets.xcassets in Resources */,
+				61280F1E99AD509DBF4C45D9 /* InfoPlist.strings in Resources */,
+				9B18E3BEDAFA12844BF5BAD0 /* LaunchScreen.storyboard in Resources */,
+				321A34DF40405E7FE2D3C7B6 /* PrivacyInfo.xcprivacy in Resources */,
+				AD50CEDA4EDEF5327AC0C77A /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		61DFB154059DBC4E171BD147 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Rust panics unwind on the iPhone (src-tauri/.cargo/config.toml says why; Tauri overrides rustflags).\nexport CARGO_PROFILE_RELEASE_PANIC=unwind\nnpm run -- tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2AEFA55E8312D8075F6A610B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F44A447356E3E0A57FBE28B5 /* KaonaShared.swift in Sources */,
+				C719CD97EB3CA3059F648F33 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59DE3D5B945CCC2BB46B149C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				55F9D9DEFC4CD429A9788DB4 /* KaonaActivities.swift in Sources */,
+				5700EDFEA5D93F394E196B71 /* KaonaActivityAttributes.swift in Sources */,
+				12592DF9D795875BBF4C85FE /* KaonaAudio.swift in Sources */,
+				C070CBD92283C7F4C05964A6 /* KaonaBridge.m in Sources */,
+				3886988B58C99625E7AE282B /* KaonaFx.swift in Sources */,
+				756CD123D0FA7C855CFF3B3C /* KaonaPip.m in Sources */,
+				4EB9A45337FF7C3C9D992DF7 /* KaonaShared.swift in Sources */,
+				87C24C600D8AA8F10B3F7D2F /* KaonaTogether.swift in Sources */,
+				69149B1073E7C4B1E7A66421 /* PlaybackIntents.swift in Sources */,
+				D52AFE07EE3B1DEAB0F95E73 /* ShareBridge.swift in Sources */,
+				A2E7DE3CDD6CC3BF9EEE7E93 /* SpotifyBridge.swift in Sources */,
+				4A0E0FD45C7DC296E3609406 /* WidgetBridge.swift in Sources */,
+				CDF24FD60CE00FD345A29545 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5B2015E2670497FDF4145B66 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D93FC5AFF1196174DC9BA076 /* KaonaActivityAttributes.swift in Sources */,
+				E8A6719D14CCE8887036BAF0 /* KaonaShared.swift in Sources */,
+				EDC3C42FD15755DEF4AFBD0F /* KaonaVideoActivity.swift in Sources */,
+				4ABC00E3C544C55F145E6BE9 /* KaonaWidget.swift in Sources */,
+				E06684DF4F9E0CBAB26091FD /* PlaybackIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		72DD5E9DC9F7F4C880E4633F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 88DE950647E85F387C92762A /* KaonaShare */;
+			targetProxy = A3EF63586EB7093632DEE7B3 /* PBXContainerItemProxy */;
+		};
+		73EBA71926310D221EFC93ED /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F414C98EC1C6DC27600BB3BD /* KaonaWidget */;
+			targetProxy = CD97EDAC1D0A50765B753D39 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		EF8C461ED0419AFABDD506FB /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D4859A4ED5887852FA5C04C6 /* fr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		062FC887B5E544CB7989ED59 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = KaonaWidget/KaonaWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				INFOPLIST_FILE = KaonaWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer.widget;
+				PRODUCT_NAME = KaonaWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
+		5414993A860B69B9D5A989DE /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+			};
+			name = debug;
+		};
+		72F50A16B36410242BE06B7E /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = KaonaShare/KaonaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				INFOPLIST_FILE = KaonaShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer.share;
+				PRODUCT_NAME = KaonaShare;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		8E09986B6C6B34F5A1CA7DB7 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+			};
+			name = release;
+		};
+		A862D7CB7D5BCDF7586181F0 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Blue AppIcon-Gold AppIcon-Green AppIcon-Violet AppIcon-Red AppIcon-Cyan AppIcon-Night";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "kaona-app_iOS/kaona-app_iOS.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "kaona-app_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer;
+				PRODUCT_NAME = "Kaona Player";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) KAONA_APP";
+				SWIFT_VERSION = 5.0;
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		CCDCCA1DD5FB12DEC58F5435 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = KaonaShare/KaonaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				INFOPLIST_FILE = KaonaShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer.share;
+				PRODUCT_NAME = KaonaShare;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
+		F6ABED69CB11EAD1CEE2337D /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Blue AppIcon-Gold AppIcon-Green AppIcon-Violet AppIcon-Red AppIcon-Cyan AppIcon-Night";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "kaona-app_iOS/kaona-app_iOS.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "kaona-app_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer;
+				PRODUCT_NAME = "Kaona Player";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) KAONA_APP";
+				SWIFT_VERSION = 5.0;
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		FF79E042CB97934B7924D421 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = KaonaWidget/KaonaWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P5XGV7D886;
+				INFOPLIST_FILE = KaonaWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.lucasmoreau.kaonaplayer.widget;
+				PRODUCT_NAME = KaonaWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		686FFCDDBDD0C6B157874FE4 /* Build configuration list for PBXProject "kaona-app" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5414993A860B69B9D5A989DE /* debug */,
+				8E09986B6C6B34F5A1CA7DB7 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		B358B5DB52863C1E4B798471 /* Build configuration list for PBXNativeTarget "KaonaShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				72F50A16B36410242BE06B7E /* debug */,
+				CCDCCA1DD5FB12DEC58F5435 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		C673A4211CAEFB3DF889AD84 /* Build configuration list for PBXNativeTarget "kaona-app_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6ABED69CB11EAD1CEE2337D /* debug */,
+				A862D7CB7D5BCDF7586181F0 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		FA2B4D02101999398DF7DBAE /* Build configuration list for PBXNativeTarget "KaonaWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF79E042CB97934B7924D421 /* debug */,
+				062FC887B5E544CB7989ED59 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		090DEC65CDC47D6CC073088E /* XCRemoteSwiftPackageReference "ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/spotify/ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 5.0.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C96C6F367B661EA326CED15A /* SpotifyiOS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 090DEC65CDC47D6CC073088E /* XCRemoteSwiftPackageReference "ios-sdk" */;
+			productName = SpotifyiOS;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 4178210AFD36CA15E29B8BB4 /* Project object */;
+}

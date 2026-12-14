@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Kaona Player</string>
+    <string name="main_activity_title">Kaona Player</string>
+    <string name="accessibility_label">Kaona Player, toujours prêt</string>
+    <string name="accessibility_description">Permet à Kaona Player de s’ouvrir tout seul quand un film est envoyé depuis le PC ou le téléphone, et d’ouvrir l’Accueil Kaona à la place de l’accueil Google si vous l’avez choisi. Ne lit rien à l’écran : seulement le nom de l’appli qui s’affiche.</string>
+</resources>

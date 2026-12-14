@@ -1,0 +1,12 @@
+# Le schéma SQL entre tel quel dans l'appli (include_str!) : sa somme de contrôle de migration
+# doit être la même partout, sinon la base existante est refusée au lancement.
+*.sql text eol=lf
+
+# gradlew est un script shell : toujours en LF (sinon il apparaît modifié à chaque compilation, et la garde de publication refuse).
+src-tauri/gen/android/gradlew text eol=lf
+# macOS scripts keep LF even when checked out on Windows (zsh/bash refuse CRLF).
+*.sh text eol=lf
+*.command text eol=lf
+
+# Kaona Kit (vendor/) : copié tel quel de kaona-os, jamais converti (les sommes sha256 de scripts/check.mjs).
+vendor/kaona-kit/** -text

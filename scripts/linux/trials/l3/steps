@@ -1,0 +1,21 @@
+# L3 : Réglages › Vidéo sous Linux, ce qui n'y a pas de sens (télé LG, HDR, fréquence de l'écran).
+waitlog 120 player-selftest
+wait 2
+js closeselftest.js
+js settings-video.js
+wait 5
+js sections.js
+wait 1
+shot 01-reglages-video
+js scroll.js
+wait 1
+shot 02-reglages-video
+js scroll.js
+wait 1
+shot 03-reglages-video
+js scroll.js
+wait 1
+shot 04-reglages-video
+js scroll.js
+wait 1
+shot 05-reglages-video

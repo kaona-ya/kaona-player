@@ -1,0 +1,256 @@
+/* Light glass for the playlists' small popups (Lucas, 20 Nov.): translucent, a little blur, a thin light
+   border, nothing dimmed or blurred behind, no scroll bar shown. Imported by drag-to-playlist.js. */
+
+/* ----- « Ajouter à une playlist » (the chooser of app.js, a dialog.sheet with a list) ----- */
+dialog.sheet:has(.sheet__list) {
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+    overflow: hidden;
+}
+/* The app behind stays as it is. */
+dialog.sheet:has(.sheet__list)::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Its name, then the new playlist's field (always in sight), then the list, the only part that scrolls. */
+dialog.sheet[open]:has(.sheet__list) { display: flex; flex-direction: column; }
+dialog.sheet:has(.sheet__list) .sheet__head { order: 0; flex: 0 0 auto; }
+dialog.sheet:has(.sheet__list) .sheet__new { order: 1; flex: 0 0 auto; padding: 2px 12px 10px; border-top: 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+dialog.sheet:has(.sheet__list) .sheet__list { order: 2; flex: 1 1 auto; min-height: 0; max-height: none; padding: 6px 8px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+dialog.sheet:has(.sheet__list) .sheet__list::-webkit-scrollbar { display: none; }
+dialog.sheet:has(.sheet__list) .sheet__new input { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); }
+dialog.sheet:has(.sheet__list) .sheet__new input:focus { border-color: rgba(255, 255, 255, .32); }
+dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
+dialog.sheet:has(.sheet__list) .sheet__item:hover,
+dialog.sheet:has(.sheet__list) .sheet__item:focus-visible { background: rgba(255, 255, 255, .08); }
+dialog.sheet:has(.sheet__list) .sheet__tick { border-color: rgba(255, 255, 255, .45); }
+/* A cleaner new-playlist line (Lucas, 29 Nov. evening: « pas hyper propre »): the field and « Terminé » quiet; « Créer »
+   only once a name is typed (Enter creates it as well). */
+dialog.sheet:has(.sheet__list) .sheet__new { gap: 6px; align-items: center; }
+dialog.sheet:has(.sheet__list) .sheet__new input { padding: 7px 12px; font-size: 13.5px; }
+dialog.sheet:has(.sheet__list) .sheet__new input::placeholder { color: var(--k-dim); opacity: .9; }
+dialog.sheet:has(.sheet__list) .sheet__new input:placeholder-shown ~ .btn--primary { display: none; }
+dialog.sheet:has(.sheet__list) .sheet__new .btn { padding: 6px 12px; font-size: 13px; }
+dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary) { background: transparent; border-color: transparent; color: var(--k-muted); }
+dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary):hover { color: var(--k-fg); background: rgba(255, 255, 255, .08); }
+dialog.sheet:has(.sheet__list) .sheet__item { gap: 12px; padding: 8px 10px; }
+
+/* ----- « X titres manquants » (views.js, the Kaona copy of a Spotify playlist) ----- */
+.pl-gaps { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 2px; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); color: var(--k-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pl-gaps::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #f5b54a; opacity: .85; }
+.pl-gaps:hover, .pl-gaps:focus-visible { color: var(--k-fg); background: rgba(255, 255, 255, .09); }
+/* Its duplicates (dedupe-view.js): the same pill, a blue dot; side by side with « titres manquants ». */
+.pl-dupes { margin-right: 6px; }
+.pl-dupes::before { background: #7fb2ff; }
+
+/* ----- « Sources : 142 / 297 · 38 remplacés » (views.js prepPill, source-prep.js): the same light glass, no blur,
+   no veil, its « Arrêter » a plain word. It wraps on a phone rather than leaving the page. ----- */
+.pl-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 6px 0 2px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); color: var(--k-muted); font-size: 12.5px; }
+.pl-prep[hidden] { display: none; }
+.pl-prep__txt { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.pl-prep__txt::before { content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--k-accent, #7aa2ff); opacity: .85; animation: pl-prep-pulse 1.6s ease-in-out infinite; }
+.pl-prep.is-paused .pl-prep__txt::before { background: #f5b54a; animation: none; }
+.pl-prep__stop { appearance: none; border: 1px solid rgba(255, 255, 255, .12); background: transparent; color: var(--k-fg); font: inherit; font-size: 12px; padding: 1px 10px; border-radius: 999px; cursor: pointer; }
+.pl-prep__stop:hover, .pl-prep__stop:focus-visible { background: rgba(255, 255, 255, .08); }
+@keyframes pl-prep-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pl-prep__txt::before { animation: none; } }
+
+.asheet-wrap .asheet.asheet--menu.asheet--gaps { width: min(380px, calc(100vw - 16px)); display: flex; flex-direction: column; overflow: hidden; }
+.asheet--gaps .asheet__items { display: none; }
+.asheet--gaps .pl-gaps__body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.pl-gaps__list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; max-height: min(60vh, 460px); padding: 4px 6px; }
+.pl-gaps__list::-webkit-scrollbar { display: none; }
+.pl-gaps__row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; }
+.pl-gaps__row:hover { background: rgba(255, 255, 255, .06); }
+.pl-gaps__art { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: var(--k-dim); font-size: 14px; }
+.pl-gaps__txt { flex: 1 1 auto; min-width: 0; }
+.pl-gaps__title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-gaps__why { font-size: 11.5px; color: var(--k-dim); }
+.pl-gaps__acts { flex: 0 0 auto; display: flex; gap: 4px; }
+.pl-gaps__btn { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--k-fg); font: inherit; font-size: 12px; cursor: pointer; }
+.pl-gaps__btn:hover, .pl-gaps__btn:focus-visible { background: rgba(255, 255, 255, .12); }
+.pl-gaps__btn:disabled { opacity: .5; cursor: default; }
+.pl-gaps__btn--ico { padding: 3px 8px; }
+.pl-gaps__notes { padding: 6px 14px 8px; font-size: 11.5px; color: var(--k-dim); border-top: 1px solid rgba(255, 255, 255, .08); }
+.pl-gaps__notes:empty { display: none; }
+.pl-gaps__none { padding: 8px 10px; margin: 0; }
+
+/* ----- A playlist's page (Lucas, 20 Nov.) ----- */
+/* « Lire »: smaller and quieter, still in the accent (var(--k-accent), set by Réglages › Apparence). */
+@media (min-width: 861px) {
+    .page--playlist .hero__actions .hero__play {
+        width: 46px; height: 46px;
+        background: color-mix(in srgb, var(--k-accent) 74%, transparent);
+        color: #0b0c10;
+        border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25));
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+    }
+    .page--playlist .hero__actions .hero__play::before { width: 13px; height: 15px; margin-left: 3px; }
+    .page--playlist .hero__actions .hero__play:hover:not([disabled]) { background: color-mix(in srgb, var(--k-accent) 88%, transparent); transform: scale(1.04); filter: none; }
+    .page--playlist .hero__actions .hero__mix, .page--playlist .hero__actions .hero__icon.hero__pin { width: 38px; height: 38px; }
+}
+/* Shuffle and pin: thin line icons (library-playlists-ui.js lineIcon); pinned, in the accent, barely filled. */
+.page--playlist .hero__pin svg { width: 21px; height: 21px; stroke-width: 1.5; }
+.page--playlist .hero__pin.is-on svg { fill: color-mix(in srgb, currentColor 22%, transparent); }
+.pl-line { display: inline-flex; }
+/* The cover only opens big (cover-zoom.js): no « change » look on it. Every page's hero (21 Nov.). */
+.page .hero:not(.hero--now) > .hero__art:not(.art--empty) { cursor: zoom-in; }
+/* Its description (« Modifier »). */
+.pl-desc { margin: 0 0 6px; max-width: 62ch; color: var(--k-muted); font-size: 13.5px; line-height: 1.45; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ----- « Modifier la playlist » (library-playlists-ui.js openPlaylistEditor): a light glass card, the app behind
+   as it is (the wrap only catches a click beside it). ----- */
+.pl-edit-wrap { position: fixed; inset: 0; z-index: 2400; display: grid; place-items: center; padding: 16px; background: transparent; }
+.pl-edit {
+    width: min(560px, 100%);
+    display: flex; flex-direction: column; gap: 18px;
+    padding: 20px 22px 18px;
+    border-radius: 18px;
+    color: var(--k-fg);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+    opacity: 0; transform: translateY(6px) scale(.985);
+    transition: opacity .16s ease, transform .16s ease;
+}
+.pl-edit-wrap.is-on .pl-edit { opacity: 1; transform: none; }
+.pl-edit__head { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.pl-edit__body { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pl-edit__side { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pl-edit__pick { position: relative; display: block; width: 168px; height: 168px; padding: 0; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, .05); cursor: pointer; color: inherit; font: inherit; }
+.pl-edit__art, .pl-edit__img { display: block; width: 100%; height: 100%; }
+.pl-edit__img { object-fit: cover; }
+.pl-edit__img.art--empty { display: grid; place-items: center; font-size: 40px; color: var(--k-dim); }
+.pl-edit__pickhint { position: absolute; inset: auto 0 0 0; padding: 26px 8px 10px; font-size: 12px; text-align: center; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); opacity: 0; transition: opacity .15s ease; }
+.pl-edit__pick:hover .pl-edit__pickhint, .pl-edit__pick:focus-visible .pl-edit__pickhint { opacity: 1; }
+.pl-edit__pick:focus-visible { outline: 2px solid rgba(255, 255, 255, .45); outline-offset: 2px; }
+.pl-edit__link { padding: 2px 6px; border: 0; background: none; color: var(--k-muted); font: inherit; font-size: 12px; cursor: pointer; border-radius: 6px; }
+.pl-edit__link:hover, .pl-edit__link:focus-visible { color: var(--k-fg); background: rgba(255, 255, 255, .06); }
+.pl-edit__link[hidden] { display: none; }
+.pl-edit__fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pl-edit__field { display: flex; flex-direction: column; gap: 6px; }
+.pl-edit__label { font-size: 12px; color: var(--k-muted); }
+.pl-edit__input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font: inherit; font-size: 14px; outline: none; transition: border-color .12s ease, background .12s ease; }
+.pl-edit__input:focus { border-color: rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .08); }
+.pl-edit__area { min-height: 96px; resize: none; line-height: 1.45; scrollbar-width: none; }
+.pl-edit__area::-webkit-scrollbar { display: none; }
+.pl-edit__acts { display: flex; justify-content: flex-end; gap: 10px; }
+.pl-edit .pl-edit__btn { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font-size: 13px; }
+.pl-edit .pl-edit__btn:hover, .pl-edit .pl-edit__btn:focus-visible { background: rgba(255, 255, 255, .12); }
+.pl-edit .pl-edit__btn--ok { border-color: transparent; background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; font-weight: 600; }
+.pl-edit .pl-edit__btn--ok:hover, .pl-edit .pl-edit__btn--ok:focus-visible { background: var(--k-accent); }
+@media (max-width: 560px) {
+    .pl-edit__body { grid-template-columns: 1fr; }
+    .pl-edit__side { flex-direction: row; justify-content: center; }
+    .pl-edit__pick { width: 120px; height: 120px; }
+}
+
+/* ----- The right click on a playlist of the side bar (library-playlists-ui.js openPlaylistMenu): the app's menu
+   at the pointer, already glass (theme.css .asheet--menu); its icons quieter. ----- */
+.asheet-wrap .asheet.asheet--menu.asheet--plmenu { width: 248px; }
+.asheet--plmenu .asheet__icon { color: var(--k-muted); display: inline-grid; place-items: center; }
+.asheet--plmenu .asheet__item:hover .asheet__icon { color: var(--k-fg); }
+.asheet--plmenu .asheet__item.is-danger .asheet__icon { color: inherit; }
+
+/* ----- A question asked from these (dialog.js askConfirm `light`): a small glass card, nothing dimmed. ----- */
+.ask-veil.ask-veil--light { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ask-veil--light .ask {
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .50);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+
+/* ----- « Collaborer » (social.js openCollabPlaylistModal): light glass, a clear order, room between the parts. ----- */
+dialog.collab-modal {
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(86vh, 640px);
+    box-sizing: border-box;
+    margin: auto;
+    padding: 18px 20px 20px;
+    border-radius: 18px;
+    color: var(--k-fg);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
+    overflow-y: auto; scrollbar-width: none;
+}
+dialog.collab-modal::-webkit-scrollbar { display: none; }
+dialog.collab-modal[open] { display: flex; flex-direction: column; gap: 16px; }
+dialog.collab-modal::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.collab__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.collab__titles { min-width: 0; }
+.collab__title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.collab__sub { margin-top: 2px; font-size: 12.5px; color: var(--k-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collab__close { flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--k-muted); font-size: 13px; cursor: pointer; }
+.collab__close:hover, .collab__close:focus-visible { color: var(--k-fg); background: rgba(255, 255, 255, .08); }
+.collab__switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .04); cursor: pointer; }
+.collab__switchtxt { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+.collab__switchtxt small { font-size: 12px; color: var(--k-muted); }
+.collab__toggle { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, .18); cursor: pointer; transition: background .15s ease; }
+.collab__toggle::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+.collab__toggle:checked { background: color-mix(in srgb, var(--k-accent) 80%, transparent); }
+.collab__toggle:checked::before { transform: translateX(16px); }
+.collab__toggle:focus-visible { outline: 2px solid rgba(255, 255, 255, .45); outline-offset: 2px; }
+.collab__parts { display: flex; flex-direction: column; gap: 18px; }
+.collab__part { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.collab__label { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--k-dim); }
+.collab__row { display: flex; align-items: center; gap: 8px; }
+.collab__row .collab__input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font: inherit; font-size: 13px; outline: none; }
+.collab__row .collab__input:focus { border-color: rgba(255, 255, 255, .34); }
+.collab__code { flex: 1 1 auto; padding: 7px 12px; border-radius: 10px; border: 1px dashed rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .04); font-family: var(--k-mono, ui-monospace, monospace); font-size: 13px; letter-spacing: .08em; }
+.collab__btn { flex: none; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.collab__btn:hover, .collab__btn:focus-visible { background: rgba(255, 255, 255, .12); }
+.collab__btn--accent { border-color: transparent; background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; font-weight: 600; }
+.collab__btn--accent:hover, .collab__btn--accent:focus-visible { background: var(--k-accent); }
+.collab__people { display: flex; flex-wrap: wrap; gap: 6px; }
+.collab__chip { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); font-size: 12px; }
+
+/* ----- « Supprimer la playlist » inside « Modifier » (Lucas, 20 Nov.: off the page): quiet red text at the left,
+   asked first (askConfirm, above this card). ----- */
+.pl-edit__delete { margin-right: auto; padding: 7px 4px; border: 0; background: none; color: #ff6b6b; font: inherit; font-size: 13px; opacity: .8; cursor: pointer; border-radius: 6px; }
+.pl-edit__delete:hover, .pl-edit__delete:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+.ask-veil.ask-veil--light { z-index: 2600; }
+
+/* ----- A cover shown big (cover-zoom.js): a mix's four covers stay four; a drawn mix cover keeps its look, its
+   name in proportion. ----- */
+.k-czoom__card.k-czoom__card--round { border-radius: 50%; }
+.k-czoom__card--round .k-czoom__img { object-position: center 30%; }
+.k-czoom__img.k-czoom__drawn { display: flex; align-items: flex-end; padding: 32px; box-sizing: border-box; font-size: 46px; aspect-ratio: auto; border-radius: 0; }
+
+/* ----- A row's source (views.js sourcePill, Lucas, 20 Nov.): its logo alone after the title, no box. ----- */
+.row__pill.row__pill--logo { height: auto; padding: 0; border: 0; opacity: .75; }
+.row__pill.row__pill--logo .row__src-mark, .row__pill.row__pill--logo .row__src-mark svg { width: 12px; height: 12px; }
+.row:hover .row__pill--logo, a.row__pill--logo:hover { opacity: 1; }
+
+/* ----- « Titres likés » (views.js likedRows, Lucas, 20 Nov.): the heart after « + Playlist », beside the duration,
+   in the buttons' line. ----- */
+@media (min-width: 861px) {
+    .list--liked > .row { grid-template-columns: 36px minmax(0, var(--col-title, 1fr)) minmax(0, var(--col-sub, 1fr)) var(--acts-w, max-content) 36px 64px; }
+    .list--liked > .row > .row__acts { grid-column: 4; grid-row: 1; }
+    .list--liked > .row > .row__like { grid-column: 5; grid-row: 1; }
+    .list--liked > .row > .row__time { grid-column: 6; grid-row: 1; }
+    .list--liked > .row--head > span:nth-child(4) { grid-column: 4; grid-row: 1; }
+}
+
+/* ----- The artist's page (views.js viewArtist, Lucas, 20 Nov.): « Tout lire », « Aléatoire », « Suivre » under
+   his name. ----- */
+.page--artist.artist-a .artist-banner__txt .artist-acts--under { margin: 18px 0 0; flex-wrap: wrap; }
+
+/* ----- The artist's « Tout lire » (Lucas, 21 Nov.: the filled triangle too heavy, the button too big): as the
+   playlist page's, smaller, a thin line triangle, the accent translucent with a thin border. ----- */
+.page--artist .artist-acts .hero__play.artist-acts__play {
+    width: 46px; height: 46px; min-width: 46px;
+    background: color-mix(in srgb, var(--k-accent) 55%, transparent);
+    color: #fff;
+    border: 1px solid color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .28));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .2);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.page--artist .artist-acts .hero__play.artist-acts__play .pl-line svg { width: 18px; height: 18px; stroke-width: 1.6; margin: 0 0 0 2px; }
+.page--artist .artist-acts .hero__play.artist-acts__play:hover:not([disabled]) { background: color-mix(in srgb, var(--k-accent) 70%, transparent); transform: scale(1.04); filter: none; }

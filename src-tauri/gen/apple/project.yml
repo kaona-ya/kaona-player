@@ -1,0 +1,264 @@
+name: kaona-app
+options:
+  bundleIdPrefix: fr.lucasmoreau.kaonaplayer
+  # French first: Siri's phrases (Shared/PlaybackIntents.swift) are French.
+  developmentLanguage: fr
+  deploymentTarget:
+    iOS: 15.0
+fileGroups: [../../src]
+packages:
+  # Wakes the Spotify app (Sources/kaona-app/SpotifyBridge.swift).
+  SpotifyiOS:
+    url: https://github.com/spotify/ios-sdk
+    exactVersion: 5.0.1
+configs:
+  debug: debug
+  release: release
+settingGroups:
+  app:
+    base:
+      PRODUCT_NAME: Kaona Player
+      PRODUCT_BUNDLE_IDENTIFIER: fr.lucasmoreau.kaonaplayer
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: Sources
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      groups: [app]
+targets:
+  kaona-app_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      # The widget's buttons run here (AudioPlaybackIntent).
+      - path: Shared
+      - path: Assets.xcassets
+      # Exclude built static libs: regenerating with xcodegen after a build
+      # otherwise turns the per-configuration libapp.a copies into colliding
+      # resources ("Multiple commands produce …/libapp.a"). They are linked
+      # via LIBRARY_SEARCH_PATHS, never bundled as resources.
+      - path: Externals
+        excludes: ["**/*.a"]
+      - path: kaona-app_iOS
+      - path: assets
+        buildPhase: resources
+        type: folder
+      - path: LaunchScreen.storyboard
+    info:
+      path: kaona-app_iOS/Info.plist
+      properties:
+        LSRequiresIPhoneOS: true
+        UILaunchStoryboardName: LaunchScreen
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        # Portrait on an iPhone: the layout is built for it, and the app starts so. Landscape while
+        # a film plays is not listed here: the app delegate allows it at that moment (KaonaBridge.m,
+        # application:supportedInterfaceOrientationsForWindow:), and its answer takes over this list.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # The app is dark: light status bar text, dark system sheets.
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleDisplayName: Kaona Player
+        # Kaona's 11 languages: iOS offers Réglages › Kaona Player › Langue (ios-lang.js). The list is
+        # Kaona Music's (src/app/i18n.js LANGS): the shell shows Music's language, Kaona Video's
+        # screens are in French. A language listed here that Music has not would be chosen in iOS's
+        # Réglages and written back by ios-lang.js at the next start.
+        CFBundleLocalizations: [fr, en, es, de, it, pt, nl, pl, tr, ru, ar, sv, ja, ko, zh-Hans]
+        # ProMotion (Lucas, 7 nov.: « premium »): without it an iPhone keeps Core
+        # Animation at 60 Hz, so the webview's scrolling and CSS transitions too.
+        CADisableMinimumFrameDurationOnPhone: true
+        # Music keeps playing with the screen off. processing: with the identifiers below, a film goes on
+        # downloading behind the lock screen or another app (iOS 26, BGContinuedProcessingTask: KaonaFond
+        # in Sources/kaona-app/KaonaActivities.swift, one identifier per download under this pattern).
+        # fetch, and the second identifier: iOS wakes the app now and then to look for a new episode or a
+        # request that is ready (BGAppRefreshTask: KaonaNotifications in Sources/kaona-app/KaonaTogether.swift).
+        UIBackgroundModes: [audio, processing, fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).telechargement.*", "$(PRODUCT_BUNDLE_IDENTIFIER).nouveautes"]
+        # The Dynamic Island and lock screen while music plays (KaonaLiveActivity).
+        NSSupportsLiveActivities: true
+        # Écouter ensemble pendant un FaceTime (KaonaTogether.swift, SharePlay).
+        NSSupportsGroupActivities: true
+        # App Store (30 Nov.): only HTTPS and the system's own encryption, exempt; App Store Connect asks nothing at upload.
+        ITSAppUsesNonExemptEncryption: false
+        # The permission texts below are in English (App Review, and every language without its own); the French ones
+        # are in kaona-app_iOS/fr.lproj/InfoPlist.strings.
+        # Servers on the LAN (Jellyfin, Subsonic) and the dev server need it.
+        NSLocalNetworkUsageDescription: "Kaona Player connects to your own music and video servers on your local network."
+        # Voice search (Recherche): asked once, the first time the microphone is used.
+        NSMicrophoneUsageDescription: "Kaona Player listens to your voice when you use voice search."
+        NSSpeechRecognitionUsageDescription: "Kaona Player turns your voice into text to search for a song, an album or a film."
+        # QR pairing for TV / remote connection in Kaona Video.
+        NSCameraUsageDescription: "Kaona Player scans the QR code shown on your TV or another device to connect it."
+        # « Suivre ma foulée » (KaonaStride, CMPedometer): asked when the mode is first turned on.
+        NSMotionUsageDescription: "Kaona Player reads your running cadence to match the music’s tempo to your stride."
+        # Personal music servers often speak plain http on the LAN or over
+        # Tailscale: the webview must be allowed to stream from them.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        # The Spotify SDK opens the Spotify app, which comes back by
+        # kaonaplayer://spotify-callback (SpotifyBridge.swift).
+        LSApplicationQueriesSchemes: [spotify, kaona-video]
+        # Kaona Player's own scheme (KaonaEntry): « Partager › Kaona Player » (kaonaplayer://share),
+        # a friend's « Écouter ensemble » link (kaonaplayer://ensemble/…), Spotify's callback.
+        # kaona-player:// and kaona:// stay Kaona Music's, installed next to it: two apps
+        # cannot share a scheme (iOS opens either one).
+        CFBundleURLTypes:
+          - CFBundleURLName: fr.lucasmoreau.kaonaplayer
+            CFBundleURLSchemes: [kaonaplayer]
+        # The app's Documents folder in the Files app (and the Finder): audio
+        # files dropped there are the iPhone's local music (host-tauri.js pickFolders).
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        # « Ouvrir avec Kaona Player » on an audio file of the Files app (KaonaEntry.openFile).
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.audio]
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+    entitlements:
+      path: kaona-app_iOS/kaona-app_iOS.entitlements
+      # Shared with the widget: what plays and its cover.
+      properties:
+        com.apple.security.application-groups: [group.fr.lucasmoreau.kaonaplayer]
+        com.apple.developer.group-session: true
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      base:
+        # Equipe Apple de Lucas ; Xcode gere le profil de developpement
+        # (le compte Apple est ouvert dans Xcode sur le MacBook).
+        DEVELOPMENT_TEAM: P5XGV7D886
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_BITCODE: false
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64 
+        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+        # The app's icon (Assets.xcassets/AppIcon: Lucas's Kaona Music aura).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Réglages › Icône (app-icon.js): the other orbs, switched by WidgetBridge « icon ».
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Blue AppIcon-Gold AppIcon-Green AppIcon-Violet AppIcon-Red AppIcon-Cyan AppIcon-Night"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        # Embedded frameworks (SpotifyiOS) load from the app's Frameworks folder.
+        LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks
+        # Sources/kaona-app/WidgetBridge.swift, Shared/PlaybackIntents.swift
+        SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) KAONA_APP
+        CLANG_ENABLE_OBJC_ARC: YES
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+      groups: [app]
+    dependencies:
+      # The home-screen and lock-screen widget (KaonaWidget/).
+      - target: KaonaWidget
+        embed: true
+      # « Partager › Kaona » (KaonaShare/).
+      - target: KaonaShare
+        embed: true
+      - package: SpotifyiOS
+      - framework: libapp.a
+        embed: false
+      - sdk: AVFoundation.framework
+      - sdk: ActivityKit.framework
+        weak: true
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+    preBuildScripts:
+      - script: |
+          # Rust panics unwind on the iPhone (src-tauri/.cargo/config.toml says why; Tauri overrides rustflags).
+          export CARGO_PROFILE_RELEASE_PANIC=unwind
+          npm run -- tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${FORCE_COLOR} ${ARCHS:?}
+        name: Build Rust Code
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
+          - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # What plays, on the home screen and the lock screen. Reads the App Group
+  # the app writes into (Sources/kaona-app/WidgetBridge.swift).
+  KaonaWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: KaonaWidget
+        excludes: ["*.entitlements", "Info.plist"]
+      - path: Shared
+    info:
+      path: KaonaWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Kaona
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: KaonaWidget/KaonaWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.fr.lucasmoreau.kaonaplayer]
+    settings:
+      base:
+        PRODUCT_NAME: KaonaWidget
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lucasmoreau.kaonaplayer.widget
+        DEVELOPMENT_TEAM: P5XGV7D886
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        SKIP_INSTALL: true
+  # « Partager › Kaona » from Spotify, YouTube, Apple Music, Safari… : the link
+  # goes into the App Group, Kaona opens and finds the song (src/app/share.js).
+  KaonaShare:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: KaonaShare
+        excludes: ["*.entitlements", "Info.plist"]
+      - path: Shared/KaonaShared.swift
+    info:
+      path: KaonaShare/Info.plist
+      properties:
+        # Its name in the share sheet: Kaona Music's extension, next to it, is « Kaona ».
+        CFBundleDisplayName: Kaona Player
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: KaonaShare/KaonaShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.fr.lucasmoreau.kaonaplayer]
+    settings:
+      base:
+        PRODUCT_NAME: KaonaShare
+        PRODUCT_BUNDLE_IDENTIFIER: fr.lucasmoreau.kaonaplayer.share
+        DEVELOPMENT_TEAM: P5XGV7D886
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        SKIP_INSTALL: true

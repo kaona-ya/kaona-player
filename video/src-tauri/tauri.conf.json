@@ -1,0 +1,99 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona Video",
+  "version": "0.3.59",
+  "identifier": "fr.lucasmoreau.kaona.video",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1422",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kaona Player",
+        "width": 1360,
+        "height": 840,
+        "minWidth": 920,
+        "minHeight": 580,
+        "resizable": true,
+        "center": true,
+        "transparent": true,
+        "theme": "Dark",
+        "backgroundColor": "#00000000"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost https: http:",
+        "media-src": "'self' blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost https: http:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: https: http: wss:",
+        "font-src": "'self'",
+        "frame-src": "https://www.youtube-nocookie.com https://www.youtube.com",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'"
+      },
+      "devCsp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'unsafe-eval'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost https: http:",
+        "media-src": "'self' blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost https: http:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: ws: wss: https: http:",
+        "font-src": "'self'",
+        "frame-src": "https://www.youtube-nocookie.com https://www.youtube.com",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "resources": [
+      "lib/*"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["French", "English"]
+      }
+    }
+  },
+  "plugins": {
+    "sql": {
+      "preload": ["sqlite:kaona-video.db"]
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIyMUE1QzZBQjIyRkQzOTAKUldTUTB5K3lhbHdhc2hLNVpwdUJZQzJ2ZEk2ZDI1WHh0SWd0YmMyL0g1Mk05dURDQTVHbFByVXgK",
+      "endpoints": [
+        "https://kaona-api.lucasmoreau.fr/v1/updates/video/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

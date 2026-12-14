@@ -1,0 +1,13 @@
+/* Historique (history-view.js): the days, their listens (views.js trackRows rows). */
+.page--history .hist-src { margin: -8px 0 4px; font-size: 13px; }
+.page--history .hist-hint, .page--history .hist-note { margin: 2px 0; font-size: 12px; }
+.page--history .hist-note:empty { display: none; }
+.hist-day { margin-top: 22px; }
+.hist-day__head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; padding: 0 10px; }
+.hist-day__head .section__title { margin: 0; }
+.hist-day__n { font-size: 12px; color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.hist-foot { display: flex; justify-content: center; padding: 22px 0 32px; font-size: 13px; color: var(--k-dim); }
+@media (max-width: 860px) {
+    .hist-day { margin-top: 16px; }
+    .hist-day__head { padding: 0 4px; }
+}

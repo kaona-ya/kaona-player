@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- « Kaona toujours prêt » et « Remplacer l'accueil Google » : ce service ne lit aucun contenu à l'écran
+     et ne fait aucun geste. Il permet à Kaona de s'ouvrir quand un film est envoyé depuis le PC ou le
+     téléphone, et repère seulement le nom de l'appli qui s'affiche, pour ouvrir l'Accueil Kaona à la
+     place de l'accueil de Google quand c'est demandé dans les Réglages de Kaona Video. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="100"
+    android:description="@string/accessibility_description" />

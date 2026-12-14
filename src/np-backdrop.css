@@ -1,0 +1,284 @@
+/* Animated backgrounds of the full-screen "now playing" view, drawn by
+   src/app/np-backdrop.js. The player's own canvas (.npfs__cv, blurred with
+   ctx.filter, which WebKit ignores) is hidden, and so is its shade: as on
+   lucasmoreau.fr/nowplaying, one vignette only keeps the type legible, the
+   cover shows bright.
+
+   The blur base and its warp pass get the blur as a CSS filter on a
+   low-resolution canvas, and overflow the screen by twice the blur radius
+   on every side, so the soft, see-through edge a blur leaves stays off
+   screen whatever the screen's size. */
+
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__cv,
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__shade { display: none; }
+
+:is(.mp-npfs, .k-rnp) .npbg {
+    --npbg-blur: 30px;
+    --npbg-pad: calc(var(--npbg-blur) * 2);
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #120c1f;
+    /* Over the screen's dark base (np-backdrop-settings.js opacity). */
+    opacity: var(--npbg-opacity, 0.9);
+}
+/* The phone layout scrolls the screen itself: the background stays put
+   behind the lyrics, what plays next and the similar songs, with no black
+   below the first screen. Sticky, not fixed: the screen's will-change:
+   transform makes a fixed child scroll away with it (WebKit, Chrome). In
+   the flow first, a screen high, then pulled back by as much. */
+:is(.mp-npfs, .k-rnp).np-phone .npbg {
+    position: sticky;
+    inset: auto;
+    top: 0;
+    order: -1;
+    flex: none;
+    align-self: stretch;
+    height: 100vh;
+    height: 100dvh;
+    margin-bottom: -100vh;
+    margin-bottom: -100dvh;
+}
+
+:is(.mp-npfs, .k-rnp) .npbg__stage,
+:is(.mp-npfs, .k-rnp) .npbg__source {
+    position: absolute;
+    inset: 0;
+}
+:is(.mp-npfs, .k-rnp) .npbg canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* The cover, blurred, a touch saturated, at the brightness chosen
+   (--npbg-soft: 0.85 × the Luminosité setting, set by the script). */
+:is(.mp-npfs, .k-rnp) .npbg--blur .npbg__soft {
+    left: calc(var(--npbg-pad) * -1);
+    top: calc(var(--npbg-pad) * -1);
+    width: calc(100% + var(--npbg-pad) * 2);
+    height: calc(100% + var(--npbg-pad) * 2);
+    -webkit-filter: blur(var(--npbg-blur)) brightness(var(--npbg-soft, 0.85)) saturate(1.25);
+    filter: blur(var(--npbg-blur)) brightness(var(--npbg-soft, 0.85)) saturate(1.25);
+}
+:is(.mp-npfs, .k-rnp) .npbg--aura .npbg__soft,
+:is(.mp-npfs, .k-rnp) .npbg--orb .npbg__soft {
+    -webkit-filter: brightness(var(--npbg-soft, 0.85));
+    filter: brightness(var(--npbg-soft, 0.85));
+}
+
+/* The black background: the screen's own, nothing drawn. */
+:is(.mp-npfs, .k-rnp).np-black { background: #000; }
+:is(.mp-npfs, .k-rnp).np-black .npbg { display: none; }
+
+/* The cover's tint (np-backdrop.js applyTint sets the accents on the
+   screen): the progress and the play button take its colour too. */
+:is(.mp-npfs, .k-rnp).np-tint .npfs__fill { background: var(--mp-accent); }
+:is(.mp-npfs, .k-rnp).np-tint .npfs__play { background: var(--mp-accent); color: #120c1f; transition: background 0.6s ease; }
+
+/* The visualizer behind the cover: placed by the script, twice the cover's
+   size, under it. */
+:is(.mp-npfs, .k-rnp) .npbg-viz {
+    position: absolute;
+    pointer-events: none;
+    visibility: hidden;
+    mix-blend-mode: screen;
+    z-index: 0;
+}
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__art { position: relative; z-index: 1; }
+
+/* Shown by the script once they have something to show. */
+:is(.mp-npfs, .k-rnp) .npbg__gl,
+:is(.mp-npfs, .k-rnp) .npbg__fx { visibility: hidden; }
+:is(.mp-npfs, .k-rnp) .npbg__fx { mix-blend-mode: screen; }
+
+/* Film grain (the aura's): a canvas of noise (painted by the script) moved
+   by a few percent in steps, so it flickers like grain instead of sitting
+   still. Strength from the script (--npbg-grain, 0 on the other bases). */
+:is(.mp-npfs, .k-rnp) .npbg .npbg__grain {
+    left: -10%;
+    top: -10%;
+    width: 120%;
+    height: 120%;
+    opacity: var(--npbg-grain, 0);
+    animation: npbg-grain 0.9s steps(5) infinite;
+}
+:is(.mp-npfs, .k-rnp):not(.is-on) .npbg__grain,
+:is(.mp-npfs, .k-rnp) .npbg:not(.npbg--aura) .npbg__grain { animation-play-state: paused; }
+@keyframes npbg-grain {
+    0% { transform: translate3d(0, 0, 0); }
+    20% { transform: translate3d(-4%, 3%, 0); }
+    40% { transform: translate3d(3%, -4%, 0); }
+    60% { transform: translate3d(-3%, -2%, 0); }
+    80% { transform: translate3d(4%, 3%, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+
+/* The site's vignette: clear over most of the screen, a violet dusk at the
+   edges where the type and the buttons sit. */
+:is(.mp-npfs, .k-rnp) .npbg__vig {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgba(6, 3, 14, 0.16), rgba(6, 3, 14, 0.16)),
+        radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(6, 3, 14, 0.55) 100%);
+}
+/* The phone: the type and the buttons sit at the top and in the lower half,
+   over the cover's own colours, however pale: a dusk under them. */
+:is(.mp-npfs, .k-rnp).np-phone .npbg__vig {
+    background:
+        linear-gradient(to bottom, rgba(6, 3, 14, 0.4) 0, rgba(6, 3, 14, 0) 16%, rgba(6, 3, 14, 0) 46%, rgba(6, 3, 14, 0.5) 68%, rgba(6, 3, 14, 0.72) 100%),
+        radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(6, 3, 14, 0.45) 100%);
+}
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__title,
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__artist,
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__times,
+:is(.mp-npfs, .k-rnp).has-npbg .np-ctx { text-shadow: 0 1px 14px rgba(6, 3, 14, 0.45); }
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.mp-npfs, .k-rnp) .npbg__grain { animation: none; }
+}
+
+/* ----- The picker (np-backdrop-panel.js) -----
+   In the player's panel (the gear; ⋯ › « Fond animé » on the phone), whose
+   own modes and sliders it replaces, and in Réglages › Écran de lecture. Its
+   colour is the screen's accent: the cover's, with the tint on. */
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__set > .npfs__set-g,
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__set > .npfs__set-row { display: none; }
+:is(.mp-npfs, .k-rnp).has-npbg .npfs__set {
+    width: 320px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Du verre (Lucas, 17 nov. : « trop opaque, un peu plus translucide et plus joli ») : la couleur de la pochette
+       passe à travers, un liseré clair en haut. */
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)), rgba(16, 12, 28, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    backdrop-filter: blur(28px) saturate(1.5);
+}
+
+/* The phone: a sheet at the bottom (mobile.css), low enough to leave the
+   live background in view above it. */
+:is(.mp-npfs, .k-rnp).np-phone.has-npbg .npfs__set { width: auto; max-height: 62vh; }
+
+.npbg-set {
+    --npbg-a: 189, 171, 232;
+    display: flex;
+    flex-direction: column;
+    color: #efeaff;
+    -webkit-user-select: none;
+    user-select: none;
+}
+:is(.mp-npfs, .k-rnp).np-tint .npbg-set { --npbg-a: var(--npbg-tint-rgb, 189, 171, 232); }
+.npbg-set__sec { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); transition: opacity 0.2s ease; }
+.npbg-set__sec:first-child { padding-top: 0; border-top: 0; }
+.npbg-set__sec.is-off { opacity: 0.45; }
+.npbg-set__h {
+    margin: 0 0 8px;
+    padding: 0 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgba(var(--npbg-a), 0.9);
+}
+.npbg-set__note { margin: 0 0 6px; padding: 0 4px; font-size: 12px; line-height: 1.5; color: rgba(239, 234, 255, 0.55); }
+.npbg-set__k { margin: 10px 0 8px; padding: 0 4px; font-size: 14px; }
+
+.npbg-set__chips { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
+.npbg-set__chip {
+    min-height: 40px;
+    padding: 9px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(239, 234, 255, 0.72);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.npbg-set__chip:hover { background: rgba(255, 255, 255, 0.07); color: #efeaff; }
+.npbg-set__chip[aria-checked="true"] { border-color: rgba(var(--npbg-a), 0.75); background: rgba(var(--npbg-a), 0.18); color: #fff; }
+
+.npbg-set__sw {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 4px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.npbg-set__sw:hover { background: rgba(255, 255, 255, 0.05); }
+.npbg-set__sw:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
+.npbg-set__sw-t { display: flex; flex-direction: column; min-width: 0; }
+.npbg-set__sw-l { font-size: 14px; line-height: 20px; }
+.npbg-set__sw-h { margin-top: 2px; font-size: 12px; line-height: 16px; color: rgba(239, 234, 255, 0.5); }
+.npbg-set__track {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.15);
+    transition: background 0.2s ease;
+}
+.npbg-set__track::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+.npbg-set__sw[aria-checked="true"] .npbg-set__track { background: rgb(var(--npbg-a)); }
+.npbg-set__sw[aria-checked="true"] .npbg-set__track::after { transform: translateX(20px); background: #120c1f; }
+
+.npbg-set__slider { display: block; margin-top: 10px; padding: 4px; }
+.npbg-set__row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 14px; }
+.npbg-set__v { font-variant-numeric: tabular-nums; color: rgba(239, 234, 255, 0.75); }
+.npbg-set .npbg-set__range { display: block; width: 100%; height: 20px; margin-top: 6px; accent-color: rgb(var(--npbg-a)); cursor: pointer; }
+
+.npbg-set__reset {
+    width: 100%;
+    margin-top: 12px;
+    padding: 9px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: none;
+    color: rgba(239, 234, 255, 0.75);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.npbg-set__reset:hover { background: rgba(255, 255, 255, 0.05); }
+.npbg-set :focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--npbg-a)); }
+
+/* On a page of Réglages the picker follows the page's own colours. */
+.section > .npbg-set { color: var(--k-fg, #efeaff); }
+.section > .npbg-set .npbg-set__sw-h,
+.section > .npbg-set .npbg-set__note { color: var(--k-muted, rgba(239, 234, 255, 0.55)); }
+.section > .npbg-set .npbg-set__chip,
+.section > .npbg-set .npbg-set__reset { border-color: var(--k-line, rgba(255, 255, 255, 0.1)); color: var(--k-fg, #efeaff); }
+.section > .npbg-set .npbg-set__sw:not([aria-checked="true"]) .npbg-set__track { background: var(--k-line, rgba(255, 255, 255, 0.15)); }

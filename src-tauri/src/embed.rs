@@ -1,0 +1,328 @@
+// A web page shown in the main window's content area, in a webview of its
+// own: MyDiscover (https://lucasmoreau.fr/mydiscover) as it is on the site.
+// It is a top-level page there, so its Spotify sign-in (accounts.spotify.com,
+// then the site's own cookies) works and is remembered in Kaona's profile:
+// signed in once, signed in at every start. A remote page has no access to
+// Kaona (no IPC). The page asks for its place (embed_show / embed_bounds) and
+// hides it when another screen shows (embed_hide). Desktop only.
+//
+// Kaona's one way into the page is its #fragment (embed_select, Digging in
+// the side bar): an album, a playlist, the liked songs, the page's root or a
+// Kaona playlist's list, and Kaona's playlists as tiles (`lists=`), built
+// here from checked parts. No other script is ever run there.
+//
+// The page's one way back: a click on a Kaona tile navigates to
+// /mydiscover/kaona-open/liked or /mydiscover/kaona-open/p/<id>; that
+// navigation is cancelled here and only the checked id goes to Kaona's own
+// page (event `digging:open`), which opens it as a pick of Digging.
+
+#[cfg(desktop)]
+use tauri::{LogicalPosition, LogicalSize, Manager, Url, WebviewBuilder, WebviewUrl};
+
+#[cfg(desktop)]
+const LABEL: &str = "embed";
+// Where it may go inside Kaona: the site, and Spotify's sign-in. Anything
+// else (a link to open.spotify.com, an artist page) opens in the browser.
+#[cfg(desktop)]
+const HOSTS: &[&str] = &["lucasmoreau.fr", "www.lucasmoreau.fr", "accounts.spotify.com", "challenge.spotify.com"];
+// Frames those pages load. On macOS a frame's address goes through the same
+// check as the page's (Windows asks for the page only): refused, the sign-in's
+// reCAPTCHA never answered (« captcha » error) and opened in the browser. Host
+// and the start of the path: Google's reCAPTCHA, Spotify's player (Web
+// Playback SDK) in MyDiscover.
+#[cfg(desktop)]
+const FRAMES: &[(&str, &str)] = &[("www.google.com", "/recaptcha/"), ("www.recaptcha.net", "/recaptcha/"), ("sdk.scdn.co", "/")];
+
+/// Where the page may go, or what it may load in a frame, inside Kaona.
+#[cfg(desktop)]
+fn inside(u: &Url) -> bool {
+    if u.scheme() == "about" {
+        return true;
+    }
+    let Some(host) = u.host_str() else { return false };
+    u.scheme() == "https" && (HOSTS.contains(&host) || FRAMES.iter().any(|(h, path)| *h == host && u.path().starts_with(path)))
+}
+
+#[cfg(desktop)]
+fn place(x: f64, y: f64, width: f64, height: f64) -> (LogicalPosition<f64>, LogicalSize<f64>) {
+    (LogicalPosition::new(x.max(0.0), y.max(0.0)), LogicalSize::new(width.max(1.0), height.max(1.0)))
+}
+
+/// Moves the page to its place.
+#[cfg(desktop)]
+fn lay(app: &tauri::AppHandle, view: &tauri::Webview, pos: LogicalPosition<f64>, size: LogicalSize<f64>) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = view;
+        let window = app.get_window("main").ok_or("pas de fenêtre principale")?;
+        overlay::lay(&window, pos, size)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        view.set_position(pos).map_err(|e| e.to_string())?;
+        view.set_size(size).map_err(|e| e.to_string())
+    }
+}
+
+/// Linux: Tauri packs a second webview in the window's vertical box, under
+/// Kaona's page, and ignores its position. The window's layers (gtk_layers.rs:
+/// a gtk::Overlay in the box's place, made once) hold Kaona's page and, over it,
+/// the page of Digging, exactly at the place asked (place_embeds). In Kaona
+/// Player, a film is drawn under both (video/linux_render.rs).
+#[cfg(target_os = "linux")]
+mod overlay {
+    use tauri::{LogicalPosition, LogicalSize};
+
+    pub fn lay(window: &tauri::Window, pos: LogicalPosition<f64>, size: LogicalSize<f64>) -> Result<(), String> {
+        let win = window.clone();
+        window
+            .run_on_main_thread(move || {
+                let Some(layers) = crate::gtk_layers::layers(&win) else { return };
+                crate::gtk_layers::place_embeds(&layers, pos.x.round() as i32, pos.y.round() as i32, size.width.round() as i32, size.height.round() as i32);
+            })
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// Shows the page at that place (CSS pixels of the main window), made the
+/// first time. Async: add_child waits for the main thread (a sync command
+/// runs there, and would wait for itself). True when it was made by this
+/// call: the page then took the address given, its #fragment included.
+#[tauri::command]
+pub async fn embed_show(app: tauri::AppHandle, url: String, x: f64, y: f64, width: f64, height: f64) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
+        if parsed.scheme() != "https" || parsed.host_str() != Some("lucasmoreau.fr") {
+            return Err("adresse refusée".into());
+        }
+        let (pos, size) = place(x, y, width, height);
+        if let Some(view) = app.get_webview(LABEL) {
+            lay(&app, &view, pos, size)?;
+            view.show().map_err(|e| e.to_string())?;
+            return Ok(false);
+        }
+        let window = app.get_window("main").ok_or("pas de fenêtre principale")?;
+        let handle = app.clone();
+        // See-through (Windows): the page paints its own background, or none
+        // with the Pochette vivante (?living=1), which then shows behind it.
+        let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(parsed)).background_color(tauri::webview::Color(0, 0, 0, 0)).on_navigation(move |u| {
+            // A Kaona tile clicked: not a page to go to, the playlist to open in Kaona.
+            if let Some(open) = kaona_open(u) {
+                use tauri::Emitter;
+                let (kind, id) = match &open {
+                    KaonaOpen::Liked => ("kaona-liked", String::new()),
+                    KaonaOpen::Playlist(id) => ("kaona", id.clone()),
+                };
+                let _ = handle.emit_to("main", "digging:open", serde_json::json!({ "kind": kind, "id": id }));
+                return false;
+            }
+            let inside = inside(u);
+            if !inside {
+                use tauri_plugin_opener::OpenerExt;
+                let _ = handle.opener().open_url(u.as_str(), None::<&str>);
+            }
+            inside
+        });
+        window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+        #[cfg(target_os = "linux")]
+        overlay::lay(&window, pos, size)?;
+        Ok(true)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, url, x, y, width, height);
+        Ok(false)
+    }
+}
+
+// A Kaona playlist's list (digging-kaona.js): base64url of its JSON, 1 000
+// songs at most (~200 kB); more is refused.
+const KAONA_MAX: usize = 512 * 1024;
+
+/// base64url: letters, digits, `-` and `_`, 512 KiB at most.
+fn data_ok(s: &str) -> bool {
+    (1..=KAONA_MAX).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// The page's #fragment for a pick, from checked parts only (letters,
+/// digits, `-`, `_`, `=` and `&`): `album=ID&n=N`, `playlist=ID&n=N`,
+/// `liked&n=N`, `home&n=N`, `kaona=DATA&n=N`, and Kaona's playlists alone,
+/// `lists=DATA&n=N`, or riding with a pick, `PICK&lists=DATA&n=N`. A
+/// Spotify id is letters and digits (22 of them); Kaona's data is base64url
+/// (letters, digits, `-`, `_`), so none of it can close the script's quote.
+/// `n` changes at every send, so the same pick sent again still moves the page.
+fn fragment(kind: &str, id: &str, lists: &str, n: u32) -> Result<String, String> {
+    let id_ok = (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !lists.is_empty() && !data_ok(lists) {
+        return Err("sélection refusée".into());
+    }
+    let with = if lists.is_empty() { String::new() } else { format!("&lists={lists}") };
+    match kind {
+        "album" | "playlist" if id_ok => Ok(format!("{kind}={id}{with}&n={n}")),
+        "kaona" if data_ok(id) => Ok(format!("kaona={id}{with}&n={n}")),
+        "liked" | "home" if id.is_empty() => Ok(format!("{kind}{with}&n={n}")),
+        "lists" if data_ok(id) && lists.is_empty() => Ok(format!("lists={id}&n={n}")),
+        _ => Err("sélection refusée".into()),
+    }
+}
+
+/// A Kaona tile clicked in the page (its navigation, cancelled).
+#[cfg(desktop)]
+#[derive(Debug, PartialEq)]
+enum KaonaOpen {
+    Liked,
+    Playlist(String),
+}
+
+/// /mydiscover/kaona-open/liked, /mydiscover/kaona-open/p/<id> on the site
+/// (a Kaona playlist's id: letters, digits, `_ . : -`, 128 at most).
+#[cfg(desktop)]
+fn kaona_open(u: &Url) -> Option<KaonaOpen> {
+    if u.scheme() != "https" || !matches!(u.host_str(), Some("lucasmoreau.fr") | Some("www.lucasmoreau.fr")) {
+        return None;
+    }
+    let rest = u.path().strip_prefix("/mydiscover/kaona-open/")?;
+    if rest == "liked" {
+        return Some(KaonaOpen::Liked);
+    }
+    let id = rest.strip_prefix("p/")?;
+    let ok = (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'-'));
+    ok.then(|| KaonaOpen::Playlist(id.to_string()))
+}
+
+/// The site's MyDiscover itself (not its Spotify sign-in, nor another page).
+#[cfg(desktop)]
+fn on_mydiscover(u: &Url) -> bool {
+    u.scheme() == "https"
+        && matches!(u.host_str(), Some("lucasmoreau.fr") | Some("www.lucasmoreau.fr"))
+        && (u.path() == "/mydiscover" || u.path().starts_with("/mydiscover/"))
+}
+
+/// A pick of Digging (Kaona's side bar) opened in the page: its #fragment
+/// replaced (location.replace: no reload, no history entry, so the page's
+/// Back cannot replay old picks). False when there is no page yet or it is
+/// elsewhere (Spotify's sign-in): Kaona sends it again at its next render.
+/// Sync: eval only hands the script to the webview, it does not wait.
+#[tauri::command]
+pub fn embed_select(app: tauri::AppHandle, kind: String, id: String, lists: Option<String>, n: u32) -> Result<bool, String> {
+    let frag = fragment(&kind, &id, lists.as_deref().unwrap_or(""), n)?;
+    #[cfg(desktop)]
+    {
+        let Some(view) = app.get_webview(LABEL) else { return Ok(false) };
+        if !on_mydiscover(&view.url().map_err(|e| e.to_string())?) {
+            return Ok(false);
+        }
+        view.eval(format!("location.replace('#{frag}')")).map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, frag);
+        Ok(false)
+    }
+}
+
+/// Its new place (the window or the side bar resized).
+#[tauri::command]
+pub fn embed_bounds(app: tauri::AppHandle, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    #[cfg(desktop)]
+    if let Some(view) = app.get_webview(LABEL) {
+        let (pos, size) = place(x, y, width, height);
+        lay(&app, &view, pos, size)?;
+    }
+    #[cfg(not(desktop))]
+    let _ = (app, x, y, width, height);
+    Ok(())
+}
+
+/// Hidden (another screen), kept: shown again at once, still signed in.
+#[tauri::command]
+pub fn embed_hide(app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(desktop)]
+    if let Some(view) = app.get_webview(LABEL) {
+        view.hide().map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(desktop))]
+    let _ = app;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fragments() {
+        let f = |kind: &str, id: &str, n: u32| fragment(kind, id, "", n);
+        assert_eq!(f("album", "4aawyAB9vmqN3uQ7FjRGTy", 3).as_deref(), Ok("album=4aawyAB9vmqN3uQ7FjRGTy&n=3"));
+        assert_eq!(f("playlist", "37i9dQZF1DXcBWIGoYBM5M", 0).as_deref(), Ok("playlist=37i9dQZF1DXcBWIGoYBM5M&n=0"));
+        assert_eq!(f("liked", "", 7).as_deref(), Ok("liked&n=7"));
+        assert_eq!(f("home", "", 1).as_deref(), Ok("home&n=1"));
+        assert!(f("album", "", 1).is_err());
+        assert!(f("album", "abc'); alert(1); ('", 1).is_err());
+        assert!(f("album", &"a".repeat(65), 1).is_err());
+        assert!(f("liked", "x", 1).is_err());
+        assert!(f("artist", "abc", 1).is_err());
+        assert_eq!(f("kaona", "eyJ2IjoxfQ-_x", 2).as_deref(), Ok("kaona=eyJ2IjoxfQ-_x&n=2"));
+        assert!(f("kaona", "", 1).is_err());
+        assert!(f("kaona", "abc'); alert(1); ('", 1).is_err());
+        assert!(f("kaona", "ab=c", 1).is_err());
+        assert!(f("kaona", "ab+/c", 1).is_err());
+        assert!(f("kaona", &"a".repeat(KAONA_MAX), 1).is_ok());
+        assert!(f("kaona", &"a".repeat(KAONA_MAX + 1), 1).is_err());
+        // Kaona's playlists, alone or with a pick.
+        assert_eq!(f("lists", "eyJ2IjoxfQ", 4).as_deref(), Ok("lists=eyJ2IjoxfQ&n=4"));
+        assert_eq!(fragment("home", "", "eyJ2", 5).as_deref(), Ok("home&lists=eyJ2&n=5"));
+        assert_eq!(fragment("kaona", "abc", "eyJ2", 6).as_deref(), Ok("kaona=abc&lists=eyJ2&n=6"));
+        assert_eq!(fragment("album", "4aawyAB9vmqN3uQ7FjRGTy", "x_y-z", 1).as_deref(), Ok("album=4aawyAB9vmqN3uQ7FjRGTy&lists=x_y-z&n=1"));
+        assert!(fragment("home", "", "a'); alert(1)", 1).is_err());
+        assert!(fragment("lists", "abc", "def", 1).is_err());
+        assert!(f("lists", "", 1).is_err());
+        assert!(f("lists", "a&b", 1).is_err());
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn tiles() {
+        let open = |s: &str| kaona_open(&Url::parse(s).unwrap());
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/liked"), Some(KaonaOpen::Liked));
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/sp_0vvXsWCC9xrXsKd4FyS8kM"), Some(KaonaOpen::Playlist("sp_0vvXsWCC9xrXsKd4FyS8kM".into())));
+        assert_eq!(open("https://www.lucasmoreau.fr/mydiscover/kaona-open/p/ytc_UC.x:y-z"), Some(KaonaOpen::Playlist("ytc_UC.x:y-z".into())));
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/a%27b"), None);
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/a/b"), None);
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/"), None);
+        assert_eq!(open(&format!("https://lucasmoreau.fr/mydiscover/kaona-open/p/{}", "a".repeat(129))), None);
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/likedX"), None);
+        assert_eq!(open("https://lucasmoreau.fr/mydiscover"), None);
+        assert_eq!(open("http://lucasmoreau.fr/mydiscover/kaona-open/liked"), None);
+        assert_eq!(open("https://evil.example/mydiscover/kaona-open/liked"), None);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn page() {
+        let ok = |s: &str| on_mydiscover(&Url::parse(s).unwrap());
+        assert!(ok("https://lucasmoreau.fr/mydiscover?embed=kaona#album=x&n=1"));
+        assert!(ok("https://www.lucasmoreau.fr/mydiscover"));
+        assert!(!ok("https://accounts.spotify.com/authorize"));
+        assert!(!ok("http://lucasmoreau.fr/mydiscover"));
+        assert!(!ok("https://lucasmoreau.fr/discover"));
+        assert!(!ok("https://lucasmoreau.fr/mydiscoverX"));
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn allowed() {
+        let ok = |s: &str| inside(&Url::parse(s).unwrap());
+        assert!(ok("https://accounts.spotify.com/en/login?continue=x"));
+        assert!(ok("https://www.google.com/recaptcha/enterprise/anchor?ar=1&k=x"));
+        assert!(ok("https://www.recaptcha.net/recaptcha/api2/bframe?k=x"));
+        assert!(ok("https://sdk.scdn.co/embedded/index.html"));
+        assert!(ok("about:blank"));
+        assert!(!ok("https://www.google.com/search?q=x"));
+        assert!(!ok("https://open.spotify.com/artist/x"));
+        assert!(!ok("http://www.google.com/recaptcha/api2/anchor"));
+    }
+}

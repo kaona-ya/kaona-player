@@ -1,0 +1,71 @@
+# L1 : la coquille sous Linux (WebKitGTK), sans film natif. Rien ne joue.
+note L1 coquille
+waitlog 120 player-selftest
+wait 3
+js selftest.js
+wait 1
+js closeselftest.js
+wait 1
+shot 01-musique
+geom depart
+js state.js
+wait 1
+# La bande du haut de Musique déplace la fenêtre, un double clic l'agrandit.
+xdo mousemove --window WIN 300 10 mousedown 1 sleep 0.6 mousemove_relative 40 30 sleep 0.3 mousemove_relative 40 30 sleep 0.6 mouseup 1
+wait 1
+geom musique-deplacee
+xdo mousemove --window WIN 300 10 click --repeat 2 --delay 120 1
+wait 2
+geom musique-agrandie
+shot 02-musique-agrandie
+xdo mousemove --window WIN 300 10 click --repeat 2 --delay 120 1
+wait 2
+geom musique-rendue
+js video.js
+wait 8
+shot 03-video
+js state.js
+wait 1
+xdo mousemove --window WIN 300 10 mousedown 1 sleep 0.6 mousemove_relative -- -40 -30 sleep 0.3 mousemove_relative -- -40 -30 sleep 0.6 mouseup 1
+wait 1
+geom video-deplacee
+# Le bord gauche du mode Vidéo redimensionne la fenêtre.
+xdo mousemove --window WIN 2 400 mousedown 1 sleep 0.6 mousemove_relative -- -50 0 sleep 0.3 mousemove_relative -- -50 0 sleep 0.6 mouseup 1
+wait 1
+geom video-elargie
+xdo mousemove --window WIN 300 10 click --repeat 2 --delay 120 1
+wait 2
+geom video-agrandie
+shot 04-video-agrandie
+xdo mousemove --window WIN 300 10 click --repeat 2 --delay 120 1
+wait 2
+js settings.js
+wait 4
+shot 05-reglages
+js music.js
+wait 4
+shot 06-musique-retour
+js state.js
+wait 2
+# Agrandir par le bouton de chaque mode (le double clic est à vérifier sur un vrai bureau : sous Xvfb, openbox prend le second clic).
+js maxvideo.js
+wait 2
+geom video-bouton-agrandie
+shot 07-video-bouton-agrandie
+js maxvideo.js
+wait 2
+geom video-bouton-rendue
+js music.js
+wait 3
+js maxmusic.js
+wait 2
+geom musique-bouton-agrandie
+js maxmusic.js
+wait 2
+geom musique-bouton-rendue
+# Le mini-lecteur, une fenêtre à lui.
+js mini.js
+wait 4
+js windows.js
+wait 2
+shot 08-mini

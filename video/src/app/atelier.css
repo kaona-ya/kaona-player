@@ -1,0 +1,80 @@
+/* L'Atelier (atelier.js) : verre léger, fond et boutons translucides, aucun voile derrière. */
+.atelier__intro { color: var(--k-dim); margin: 0 0 18px; max-width: 70ch; }
+.atelier__tools { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 26px; }
+.atelier__tool {
+    display: flex; gap: 14px; padding: 16px 18px; border-radius: 16px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.atelier__tool.is-soon { opacity: 0.62; }
+.atelier__tool-icon {
+    flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    color: var(--k-accent); background: color-mix(in srgb, var(--k-accent) 14%, transparent);
+}
+.atelier__tool-main { min-width: 0; flex: 1; }
+.atelier__tool-title { margin: 2px 0 6px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.atelier__tool-desc { margin: 0 0 12px; color: var(--k-dim); font-size: 13px; line-height: 1.45; }
+.atelier__soon {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16); color: var(--k-dim);
+}
+.atelier__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.atelier__actions .btn--primary {
+    background: color-mix(in srgb, var(--k-accent) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--k-accent) 45%, transparent); color: inherit;
+}
+.atelier__status { margin: 0; font-size: 12px; color: var(--k-dim); }
+.atelier__subtitle { font-size: 15px; margin: 0 0 10px; }
+.atelier__size { font-size: 12px; color: var(--k-dim); white-space: nowrap; }
+.atelier__row-btn { padding: 6px 10px; pointer-events: none; }
+.atelier__dim { color: var(--k-dim); }
+
+/* Assembler un film (atelier-merge.js). */
+.atelier__back { padding: 6px 8px; margin-right: 6px; }
+.atelier-merge__files { display: grid; gap: 8px; margin-bottom: 22px; }
+.atelier-merge__file, .atelier-merge__track {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.atelier-merge__file-main, .atelier-merge__track-main { min-width: 0; flex: 1; }
+.atelier-merge__file-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atelier-merge__file-sub { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atelier-merge__tag {
+    flex: none; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16); color: var(--k-dim);
+}
+.atelier-merge__tag.is-base { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 50%, transparent); }
+.atelier-merge__tracks { display: grid; gap: 6px; margin-bottom: 14px; }
+.atelier-merge__track { flex-wrap: wrap; }
+.atelier-merge__track.is-off { opacity: 0.55; }
+.atelier-merge__keep input { width: 18px; height: 18px; accent-color: var(--k-accent); }
+.atelier-merge__order { display: flex; flex-direction: column; gap: 2px; }
+.atelier-merge__order .btn { padding: 0 7px; line-height: 18px; font-size: 13px; }
+.atelier-merge__track-title { font-size: 14px; }
+.atelier-merge__type { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--k-accent); text-transform: uppercase; }
+.atelier-merge__fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--k-dim); }
+.atelier-merge__fields label { display: flex; align-items: center; gap: 6px; }
+.atelier-merge__flag input { accent-color: var(--k-accent); }
+.atelier-merge__input {
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+    color: inherit; padding: 5px 8px; font: inherit; font-size: 13px; width: 200px;
+}
+.atelier-merge__input.is-short { width: 76px; }
+.atelier-merge__checks { display: grid; gap: 6px; margin: 4px 0 16px; }
+.atelier-merge__check { margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.atelier-merge__check.is-error { background: rgba(255, 120, 90, 0.10); border: 1px solid rgba(255, 120, 90, 0.35); }
+.atelier-merge__check.is-warn { border: 1px solid rgba(255, 255, 255, 0.10); }
+.atelier-merge__output { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.atelier-merge__out-label { display: grid; gap: 6px; font-size: 12px; color: var(--k-dim); flex: 1; min-width: 260px; }
+.atelier-merge__out { width: 100%; }
+.atelier-merge__run { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 30px; }
+.atelier-merge__go:disabled { opacity: 0.45; cursor: not-allowed; }
+.atelier-merge__bar { flex: 1; min-width: 200px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.atelier-merge__bar > span { display: block; height: 100%; background: var(--k-accent); transition: width 0.3s ease; }
+.atelier-merge__percent { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 44px; }
+.atelier-merge__done { margin-bottom: 30px; }
+.atelier-merge__done p { margin: 0 0 10px; }
+/* Le NAS : chercher un film de la bibliothèque (atelier-merge.js). */
+.atelier-merge__find { display: grid; gap: 8px; margin-top: 4px; max-width: 640px; }
+.atelier-merge__find-input { width: 100%; }
+.atelier-merge__found { display: flex; flex-wrap: wrap; gap: 6px; }
+.atelier-merge__found-item { border: 1px solid rgba(255, 255, 255, 0.10); background: rgba(255, 255, 255, 0.04); }

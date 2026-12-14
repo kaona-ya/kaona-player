@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kaona Player",
+        "width": 1360,
+        "height": 840,
+        "minWidth": 920,
+        "minHeight": 580,
+        "resizable": true,
+        "center": true,
+        "transparent": true,
+        "theme": "Dark",
+        "backgroundColor": "#00000000",
+        "decorations": false
+      }
+    ]
+  }
+}

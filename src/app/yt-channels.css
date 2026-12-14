@@ -1,0 +1,72 @@
+/* « Chaînes YouTube » (yt-channels-view.js), Réglages › Musique : verre léger, fonds et boutons translucides, bordures
+   fines et claires, pas de flou ni de voile ; l'accent par var(--k-accent) seulement. Clair et sombre par var(--k-fg). */
+
+.ytch__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ytch__head .section__title { margin-right: auto; }
+.ytch__count { font-size: 12px; color: var(--k-dim, #8d8c9b); }
+/* « BETA »: a light glass pill beside the title, translucent, never opaque. */
+.ytch__beta {
+    display: inline-block; vertical-align: middle; margin-left: 8px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10px; font-weight: 600; letter-spacing: .08em; line-height: 1.4; color: var(--k-fg, #f2f2f5);
+    background: color-mix(in srgb, var(--k-fg, #f2f2f5) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--k-accent) 40%, transparent);
+}
+.ytch__intro { font-size: 12.5px; margin: 4px 0 12px; max-width: 70ch; }
+
+.ytch__btn {
+    font: inherit; font-size: 12.5px; line-height: 1.2; color: var(--k-fg, #f2f2f5); cursor: pointer; white-space: nowrap;
+    padding: 6px 12px; border-radius: 999px;
+    background: color-mix(in srgb, var(--k-fg, #f2f2f5) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--k-fg, #f2f2f5) 18%, transparent);
+}
+.ytch__btn:hover:not(:disabled), .ytch__btn:focus-visible { background: color-mix(in srgb, var(--k-fg, #f2f2f5) 11%, transparent); border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); outline: none; }
+.ytch__btn:disabled { opacity: .5; cursor: default; }
+
+.ytch__input {
+    font: inherit; font-size: 13px; color: var(--k-fg, #f2f2f5); min-width: 0; padding: 7px 12px; border-radius: 12px; outline: none;
+    background: color-mix(in srgb, var(--k-fg, #f2f2f5) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--k-fg, #f2f2f5) 15%, transparent);
+}
+.ytch__input:focus { border-color: color-mix(in srgb, var(--k-accent) 60%, transparent); }
+
+.ytch__add { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.ytch__label { font-size: 13px; color: var(--k-muted, #b9b8c6); }
+.ytch__addrow { display: flex; gap: 8px; }
+.ytch__addrow .ytch__input { flex: 1 1 auto; max-width: 420px; }
+.ytch__msg { min-height: 1em; font-size: 12px; }
+
+.ytch__list {
+    display: flex; flex-direction: column; gap: 2px; max-height: 460px; overflow-y: auto; padding: 4px;
+    border-radius: 14px; border: 1px solid color-mix(in srgb, var(--k-fg, #f2f2f5) 10%, transparent);
+    background: color-mix(in srgb, var(--k-fg, #f2f2f5) 2.5%, transparent);
+}
+.ytch__row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; }
+.ytch__row[hidden] { display: none; }
+.ytch__row:hover { background: color-mix(in srgb, var(--k-fg, #f2f2f5) 5%, transparent); }
+.ytch__row.is-on { border-color: color-mix(in srgb, var(--k-accent) 28%, transparent); background: color-mix(in srgb, var(--k-accent) 6%, transparent); }
+.ytch__pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.ytch__box { accent-color: var(--k-accent); width: 16px; height: 16px; flex: none; margin: 0; }
+.ytch__avatar { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; border: 1px solid color-mix(in srgb, var(--k-fg, #f2f2f5) 14%, transparent); }
+.ytch__avatar--none { display: grid; place-items: center; font-size: 13px; color: var(--k-dim, #8d8c9b); background: color-mix(in srgb, var(--k-fg, #f2f2f5) 5%, transparent); }
+.ytch__txt { display: flex; flex-direction: column; min-width: 0; }
+.ytch__name { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytch__handle { font-size: 11.5px; color: var(--k-dim, #8d8c9b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytch__line { font-size: 11.5px; color: var(--k-muted, #b9b8c6); }
+.ytch__line:empty { display: none; }
+.ytch__row.is-busy .ytch__line { color: var(--k-accent); }
+.ytch__open[hidden] { display: none; }
+
+/* The phone's switches (mobile.css turns a label's box into a switch, its row reversed): picture, name, then the switch. */
+@media (max-width: 860px) {
+    .kaona__main .ytch__pick.ytch__pick { flex-direction: row; justify-content: flex-start; padding: 0; border-bottom: 0; gap: 10px; }
+    .kaona__main .ytch__pick .ytch__avatar { order: 1; }
+    .kaona__main .ytch__pick .ytch__txt { order: 2; flex: 1 1 auto; }
+    .kaona__main .ytch__pick .ytch__box { order: 3; }
+}
+
+@media (max-width: 640px) {
+    .ytch__list { max-height: none; }
+    .ytch__addrow .ytch__input { max-width: none; }
+    .ytch__open { display: none; }
+    .ytch__btn { padding: 6px 10px; }
+}

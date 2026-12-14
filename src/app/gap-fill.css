@@ -1,0 +1,11 @@
+/* Les titres manquants retrouvés (gap-fill.js), dans la fenêtre de verre « X titres manquants » (playlist-glass.css). */
+.gf-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.gf-bar:not(:has(button:not([hidden]))) { display: none; }
+.gf-find, .gf-all { background: color-mix(in srgb, var(--k-accent) 18%, rgba(255, 255, 255, .05)); border-color: color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .14)); }
+.gf-slot { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11.5px; }
+.gf-slot:empty { display: none; }
+.gf-found { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-muted, #b9b8c6); }
+.gf-found b { font-weight: 600; color: var(--k-fg, #f2f2f5); }
+.gf-src { flex: 0 0 auto; padding: 0 6px; border-radius: 999px; font-size: 10.5px; color: var(--k-muted, #b9b8c6); border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
+.gf-wait, .gf-none { color: var(--k-dim, #8d8c9b); }
+.gf-ok { flex: 0 0 auto; padding: 1px 8px; font-size: 11.5px; }

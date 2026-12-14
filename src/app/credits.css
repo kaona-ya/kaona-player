@@ -1,0 +1,35 @@
+/* Credits (credits-view.js): « Crédits » under an album's songs, the block of
+   a song's technical sheet, a person's page. */
+
+.credits__list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; }
+.credits__row { display: contents; }
+.credits__row dt { color: var(--k-dim); font-size: 13px; padding-top: 5px; white-space: nowrap; }
+.credits__row dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.credit-person { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 4px 11px; border-radius: 999px; background: var(--k-panel-2); border: 1px solid var(--k-line); color: var(--k-fg); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.credit-person:hover, .credit-person:focus-visible { border-color: rgba(var(--k-accent-rgb), 0.55); }
+.credit-person__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.credit-person__note { color: var(--k-dim); font-size: 11px; white-space: nowrap; }
+.credit-person--more { color: var(--k-muted); }
+.credits__wait { margin: 0; }
+.credits__src { font-size: 12px; margin: 14px 0 0; }
+.credits__src a { color: inherit; }
+.credits__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 860px) {
+    .credits__list { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .credits__row dt { padding-top: 10px; }
+}
+
+/* The block of a song's sheet (mobile.js, asheet--info), under its rows. */
+.credits-sheet { padding: 4px 18px 12px; border-top: 1px solid var(--k-line); margin-top: 4px; }
+.credits-sheet__title { margin: 8px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--k-dim); }
+.credits-sheet__row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; }
+.credits-sheet__role { flex: 0 0 auto; min-width: 104px; color: var(--k-dim); font-size: 12px; }
+.credits-sheet__people { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.credits-sheet .credit-person { padding: 2px 9px; font-size: 12px; }
+.credits-sheet__scope { align-self: center; color: var(--k-dim); font-size: 11px; }
+.credits-sheet__scope:not(:first-child) { margin-left: 4px; }
+.credits-sheet .muted { margin: 2px 0 4px; font-size: 12px; }
+
+/* A person's page. */
+.person__roles { margin-top: -10px; }
+.person__songs { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

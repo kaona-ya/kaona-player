@@ -1,0 +1,449 @@
+// Tests of the fallback (a track that will not play is played from another
+// source, or from YouTube's official player): the normalization and the
+// matching (false titles, duplicates, durations), the YouTube Data API client
+// against simulated answers, the library's choices, and the player's side run
+// on the real engine of uppwind-music-player. scripts/check.mjs runs them.
+
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import { fold, cleanTitle, normalizeTitle, artistNames, durationsMatch, matchScore, rankAlternatives, parseVideoTitle, videoScore, rankVideos } from '../src/app/match.js';
+import { createYouTubeSearch, parseIsoDuration, searchQuery, songKey } from '../src/sources/youtube.js';
+import { silentWav } from '../src/app/silent-clock.js';
+import { createLocalDb } from '../src/db/local-db.js';
+import { createLibrary } from '../src/app/library.js';
+import { createKaonaClient } from '../src/kaona-client/index.js';
+import { createHost } from '../src/hosts/host-common.js';
+import { createFallback } from '../src/app/fallback.js';
+import { createEngine } from '../packages/music-player/index.js';
+import { createMockServer, demoCatalog } from './subsonic-mock.mjs';
+
+const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const T = (title, artist, seconds, extra = {}) => ({ id: extra.id || `t:${title}|${artist}|${seconds}`, title, artist, durationMs: seconds * 1000, source: 'local', ...extra });
+
+// What uppwind.example/api/tracks answers: "altitude" is also on the disk.
+const UPPWIND = {
+    albums: [
+        { slug: 'eternal-love', title: 'eternal love', year: '2026', artist: 'Uppermost', cover: '', tracks: [
+            { id: 'el__altitude', title: 'altitude', artist: 'Uppermost', audio: '/audio-lib/el/altitude.mp3' },
+            { id: 'el__blessings', title: 'blessings', artist: 'Uppermost', audio: '/audio-lib/el/blessings.mp3' }] },
+    ],
+};
+
+// The YouTube Data API, simulated: two videos for "Ghost - Nowhere Song",
+// one of them live, one with the wrong length, and the right one.
+function fakeYouTube() {
+    const calls = [];
+    let quota = false;
+    const items = {
+        aaaaaaaaaaa: { title: 'Ghost - Nowhere Song (Live at Wembley)', channelTitle: 'Ghost', duration: 'PT3M32S' },
+        bbbbbbbbbbb: { title: 'Ghost - Nowhere Song (Official Video)', channelTitle: 'GhostVEVO', duration: 'PT5M10S' },
+        ccccccccccc: { title: 'Nowhere Song', channelTitle: 'Ghost - Topic', duration: 'PT3M31S' },
+        ddddddddddd: { title: 'Nowhere Song (Piano Cover)', channelTitle: 'Some Pianist', duration: 'PT3M30S' },
+    };
+    const fetchImpl = async (url) => {
+        const u = new URL(String(url));
+        if (u.hostname !== 'www.googleapis.com') throw new TypeError('unexpected ' + url);
+        calls.push(u);
+        if (quota) return { ok: false, status: 403, json: async () => ({ error: { code: 403, message: 'The request cannot be completed because you have exceeded your quota.', errors: [{ reason: 'quotaExceeded' }] } }) };
+        if (u.pathname.endsWith('/search')) {
+            return { ok: true, status: 200, json: async () => ({ items: Object.keys(items).map((videoId) => ({ id: { kind: 'youtube#video', videoId }, snippet: { title: items[videoId].title } })) }) };
+        }
+        if (u.pathname.endsWith('/videos')) {
+            const ids = u.searchParams.get('id').split(',');
+            return { ok: true, status: 200, json: async () => ({ items: ids.filter((id) => items[id]).map((id) => ({
+                id,
+                snippet: { title: items[id].title, channelTitle: items[id].channelTitle, liveBroadcastContent: 'none', thumbnails: { medium: { url: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` } } },
+                contentDetails: { duration: items[id].duration },
+                status: { embeddable: true },
+            })) }) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+    };
+    return { calls, fetchImpl, setQuota: (v) => { quota = v; } };
+}
+
+export async function runFallbackTests(run) {
+    // The fallback logs the servers it finds down: kept out of the report.
+    const test = async (name, fn) => {
+        const warn = console.warn;
+        console.warn = () => {};
+        try { await run(name, fn); } finally { console.warn = warn; }
+    };
+    await test('fallback: titles and artists normalized', () => {
+        assert.equal(fold('Zénith à l’Aube & Co.'), 'zenith a laube and co');
+        assert.equal(normalizeTitle('Lever (Remastered 2011)'), 'lever');
+        assert.equal(normalizeTitle('Lever - 2011 Remaster'), 'lever');
+        assert.equal(normalizeTitle('LEVER [Official Video]'), 'lever');
+        assert.equal(normalizeTitle('Lever (feat. Ann)'), 'lever');
+        assert.equal(normalizeTitle('Lever feat. Ann & Bob'), 'lever');
+        assert.equal(normalizeTitle('Zénith!'), normalizeTitle('zenith'));
+        assert.equal(normalizeTitle('Song Pt. 2'), normalizeTitle('Song Part 2'));
+        assert.notEqual(normalizeTitle('Lever (Live)'), normalizeTitle('Lever'), 'a live take is another recording');
+        assert.notEqual(normalizeTitle('Lever (Remix)'), normalizeTitle('Lever'));
+        assert.equal(normalizeTitle('The Feat of Clay'), 'feat of clay', 'a title with the word "feat" in it keeps it');
+        assert.equal(cleanTitle('Lever (Remastered) (Live)'), 'Lever (Live)', 'only the noise goes');
+        assert.deepEqual(artistNames('Simon & Garfunkel'), ['simon', 'garfunkel']);
+        assert.deepEqual(artistNames('The Beatles'), ['beatles']);
+        assert.deepEqual(artistNames('Ann feat. Bob, Cat'), ['ann', 'bob', 'cat']);
+        assert.deepEqual(artistNames('Artiste inconnu'), []);
+    });
+
+    await test('fallback: matching (false titles, duplicates, durations)', () => {
+        // Durations: 5 % of the longer one, never under 2 s; unknown is not a no.
+        assert.equal(durationsMatch(200000, 209000), true);
+        assert.equal(durationsMatch(200000, 211000), false);
+        assert.equal(durationsMatch(30000, 31900), true, 'the 2 s floor');
+        assert.equal(durationsMatch(0, 200000), null);
+        const altitude = T('Altitude', 'Uppermost', 200, { id: 'sc:1', source: 'soundcloud' });
+        assert.ok(matchScore(altitude, T('altitude', 'UPPERMOST', 205)) > 0);
+        assert.ok(matchScore(altitude, T('Altitude (Remastered 2026)', 'Uppermost', 200)) > 0);
+        assert.ok(matchScore(altitude, T('Altitude', 'Uppermost feat. Avvem', 200)) > 0, 'the artists share a name');
+        assert.ok(matchScore(T('Altitude (feat. Avvem)', 'Uppermost', 200), T('Altitude', 'Avvem', 200)) > 0, 'a guest named in the title counts');
+        assert.ok(matchScore(altitude, T('Altitude', 'Uppermost', 0)) > 0, 'an unknown duration does not refuse');
+        // False titles.
+        assert.equal(matchScore(altitude, T('Altitude (Live)', 'Uppermost', 200)), 0);
+        assert.equal(matchScore(altitude, T('Altitude Part 2', 'Uppermost', 200)), 0);
+        assert.equal(matchScore(altitude, T('Altitude', 'Someone Else', 200)), 0, 'same title, another artist');
+        assert.equal(matchScore(altitude, T('Altitude', 'Uppermost', 230)), 0, 'same song name, 15 % longer');
+        assert.equal(matchScore(altitude, T('Altitude', 'Artiste inconnu', 0)), 0, 'no artist and no duration: not enough');
+        assert.ok(matchScore(altitude, T('Altitude', 'Artiste inconnu', 201)) > 0, 'no artist, but the duration agrees');
+        assert.ok(matchScore(altitude, T('altitude', 'Uppermost', 200)) > matchScore(altitude, T('altitude', 'Uppermost', 0)), 'a matching duration ranks higher');
+        // Duplicates and ranking.
+        const disk = T('Altitude', 'Uppermost', 201, { id: 'local:a' });
+        const diskCompil = T('Altitude', 'Uppermost', 201, { id: 'local:b' });
+        const server = T('Altitude', 'Uppermost', 200, { id: 'sub:nas:9', source: 'sub', serverId: 'nas' });
+        const ranked = rankAlternatives(altitude, [server, disk, disk, diskCompil, altitude, T('Altitude (Live)', 'Uppermost', 200, { id: 'local:c' })], {
+            sourceRank: (c) => (c.source === 'local' ? 6 : 4),
+            sourceKey: (c) => (c.source === 'local' ? 'local' : `sub:${c.serverId}`),
+        });
+        assert.deepEqual(ranked.map((r) => r.track.id), ['local:a', 'sub:nas:9'], 'one copy per source, the track itself and the live take left out, local first');
+        assert.deepEqual(rankAlternatives(altitude, [disk, server], { refused: ['local:a'] }).map((r) => r.track.id), ['sub:nas:9'], 'a refused copy is not offered');
+    });
+
+    await test('fallback: YouTube through the Kaona ID, no key on the device', async () => {
+        const yt = fakeYouTube();
+        const store = { c: {} };
+        let available = true;
+        let key = '';
+        const asked = [];
+        const remote = {
+            available: async () => available,
+            search: async (q, { force } = {}) => {
+                asked.push({ q, force: !!force });
+                if (!available) throw Object.assign(new Error("YouTube n'est pas configuré sur ce serveur"), { status: 503 });
+                return [{ videoId: 'ccccccccccc', title: 'Nowhere Song', channel: 'Ghost - Topic', durationMs: 211000, thumb: '' }];
+            },
+        };
+        const client = createYouTubeSearch({ getKey: async () => key, fetchImpl: yt.fetchImpl, remote, cache: { get: async () => store.c, set: async (m) => { store.c = m; } }, now: () => 1e12 });
+        const track = { title: 'Nowhere Song', artist: 'Ghost', durationMs: 210000 };
+        assert.equal(await client.mode(), 'account');
+        const videos = await client.search(track);
+        assert.deepEqual(videos.map((v) => v.videoId), ['ccccccccccc']);
+        assert.deepEqual(asked, [{ q: 'Ghost Nowhere Song', force: false }], 'the clean query, sent to the account');
+        assert.equal(yt.calls.length, 0, 'no call to Google from the device, no key needed');
+        await client.search(track);
+        assert.equal(asked.length, 1, 'kept on the device too');
+        await client.search(track, { force: true });
+        assert.equal(asked[1].force, true);
+
+        // Signed out, or a server without a key: the device's own key, if any.
+        available = false;
+        assert.equal(await client.mode(), 'none');
+        key = 'AIza-test';
+        assert.equal(await client.mode(), 'key');
+        const own = await client.search({ title: 'Nowhere Song', artist: 'Ghost' }, { force: true });
+        assert.ok(own.length > 0 && yt.calls.length > 0, 'the own key takes over');
+    });
+
+    await test('fallback: YouTube videos ranked, Data API client and cache', async () => {
+        assert.equal(parseIsoDuration('PT3M31S'), 211000);
+        assert.equal(parseIsoDuration('PT1H2M3S'), 3723000);
+        assert.equal(parseIsoDuration('P0D'), 0);
+        assert.equal(parseIsoDuration('nonsense'), 0);
+        assert.deepEqual(parseVideoTitle('Ghost - Nowhere Song (Official Video)', 'GhostVEVO'), { artist: 'Ghost', title: 'Nowhere Song (Official Video)', channel: 'Ghost' });
+        assert.equal(parseVideoTitle('Nowhere Song', 'Ghost - Topic').artist, 'Ghost');
+        const track = T('Nowhere Song', 'Ghost', 210);
+        assert.equal(videoScore(track, { videoId: 'x', title: 'Ghost - Nowhere Song (Live at Wembley)', channel: 'Ghost', durationMs: 210000 }), 0, 'live');
+        assert.equal(videoScore(track, { videoId: 'x', title: 'Nowhere Song (Piano Cover)', channel: 'Some Pianist', durationMs: 210000 }), 0, 'a cover by someone else');
+        assert.equal(videoScore(track, { videoId: 'x', title: 'Other Band - Nowhere Song', channel: 'Other Band', durationMs: 210000 }), 0, 'another artist');
+        assert.equal(videoScore(track, { videoId: 'x', title: 'Ghost - Nowhere Song', channel: 'Ghost', durationMs: 310000 }), 0, 'strict: the length must agree');
+        assert.ok(videoScore(track, { videoId: 'x', title: 'Ghost - Nowhere Song', channel: 'Ghost', durationMs: 310000 }, { strict: false }) > 0, 'kept for the manual choice');
+        assert.equal(searchQuery(track), 'Ghost Nowhere Song');
+        assert.equal(searchQuery(T('Lever (Remastered 2011)', 'Artiste inconnu', 0)), 'Lever');
+        assert.equal(songKey(track), 'ghost|nowhere song');
+
+        const yt = fakeYouTube();
+        const store = {};
+        let key = '';
+        const client = createYouTubeSearch({ getKey: async () => key, fetchImpl: yt.fetchImpl, cache: { get: async () => store.c, set: async (m) => { store.c = m; } }, now: () => 1e12 });
+        await assert.rejects(client.search(track), /aucune clé API/);
+        assert.equal(yt.calls.length, 0, 'no key, no request');
+        key = 'test-key';
+        const videos = await client.search(track);
+        assert.equal(yt.calls.length, 2, 'one search.list and one videos.list');
+        const q = yt.calls[0].searchParams;
+        assert.equal(yt.calls[0].pathname, '/youtube/v3/search');
+        assert.equal(q.get('type'), 'video');
+        assert.equal(q.get('videoCategoryId'), '10');
+        assert.equal(q.get('videoEmbeddable'), 'true');
+        assert.equal(q.get('q'), 'Ghost Nowhere Song');
+        assert.equal(q.get('key'), 'test-key');
+        assert.equal(yt.calls[1].searchParams.get('part'), 'contentDetails,snippet,status');
+        assert.equal(videos.length, 4);
+        assert.deepEqual(rankVideos(track, videos).map((r) => r.video.videoId), ['ccccccccccc'], 'only the right length, not live, not a cover');
+        assert.deepEqual(rankVideos(track, videos, { strict: false }).map((r) => r.video.videoId), ['ccccccccccc', 'bbbbbbbbbbb']);
+        await client.search(T('Nowhere Song (Remastered)', 'GHOST', 211));
+        assert.equal(yt.calls.length, 2, 'the same song again comes from the cache');
+        assert.equal(Object.keys(store.c).length, 1, 'kept in the settings');
+        yt.setQuota(true);
+        await assert.rejects(client.search(track, { force: true }), /quota YouTube du jour épuisé/);
+        await assert.rejects(client.search(T('Autre', 'Ghost', 100)), /quota/);
+    });
+
+    await test('fallback: the silent clock is a valid WAV of the right length', () => {
+        const wav = silentWav(2.5);
+        const v = new DataView(wav.buffer);
+        assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+        assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+        const rate = v.getUint32(24, true);
+        const bytes = v.getUint32(40, true);
+        assert.equal(bytes / rate, 2.5, 'its length in seconds');
+        assert.equal(wav.length, 44 + bytes);
+        assert.ok(wav.slice(44).every((b) => b === 128), 'nothing but silence');
+    });
+
+    await test('fallback: the library plays the same song from another source', async () => {
+        const catalog = demoCatalog(path.join(os.tmpdir(), 'kaona-subsonic-mock-fallback'), { seconds: 2 });
+        const mock = createMockServer({ catalog, user: 'kaona', password: 'sesame' });
+        const { url } = await mock.listen(0);
+        const yt = fakeYouTube();
+        const storage = memoryStorage();
+        const db = createLocalDb({ storage });
+        // On the disk: "Lever" (also on the server), "Altitude" twice (an album
+        // and a compilation, also in the Uppwind catalogue), its live take,
+        // "Brume" by someone else, and two tracks SoundCloud-like sources
+        // mark as a preview and as blocked.
+        const local = (id, title, artist, seconds, extra = {}) => ({ id: 'local:' + id, path: `/m/${id}.mp3`, folder: '/m', title, artist, album: extra.album || 'Disque', durationMs: seconds * 1000, ...extra });
+        await db.tracks.upsertMany([
+            local('lever', 'Lever', 'Lumière Test', 2),
+            local('alt1', 'Altitude', 'Uppermost', 200, { album: 'eternal love' }),
+            local('alt2', 'Altitude (Remastered)', 'Uppermost', 200, { album: 'Best of' }),
+            local('altlive', 'Altitude (Live)', 'Uppermost', 260),
+            local('brume', 'Brume', 'Quelqu’un d’autre', 2),
+            local('prev', 'Blessings', 'Uppermost', 180, { access: 'preview' }),
+            local('blocked', 'Nowhere Song', 'Ghost', 210, { access: 'blocked' }),
+        ]);
+        const fetchImpl = async (u, init) => {
+            const s = String(u);
+            if (s.startsWith('https://uppwind.example/')) return { ok: true, json: async () => UPPWIND };
+            if (s.startsWith('https://www.googleapis.com/')) return yt.fetchImpl(u, init);
+            return fetch(u, init);
+        };
+        const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => 'file://' + p, fetchImpl };
+        const kaona = createKaonaClient({ db });
+        await kaona.load();
+        const library = createLibrary({ db, platform, kaona });
+        await library.load();
+        const nas = await library.addServer({ name: 'NAS', url, username: 'kaona', password: 'sesame' });
+        const upp = await library.addUppwind({ url: 'https://uppwind.example', artists: 'Uppermost' });
+        try {
+            // A playable track plays from its own source.
+            assert.equal(library.playerTrackSync('local:lever').via, undefined);
+            assert.equal(library.playerTrackSync('local:lever').streamUrl, 'file:///m/lever.mp3');
+
+            // The file is gone: the server has the same song.
+            library.markFailed('local:lever');
+            assert.equal(library.findAlternativesSync(library.getTrackSync('local:lever')).length, 0, 'nothing loaded from the server yet');
+            const alt = await library.resolveFallback('local:lever');
+            assert.equal(alt.title, 'Lever');
+            assert.equal(alt.serverId, nas.id);
+            const p = library.playerTrackSync('local:lever');
+            assert.equal(p.id, 'local:lever', 'the queue keeps the track');
+            assert.equal(p.via.label, 'NAS');
+            assert.ok(p.streamUrl.includes('/rest/stream'), 'the server streams it');
+            assert.equal(p.title, 'Lever');
+            const stored = (await db.settings.get('kaona:alternatives'))['local:lever'];
+            assert.equal(stored.id, alt.id, 'remembered for next time');
+            assert.equal(stored.auto, true);
+            library.rememberDuration('local:lever', 2.01);
+            assert.equal(library.getTrackSync('local:lever').durationMs, 2000, 'the alternative’s length is not the track’s');
+
+            // "Brume" by someone else is not the server's "Brume".
+            const brume = await library.findAlternatives(library.getTrackSync('local:brume'));
+            assert.equal(brume.length, 0);
+
+            // A SoundCloud-like preview: no stream until the search ran, then
+            // the Uppwind catalogue's copy (its length is unknown: artist and
+            // title vouch for it).
+            assert.equal(library.playerTrackSync('local:prev').streamUrl, '');
+            const prevAlt = await library.resolveFallback('local:prev');
+            assert.equal(prevAlt.serverId, upp.id);
+            assert.equal(library.playerTrackSync('local:prev').via.label, 'Catalogue Uppwind');
+            assert.equal(library.playerTrackSync('local:prev').streamUrl, 'https://uppwind.example/audio-lib/el/blessings.mp3');
+
+            // Duplicates: two copies of "Altitude" on the disk count once,
+            // the live take never; the disk comes before the catalogue.
+            const altitude = await library.findAlternatives({ id: 'sc:altitude', title: 'Altitude', artist: 'Uppermost', durationMs: 201000, source: 'soundcloud', access: 'preview' });
+            assert.deepEqual(altitude.map((r) => r.label), ['fichiers locaux', 'Catalogue Uppwind']);
+            assert.ok(['local:alt1', 'local:alt2'].includes(altitude[0].track.id));
+
+            // Refuse the catalogue's "blessings": nothing else, so the preview
+            // plays as a preview once the search has run.
+            library.refuseAlternative('local:prev', prevAlt.id);
+            assert.equal(library.playerTrackSync('local:prev').via, undefined);
+            assert.equal(await library.resolveFallback('local:prev'), null);
+            assert.equal(library.playerTrackSync('local:prev').streamUrl, 'file:///m/prev.mp3', 'the preview itself now');
+
+            // The user's own pick applies even when the track plays fine;
+            // "never replace" wins over everything; "automatic" goes back.
+            library.chooseAlternative('local:alt1', altitude[1].track.id);
+            assert.equal(library.playerTrackSync('local:alt1').via.label, 'Catalogue Uppwind');
+            library.keepOriginal('local:alt1');
+            library.markFailed('local:alt1');
+            assert.equal(library.playerTrackSync('local:alt1').via, undefined, 'never replaced');
+            library.clearChoice('local:alt1');
+            assert.equal(library.playerTrackSync('local:alt1').via.label, 'fichiers locaux', 'failed: the compilation copy');
+
+            // Blocked and nowhere else: YouTube, when it is on.
+            assert.equal(await library.resolveFallback('local:blocked'), null, 'YouTube off: nothing');
+            assert.equal(yt.calls.length, 0, 'and no request to YouTube');
+            await db.settings.set('youtube:key', 'test-key');
+            await library.setYoutube({ enabled: true });
+            const ytAlt = await library.resolveFallback('local:blocked');
+            assert.equal(ytAlt.id, 'yt:ccccccccccc');
+            const yp = library.playerTrackSync('local:blocked');
+            assert.equal(yp.via.kind, 'youtube');
+            assert.equal(yp.youtube.videoId, 'ccccccccccc');
+            assert.equal(yp.youtube.url, 'https://www.youtube.com/watch?v=ccccccccccc');
+            assert.ok(yp.streamUrl.startsWith('blob:'), 'the engine gets a silent clock, never YouTube audio');
+            assert.equal(Math.round(yp.duration), 211);
+            assert.equal(yt.calls.filter((c) => c.pathname.endsWith('/search')).length, 1);
+
+            // A server that does not answer: its tracks play from elsewhere.
+            const sub = await library.findAlternatives(library.getTrackSync('local:lever'));
+            const subLever = sub[0].track;
+            await mock.close();
+            await library.findAlternatives(library.getTrackSync('local:brume')); // the search finds the server down
+            assert.equal(library.isServerDown(nas.id), true);
+            assert.equal(library.isPlayable(subLever), false);
+            const back = library.playerTrackSync(subLever.id);
+            assert.equal(back.via && back.via.label, undefined, 'the disk copy failed earlier in this session');
+
+            // Next session: the choices are still there, the session's failures not.
+            const again = createLibrary({ db, platform, kaona });
+            await again.load();
+            assert.equal(again.playerTrackSync('local:lever').via, undefined, 'the file plays again');
+            again.markFailed('local:lever');
+            assert.equal(again.playerTrackSync('local:lever').via.label, 'NAS', 'the remembered copy, without a search');
+            assert.equal(again.playerTrackSync('local:blocked').via.kind, 'youtube', 'the remembered video, without a search');
+            assert.equal(yt.calls.filter((c) => c.pathname.endsWith('/search')).length, 1);
+            await again.forgetChoices();
+            assert.equal(again.choiceCount, 0);
+        } finally {
+            await mock.close().catch(() => {});
+        }
+    });
+
+    await test('fallback: the player switches by itself (real engine, no DOM)', async () => {
+        const db = createLocalDb({ storage: memoryStorage() });
+        await db.tracks.upsertMany([
+            { id: 'local:sc-prev', path: '/m/p.mp3', folder: '/m', title: 'Altitude', artist: 'Uppermost', durationMs: 200000, access: 'preview' },
+            { id: 'local:gone', path: '/m/gone.mp3', folder: '/m', title: 'Blessings', artist: 'Uppermost', durationMs: 180000 },
+            { id: 'local:next', path: '/m/next.mp3', folder: '/m', title: 'Next', artist: 'Ann', durationMs: 100000 },
+            { id: 'local:solo', path: '/m/solo.mp3', folder: '/m', title: 'Seul au monde', artist: 'Ann', durationMs: 100000 },
+        ]);
+        const fetchImpl = async () => ({ ok: true, json: async () => UPPWIND });
+        const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => 'file://' + p, fetchImpl };
+        const kaona = createKaonaClient({ db });
+        await kaona.load();
+        const library = createLibrary({ db, platform, kaona });
+        await library.load();
+        await library.addUppwind({ url: 'https://uppwind.example', artists: 'Uppermost' });
+        const toasts = [];
+        let engine = null;
+        const fallback = createFallback({ library, toast: (m) => toasts.push(m), getPlayer: () => engine });
+        const listenRule = { started() {}, onEvent() {} };
+        const app = { onPlayerEvent: (type, data) => fallback.onEvent(type, data) };
+        engine = createEngine({ host: createHost({ library, listenRule, app }), options: { storageKey: '', mediaSession: false } });
+        engine.on((st) => fallback.onState(st));
+        const settle = () => new Promise((r) => setTimeout(r, 30));
+
+        // A preview: the engine has no stream, the fallback finds the
+        // catalogue's copy and plays it in its place, same id, same context.
+        engine.playTracks(['local:sc-prev', 'local:next'], 0, 'liked', 'Favoris');
+        await settle();
+        let st = engine.state();
+        assert.equal(st.track, 'local:sc-prev');
+        assert.equal(st.trackData.via.label, 'Catalogue Uppwind');
+        assert.equal(st.trackData.streamUrl, 'https://uppwind.example/audio-lib/el/altitude.mp3');
+        assert.equal(engine.queue().next[0], 'local:next', 'the context goes on after it');
+
+        // A stream that fails while it plays (a file gone): the engine reports
+        // it (its <audio> stands in for nothing here), the fallback does the rest.
+        engine.playTracks(['local:gone'], 0, 'x', 'X');
+        fallback.onEvent('play', {});
+        fallback.onEvent('error', { trackId: 'local:gone', track: engine.state().trackData, reason: 'unavailable' });
+        await settle();
+        st = engine.state();
+        assert.equal(st.trackData.via.label, 'Catalogue Uppwind');
+
+        // Nothing anywhere: said; alone in its list, the track stays (next()
+        // would wrap onto it and fail again, in a loop)…
+        let nexts = 0;
+        const next = engine.next;
+        engine.next = (...a) => { nexts++; return next(...a); };
+        library.markFailed('local:solo');
+        engine.playTracks(['local:solo'], 0, 'y', 'Y');
+        fallback.onEvent('play', {});
+        fallback.onEvent('error', { trackId: 'local:solo', track: engine.state().trackData, reason: 'unavailable' });
+        await settle();
+        assert.ok(toasts.some((m) => /Seul au monde/.test(m) && /aucune autre source/.test(m)));
+        assert.equal(nexts, 0, 'no skip onto itself');
+        assert.equal(engine.state().track, 'local:solo');
+        // …followed by another one, the player goes on to it.
+        engine.playTracks(['local:solo', 'local:next'], 0, 'z', 'Z');
+        fallback.onEvent('play', {});
+        fallback.onEvent('error', { trackId: 'local:solo', track: engine.state().trackData, reason: 'unavailable' });
+        await settle();
+        assert.equal(nexts, 1);
+        assert.equal(engine.state().track, 'local:next');
+        engine.destroy();
+    });
+
+    await test('public covers: Deezer, its album, then Apple at once; a failed lookup is asked again, a miss is kept', async () => {
+        const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:covers-test' });
+        const calls = [];
+        let fail = false;
+        const json = (o) => ({ ok: true, json: async () => o });
+        const fetchImpl = async (u) => {
+            const s = decodeURIComponent(String(u)); calls.push(s);
+            if (fail) throw new Error('offline');
+            if (s.startsWith('https://api.deezer.com/search/track')) return json({ data: /Nuit|Soir/.test(s) ? [{ title: s.includes('Nuit') ? 'Nuit' : 'Soir', artist: { name: 'Lumière' }, album: { cover_big: 'https://dz/' + (s.includes('Nuit') ? 'nuit' : 'soir') + '.jpg' } }] : [] });
+            if (s.startsWith('https://api.deezer.com/search/album')) return json({ data: [] });
+            if (s.startsWith('https://itunes.apple.com/')) return json({ results: [{ artistName: 'Lumière', trackName: 'Aube', artworkUrl100: 'https://a/100x100bb.jpg' }] });
+            throw new Error('unexpected ' + s);
+        };
+        const platform = { kind: 'tauri', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => 'file://' + p, fetchImpl };
+        const kaona = createKaonaClient({ db });
+        await kaona.load();
+        const library = createLibrary({ db, platform, kaona });
+        await library.load();
+        assert.equal(await library.findPublicCover({ id: 'named:1', title: 'Nuit', artist: 'Lumière' }), 'https://dz/nuit.jpg');
+        assert.equal(calls.length, 1, 'found on Deezer: nothing else asked');
+        // A miss on Deezer (the song, then its album): Apple, with no 3 s wait in the line.
+        const t0 = Date.now();
+        assert.equal(await library.findPublicCover({ id: 'named:2', title: 'Aube', artist: 'Lumière', album: 'Matin' }), 'https://a/600x600bb.jpg');
+        assert.ok(Date.now() - t0 < 1500, 'the first Apple search waits for nobody');
+        assert.deepEqual(calls.slice(1).map((s) => new URL(s).host), ['api.deezer.com', 'api.deezer.com', 'itunes.apple.com']);
+        // Offline: nothing kept, asked again next time.
+        fail = true;
+        assert.equal(await library.findPublicCover({ id: 'named:3', title: 'Soir', artist: 'Lumière' }), null);
+        fail = false;
+        assert.equal(await library.findPublicCover({ id: 'named:3', title: 'Soir', artist: 'Lumière' }), 'https://dz/soir.jpg', 'asked again after a failure');
+        // Known already (a hit or a real miss): asked once.
+        const n = calls.length;
+        assert.equal(await library.findPublicCover({ id: 'named:2', title: 'Aube', artist: 'Lumière', album: 'Matin' }), 'https://a/600x600bb.jpg');
+        assert.equal(calls.length, n, 'remembered');
+    });
+}

@@ -1,0 +1,39 @@
+/* Verre plus translucide (Lucas, 29 nov. soir) : sur Découvrir, « Lire » et « Autre graine » prennent la forme et le verre
+   des pastilles dessous (« Lire » à l'accent, translucide : il était plein) et la graine choisie n'a plus le contour blanc
+   éclatant (un verre à l'accent). */
+.d2-seed__acts .btn { border-radius: 999px; padding: 7px 16px; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, .9);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 4px 12px rgba(0, 0, 0, .28); }
+.d2-seed__acts .btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)); }
+.d2-seed__acts .btn--primary { font-weight: 600; color: var(--k-fg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 46%, rgba(255, 255, 255, .08)), color-mix(in srgb, var(--k-accent) 26%, rgba(255, 255, 255, .03)));
+    border-color: color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .18)); }
+.d2-seed__acts .btn--primary:hover:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 58%, rgba(255, 255, 255, .08)), color-mix(in srgb, var(--k-accent) 34%, rgba(255, 255, 255, .03))); }
+.d2-seeds__one.is-on { color: var(--k-fg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .1)), color-mix(in srgb, var(--k-accent) 22%, rgba(255, 255, 255, .03)));
+    border-color: color-mix(in srgb, var(--k-accent) 50%, rgba(255, 255, 255, .18));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 4px 12px rgba(0, 0, 0, .28); }
+
+/* « Modifier le profil » (profile-view.js editProfile, openActionSheet .asheet--form), plus joli et en verre (Lucas, 29 nov.
+   soir) : translucide comme les petites fenêtres de playlists, champs et choix en verre, et « Enregistrer » en verre à l'accent
+   au lieu d'une barre pleine ; le pied a son propre fond flou pour que le formulaire ne passe pas sous le bouton. */
+.asheet--form { background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46) !important;
+    border: 1px solid rgba(255, 255, 255, .16) !important; border-radius: 18px !important;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); }
+.asheet--form .asheet__head { border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.asheet--form .pf-edit { gap: 6px; padding: 8px 20px 12px; }
+.asheet--form .pf-edit__l { font-size: 11.5px; letter-spacing: .03em; margin-top: 6px; }
+.asheet--form .pf-edit .search { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; padding: 9px 12px; }
+.asheet--form .pf-edit .search:focus { border-color: rgba(255, 255, 255, .32); outline: none; }
+.asheet--form .pf-edit h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--k-dim); margin: 16px 0 4px; }
+.asheet--form .pf-edit .form__row { justify-content: space-between; padding: 3px 0; }
+.asheet--form .pf-edit select, .asheet--form .pf-edit .select { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; }
+.asheet--form .pf-edit .btn { border-radius: 999px; padding: 5px 12px; background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); }
+.asheet--form .asheet__foot { border-top: 1px solid rgba(255, 255, 255, .08); padding: 12px 20px 16px;
+    background: linear-gradient(0deg, rgba(20, 22, 32, .78), rgba(20, 22, 32, .5)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.asheet--form .asheet__footbtn { border-radius: 999px; font-weight: 600; color: var(--k-fg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 46%, rgba(255, 255, 255, .08)), color-mix(in srgb, var(--k-accent) 26%, rgba(255, 255, 255, .03)));
+    border: 1px solid color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .18)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
+.asheet--form .asheet__footbtn:hover:not(:disabled) { background: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 58%, rgba(255, 255, 255, .08)), color-mix(in srgb, var(--k-accent) 34%, rgba(255, 255, 255, .03))); }

@@ -1,0 +1,11 @@
+/* The playlists' side bar (playlists-sidebar.js): the « + » right after the « Kaona » folder's name, shown only while
+   the pointer is on that line (21 Nov.). The rest of the bar's look is in theme.css. */
+.plpanel__frow { display: flex; align-items: center; gap: 2px; border-radius: 10px; cursor: pointer; transition: background .15s ease; }
+.plpanel__frow:hover, .plpanel__frow:focus-within { background: var(--k-panel-2); }
+.plpanel__list .plpanel__frow > .nav__folder { flex: 0 1 auto; width: auto; min-width: 0; padding-right: 4px; }
+.plpanel__frow > .nav__folder:hover, .plpanel__frow > .nav__folder:focus-visible { background: none; }
+.plpanel__plus { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12); padding: 0; background: rgba(255, 255, 255, .05); color: var(--k-muted); display: grid; place-items: center; cursor: pointer; line-height: 0; opacity: 0; pointer-events: none; transition: opacity .15s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+.plpanel__frow:hover .plpanel__plus, .plpanel__frow:focus-within .plpanel__plus { opacity: 1; pointer-events: auto; }
+.plpanel__plus svg { display: block; width: 11px; height: 11px; }
+.plpanel__plus:hover, .plpanel__plus:focus-visible { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .22); color: var(--k-fg); }
+.plpanel__plus:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 1px; }

@@ -1,0 +1,62 @@
+# L2 : un film lu par mpv sous la page (linux_render.rs), sans son : film d'essai sans piste audio,
+# aucun serveur de son dans l'image. Rendu logiciel (llvmpipe) : la fluidité n'est pas jugée ici.
+note L2 film natif
+film film 60
+waitlog 120 player-selftest
+wait 2
+js closeselftest.js
+js video.js
+wait 6
+js mpvstatus.js
+wait 1
+shot 01-video-accueil
+js playfilm.js
+wait 10
+js marker.js
+xdo mousemove --window WIN 640 500 sleep 0.3 mousemove --window WIN 660 520
+wait 1
+js mpvstate.js
+wait 1
+js probe.js
+js findnull.js
+js showcontrols.js
+wait 1
+shot 02-film
+# Les touches multimédia vont au film quand il est à l'écran.
+js mediapause.js
+wait 2
+js mpvstate.js
+wait 1
+shot 03-film-en-pause
+# En pause, la fenêtre change de taille : l'image doit rester (linux_render.rs, connect_size_allocate).
+js fullscreen-on.js
+wait 4
+geom plein-ecran
+js probe.js
+wait 1
+shot 04-plein-ecran-en-pause
+js fullscreen-off.js
+wait 3
+geom fenetre
+js mediaplay.js
+wait 2
+js mpvstate.js
+wait 1
+# Passer en Musique par programme pendant un film le ferme d'abord (règle de l'iPhone, 3105b28).
+js music.js
+wait 4
+js mpvstate.js
+wait 1
+shot 05-musique-apres-le-film
+js video.js
+wait 3
+js playfilm.js
+wait 8
+js mpvstate.js
+wait 1
+# Fermer la fenêtre pendant un film : selon le réglage, vers la zone de notification (film en pause) ou sortie.
+js closewindow.js
+wait 4
+geom apres-fermeture
+js mpvstate.js
+wait 2

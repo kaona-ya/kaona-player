@@ -1,0 +1,177 @@
+// Texts of the library, the sources and the account client that reach the
+// screen (errors, toasts). Each key: [French, English] (see ../i18n.js).
+
+export default {
+    // library.js › Jellyfin Quick Connect
+    'library.quickConnect.jellyfinOnly': ['Quick Connect : un serveur Jellyfin seulement', 'Quick Connect: Jellyfin servers only'],
+    'library.quickConnect.disabled': ['Quick Connect est désactivé sur ce serveur : Tableau de bord Jellyfin › Général › Quick Connect', 'Quick Connect is turned off on this server: Jellyfin Dashboard › General › Quick Connect'],
+    'library.quickConnect.expired': ['code Quick Connect expiré : recommence', 'Quick Connect code expired: start again'],
+    'library.quickConnect.otherUser': ['approuvé pour un autre utilisateur Jellyfin que {user} : rien n’est ajouté', 'approved for a Jellyfin user other than {user}: nothing added'],
+    'library.quickConnect.authorizeJellyfinOnly': ['un serveur Jellyfin seulement', 'Jellyfin servers only'],
+
+    // library.js › adding a server
+    'library.addServer.mixedContent': ["depuis le site, un serveur en http:// n'est pas joignable ; donne-lui une adresse https (Tailscale Serve, tunnel Cloudflare) ou utilise l'application de bureau", "from the website, a server on http:// can't be reached; give it an https address (Tailscale Serve, Cloudflare tunnel) or use the desktop app"],
+    'library.addServer.unreachable': ['serveur injoignable : adresse ou certificat', "can't reach the server: check the address or certificate"],
+    'library.addServer.httpOnlyLocal': ["ce serveur ne répond pas en https à cette adresse du réseau local (il n'y parle que http). Depuis le site, donne son adresse https publique ou Tailscale Serve, du type https://nas.ton-tailnet.ts.net, ou utilise l'application de bureau", "this server doesn't answer over https at this local network address (it only speaks http there). From the website, give its public https address or a Tailscale Serve one, like https://nas.your-tailnet.ts.net, or use the desktop app"],
+    'library.addServer.unreachableBrowser': ["serveur injoignable depuis le navigateur : adresse fausse, certificat refusé, ou serveur qui n'autorise pas cette origine (CORS). Avec Tailscale Serve, vérifie que Tailscale est actif sur cet appareil", "can't reach the server from the browser: wrong address, refused certificate, or a server that doesn't allow this origin (CORS). With Tailscale Serve, check that Tailscale is on on this device"],
+
+    // library.js › account services (SoundCloud, Spotify)
+    'library.service.unknown': ['service inconnu : {kind}', 'unknown service: {kind}'],
+    'library.service.timeout': ['{name} n\'a pas répondu à temps : relance « Connecter {name} »', '{name} didn\'t answer in time: try “Connect {name}” again'],
+    'library.service.notConfigured': ['{name} n\'est pas configuré sur le serveur Kaona', '{name} isn\'t set up on the Kaona server'],
+    'library.service.notLinked': ['{name} n\'est pas relié à ton compte : « Connecter {name} » d\'abord', '{name} isn\'t linked to your account: use “Connect {name}” first'],
+
+    // library.js › a server's own playlists
+    'library.serverPlaylist.cantRename': ['ce serveur ne permet pas de renommer ses playlists depuis Kaona', "this server doesn't let Kaona rename its playlists"],
+    'library.serverPlaylist.cantDelete': ['ce serveur ne permet pas de supprimer ses playlists depuis Kaona', "this server doesn't let Kaona delete its playlists"],
+    'library.serverPlaylist.theServer': ['Le serveur', 'The server'],
+    'library.serverPlaylist.refusedRename': ['{server} refuse : ton compte n’a pas le droit de renommer cette playlist', "{server} refused: your account isn't allowed to rename this playlist"],
+    'library.serverPlaylist.refusedDelete': ['{server} refuse : ton compte n’a pas le droit de supprimer cette playlist', "{server} refused: your account isn't allowed to delete this playlist"],
+    'library.playlist.needName': ['Donne un nom à la playlist', 'Give the playlist a name'],
+    'library.playlist.notFound': ['playlist introuvable', 'playlist not found'],
+    'library.server.offline': ['serveur hors ligne', 'server offline'],
+
+    // library.js › lyrics, playlists, copies, downloads
+    'library.lyrics.fromFile': ['le fichier', 'the file'],
+    'library.playlist.unavailableTrack': ['Titre indisponible', 'Song unavailable'],
+    'library.spare.notJellyfin': ['Une adresse de secours ne se met que sur un serveur Jellyfin', 'A spare address is only for a Jellyfin server'],
+    'library.offlineNoRefresh': ['Hors ligne : les serveurs ne répondent pas', 'Offline: the servers cannot be reached'],
+    'library.copy.locked': ['Spotify ne donne pas les titres de cette playlist (elle appartient à un autre compte)', "Spotify doesn't share the songs of this playlist (it belongs to another account)"],
+    'library.copy.empty': ['playlist vide', 'empty playlist'],
+    'library.download.needsApp': ['le téléchargement demande l’application', 'downloading needs the app'],
+
+    // library.js › tracks that won't play
+    'library.unplayable.soundcloudBlocked': ['Indisponible sur SoundCloud (droits, région ou SoundCloud Go+)', 'Unavailable on SoundCloud (rights, region or SoundCloud Go+)'],
+    'library.unplayable.spotify': ['Spotify ne se lit pas dans Kaona, et ce titre n’est dans aucune autre de tes sources', "Spotify doesn't play in Kaona, and this song isn't in any of your other sources"],
+    'library.unplayable.elsewhere': ['Sa source n’est pas sur cet appareil, et ce titre n’est dans aucune autre de tes sources', "Its source isn't on this device, and this song isn't in any of your other sources"],
+    'library.stream.noSource': ['source introuvable pour ce titre', 'no source found for this song'],
+
+    // library.js › alternatives (the same song in another source)
+    'library.source.localFiles': ['fichiers locaux', 'local files'],
+    'library.source.other': ['une autre source', 'another source'],
+    'library.alternatives.timeout': ['délai dépassé', 'timed out'],
+    'library.alternatives.unknown': ['alternative inconnue', 'unknown alternative'],
+
+    // sources/jellyfin.js
+    'jellyfin.quickConnect.disabledHelp': ['Quick Connect est désactivé sur ce serveur (Tableau de bord Jellyfin › Général › Quick Connect)', 'Quick Connect is turned off on this server (Jellyfin Dashboard › General › Quick Connect)'],
+    'jellyfin.quickConnect.http': ['Jellyfin Quick Connect : HTTP {status}', 'Jellyfin Quick Connect: HTTP {status}'],
+    'jellyfin.unexpectedReply': ['réponse Jellyfin inattendue', 'unexpected reply from Jellyfin'],
+    'library.emby.notFound': ['Aucun serveur Emby à cette adresse.', 'No Emby server at this address.'],
+    'plex.tvHttp': ['plex.tv a répondu : HTTP {status}', 'plex.tv answered: HTTP {status}'],
+    'plex.unexpectedReply': ['Réponse inattendue de plex.tv', 'Unexpected reply from plex.tv'],
+    'plex.pinExpired': ['Le code Plex a expiré : recommence.', 'The Plex code expired: start again.'],
+    'plex.refused': ['Plex a refusé ce jeton : reconnecte-toi avec Plex.', 'Plex refused this token: sign in with Plex again.'],
+    'plex.noMusic': ['Ce serveur Plex n’a aucune bibliothèque de musique.', 'This Plex server has no music library.'],
+    'jellyfin.quickConnect.expired': ['code Quick Connect expiré : recommence', 'Quick Connect code expired: start again'],
+    'jellyfin.login.refused': ["nom d'utilisateur ou mot de passe refusé par Jellyfin", 'Jellyfin refused the username or password'],
+    'jellyfin.quickConnect.incomplete': ['code Quick Connect incomplet', 'incomplete Quick Connect code'],
+    'jellyfin.quickConnect.unknownCode': ['code inconnu ou expiré', 'unknown or expired code'],
+    'jellyfin.quickConnect.disabled': ['Quick Connect est désactivé sur ce serveur', 'Quick Connect is turned off on this server'],
+    'jellyfin.noSession': ['Jellyfin : pas de session', 'Jellyfin: no session'],
+
+    // sources/soundcloud.js › quotas
+    'soundcloud.quota.blocked': ['quota SoundCloud atteint : plus de requête avant {time}', 'SoundCloud quota reached: no more requests until {time}'],
+    'soundcloud.quota.device': [
+        ({ n, streams }) => `limite de cet appareil atteinte pour aujourd’hui (${n} ${streams ? 'lectures' : 'recherches'} SoundCloud)`,
+        ({ n, streams }) => `this device's SoundCloud quota for today is used up (${n} ${streams ? 'plays' : 'searches'})`,
+    ],
+    // sources/soundcloud.js › API calls
+    'soundcloud.noToken': ['SoundCloud : pas de jeton (relie SoundCloud dans Sources)', 'SoundCloud: no token (link SoundCloud in Sources)'],
+    'soundcloud.unreachable': ['SoundCloud injoignable : {msg}', "can't reach SoundCloud: {msg}"],
+    'soundcloud.tokenRefused': ['SoundCloud refuse le jeton : relie SoundCloud à nouveau dans Sources', 'SoundCloud refused the token: link SoundCloud again in Sources'],
+    'soundcloud.quota.app': ['quota SoundCloud atteint (15 000 lectures par jour pour l’app) : SoundCloud est mis en pause sur cet appareil pour quelques heures', 'SoundCloud quota reached (15,000 plays a day for the app): SoundCloud is paused on this device for a few hours'],
+    'soundcloud.notFound': ['introuvable sur SoundCloud', 'not found on SoundCloud'],
+    'soundcloud.http': ['SoundCloud {path} : HTTP {status}', 'SoundCloud {path}: HTTP {status}'],
+    'soundcloud.blocked': ['titre bloqué par SoundCloud (droits ou région)', 'song blocked by SoundCloud (rights or region)'],
+    'soundcloud.noStream': ['SoundCloud ne propose aucun flux pour ce titre', 'SoundCloud offers no stream for this song'],
+
+    // sources/spotify.js
+    'spotify.paused': ['Spotify en pause jusqu’à {time} (quota de l’app atteint)', 'Spotify paused until {time} (app quota reached)'],
+    'spotify.noToken': ['Spotify : pas de jeton (relie Spotify dans Sources)', 'Spotify: no token (link Spotify in Sources)'],
+    'spotify.unreachable': ['Spotify injoignable : {msg}', "can't reach Spotify: {msg}"],
+    'spotify.tokenRefused': ['Spotify refuse le jeton : relie Spotify à nouveau dans Sources', 'Spotify refused the token: link Spotify again in Sources'],
+    'spotify.forbidden': ['Spotify refuse l’accès (compte absent de l’app en mode développement, ou playlist d’un autre compte)', "Spotify refused access (account not added to the app in development mode, or another account's playlist)"],
+    'spotify.noDevice': ['aucun appareil Spotify actif : ouvre l’app Spotify sur cet appareil (ou un autre), puis relance', 'no active Spotify device: open the Spotify app on this device (or another one), then try again'],
+    'spotify.notFound': ['introuvable sur Spotify', 'not found on Spotify'],
+    'spotify.http': ['Spotify {path} : HTTP {status}', 'Spotify {path}: HTTP {status}'],
+    'spotify.unplayable': ['Spotify ne se lit pas dans Kaona : le même titre est cherché dans tes autres sources', "Spotify doesn't play in Kaona: looking for the same song in your other sources"],
+
+    // sources/uppwind.js
+    'uppwind.catalog.http': ['catalogue Uppwind : HTTP {status}', 'Uppwind catalog: HTTP {status}'],
+    'uppwind.catalog.unexpected': ['catalogue Uppwind : réponse inattendue', 'Uppwind catalog: unexpected reply'],
+    'uppwind.albumNotFound': ['album introuvable : {id}', 'album not found: {id}'],
+    'uppwind.trackNotFound': ['titre introuvable : {id}', 'song not found: {id}'],
+
+    // sources/youtube.js
+    'youtube.quota': ['quota YouTube du jour épuisé (10 000 unités), réessaie demain', "today's YouTube quota is used up (10,000 units), try again tomorrow"],
+    'youtube.keyRefused': ['clé API YouTube refusée', 'YouTube API key refused'],
+    'youtube.notEnabled': ["l'API YouTube Data v3 n'est pas activée pour cette clé", "YouTube Data API v3 isn't enabled for this key"],
+    'youtube.keyRestricted': ['la clé API refuse cette application (restriction de la clé)', "the API key doesn't allow this app (key restriction)"],
+    'youtube.error': ['YouTube : {msg}', 'YouTube: {msg}'],
+    'youtube.noKey': ['aucune clé API YouTube dans les Réglages', 'no YouTube API key in Settings'],
+
+    // kaona-client/index.js › the Kaona server
+    'kaonaClient.serverDown': ['le serveur Kaona ne répond pas : {msg}', "the Kaona server isn't responding: {msg}"],
+    'kaonaClient.http': ['Kaona : HTTP {status}', 'Kaona: HTTP {status}'],
+    'kaonaClient.needSession': ['Connecte-toi à Kaona ID : SoundCloud passe par ton compte', 'Sign in to Kaona ID: SoundCloud goes through your account'],
+    'kaonaClient.invalidEmail': ['Adresse e-mail invalide', 'Invalid email address'],
+    'kaonaClient.signInFirst': ['Connecte-toi d’abord sur cet appareil', 'Sign in on this device first'],
+    // kaona-client/index.js › the demo account (no server)
+    'kaonaClient.signInRequired': ['connexion requise', 'sign-in required'],
+    'kaonaClient.pairing.expired': ['code expiré : recommence depuis le nouvel appareil', 'code expired: start again from the new device'],
+    'kaonaClient.pairing.unknown': ['code inconnu ou expiré', 'unknown or expired code'],
+    'kaonaClient.needServer': ['{service} demande un serveur Kaona (VITE_KAONA_API)', '{service} needs a Kaona server (VITE_KAONA_API)'],
+    'kaonaClient.youtubeNeedsServer': ['YouTube par le compte demande un serveur Kaona', 'YouTube through the account needs a Kaona server'],
+    'kaonaClient.deviceOffline': ["cet appareil n'est plus en ligne", 'this device is no longer online'],
+    'kaonaClient.badQuickConnect': ['demande Quick Connect invalide', 'invalid Quick Connect request'],
+    'kaonaClient.secretSetting': ["{key} n'a rien à faire sur le compte", "{key} doesn't belong on the account"],
+    'kaonaClient.newerVersion': ['une version plus récente existe', 'a newer version exists'],
+    'kaonaClient.changedElsewhere': ['modifiée ailleurs depuis', 'changed elsewhere since'],
+    'kaonaClient.playlistNotFound': ['playlist introuvable', 'playlist not found'],
+    'kaonaClient.incompleteSource': ['source incomplète', 'incomplete source'],
+
+    // hosts/host-tauri.js, hosts/host-web.js › local folders
+    'hostTauri.folders.androidDenied': ['Kaona n’a pas accès à la musique du téléphone : Réglages Android › Applications › Kaona Player › Autorisations › Musique et audio.', 'Kaona doesn’t have access to phone music: Android Settings › Apps › Kaona Player › Permissions › Music and audio.'],
+    'hostTauri.folders.mobile': ["Les dossiers de l'appareil arrivent plus tard sur mobile ; ajoute un serveur de musique.", 'Device folders are coming later on mobile; add a music server instead.'],
+    'hostTauri.folders.pickerTitle': ['Dossiers de musique', 'Music folders'],
+    'hostTauri.openExternal.refused': ['adresse refusée : {url}', 'address refused: {url}'],
+    'hostWeb.folders.needDesktop': ["Les dossiers locaux demandent l'application de bureau.", 'Local folders need the desktop app.'],
+
+    // hosts/native-audio.js, hosts/stream-element.js › streams
+    'nativeAudio.noSource': ['aucune source', 'no source'],
+    'streamElement.hlsUnsupported': ['ce navigateur ne lit pas le HLS', "this browser can't play HLS"],
+    'streamElement.hlsUnreadable': [
+        ({ details }) => 'flux HLS illisible' + (details ? ` (${details})` : ''),
+        ({ details }) => 'unreadable HLS stream' + (details ? ` (${details})` : ''),
+    ],
+    'streamElement.noStream': ['aucun flux pour ce titre', 'no stream for this song'],
+    // How this device calls itself (host-tauri.js thisDevice), in a sentence.
+    'hostTauri.thisNamed': ['ce {device}', 'this {device}'],
+    'hostTauri.thisPhone': ['ce téléphone', 'this phone'],
+    'hostTauri.thisComputer': ['cet ordinateur', 'this computer'],
+    // Sources that follow the account: a new address, a removal, on every device
+    'library.address.notServer': ["Seule l’adresse d’un serveur Jellyfin ou Subsonic se change", "Only a Jellyfin or Subsonic server’s address can change"],
+    'library.address.unreachable': ["Aucun serveur Jellyfin ne répond à cette adresse", "No Jellyfin server answers at this address"],
+    'library.address.notSame': ["Cette adresse mène à un autre serveur Jellyfin", "This address leads to another Jellyfin server"],
+    // Local music on the iPhone: folders chosen in the Files app, a file opened from it
+    // (host-tauri.js, library.js, views.js viewSources, opened-files.js).
+    'localMusic.note': ['Ajoute un dossier de l’app Fichiers (Sur mon iPhone, iCloud Drive…), ou dépose des fichiers audio dans Fichiers › Sur mon iPhone › Kaona Player.', 'Add a folder from the Files app (On My iPhone, iCloud Drive…), or drop audio files into Files › On My iPhone › Kaona Player.'],
+    'localMusic.addFolder': ['+ Dossier de musique', '+ Music folder'],
+    'localMusic.docs': ['Dossier Kaona Player', 'Kaona Player folder'],
+    'localMusic.docsPlace': ['Fichiers › Sur mon iPhone › Kaona Player', 'Files › On My iPhone › Kaona Player'],
+    'localMusic.missing': ['Introuvable : iOS ne donne plus accès à ce dossier. Ses titres sont gardés.', 'Not found: iOS no longer gives access to this folder. Its songs are kept.'],
+    'localMusic.relink': ['Choisir à nouveau', 'Choose again'],
+    'localMusic.notDownloaded': ['iCloud : {n} fichier(s) pas encore sur l’iPhone. Télécharge-les dans Fichiers pour les écouter.', 'iCloud: {n} file(s) not on the iPhone yet. Download them in Files to play them.'],
+    'localMusic.unread': ['{n} fichier(s) dans un format que cet iPhone ne lit pas ({formats}).', '{n} file(s) in a format this iPhone can’t play ({formats}).'],
+    'localMusic.nested': ['Ce dossier est déjà dans ta musique, ou en contient un qui y est.', 'This folder is already in your music, or contains one that is.'],
+    'localMusic.pickFailed': ['iOS n’a pas donné accès à ce dossier.', 'iOS didn’t give access to this folder.'],
+    'localMusic.openFile': ['Ouvrir un fichier audio…', 'Open an audio file…'],
+    'localMusic.playing': ['Lecture de « {title} »', 'Playing “{title}”'],
+    'localMusic.add': ['Ajouter à ma musique', 'Add to my music'],
+    'localMusic.added': ['Ajouté à ta musique', 'Added to your music'],
+    'localMusic.openFailed': ['Ce fichier ne s’ouvre pas : {msg}', 'This file won’t open: {msg}'],
+    'localMusic.ctx': ['Fichier ouvert', 'Opened file'],
+    'localMusic.format': ['Format {format} : cet appareil ne le lit pas', '{format} format: this device can’t play it'],
+    'library.spotifyRemoveScope': ['Retiré dans Kaona. Pour le retirer aussi de Spotify, relie Spotify une fois (Réglages › Services) : Kaona doit pouvoir modifier tes playlists.', 'Removed in Kaona. To remove it from Spotify too, link Spotify again once (Settings › Services): Kaona needs to edit your playlists.'],
+    'library.spotifyRemoveFailed': ['Retiré dans Kaona, mais Spotify a refusé : {msg}', 'Removed in Kaona, but Spotify refused: {msg}'],
+};

@@ -1,0 +1,86 @@
+/* The round buttons of a page's head (shuffle, other mix, download, pin, heart, bell, « Partager », « … »):
+   one size, one line weight, one colour, on one line with « Lire » (Lucas, 21 nov.: « pas du même style
+   chacun… pas aligné du tout… partager a un contour alors que les autres non »). Their look is chosen in
+   Réglages › Apparence › Style des boutons (themes.js, html[data-btn-style]): without outline (the
+   default), in a circle or in a rounded square. */
+
+/* A phone's width (a computer keeps its own sizes, theme.css and mobile.css): one size, weight and colour. */
+@media (max-width: 860px) {
+    .page .hero__actions { align-items: center; }
+    .page .hero__actions > .hero__mix,
+    .page .hero__actions > .hero__icon,
+    .page .hero__actions > .kshare-btn,
+    .page .hero__actions > .btn--ico:not(.hero__wide) {
+        --hb-size: 40px;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: var(--hb-size); height: var(--hb-size); min-width: 0; margin: 0; padding: 0;
+        display: inline-grid; place-items: center;
+        border: 1px solid transparent; border-radius: 50%;
+        background: transparent; box-shadow: none;
+        color: var(--k-muted);
+        font-size: 0; line-height: 1;
+        cursor: pointer;
+        transition: color .15s ease, background .15s ease, border-color .15s ease;
+    }
+    .page .hero__actions > .hero__mix .hero__label { display: none; }
+    .page .hero__actions > .hero__mix svg,
+    .page .hero__actions > .hero__icon svg,
+    .page .hero__actions > .kshare-btn svg,
+    .page .hero__actions > .btn--ico:not(.hero__wide) svg { width: 21px; height: 21px; stroke-width: 1.6; }
+    .page .hero__actions > .hero__mix .icon,
+    .page .hero__actions > .hero__icon .icon,
+    .page .hero__actions > .kshare-btn .icon { display: inline-grid; place-items: center; margin: 0; }
+    .page .hero__actions > .hero__icon.is-on,
+    .page .hero__actions > .hero__icon[aria-pressed="true"] { color: var(--k-accent); }
+    .page .hero__actions > .hero__mix[disabled], .hero__actions > .hero__icon[disabled] { opacity: .4; cursor: default; }
+    @media (hover: hover) {
+        .page .hero__actions > .hero__mix:hover:not([disabled]),
+        .page .hero__actions > .hero__icon:hover:not([disabled]),
+        .page .hero__actions > .kshare-btn:hover { color: var(--k-fg); background: rgba(255, 255, 255, .06); }
+    }
+    .page .hero__actions > .hero__mix:active,
+    .page .hero__actions > .hero__icon:active,
+    .page .hero__actions > .kshare-btn:active { color: var(--k-fg); }
+}
+
+/* In a circle, or in a rounded square: a thin light outline, barely filled. */
+html[data-btn-style="circle"] .page .hero__actions > .hero__mix,
+html[data-btn-style="circle"] .page .hero__actions > .hero__icon,
+html[data-btn-style="circle"] .page .hero__actions > .kshare-btn,
+html[data-btn-style="circle"] .page .hero__actions > .btn--ico:not(.hero__wide),
+html[data-btn-style="square"] .page .hero__actions > .hero__mix,
+html[data-btn-style="square"] .page .hero__actions > .hero__icon,
+html[data-btn-style="square"] .page .hero__actions > .kshare-btn,
+html[data-btn-style="square"] .page .hero__actions > .btn--ico:not(.hero__wide) {
+    border-color: rgba(255, 255, 255, .16);
+    background: rgba(255, 255, 255, .04);
+    color: var(--k-fg);
+}
+html[data-btn-style="square"] .page .hero__actions > .hero__mix,
+html[data-btn-style="square"] .page .hero__actions > .hero__icon,
+html[data-btn-style="square"] .page .hero__actions > .kshare-btn,
+html[data-btn-style="square"] .page .hero__actions > .btn--ico:not(.hero__wide) { border-radius: 12px; }
+html[data-btn-style="circle"] .page .hero__actions > .hero__icon.is-on,
+html[data-btn-style="square"] .page .hero__actions > .hero__icon.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
+
+/* The rows' heart, drawn (views.js): outlined, filled in the accent when liked. */
+.row__like { display: inline-grid; place-items: center; font-size: 0; }
+.row__like svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.row__like.is-on svg { fill: currentColor; }
+/* The rows' times: the app's own letters, not the monospaced ones (Lucas, 21 nov.: « trop strict »). */
+.row__time { font-family: inherit; letter-spacing: .01em; font-weight: 400; }
+
+/* Réglages › Apparence › Style des boutons: three small tiles, each showing the three looks' buttons. */
+.btn-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; max-width: 420px; }
+.btn-style {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 10px;
+    border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(255, 255, 255, .03);
+    color: var(--k-muted); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.btn-style.is-on { border-color: color-mix(in srgb, var(--k-accent) 70%, transparent); color: var(--k-fg); background: color-mix(in srgb, var(--k-accent) 10%, transparent); }
+.btn-style__demo { display: flex; gap: 6px; }
+.btn-style__b { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%; color: var(--k-fg); }
+.btn-style__b svg { width: 15px; height: 15px; stroke-width: 1.6; }
+.btn-style--circle .btn-style__b, .btn-style--square .btn-style__b { border-color: rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .05); }
+.btn-style--square .btn-style__b { border-radius: 8px; }

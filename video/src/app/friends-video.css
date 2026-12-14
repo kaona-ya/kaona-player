@@ -1,0 +1,71 @@
+/* Les films des amis (friends-video.js) : le panneau de verre de Kaona Music (src/app/profile.css .fpanel*,
+   kaona-app), à droite sous la barre du haut ; clair, translucide, un peu de flou, un filet clair. */
+.vfp { position: fixed; top: var(--vfp-top, 106px); right: 12px; bottom: var(--vfp-bottom, 12px); width: var(--vfp-w, 300px); z-index: 40; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)), rgba(18, 20, 30, .38); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); color: var(--k-fg); font-family: var(--k-font); transform: translateX(calc(100% + 24px)); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s; }
+.vfp.is-open { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.vfp__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 0 10px 0 16px; flex: none; }
+.vfp__head h2 { font-size: 15px; line-height: 1; margin: 0; font-weight: 700; }
+.vfp__x { flex: none; background: none; border: 0; padding: 0; color: var(--k-muted); cursor: pointer; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; line-height: 0; }
+.vfp__x svg { display: block; }
+.vfp__x:hover { background: rgba(255, 255, 255, .1); color: var(--k-fg); }
+/* Pas de barre de défilement visible : la liste défile d'elle-même. */
+.vfp__body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: none; }
+.vfp__body::-webkit-scrollbar { display: none; }
+.vfp__empty { color: var(--k-muted); font-size: 13px; padding: 14px 10px; line-height: 1.5; margin: 0; }
+.vfp__find { margin: 0 10px; }
+
+/* Une personne : une pastille de verre, sa photo, l'affiche, le film et sa note, quand. */
+.vfp__glass { display: grid; grid-template-columns: 34px 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; margin: 0 0 8px; padding: 9px 10px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .06); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); color: var(--k-fg); text-align: left; box-sizing: border-box; }
+.vfp__glass.is-playable { cursor: pointer; }
+.vfp__glass.is-playable:hover, .vfp__glass.is-playable:focus-visible { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); outline: none; }
+.vfp__glass.is-quiet .vfp__txt span { font-style: italic; }
+.vfp__av { width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; background: var(--k-panel-2); color: var(--k-fg); display: grid; place-items: center; font: inherit; font-weight: 700; cursor: pointer; overflow: hidden; }
+.vfp__av canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+/* L'affiche : en hauteur, comme un film. */
+.vfp__poster { width: 26px; height: 38px; border-radius: 5px; object-fit: cover; display: grid; place-items: center; background: rgba(255, 255, 255, .08); color: var(--k-dim); }
+.vfp__poster svg { display: block; }
+.vfp__txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vfp__txt b, .vfp__txt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vfp__txt b { font-size: 12.5px; font-weight: 600; }
+.vfp__txt span { font-size: 11.5px; color: var(--k-dim); }
+.vfp__when { font-size: 11px; color: var(--k-dim); white-space: nowrap; align-self: start; padding-top: 2px; }
+
+/* Sa largeur, son bord gauche tiré. */
+.vfp__grip { position: absolute; left: -4px; top: 18px; bottom: 18px; width: 8px; cursor: ew-resize; z-index: 2; border-radius: 4px; }
+.vfp__grip::after { content: ''; position: absolute; left: 3px; top: 50%; width: 2px; height: 36px; margin-top: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0); transition: background .15s; }
+.vfp__grip:hover::after, html.is-vfp-resizing .vfp__grip::after { background: rgba(255, 255, 255, .35); }
+html.is-vfp-resizing { cursor: ew-resize; user-select: none; }
+html.is-vfp-resizing .vfp, html.is-vfp-resizing .kaona__main { transition: none !important; }
+
+/* La page se range à sa gauche (comme Kaona Music) ; sur un écran étroit, il passe par-dessus. */
+@media (min-width: 901px) {
+    html.has-vfpanel .kaona__main { margin-right: calc(var(--vfp-w, 300px) + 24px); transition: margin-right .22s cubic-bezier(.2, .8, .2, 1); }
+}
+@media (max-width: 900px) {
+    .vfp { left: 12px; width: auto; }
+    .vfp__grip { display: none; }
+}
+
+/* Son bouton, allumé quand il est ouvert (plus précis que les couleurs des boutons de la barre dans Kaona Player). */
+html[data-in-player='1'] .kaona[data-nav] .nav-actions .nav-icon.vfp-btn.is-on { color: var(--k-accent); }
+
+/* Letterboxd (Lucas, 21 nov.) : ses trois points, vert, orange, bleu, avant le « quand ». */
+.vfp__lbx { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 5px; }
+.vfp__lbx i { width: 5px; height: 5px; border-radius: 50%; display: block; opacity: .9; }
+.vfp__lbx i:nth-child(1) { background: #00e054; }
+.vfp__lbx i:nth-child(2) { background: #ff8000; }
+.vfp__lbx i:nth-child(3) { background: #40bcf4; }
+.vfp__when { display: inline-flex; align-items: center; }
+.vfp__glass.is-lbx .vfp__av { cursor: default; }
+.vfp__note { font-size: 12px; padding: 4px 10px 10px; }
+
+/* Ce qu'un ami regarde en ce moment (statut) */
+.vfp__when.is-live {
+    color: var(--k-accent);
+}
+
+/* Pendant un film (Lucas, 24 nov.) : le panneau s'efface et la page reprend toute sa largeur ; à la fin, il revient
+   tel qu'il était (son état ouvert/fermé n'est pas touché, seulement masqué). */
+body.is-playing .vfp { transform: translateX(calc(100% + 24px)); visibility: hidden; transition: none; pointer-events: none; }
+@media (min-width: 901px) {
+    html.has-vfpanel body.is-playing .kaona__main { margin-right: 0; }
+}

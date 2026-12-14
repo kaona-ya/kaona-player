@@ -1,0 +1,221 @@
+/* « Swipes du jour » (swipe-view.js) : une seule carte sur l'accueil (26 nov.), que l'on glisse à gauche (passer), à
+   droite (garder) ou vers le haut (en file). Boutons et pastilles en verre clair et translucide, jamais pleins, sans
+   flou ni voile sur ce qu'il y a derrière ; l'accent par var(--k-accent). Les gestes ne touchent que transform et
+   opacity (60 images/s dans WebView2 et WebKit). */
+
+.sw[hidden] { display: none; }
+/* The title and « Annuler » on one line, as .home__shelf-head. */
+.sw-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-bottom: 12px; }
+.sw-head .section__title { margin: 0; }
+.sw-undo {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--k-muted, #b9b8c6); padding: 5px 12px 5px 9px; border-radius: 999px; cursor: pointer;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); transition: background .15s, color .15s;
+}
+.sw-undo[hidden] { display: none; }
+.sw-undo .sw-ico { width: 15px; height: 15px; }
+.sw-undo:hover { color: var(--k-fg, #f2f2f5); background: rgba(255, 255, 255, .11); }
+
+.sw-ico { width: 18px; height: 18px; display: block; flex: none; }
+.sw-ico--play path { fill: currentColor; stroke-width: 1.2; }
+.sw-ico--pause { display: none; }
+.sw-play.is-playing .sw-ico--play { display: none; }
+.sw-play.is-playing .sw-ico--pause { display: block; }
+
+/* ----- The one card: its cover big and sharp, two more just showing behind it ----- */
+.sw-one { --sw-size: 300px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.sw-one[hidden] { display: none; }
+.sw-pile { position: relative; width: var(--sw-size); max-width: 100%; aspect-ratio: 1; margin-bottom: 30px; }
+.sw-card, .sw-back, .sw-ghost {
+    position: absolute; inset: 0; border-radius: 16px; overflow: hidden; isolation: isolate;
+    background: rgba(255, 255, 255, .06); transform-origin: 50% 100%;
+}
+.sw-card {
+    z-index: 3; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    box-shadow: 0 22px 48px -22px rgba(0, 0, 0, .75), 0 2px 8px rgba(0, 0, 0, .25);
+    transition: transform .32s cubic-bezier(.3, .8, .35, 1); will-change: transform;
+}
+.sw-card.is-dragging { transition: none; cursor: grabbing; }
+.sw-card:focus { outline: none; }
+.sw-card:focus-visible { outline: 2px solid color-mix(in srgb, var(--k-accent) 75%, transparent); outline-offset: 3px; }
+/* A thin edge: the accent while its preview is the one heard. */
+.sw-card::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 4;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transition: box-shadow .2s;
+}
+.sw-card.is-current::after { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k-accent) 80%, transparent); }
+.sw-card__art, .sw-card__img, .sw-back__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sw-card__img, .sw-back__art { display: block; object-fit: cover; pointer-events: none; }
+.sw-art--empty { background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 70%); }
+/* The pile: the cards behind rise as the one on top leaves (--lift, 0 to 1, swipe-view.js place). */
+.sw-back { z-index: 1; pointer-events: none; box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .7); transition: transform .32s cubic-bezier(.3, .8, .35, 1), opacity .32s; }
+.sw-back[hidden] { display: none; }
+.sw-back--1 { z-index: 2; transform: translate3d(0, calc(12px * (1 - var(--lift, 0))), 0) scale(calc(.94 + .06 * var(--lift, 0))); }
+.sw-back--2 { transform: translate3d(0, calc(24px - 12px * var(--lift, 0)), 0) scale(calc(.88 + .06 * var(--lift, 0))); }
+/* Darker the further behind (a shade on the card itself, never see-through: no cover mixed with the next). */
+.sw-back::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgb(10, 10, 16); transition: opacity .32s; }
+.sw-back--1::after { opacity: calc(.45 * (1 - var(--lift, 0))); }
+.sw-back--2::after { opacity: calc(.7 - .25 * var(--lift, 0)); }
+.sw-pile.is-dragging .sw-back, .sw-pile.is-dragging .sw-back::after { transition: none; }
+/* The copy that flies out (kept, skipped) while the next card is drawn under it. */
+.sw-ghost { z-index: 5; pointer-events: none; transition: transform .3s cubic-bezier(.4, 0, .7, .4), opacity .28s ease-in; }
+
+/* What the card says while dragged: a discreet glass pill, the side it goes to. */
+.sw-tag {
+    position: absolute; z-index: 5; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px 5px 9px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700; letter-spacing: .01em; opacity: 0; pointer-events: none; white-space: nowrap;
+    color: var(--k-fg, #f2f2f5); background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 14px rgba(0, 0, 0, .25); text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.sw-tag .sw-ico { width: 14px; height: 14px; }
+.sw-tag--keep { top: 12px; left: 12px; color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .3)); }
+.sw-tag--skip { top: 12px; right: 12px; }
+.sw-tag--see { bottom: 14px; left: 50%; transform: translateX(-50%); }
+
+/* The small glass ▶/❚❚ at the cover's corner, its ring the preview's progress. */
+.sw-play, .sw-mini {
+    position: relative; flex: none; display: grid; place-items: center; padding: 0; margin: 0; border-radius: 50%; cursor: pointer;
+    color: var(--k-fg, #f2f2f5); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 14px rgba(0, 0, 0, .22);
+    transition: background .15s, border-color .15s, color .15s, transform .12s;
+}
+.sw-play:hover:not(:disabled), .sw-mini:hover:not(:disabled) { background: rgba(255, 255, 255, .22); }
+.sw-play:active:not(:disabled), .sw-mini:active:not(:disabled) { transform: scale(.94); }
+.sw-play:focus-visible, .sw-mini:focus-visible, .sw-undo:focus-visible, .sw-seek__bar:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--k-accent) 75%, transparent); outline-offset: 2px;
+}
+.sw-play:disabled, .sw-mini:disabled { opacity: .35; cursor: default; }
+.sw-card__play { position: absolute; right: 10px; bottom: 10px; z-index: 5; width: 36px; height: 36px; }
+.sw-card__play .sw-ico { width: 14px; height: 14px; grid-area: 1 / 1; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
+.sw-ring { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); transform: rotate(-90deg); pointer-events: none; }
+.sw-ring__track { stroke: rgba(255, 255, 255, 0); stroke-width: 2; transition: stroke .2s; }
+.sw-ring__arc { stroke: var(--k-accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100px; stroke-dashoffset: calc((1 - var(--p, 0)) * 100px); transition: stroke-dashoffset .25s linear; }
+.sw-card.is-current .sw-ring__track { stroke: rgba(255, 255, 255, .2); }
+.sw-card:not(.is-current) .sw-ring__arc { stroke: transparent; }
+.sw-play.is-loading .sw-ring__track { animation: sw-wait 1.1s ease-in-out infinite alternate; }
+@keyframes sw-wait { from { stroke: rgba(255, 255, 255, .08); } to { stroke: rgba(255, 255, 255, .45); } }
+/* The cover's one word when it cannot play (never a silent failure). */
+.sw-say {
+    position: absolute; left: 50%; top: 12px; z-index: 5; max-width: calc(100% - 24px); box-sizing: border-box; width: max-content;
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 500; line-height: 1.25; text-align: center;
+    color: var(--k-fg, #f2f2f5); background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45); pointer-events: none;
+    opacity: 0; transform: translate(-50%, -3px); transition: opacity .2s, transform .2s;
+}
+.sw-card.is-saying .sw-say { opacity: 1; transform: translate(-50%, 0); }
+
+/* The preview's thin bar under the cover, while it plays: a tall zone to grab, never the card's swipe. */
+.sw-seek { position: relative; z-index: 6; width: var(--sw-size); max-width: 100%; height: 16px; margin: -10px 0 6px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.sw-seek.is-on { opacity: 1; pointer-events: auto; }
+.sw-seek__bar { position: relative; height: 16px; display: flex; align-items: center; cursor: pointer; touch-action: none; border-radius: 6px; outline: none; }
+.sw-seek__track { position: relative; width: 100%; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.sw-seek__fill { position: absolute; inset: 0; background: var(--k-accent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform .25s linear; }
+.sw-seek__knob {
+    position: absolute; top: 50%; left: calc(var(--p, 0) * 100%); width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+    background: rgba(255, 255, 255, .92); box-shadow: 0 1px 4px rgba(0, 0, 0, .4); opacity: 0; transform: scale(.6);
+    transition: opacity .15s, transform .15s, left .25s linear; pointer-events: none;
+}
+.sw-seek__bar:hover .sw-seek__knob, .sw-seek.is-seeking .sw-seek__knob, .sw-seek__bar:focus-visible .sw-seek__knob { opacity: 1; transform: none; }
+/* The whole song's bar (30 Nov.): its length on the right, the preview's time or the point dragged to on the left. */
+.sw-seek__times { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 0 1px 1px;
+    font-size: 10.5px; line-height: 1.2; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .82); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); pointer-events: none; }
+.sw-seek:not(.is-full) .sw-seek__times { display: none; }
+.sw-seek.is-full .sw-seek__track { background: rgba(255, 255, 255, .26); }
+.sw-seek.is-full .sw-seek__bar:hover .sw-seek__track { height: 5px; }
+.sw-seek.is-seeking .sw-seek__fill, .sw-seek.is-seeking .sw-seek__knob { transition: none; }
+@media (hover: none) { .sw-seek__knob { opacity: 1; transform: none; } }
+
+/* Its words, centred, one line each (« Proche de … » too), cut cleanly. */
+.sw-card__words { width: var(--sw-size); max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
+.sw-card__title, .sw-card__artist, .sw-card__why { box-sizing: border-box; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.sw-card__title { font-size: 17px; font-weight: 700; color: var(--k-fg, #f2f2f5); }
+.sw-card__artist { font-size: 13.5px; color: var(--k-muted, #b9b8c6); }
+.sw-card__why {
+    margin-top: 6px; padding: 3px 11px; border-radius: 999px; font-size: 12px;
+    color: color-mix(in srgb, var(--k-accent) 55%, var(--k-fg, #f2f2f5));
+    background: color-mix(in srgb, var(--k-accent) 9%, rgba(255, 255, 255, .04)); border: 1px solid rgba(255, 255, 255, .1);
+}
+.sw-card__why[hidden] { display: none; }
+
+/* ✕ ↑ ♥ under the card, small, for who does not swipe. */
+.sw-acts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 12px; }
+.sw-mini { width: 40px; height: 40px; }
+.sw-mini .sw-ico { width: 16px; height: 16px; }
+.sw-mini--keep { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .28)); }
+.sw-mini--keep:hover:not(:disabled) { background: color-mix(in srgb, var(--k-accent) 16%, rgba(255, 255, 255, .14)); }
+
+.sw-done {
+    min-height: 120px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 16px; text-align: center; font-size: 13px; color: var(--k-muted, #b9b8c6);
+    background: rgba(255, 255, 255, .04); border: 1px dashed rgba(255, 255, 255, .18);
+}
+.sw-done[hidden] { display: none; }
+.sw-done strong { font-size: 16px; color: var(--k-fg, #f2f2f5); }
+
+/* The phone: the card narrower than the screen, so the page still scrolls from beside it. */
+@media (max-width: 600px) {
+    .sw-one { --sw-size: min(290px, 74vw); }
+    .sw-card__title { font-size: 16px; }
+    .sw-mini { width: 42px; height: 42px; }
+    .sw-card__play { width: 38px; height: 38px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sw-card, .sw-back, .sw-ghost, .sw-ring__arc, .sw-seek, .sw-seek__fill, .sw-seek__knob, .sw-say { transition: none; }
+    .sw-play.is-loading .sw-ring__track { animation: none; }
+}
+
+/* ----- Beside the carousel (Home, wide computer; swipe-core.js sideMode, swipe-view.js syncSide; 29 Nov. 2026) -----
+   Lucas: the card right of « Mix du jour » instead of a full-width row with much empty space; ✕ ↑ ♥ next to the
+   ▶ on the cover; the title, the artist and « Proche de … » on the cover, top left, subtle but readable. The page's
+   grid gets a third column (carousel | card | shortcuts); on a narrow page, on a phone, in the other layouts the
+   card keeps its own section above. The one thing laid over the cover: two soft shades at its top and its foot,
+   for the words and the buttons on a pale cover (the card never has a blur).
+   3 Dec.: no media query any more. The class .sw--side is the one gate (sideMode: the page's own width, 900 px at
+   least), so the grid and the card's cover styles always go together; a card of 220 px and shortcuts of 260 px at
+   least let it hold in the 1280 px window Kaona Player opens with. */
+html[data-desk-layout='a'] .page--home:has(> .desk-hero):has(> .sw.sw--side:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 17vw, 290px) clamp(260px, 24%, 420px);
+}
+html[data-desk-layout='a'] .page--home:has(> .sw.sw--side:not([hidden])) > .desk-hero { grid-column: 1; grid-row: 1; align-self: stretch; }
+html[data-desk-layout='a'] .page--home:has(> .sw.sw--side:not([hidden])) > .sw.sw--side { grid-column: 2; grid-row: 1; }
+html[data-desk-layout='a'] .page--home:has(> .sw.sw--side:not([hidden])) > .tiles { grid-column: 3; grid-row: 1; }
+.sw--side { position: relative; min-width: 0; margin: 0; }
+.sw--side .sw-head { margin: 0; min-height: 0; }
+/* The title stays for screen readers (aria-labelledby), not on screen. */
+.sw--side .sw-head .section__title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sw--side .sw-undo { position: absolute; top: 10px; right: 10px; z-index: 7; width: 30px; height: 30px; padding: 0; justify-content: center; }
+.sw--side .sw-undo span { display: none; }
+.sw--side .sw-one { --sw-size: 100%; display: block; position: relative; width: 100%; }
+.sw--side .sw-pile { width: 100%; margin: 0; }
+.sw--side .sw-back { display: none; }
+.sw--side .sw-card::before {
+    content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+    background:
+        linear-gradient(165deg, rgba(8, 8, 14, .62) 0%, rgba(8, 8, 14, .3) 30%, rgba(8, 8, 14, 0) 56%),
+        linear-gradient(0deg, rgba(8, 8, 14, .45) 0%, rgba(8, 8, 14, 0) 36%);
+}
+.sw--side .sw-card__words {
+    position: absolute; top: 12px; left: 12px; z-index: 5; width: auto; max-width: calc(100% - 56px);
+    align-items: flex-start; text-align: left; gap: 1px; pointer-events: none;
+}
+.sw--side .sw-card__title, .sw--side .sw-card__artist, .sw--side .sw-card__why { text-shadow: 0 1px 3px rgba(0, 0, 0, .6), 0 0 12px rgba(0, 0, 0, .35); }
+.sw--side .sw-card__title { font-size: 14px; color: #fff; }
+.sw--side .sw-card__artist { font-size: 12px; color: rgba(255, 255, 255, .9); }
+.sw--side .sw-card__why { margin-top: 5px; padding: 2px 9px; font-size: 10.5px; color: #fff; background: rgba(0, 0, 0, .22); border-color: rgba(255, 255, 255, .24); }
+.sw--side .sw-acts { position: absolute; right: 54px; bottom: 12px; z-index: 5; margin: 0; gap: 6px; }
+.sw--side .sw-mini { width: 32px; height: 32px; }
+/* A pale cover would swallow light glass: on the cover the buttons are dark glass, still translucent. */
+.sw--side .sw-mini, .sw--side .sw-card__play { background: rgba(12, 12, 20, .42); border-color: rgba(255, 255, 255, .34); color: #fff; }
+.sw--side .sw-mini:hover:not(:disabled), .sw--side .sw-card__play:hover:not(:disabled) { background: rgba(12, 12, 20, .58); }
+.sw--side .sw-mini--keep { color: color-mix(in srgb, var(--k-accent) 55%, #fff); }
+.sw--side .sw-undo { background: rgba(12, 12, 20, .42); border-color: rgba(255, 255, 255, .34); color: #fff; }
+.sw--side .sw-mini .sw-ico { width: 14px; height: 14px; }
+/* The preview's bar along the cover's foot, under the buttons. */
+.sw--side .sw-seek { position: absolute; left: 10px; right: 10px; bottom: 0; width: auto; height: 12px; margin: 0; }
+.sw--side .sw-seek__bar { height: 12px; }
+/* On the cover, the buttons hold the foot's right: the whole song's times both on the left (« Extrait 0:12 / 0:30 · 3:41 »). */
+.sw--side .sw-seek__times { justify-content: flex-start; gap: 0; left: 2px; right: auto; max-width: 45%; white-space: nowrap; overflow: hidden; }
+.sw--side .sw-seek__t:first-child:not(:empty) + .sw-seek__t::before { content: '\00a0· '; }
+.sw--side .sw-say { top: auto; bottom: 54px; }
+.sw--side .sw-done { width: 100%; min-height: 0; aspect-ratio: 1; box-sizing: border-box; }

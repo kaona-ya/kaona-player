@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="droidlogic.permission.SYSTEM_CONTROL" />
+    <!-- Mises à jour dans l'appli : ouvrir l'installeur d'Android sur l'APK téléchargée. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- « Kaona toujours prêt » : la box reste pilotable par Jellyfin, même Kaona fermé. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- La notification du cast (commandes de la TV, aussi sur l'écran verrouillé) : KaonaCast.kt. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Ouvrir Kaona quand un film arrive, appli en arrière-plan (Android 14 l'interdit sinon).
+         Donnée une fois : adb shell appops set fr.lucasmoreau.kaona.video.android SYSTEM_ALERT_WINDOW allow -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Kaona ID : scanner le QR code d'appairage d'un autre appareil (téléphone seulement). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- AndroidTV support -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- L'Accueil Kaona liste les applications de la TV (Android 11+ : visibilité des paquets). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:banner="@drawable/tv_banner"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.kaona_video"
+        android:hardwareAccelerated="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="true">
+        <uses-library android:name="droidlogic.software.core" android:required="false" />
+        <uses-library android:name="droidlogic.tv.software.core" android:required="false" />
+        <uses-library android:name="mitvmiddlewareimpl" android:required="false" />
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:colorMode="hdr"
+            android:label="@string/main_activity_title"
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- AndroidTV support -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".KaonaRemoteService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Garde la box pilotable par le serveur Jellyfin de la maison (lecture lancée depuis le PC ou le téléphone)." />
+        </service>
+        <!-- Ouvrir Kaona quand un film arrive : Android l'autorise à une appli dont le service
+             d'accessibilité est actif (l'autorisation « par-dessus » est remise à zéro par la box). -->
+        <service
+            android:name=".KaonaAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/kaona_accessibility" />
+        </service>
+        <receiver
+            android:name=".KaonaBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- La tuile « Mon ordinateur » (PcInputActivity.kt) : bascule la télé LG sur l'entrée HDMI de l'ordinateur.
+             Cachée par défaut : l'appli ne l'affiche que pour l'administrateur (rôle du compte Kaona, setPcTile). -->
+        <activity
+            android:name=".PcInputActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Mon ordinateur"
+            android:banner="@drawable/pc_banner"
+            android:icon="@mipmap/ic_launcher"
+            android:taskAffinity="fr.lucasmoreau.kaona.pc"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- L'Accueil Kaona (KaonaHome.kt) : l'écran d'accueil de la box. Il ne devient l'accueil qu'avec
+             l'alias KaonaHomeLauncher, désactivé tant que Lucas ne l'a pas choisi :
+             adb shell pm enable fr.lucasmoreau.kaona.video.android/.KaonaHomeLauncher -->
+        <activity
+            android:name=".KaonaHome"
+            android:exported="true"
+            android:label="Accueil Kaona"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:clearTaskOnLaunch="true"
+            android:resumeWhilePausing="true"
+            android:taskAffinity="fr.lucasmoreau.kaona.home"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <activity-alias
+            android:name=".KaonaHomeLauncher"
+            android:targetActivity=".KaonaHome"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter android:priority="2">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- L'écran de veille lancé par l'Accueil Kaona après quelques minutes d'inactivité
+             (KaonaScreensaverActivity.kt), le même contenu que KaonaDream. -->
+        <activity
+            android:name=".KaonaScreensaverActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="fr.lucasmoreau.kaona.veille"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <!-- L'écran de veille Kaona (KaonaDream.kt) : les fonds de la bibliothèque Jellyfin. -->
+        <service
+            android:name=".KaonaDream"
+            android:exported="true"
+            android:label="Kaona Video"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <!-- Le cast direct vers un Chromecast (KaonaCast.kt) : le récepteur de Jellyfin. -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="fr.lucasmoreau.kaona.video.android.KaonaCastOptionsProvider" />
+    </application>
+</manifest>

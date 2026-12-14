@@ -1,0 +1,1 @@
+# Place libmpv-2.dll (Windows) or libmpv.2.dylib (macOS) here via `npm run setup:mpv`

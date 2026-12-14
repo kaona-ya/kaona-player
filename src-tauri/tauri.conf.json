@@ -1,0 +1,99 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona",
+  "version": "0.3.8",
+  "identifier": "fr.lucasmoreau.kaona",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "title": "Kaona Player",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#0b0c10"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "'self' asset: http://asset.localhost https: http:",
+        "media-src": "'self' blob: asset: http://asset.localhost kaonaproxy: https: http:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: kaonaproxy: https: http:",
+        "font-src": "'self'",
+        "frame-src": "https://www.youtube-nocookie.com https://lucasmoreau.fr",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'"
+      },
+      "devCsp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'unsafe-eval'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost https: http:",
+        "media-src": "'self' blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost kaonaproxy: https: http:",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: kaonaproxy: ws: wss: https: http:",
+        "font-src": "'self'",
+        "frame-src": "https://www.youtube-nocookie.com https://lucasmoreau.fr http://127.0.0.1:1430",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Kaonaya",
+    "copyright": "© Lucas Moreau (Kaonaya)",
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["French", "English"]
+      }
+    }
+  },
+  "plugins": {
+    "sql": {
+      "preload": ["sqlite:kaona.db"]
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZBRTBFNUNDOEE2NjVDMDkKUldRSlhHYUt6T1hnYWcyNE9kS2pnYlpLazdPSVBEdHRHVHM1ZHlVS0FaMFlnNHJyRE9aWno5akcK",
+      "endpoints": [
+        "https://kaona-api.lucasmoreau.fr/v1/updates/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

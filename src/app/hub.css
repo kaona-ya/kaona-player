@@ -1,0 +1,51 @@
+/* The Hub (hub-view.js, 20 Nov.): Kaona's members and his Last.fm friends, glass cards light and airy as the
+   profile's; a Last.fm friend's page reuses the profile's look (profile.css). */
+.hub { max-width: 1240px; }
+.hub-head { padding: 10px 0 6px; }
+.hub-title { margin: 0; font-size: clamp(28px, 3.2vw, 42px); font-weight: 800; letter-spacing: -.02em; }
+.hub-sub { margin: 6px 0 0; color: var(--k-muted); font-size: 14px; }
+.hub-sec { margin-top: 26px; }
+.hub-sec__t { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); font-weight: 600; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
+.hub-grid > p, .hub-grid > .hub-none { grid-column: 1 / -1; }
+.hub-none { margin: 0; color: var(--k-muted); font-size: 13.5px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.hub-none p { margin: 0; }
+.hub-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 18px 12px 14px; border-radius: 18px; text-align: center; cursor: pointer; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); transition: background .15s ease, border-color .15s ease, transform .15s ease; }
+.hub-card:hover { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); }
+.hub-card:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.hub-av { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; margin-bottom: 8px; font-size: 30px; font-weight: 700; color: #fff; background: radial-gradient(120% 90% at 30% 20%, #6d5aa8, #2b2547 60%, #120f1f); box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.hub-card--lf .hub-av { background: radial-gradient(120% 90% at 30% 20%, #a8434a, #4a1d22 60%, #1f0d0f); }
+.hub-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hub-av.is-live { box-shadow: 0 0 0 2px var(--k-accent), 0 8px 24px rgba(0, 0, 0, .3); }
+.hub-card__name { max-width: 100%; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-card__sub { max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-card__tops { max-width: 100%; font-size: 11.5px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-card__now { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; color: var(--k-muted); min-width: 0; }
+.hub-card__now > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-card__now small { flex: none; color: var(--k-dim); }
+.hub-card__now.is-live, .hub-card__now.is-live small { color: var(--k-accent); }
+.hub-card__now svg { flex: none; display: block; }
+.hub-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, .07); color: var(--k-muted); }
+/* Follow: a thin glass pill. */
+.hub-follow { margin-top: 10px; height: 30px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--k-fg); cursor: pointer; border: 1px solid color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .14)); background: color-mix(in srgb, var(--k-accent) 16%, rgba(255, 255, 255, .04)); transition: background .15s ease; }
+.hub-follow:hover { background: color-mix(in srgb, var(--k-accent) 26%, rgba(255, 255, 255, .06)); }
+.hub-follow.is-on { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); font-weight: 500; }
+.hub-follow:disabled { opacity: .6; cursor: default; }
+.hub-follow svg { display: block; flex: none; }
+/* His Blends, one line above. */
+.hub-blends { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: var(--k-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.hub-blends:hover { background: rgba(255, 255, 255, .09); }
+.hub-blends svg { display: block; flex: none; }
+/* Last.fm's mark: its red, small. */
+.hub-lfm { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: 5px; background: #d51007; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .01em; text-transform: none; line-height: 1; flex: none; }
+.hub-lfm--sm { height: 14px; padding: 0 5px; font-size: 9px; }
+/* A Last.fm friend's page. */
+.hub-lfpage .pf-avatar canvas { width: 100% !important; height: 100% !important; }
+.hub-note { margin: 2px 0 0; font-size: 12px; color: var(--k-dim); }
+.hub-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; margin-top: 12px; }
+.hub-tiles { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.hub-tiles .astats__tile { background: rgba(255, 255, 255, .03); }
+@media (max-width: 760px) {
+    .hub-lfpage .pf-head { flex-wrap: wrap; }
+    .hub-lfpage .pf-overview { grid-template-columns: 1fr; }
+}

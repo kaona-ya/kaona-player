@@ -1,0 +1,64 @@
+// Spotify's player (the Web Playback SDK) for the Windows app, run in a page
+// of its own (public/sp-relay.js), framed from another address: the SDK's
+// script cannot reach what the app can (its database, its files). This is a
+// stand-in for Spotify.Player with what spotify-engine.js uses of it:
+// addListener, connect, setVolume, activateElement. The songs themselves are
+// started through the Web API on its device, as for the SDK in the web version.
+
+import { t } from './i18n.js';
+
+// The relay published with the web version. A dev build can point to a copy
+// served elsewhere (VITE_SPOTIFY_RELAY, e.g. public/ on 127.0.0.1:1430): it
+// must not be the app's own address, or it would reach what the app can.
+export const SPOTIFY_RELAY_URL = (import.meta.env && import.meta.env.VITE_SPOTIFY_RELAY) || 'https://lucasmoreau.fr/kaona-player/sp-relay.html';
+
+export function createRelayPlayer({ name, volume = 0.8, getToken, url = SPOTIFY_RELAY_URL }) {
+    const origin = new URL(url).origin;
+    const listeners = new Map();
+    let frame = null;
+    let loaded = null;
+    let connected = null;
+    const post = (msg) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ kaona: 'sp', ...msg }, origin); };
+    const emit = (ev, data) => { for (const fn of listeners.get(ev) || []) { try { fn(data || {}); } catch (e) { console.warn('[spotify relay]', e); } } };
+
+    function onMessage(e) {
+        if (e.origin !== origin || !frame || e.source !== frame.contentWindow) return;
+        const m = e.data;
+        if (!m || m.kaona !== 'sp') return;
+        if (m.type === 'loaded' && loaded) loaded.resolve();
+        else if (m.type === 'need-token') Promise.resolve(getToken()).then((token) => post({ type: 'token', token }), () => post({ type: 'token', token: '' }));
+        else if (m.type === 'event') emit(m.name, m.data);
+        else if (m.type === 'connected' && connected) connected.resolve(!!m.ok);
+    }
+
+    return {
+        addListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); return true; },
+        async connect() {
+            if (connected) return connected.promise;
+            window.addEventListener('message', onMessage);
+            let resolveLoaded;
+            loaded = { promise: new Promise((r) => { resolveLoaded = r; }), resolve: () => resolveLoaded() };
+            let resolveConnected;
+            connected = { promise: new Promise((r) => { resolveConnected = r; }), resolve: (ok) => resolveConnected(ok) };
+            frame = document.createElement('iframe');
+            frame.src = url;
+            frame.title = t('spotifyRelay.title');
+            // Protected sound (Widevine) and starting without a touch.
+            frame.allow = 'encrypted-media; autoplay';
+            frame.setAttribute('aria-hidden', 'true');
+            frame.tabIndex = -1;
+            // Off screen, not hidden: a hidden frame may be put to sleep.
+            frame.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+            document.body.append(frame);
+            const timeout = new Promise((r) => setTimeout(() => r('timeout'), 15000));
+            if (await Promise.race([loaded.promise, timeout]) === 'timeout') { this.disconnect(); throw new Error(t('spotifyRelay.timeout')); }
+            post({ type: 'init', name, volume });
+            const ok = await Promise.race([connected.promise, new Promise((r) => setTimeout(() => r(false), 20000))]);
+            if (!ok) this.disconnect();
+            return ok;
+        },
+        setVolume(v) { post({ type: 'volume', value: v }); return Promise.resolve(); },
+        activateElement() { post({ type: 'wake' }); },
+        disconnect() { window.removeEventListener('message', onMessage); if (frame) frame.remove(); frame = null; connected = null; loaded = null; },
+    };
+}

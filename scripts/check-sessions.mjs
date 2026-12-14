@@ -1,0 +1,102 @@
+// « Appareils connectés » (src/app/sessions-view.js, src/kaona-client sessions / closeSession /
+// closeOtherSessions) against a fake kaona-api: the routes and methods sent, an older kaona-api
+// without the routes (404: null, no error), this device's own session closed elsewhere (401: signed
+// out here), and the rows shown. kaona-api: GET/DELETE /v1/me/sessions.
+// Run by scripts/check.mjs.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createLocalDb } from '../src/db/local-db.js';
+import { createKaonaClient } from '../src/kaona-client/index.js';
+import { sessionRows, sessionGroups, deviceLabel, othersCount } from '../src/app/sessions-view.js';
+
+const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+async function signedIn(fetchImpl) {
+    const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:sessions-check' });
+    await db.settings.set('kaona:session', { token: 'tok-pc', user: { id: 'u_1', email: 'lucas@example.org', handle: 'lucas' }, expiresAt: Date.now() + 1e9, signedInAt: Date.now() });
+    const kaona = createKaonaClient({ db, baseUrl: 'https://api.test', fetchImpl });
+    await kaona.load();
+    return { kaona, db };
+}
+
+export async function sessionsTests(test) {
+    const list = [
+        { id: 's_tv', device: 'Kaona Video · Télé du salon', createdAt: 1, lastSeenAt: 300, expiresAt: 9e12, scope: 'media', current: false },
+        { id: 's_pc', device: 'Kaona Player · PC', createdAt: 1, lastSeenAt: 100, expiresAt: 9e12, scope: 'all', current: true },
+        { id: 's_ph', device: 'iPhone\u0007​ de Test', createdAt: 1, lastSeenAt: 500, expiresAt: 9e12, scope: 'all', current: false },
+    ];
+
+    await test('sessions: the client asks GET and DELETE /v1/me/sessions with the account session', async () => {
+        const sent = [];
+        const fetchImpl = async (url, init) => {
+            sent.push({ url, method: init.method, auth: init.headers.Authorization });
+            if (init.method === 'GET') return reply(200, { sessions: list });
+            if (url.endsWith('/v1/me/sessions')) return reply(200, { ok: true, revoked: 2 });
+            return reply(200, { ok: true });
+        };
+        const { kaona } = await signedIn(fetchImpl);
+        assert.deepEqual((await kaona.sessions()).map((s) => s.id), ['s_tv', 's_pc', 's_ph']);
+        assert.deepEqual(await kaona.closeSession('s_tv'), { ok: true });
+        assert.deepEqual(await kaona.closeOtherSessions(), { ok: true, revoked: 2 });
+        assert.deepEqual(sent.map((s) => `${s.method} ${s.url.replace('https://api.test', '')}`), ['GET /v1/me/sessions', 'DELETE /v1/me/sessions/s_tv', 'DELETE /v1/me/sessions']);
+        assert.ok(sent.every((s) => s.auth === 'Bearer tok-pc'));
+        assert.equal(kaona.isSignedIn(), true);
+    });
+
+    await test('sessions: an older kaona-api without the routes gives null (the section says so), other errors throw', async () => {
+        const { kaona } = await signedIn(async () => reply(404, { error: 'route inconnue' }));
+        assert.equal(await kaona.sessions(), null);
+        const down = await signedIn(async () => reply(502, { error: 'Jellyfin ne répond pas' }));
+        await assert.rejects(() => down.kaona.sessions(), /Jellyfin ne répond pas/);
+    });
+
+    await test('sessions: this device signed out from another one (401) is signed out here too', async () => {
+        const { kaona, db } = await signedIn(async () => reply(401, { error: 'session expirée ou révoquée' }));
+        await assert.rejects(() => kaona.sessions(), /révoquée/);
+        assert.equal(kaona.isSignedIn(), false);
+        assert.equal(await db.settings.get('kaona:session', null), null);
+        await assert.rejects(() => kaona.sessions(), 'no session: refused before any request');
+    });
+
+    await test('sessions: rows put this device first, then the most recently seen, names cleaned', () => {
+        const rows = sessionRows([...list, null, { device: 'sans id' }]);
+        assert.deepEqual(rows.map((r) => r.id), ['s_pc', 's_ph', 's_tv']);
+        assert.equal(rows[1].label, 'iPhone de Test', 'control characters out, spaces folded');
+        assert.equal(deviceLabel(''), '');
+        assert.equal(deviceLabel(null), '');
+        assert.equal(deviceLabel('x'.repeat(200)).length, 60);
+        assert.equal(othersCount(list), 2);
+        assert.equal(othersCount([list[1]]), 0, 'alone: nothing to sign out elsewhere');
+        assert.deepEqual(sessionRows(undefined), []);
+    });
+
+    await test('sessions: one row per device (29 Nov.): this one alone, the others grouped by name, the latest seen first', () => {
+        const many = [
+            { id: 's_me', device: 'Kaona web · Windows', lastSeenAt: 900, current: true },
+            { id: 's_a1', device: 'Kaona Video (mobile)', lastSeenAt: 100 },
+            { id: 's_b1', device: 'Kaona mobile · iOS', lastSeenAt: 800 },
+            { id: 's_a2', device: 'Kaona Video (mobile)', lastSeenAt: 700 },
+            { id: 's_a3', device: 'Kaona Video (mobile)', lastSeenAt: 300 },
+            { id: 's_old', device: 'Kaona web · Windows', lastSeenAt: 50 },
+            { id: 's_tv', device: 'Kaona TV', lastSeenAt: 600, scope: 'media' },
+            { id: 's_tv2', device: 'Kaona TV', lastSeenAt: 500 },
+        ];
+        const g = sessionGroups(many);
+        assert.deepEqual(g.map((x) => [x.label, x.sessions.length, x.current]), [
+            ['Kaona web · Windows', 1, true],
+            ['Kaona mobile · iOS', 1, false],
+            ['Kaona Video (mobile)', 3, false],
+            ['Kaona TV', 1, false],
+            ['Kaona TV', 1, false],
+            ['Kaona web · Windows', 1, false],
+        ]);
+        assert.equal(g[2].last, 700, 'its latest visit');
+        assert.deepEqual(g[2].sessions.map((x) => x.id), ['s_a2', 's_a3', 's_a1'], 'its sessions, the latest first');
+        assert.equal(g.reduce((n, x) => n + x.sessions.length, 0), many.length, 'no session lost');
+        assert.deepEqual(sessionGroups(undefined), []);
+        const src = (f) => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8');
+        assert.match(src('sessions-view.js'), /for \(const s of g\.sessions\) await kaona\.closeSession\(s\.id\);/, 'a device signed out closes every session of its name');
+    });
+}

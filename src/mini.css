@@ -1,0 +1,120 @@
+/* The mini-player window: horizontal bar (340×92) or 1:1 cover square (160×160..420×420), dark glass, draggable anywhere. */
+:root {
+    --k-bg: #0c0b12;
+    --k-fg: #f3f4f8;
+    --k-muted: rgba(243, 244, 248, 0.62);
+    --k-dim: rgba(243, 244, 248, 0.38);
+    --k-line: rgba(255, 255, 255, 0.1);
+    --k-accent: #c4a8ff;
+    --k-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--k-bg); color: var(--k-fg); font: 13px/1.3 var(--k-font); -webkit-font-smoothing: antialiased; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+.mini__root { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; height: 100vh; padding: 11px 8px 11px 11px; border: 1px solid var(--k-line); border-radius: 14px;
+    background: radial-gradient(400px 200px at 0% 0%, rgba(196, 168, 255, 0.18), transparent 60%), #12141b; }
+/* Square, whole, with room around it (the window is 92 px high in bar mode). */
+.mini__art { height: 68px; width: 68px; object-fit: cover; border-radius: 9px; background: #1b1d27; }
+.mini__art.is-empty { background: linear-gradient(135deg, #1b1d27, #2a2d3a); }
+.mini__meta { min-width: 0; padding-left: 2px; display: flex; flex-direction: column; gap: 3px; }
+.mini__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini__artist { color: var(--k-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini__prog { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); cursor: pointer; margin-top: 4px; }
+.mini__fill { height: 100%; width: 0; border-radius: 2px; background: var(--k-accent); transition: width 0.25s linear; }
+.mini__ctl { display: flex; align-items: center; gap: 2px; }
+.mini__btn { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: var(--k-muted); }
+.mini__btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--k-fg); }
+.mini__btn.is-liked { color: var(--k-accent); }
+.mini__btn--play { width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #0b0c10; font-size: 15px; }
+.mini__btn--play:hover { background: #e8e8ee; color: #0b0c10; }
+.mini__win { display: flex; flex-direction: column; gap: 1px; align-self: center; }
+.mini__tiny { width: 22px; height: 19px; border-radius: 6px; color: var(--k-dim); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.mini__tiny:hover, .mini__tiny.is-on { background: rgba(255, 255, 255, 0.1); color: var(--k-fg); }
+.mini__resize { display: none; }
+
+/* ----- 1:1 Cover-Square Mode (.mini__root.is-square) ----- */
+.mini__root.is-square {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 12px;
+    overflow: hidden;
+    background: #0d0e14;
+}
+.mini__root.is-square .mini__art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 13px;
+    z-index: 0;
+    transition: transform 0.3s ease, filter 0.22s ease;
+}
+.mini__root.is-square:hover .mini__art,
+.mini__root.is-square:focus-within .mini__art {
+    filter: brightness(0.46) saturate(1.12);
+    transform: scale(1.03);
+}
+.mini__root.is-square .mini__win {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    flex-direction: row;
+    gap: 4px;
+    padding: 3px 5px;
+    border-radius: 9px;
+    background: rgba(11, 12, 16, 0.68);
+    backdrop-filter: blur(12px);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.mini__root.is-square .mini__ctl {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.mini__root.is-square .mini__meta {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(11, 12, 16, 0.72);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.mini__root.is-square:hover .mini__win,
+.mini__root.is-square:hover .mini__ctl,
+.mini__root.is-square:hover .mini__meta,
+.mini__root.is-square:focus-within .mini__win,
+.mini__root.is-square:focus-within .mini__ctl,
+.mini__root.is-square:focus-within .mini__meta {
+    opacity: 1;
+    transform: translateY(0);
+}
+.mini__root.is-square .mini__resize {
+    display: block;
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 16px;
+    height: 16px;
+    z-index: 3;
+    cursor: nwse-resize;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.5) 50%, rgba(255, 255, 255, 0.5) 62%, transparent 62%, transparent 74%, rgba(255, 255, 255, 0.7) 74%);
+    border-bottom-right-radius: 8px;
+}
+.mini__root.is-square:hover .mini__resize {
+    opacity: 0.85;
+}

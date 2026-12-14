@@ -1,0 +1,13 @@
+Kaona Player
+Copyright 2026 Lucas Moreau (Kaonaya)
+
+The code of this repository is licensed under the Functional Source License, Version 1.1,
+ALv2 Future License (LICENSE.md).
+
+Not covered by that licence:
+
+- Third-party code and libraries, which keep their own licences: see THIRD-PARTY-NOTICES.md
+  and the texts in licenses/.
+- The radio station logos in src/app/radio-logos/. They are the trademarks and property of
+  their respective stations, shown only to identify each station, and are not licensed under
+  the Functional Source License or any other licence of this repository.

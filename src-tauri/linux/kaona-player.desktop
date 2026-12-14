@@ -1,0 +1,78 @@
+[Desktop Entry]
+Categories=AudioVideo;Audio;Video;Player;
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+# Kaona Player (tauri.player.linux.conf.json), beside Kaona Music's kaona.desktop.
+# %U: a kaona:// link (open_url.rs) or the songs opened with it; the installed
+# Kaona Player takes them from Kaona Music at its start (linux.rs, take_kaona_types).
+Exec={{exec}} %U
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name=Kaona Player
+GenericName=Lecteur de musique et de films
+Keywords=musique;music;films;video;vidéo;lecteur;player;jellyfin;subsonic;soundcloud;
+Terminal=false
+Type=Application
+# The dock's right-click menu, as Windows' taskbar menu (jumplist.rs): the
+# Kaona Player already open gets the action through the single-instance plugin.
+Actions=toggle;next;prev;mini;
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}
+
+[Desktop Action toggle]
+Name=Lecture / Pause
+Name[en]=Play / Pause
+Name[de]=Wiedergabe / Pause
+Name[es]=Reproducir / Pausa
+Name[it]=Riproduci / Pausa
+Name[ja]=再生 / 一時停止
+Name[nl]=Afspelen / Pauzeren
+Name[pl]=Odtwórz / Pauza
+Name[pt]=Reproduzir / Pausar
+Name[tr]=Oynat / Duraklat
+Name[zh]=播放 / 暂停
+Exec={{exec}} --kaona=toggle
+
+[Desktop Action next]
+Name=Titre suivant
+Name[en]=Next song
+Name[de]=Nächster Titel
+Name[es]=Canción siguiente
+Name[it]=Brano successivo
+Name[ja]=次の曲
+Name[nl]=Volgend nummer
+Name[pl]=Następny utwór
+Name[pt]=Próxima música
+Name[tr]=Sonraki parça
+Name[zh]=下一首
+Exec={{exec}} --kaona=next
+
+[Desktop Action prev]
+Name=Titre précédent
+Name[en]=Previous song
+Name[de]=Vorheriger Titel
+Name[es]=Canción anterior
+Name[it]=Brano precedente
+Name[ja]=前の曲
+Name[nl]=Vorig nummer
+Name[pl]=Poprzedni utwór
+Name[pt]=Música anterior
+Name[tr]=Önceki parça
+Name[zh]=上一首
+Exec={{exec}} --kaona=prev
+
+[Desktop Action mini]
+Name=Mini-lecteur
+Name[en]=Mini player
+Name[de]=Mini-Player
+Name[es]=Minirreproductor
+Name[it]=Mini player
+Name[ja]=ミニプレーヤー
+Name[nl]=Minispeler
+Name[pl]=Miniodtwarzacz
+Name[pt]=Miniplayer
+Name[tr]=Mini oynatıcı
+Name[zh]=迷你播放器
+Exec={{exec}} --kaona=mini

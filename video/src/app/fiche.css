@@ -1,0 +1,290 @@
+/* La fiche d'un film ou d'une série (fiche-actions.js, format-logos.js ; Lucas, 25 nov.) : un seul bouton
+   principal en verre teinté par l'accent, les autres actions en ronds de verre clair, des logos fins à la
+   place des pastilles. Verre léger : fonds ET boutons translucides, filet clair, pas d'aplat opaque.
+   Le téléphone garde sa fiche à lui (theme.css, .detail-hero.is-phone). */
+
+/* ─── Les logos des formats ─── */
+.kv-logos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin: 0 0 12px;
+    color: var(--k-fg);
+}
+.kv-logos[hidden],
+.kv-logos:empty {
+    display: none;
+}
+.kv-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    opacity: 0.7;
+    transition: opacity 0.18s ease;
+}
+.kv-logo:hover {
+    opacity: 0.9;
+}
+.kv-logo svg {
+    display: block;
+    height: 21px;
+    width: auto;
+    overflow: visible;
+}
+.kv-logo__note {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+    align-self: flex-start;
+    margin-top: -1px;
+}
+html.is-tv .kv-logo svg {
+    height: 26px;
+}
+
+/* ─── La rangée des actions (ordinateur et TV) ─── */
+.detail-hero:not(.is-phone) .detail-hero__actions.kv-actions {
+    gap: 10px;
+    align-items: center;
+}
+/* Tous les boutons de la rangée, ceux d'ici et ceux des autres modules (À voir, Partager, Demander…) :
+   du verre clair, un filet fin, aucun aplat. */
+.detail-hero:not(.is-phone) .kv-actions .btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    color: var(--k-fg);
+    font-weight: 500;
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+.detail-hero:not(.is-phone) .kv-actions .btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.22);
+}
+.detail-hero:not(.is-phone) .kv-actions .btn:active {
+    transform: scale(0.97);
+}
+/* La TV garde son anneau de focus à elle (theme.css, html.is-tv button:focus). */
+html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .btn:focus-visible {
+    outline: none;
+    border-color: rgba(var(--k-accent-rgb), 0.7);
+    box-shadow: 0 0 0 3px rgba(var(--k-accent-rgb), 0.22);
+}
+/* Les icônes des boutons d'autres modules, cachées sur l'ordinateur depuis le 21 nov. : revenues, au trait. */
+.detail-hero:not(.is-phone) .kv-actions .kv-ph-ic {
+    display: inline-flex;
+}
+.detail-hero:not(.is-phone) .kv-actions .kv-desk-mark {
+    display: none;
+}
+.detail-hero:not(.is-phone) .kv-actions .btn svg {
+    stroke-width: 1.4;
+}
+
+/* Le bouton principal : verre teinté par l'accent, un disque fin autour du triangle, la version dessous. */
+.detail-hero:not(.is-phone) .kv-actions .btn.kv-play,
+.detail-hero:not(.is-phone) .kv-actions .btn.btn--primary {
+    background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.3), rgba(var(--k-accent-rgb), 0.14));
+    border-color: rgba(var(--k-accent-rgb), 0.5);
+    color: var(--k-fg);
+}
+.detail-hero:not(.is-phone) .kv-actions .btn.kv-play:hover,
+.detail-hero:not(.is-phone) .kv-actions .btn.btn--primary:hover {
+    background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.4), rgba(var(--k-accent-rgb), 0.2));
+    border-color: rgba(var(--k-accent-rgb), 0.7);
+}
+.kv-actions .btn.kv-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 7px 22px 7px 8px;
+    border-radius: 999px;
+    text-align: left;
+}
+.kv-play__disc {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--k-accent-rgb), 0.55);
+    background: rgba(var(--k-accent-rgb), 0.12);
+    color: var(--k-accent);
+}
+.kv-play__disc svg {
+    margin-left: 2px;
+}
+.kv-play__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.kv-play__label {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+}
+.kv-play__sub {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--k-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 340px;
+}
+/* L'avancement d'une reprise : un filet sous le texte. */
+.kv-play__bar {
+    position: relative;
+    display: block;
+    height: 2px;
+    margin-top: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+.kv-play__bar::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--kv-progress, 0%);
+    background: var(--k-accent);
+    opacity: 0.85;
+}
+
+/* Les actions secondaires : des ronds de verre, le nom en info-bulle. */
+.kv-actions .btn.kv-act {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--k-muted);
+}
+.kv-actions .btn.kv-act:hover {
+    color: var(--k-fg);
+}
+.kv-act__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+/* Allumé (favori, vu) : l'accent, en verre. */
+.detail-hero:not(.is-phone) .kv-actions .btn.kv-act.is-on,
+.detail-hero:not(.is-phone) .kv-actions .btn.btn--fav.is-on {
+    color: var(--k-accent);
+    border-color: rgba(var(--k-accent-rgb), 0.45);
+    background: rgba(var(--k-accent-rgb), 0.12);
+}
+.kv-actions .btn--fav.is-on svg path {
+    fill: currentColor;
+    fill-opacity: 0.35;
+}
+/* Sur la TV (pas d'info-bulle) et sur demande : le nom écrit, en pilule. */
+.kv-actions .btn.kv-act.kv-act--labelled,
+html.is-tv .kv-actions .btn.kv-act {
+    width: auto;
+    display: inline-flex;
+    gap: 8px;
+    padding: 0 16px 0 13px;
+    border-radius: 999px;
+}
+.kv-actions .kv-act--labelled .kv-act__label,
+html.is-tv .kv-actions .kv-act .kv-act__label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    font-size: 13px;
+}
+/* Les pouces (voteButtons) : des ronds aussi, leur nom en info-bulle. */
+.detail-hero:not(.is-phone) .kv-actions .vote-btns {
+    display: inline-flex;
+    gap: 10px;
+}
+.detail-hero:not(.is-phone) .kv-actions .vote-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    color: var(--k-muted);
+}
+/* Sur la TV, les pouces gardent leur nom écrit : une pilule. */
+html.is-tv .detail-hero:not(.is-phone) .kv-actions .vote-btn {
+    width: auto;
+    padding: 0 16px 0 13px;
+    gap: 8px;
+    border-radius: 999px;
+}
+html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .vote-btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+.detail-hero:not(.is-phone) .kv-actions .vote-btn.is-on {
+    color: var(--k-accent);
+    border-color: rgba(var(--k-accent-rgb), 0.45);
+    background: rgba(var(--k-accent-rgb), 0.12);
+}
+/* Les autres boutons à texte (Télécharger, À voir, Partager, Demander…) : des pilules de verre. */
+.detail-hero:not(.is-phone) .kv-actions > .btn:not(.kv-act):not(.kv-play),
+.detail-hero:not(.is-phone) .kv-actions > span > .btn:not(.vote-btn) {
+    min-height: 44px;
+    padding: 0 18px !important;
+    border-radius: 999px;
+    font-size: 13px;
+    gap: 8px;
+}
+/* Un filet entre le bouton principal et le reste. */
+.kv-actions__sep {
+    width: 1px;
+    height: 26px;
+    margin: 0 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+.detail-hero.is-phone .kv-actions__sep {
+    display: none;
+}
+
+/* Les saisons et « Anti-spoiler » sous la fiche d'une série : des pastilles de verre ; la choisie (ou
+   l'interrupteur allumé) teintée par l'accent, jamais un aplat. */
+.btn.kv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--k-muted);
+    font-weight: 500;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.btn.kv-chip:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--k-fg);
+}
+.btn.kv-chip.btn--primary {
+    background: rgba(var(--k-accent-rgb), 0.16);
+    border-color: rgba(var(--k-accent-rgb), 0.5);
+    color: var(--k-fg);
+}
+.btn.kv-chip.btn--primary .kv-ic {
+    color: var(--k-accent);
+}

@@ -1,0 +1,27 @@
+node_modules/
+dist/
+dist-web/
+dist-player/
+# Applis construites pour une publication : elles portent les adresses des serveurs.
+dist-release/
+.DS_Store
+*.log
+.env
+.env.*
+# Les modèles des variables de construction (valeurs factices) sont suivis ; leurs copies (.env.local) jamais.
+!.env.example
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/video-src/
+src-tauri/lib/
+.kaona-cmd.js
+livraison/
+a-lire/
+CLAUDE.local.md
+.claude/
+# Notes privées, dans kaona-notes : une copie locale ne doit jamais revenir dans le dépôt.
+docs/COORDINATION.md
+docs/PASSATION-*.md
+docs/MESSAGES-*.md
+docs/PROFIL-KAONA.md
+video/docs/

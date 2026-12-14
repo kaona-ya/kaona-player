@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Music behind other apps and with the screen off (PlaybackService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The page's haptic ticks (navigator.vibrate, mobile.js), like the iPhone's. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The music stored on the phone (KaonaPlugin.mediaAccess, scan.rs). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Updates outside any store: the APK goes to Android's installer (KaonaPlugin). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- WorkManager (androidx.work:work-runtime, the offline downloads of KaonaDownloads.kt) brings
+         RECEIVE_BOOT_COMPLETED into the merged manifest, to take a queued download up again right after the
+         phone restarts. Kaona Player starts nothing at boot: the permission is taken out (kaona-os HANDOFFS/25
+         §3.11, 27 Nov. 2026). A download still waiting is taken up again when the app is next opened
+         (WorkManager reschedules its work when it starts). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+
+    <!-- AndroidTV support -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- A Google TV has no touch screen (the remote, MainActivity.dispatchKeyEvent, tv.js). -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- allowBackup="false" (2 déc. 2026) : les bases de l'appli et ses préférences portent des jetons (Kaona ID,
+         serveurs), elles ne partent pas dans la sauvegarde du compte Google. Comme l'ancienne Kaona Video.
+         dataExtractionRules : ni le transfert d'appareil à appareil d'Android 12 et plus. -->
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
+        android:localeConfig="@xml/locales_config"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.kaona_app"
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode"
+            android:launchMode="singleTask"
+            android:label="@string/main_activity_title"
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- AndroidTV support -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- « Ok Google, mets … sur Kaona Player » (MainActivity.handle). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- A link to listen together, from its page on kaona-api (MainActivity.handle, together.js). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kaona" android:host="ensemble" />
+            </intent-filter>
+            <!-- « Partager › Kaona Player » from another app (MainActivity.handle, share.js). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- A long press on the icon (res/xml/shortcuts.xml). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity>
+
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- « En cours » on the home screen (KaonaWidget.kt). -->
+        <receiver
+            android:name=".KaonaWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now_info" />
+        </receiver>
+
+        <!-- Google Cast (KaonaCast.kt): Google's receiver, Kaona's notification. -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="fr.lucasmoreau.kaona.player.KaonaCastOptions" />
+
+        <!-- « Récents » on the home screen (KaonaRecents.kt, KaonaGrid). -->
+        <receiver
+            android:name=".KaonaRecents"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_recent_info" />
+        </receiver>
+
+        <!-- « Épinglées » on the home screen (KaonaPinned, KaonaRecents.kt). -->
+        <receiver
+            android:name=".KaonaPinned"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pinned_info" />
+        </receiver>
+
+        <!-- Play/pause in the Quick Settings (KaonaTile.kt). -->
+        <service
+            android:name=".KaonaTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_kaona"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
+        </service>
+
+        <!-- « Radio de ce titre » in the Quick Settings (KaonaRadioTile.kt). -->
+        <service
+            android:name=".KaonaRadioTile"
+            android:exported="true"
+            android:icon="@drawable/ic_radio"
+            android:label="@string/action_radio"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
+        </service>
+
+        <!-- Android Auto, and any media browser: Kaona's lists and its media session. -->
+        <service
+            android:name=".KaonaBrowserService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_stat_kaona" />
+
+        <provider
+          android:name="androidx.core.content.FileProvider"
+          android:authorities="${applicationId}.fileprovider"
+          android:exported="false"
+          android:grantUriPermissions="true">
+          <meta-data
+            android:name="android.support.FILE_PROVIDER_PATHS"
+            android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

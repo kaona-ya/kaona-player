@@ -1,0 +1,31 @@
+{
+  "name": "uppwind-music-player",
+  "version": "1.9.1",
+  "description": "Standalone ES module music player (engine, player bar, full-screen view, responsive layout, CSS theme variables, and Media Session) extracted from Uppwind Music.",
+  "type": "module",
+  "main": "./index.js",
+  "style": "./music-player.css",
+  "exports": {
+    ".": "./index.js",
+    "./music-player.js": "./music-player.js",
+    "./css": "./music-player.css",
+    "./music-player.css": "./music-player.css"
+  },
+  "files": [
+    "index.js",
+    "music-player.js",
+    "music-player.css",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "keywords": [
+    "music-player",
+    "audio",
+    "media-session",
+    "webgl",
+    "uppwind"
+  ],
+  "author": "Lucas Moreau (Kaonaya)",
+  "license": "FSL-1.1-ALv2"
+}

@@ -1,0 +1,22 @@
+/* The friends' panel, additions of 20 Nov. (the rest of its rules: profile.css .fpanel*). */
+
+/* A friend's name on his picture's pointer (Lucas, 20 Nov.: a green ellipse instead of the bubble; then « ne
+   doit pas cacher le titre et la pochette »): one bubble on the page, out of the panel (its body scrolls and
+   would clip it), on the panel's left, at the height of the picture. Glass, but readable over anything. */
+.fpanel-tip { position: fixed; left: 0; top: 0; z-index: 9800; max-width: 260px; padding: 6px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)), rgba(26, 28, 40, .84); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 10px 28px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .07); color: var(--k-fg); font: 600 12px/1.35 var(--k-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transform: translateX(4px); transition: opacity .12s ease, transform .12s ease; }
+.fpanel-tip.is-above { transform: translateY(4px); }
+.fpanel-tip.is-on { opacity: 1; transform: none; }
+
+/* A song clicked, while it is looked for: the row says so (a click on another one takes over). */
+.fpanel__glass.is-loading { border-color: rgba(255, 255, 255, .22); }
+.fpanel__glass.is-loading .fpanel__gcover { animation: fpanel-wait 1s ease-in-out infinite alternate; }
+@keyframes fpanel-wait { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .fpanel__glass.is-loading .fpanel__gcover { animation: none; opacity: .6; } }
+
+/* No cover from Last.fm: a neutral square until one is found elsewhere (artist-photos.js fillCover). */
+.fpanel__gcover--wait { background: linear-gradient(135deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04)); }
+img.fpanel__gcover { background: rgba(255, 255, 255, .06); }
+/* The rows in a page (the Hub's top on a phone): « Tout afficher » as a quiet glass pill under them. */
+.fpanel__inline .fpanel__glass { margin-bottom: 8px; }
+.fpanel__more { display: block; margin: 4px auto 0; padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: var(--k-fg); font: 600 12.5px/1.2 var(--k-font); cursor: pointer; }
+.fpanel__more:active { background: rgba(255, 255, 255, .1); }

@@ -1,0 +1,52 @@
+/* « Nouveau message » in the messages' panel (inbox.js, Lucas, 25 Nov.), and the Hub drawn in Kaona Video
+   (inbox-host.js): light glass, translucent buttons, thin line icons, the accent of the app around it. */
+.kinbox__head .kinbox__new { margin-left: auto; }
+.kinbox__head .kinbox__new .icon, .kinbox__new-wide .icon { display: inline-grid; place-items: center; }
+.kinbox__new-row { display: flex; justify-content: center; margin: -4px 0 14px; }
+.kinbox__new-wide {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; color: inherit;
+    border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .14));
+    background: color-mix(in srgb, var(--k-accent) 14%, rgba(255, 255, 255, .04));
+    transition: background .15s ease;
+}
+.kinbox__new-wide:hover, .kinbox__new-wide:focus-visible { background: color-mix(in srgb, var(--k-accent) 24%, rgba(255, 255, 255, .06)); outline: none; }
+.kinbox__new-search { padding: 10px 12px 4px; }
+.kinbox__new-field { border-radius: 999px; padding: 8px 14px; }
+.kinbox__new-field::-webkit-search-cancel-button { filter: invert(1); opacity: .5; }
+.kinbox__new-list { display: flex; flex-direction: column; gap: 2px; }
+.kinbox__new-label { margin: 8px 8px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim, #8f8e9c); font-weight: 600; }
+.kinbox__new-person { width: 100%; }
+
+/* The Hub in Video's #/hub: the page as in Kaona Music, in Video's main column. */
+.khubv { padding: 8px 4px 32px; color: var(--k-fg, #f2f2f5); }
+.khubv > .page { margin: 0 auto; }
+.khubv__wait { margin: 24px 0; }
+
+/* The panel's glass on a layer of its own (Lucas, 25 Nov.: over Video's friends panel, hovering a row of « Nouveau
+   message » drew a lighter, blurred rectangle in that panel, at the left and bottom of this one). With the blur on
+   .kinbox itself, every repaint inside it (a row's :hover) is damage under its own backdrop-filter: Chromium
+   widens it by the blur's reach (~3 × 28px) past the panel's edges and redraws that rectangle of what is behind,
+   Video's .vfp and its pills, themselves glass, from a backdrop cut at the rectangle's edges. Drawn by a ::before
+   that never changes, under the rows, the blur is never damaged by them. Same look: the tint, the blur and the
+   inner light move to the ::before; the border and the shadow stay. The phone's full screen keeps share.css. */
+.kinbox:not(.is-full) {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .35);
+    /* Its own opacity would make it the backdrop's root while it fades in (the ::before would blur nothing): it
+       only slides; its content fades. */
+    animation: none;
+}
+.kinbox:not(.is-full)::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.kinbox.is-open:not(.is-full) { animation: kinbox-slide .14s ease-out; }
+.kinbox.is-open:not(.is-full) > .kinbox__body { animation: kinbox-fade .14s ease-out; }
+@keyframes kinbox-slide { from { transform: translateY(-4px); } to { transform: none; } }
+@keyframes kinbox-fade { from { opacity: 0; } to { opacity: 1; } }

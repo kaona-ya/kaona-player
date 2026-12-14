@@ -1,0 +1,56 @@
+#!/bin/zsh -l
+# Publishes Kaona Player for this Mac: builds the app, signs it with the Developer ID
+# certificate, has Apple notarize it, and sends the signed update to Kaona Player's channel
+# on kaona-api (scripts/release-player-macos-build.mjs). Run from Terminal, not over ssh:
+# codesign and the notarization password need the unlocked login keychain. On the PC,
+# scripts/release-player-macos.mjs sends the code, opens this file with `open` and reads
+# the log.
+#
+#   scripts/release-player-macos.command             (in Terminal) build + publish what is here
+#   scripts/release-player-macos.command --dry-run   build, sign, notarize, publish nothing
+#
+# The PC's script holds /tmp/kaona-mac.lock while this runs; by hand, nothing takes it: see
+# first that the Mac is free (the iPhone builds on it too).
+#
+# Needs: the « Developer ID Application » certificate in the keychain, notarytool's keychain
+# profile (KAONA_NOTARY_PROFILE; xcrun notarytool store-credentials, once), and, in the login
+# shell's environment (Terminal passes no other): KAONA_UPDATE_SIGNING_KEY and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD(_FILE), the channel's token KAONA_UPDATES_TOKEN_PLAYER(_FILE)
+# (else the shared KAONA_UPDATES_TOKEN(_FILE)), and KAONA_VIDEO_MAC_DIR, the folder of Kaona Video
+# for Mac whose src-tauri/lib holds libmpv (scripts/release-player-macos-build.mjs). Nothing of it
+# is in the repository.
+
+cd "${0:A:h}/.." || exit 1
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/homebrew/bin:$PATH"
+export LANG=en_US.UTF-8
+LOG=~/kaona-player-macos-release.log
+OPTS=~/kaona-player-macos-release.options
+
+# The options the PC wrote just before opening this file (open passes none), one per line,
+# read once. A file older than 10 minutes is left from a launch that never started: it is
+# thrown away and nothing runs, so that it never changes a later run.
+opts=()
+if [[ -f $OPTS ]]; then
+  if [[ -z $(find $OPTS -mmin -10) ]]; then
+    rm -f $OPTS
+    { echo "! options anciennes ($OPTS) jetées : rien n'est lancé, relance depuis le PC"; echo "PLAYER MACOS ECHEC"; } | tee $LOG
+    exit 1
+  fi
+  opts=(${(f)"$(<$OPTS)"})
+  rm -f $OPTS
+fi
+
+{
+  echo "== $(date) Kaona Player macOS, $(git rev-parse --short HEAD) ${opts[*]} $*"
+  # Another build on this Mac (the iPhone's): wait for it, never two at once.
+  for i in $(seq 1 60); do pgrep -q xcodebuild || break; echo "! un build iPhone tourne, j'attends…"; sleep 30; done
+  # release-player-macos-build.mjs empties the keychain list while tauri signs, and puts it
+  # back; if it were killed hard, this does. One keychain per line: a path may hold a space.
+  keychains=(${(f)"$(security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')"})
+  npm ci --no-audit --no-fund && node scripts/release-player-macos-build.mjs "${opts[@]}" "$@"
+  ok=$?
+  (( ${#keychains} )) && security list-keychains -d user -s "${keychains[@]}"
+  # The last line, the one the PC waits for.
+  if (( ok == 0 )); then echo "PLAYER MACOS OK"; else echo "PLAYER MACOS ECHEC"; fi
+} 2>&1 | tee $LOG
+echo "Termine. Tu peux fermer cette fenetre."

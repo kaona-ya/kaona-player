@@ -1,0 +1,299 @@
+/* La recherche (Lucas, 25 nov.) : « Déjà sur Kaona » en haut, « Pas encore sur Kaona » dessous. Pendant
+   qu'une frappe cherche, ce qui est montré reste en place, juste estompé : pas d'éclair, pas de saut. */
+.kv-search-slot {
+    transition: opacity 0.18s ease;
+}
+.kv-search-slot.is-busy {
+    opacity: 0.55;
+}
+.kv-search-slot:empty {
+    display: none;
+}
+.kv-search-wait {
+    min-height: 1.4em;
+}
+
+/* La page refaite (Lucas, 25 nov. : « trop vibe-codé, trop bazar ») : une seule colonne alignée à gauche, une
+   échelle de 8 px, pas de trait, des pastilles de verre léger. Tout est sous .kv-search : les mêmes classes
+   (.search-chips, .seerr-card) servent ailleurs (fenêtre « Demander », Découvrir) et n'y changent pas. */
+.kv-search {
+    --kv-glass: rgba(255, 255, 255, 0.05);
+    --kv-glass-hi: rgba(255, 255, 255, 0.09);
+    --kv-glass-line: rgba(255, 255, 255, 0.11);
+    --kv-on: rgba(var(--k-accent-rgb), 0.16);
+    --kv-on-line: rgba(var(--k-accent-rgb), 0.42);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Le titre, et « Mes demandes » en lien discret à sa droite. */
+.kv-search .kv-search__head {
+    margin: 0;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+}
+.kv-search__requests {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--k-muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.kv-search__requests:hover,
+.kv-search__requests:focus-visible {
+    background: var(--kv-glass);
+    border-color: var(--kv-glass-line);
+    color: var(--k-fg);
+}
+
+/* Le champ, toute la largeur utile, une loupe dedans ; sur le téléphone, « Mes demandes » à sa gauche. */
+.kv-search__fieldrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 720px;
+}
+.kv-search__field {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.kv-search .kv-search__requests--field {
+    flex: 0 0 auto;
+    height: 44px;
+    padding: 0 14px;
+    background: var(--kv-glass);
+    border-color: var(--kv-glass-line);
+    color: var(--k-fg);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+.kv-search__field-ic {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    color: var(--k-dim);
+    pointer-events: none;
+}
+.kv-search .kv-search__field .search-input {
+    max-width: none;
+    height: 48px;
+    padding: 0 16px 0 44px;
+    border-radius: 999px;
+    font-size: 15px;
+    background: var(--kv-glass);
+    border: 1px solid var(--kv-glass-line);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.kv-search .kv-search__field .search-input:focus {
+    outline: none;
+    background: var(--kv-glass-hi);
+    border-color: var(--kv-on-line);
+}
+
+/* Les filtres : une ligne par sorte, son nom dans une colonne étroite, les pastilles alignées à côté. */
+.kv-search__filters {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.kv-search__frow {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+}
+.kv-search__flabel {
+    padding-top: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--k-dim);
+}
+.kv-search .kv-search__chips {
+    margin: 0;
+    gap: 8px;
+}
+.kv-search__gap {
+    width: 8px;
+}
+
+/* Les pastilles : verre léger, translucide ; la choisie, un voile d'accent, jamais un aplat. */
+.kv-search .kv-search__chips .btn {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--kv-glass);
+    border: 1px solid var(--kv-glass-line);
+    color: var(--k-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.kv-search .kv-search__chips .btn:hover {
+    background: var(--kv-glass-hi);
+    color: var(--k-fg);
+}
+.kv-search .kv-search__chips .btn.is-on {
+    background: var(--kv-on);
+    border-color: var(--kv-on-line);
+    color: var(--k-fg);
+}
+
+/* Films / Séries / Tout : un sélecteur segmenté, un seul verre et l'option choisie éclairée dedans. */
+.kv-search .kv-seg {
+    display: inline-flex;
+    gap: 0;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--kv-glass);
+    border: 1px solid var(--kv-glass-line);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.kv-search .kv-search__chips .kv-seg .kv-seg__b {
+    height: 26px;
+    padding: 0 14px;
+    background: transparent;
+    border-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.kv-search .kv-search__chips .kv-seg .kv-seg__b.is-on {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Les deux parties : un titre et sa note juste à côté, de l'air au-dessus, aucun trait. */
+.kv-search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    margin-top: 8px;
+}
+.kv-search .search-section__head,
+.kv-search .search-section__head--after {
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+}
+.kv-search .seerr-search,
+.kv-search .seerr-search--bare {
+    margin: 0;
+}
+/* Sans rien taper : les tendances puis « Prochainement », dans la même place, espacées pareil. */
+.kv-search .kv-search-slot > section + section {
+    margin-top: 32px;
+}
+.kv-search .seerr-search > .section__title {
+    margin-bottom: 16px;
+}
+.kv-search .search-subhead {
+    margin: 24px 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--k-dim);
+    text-transform: none;
+    letter-spacing: 0;
+}
+.kv-search .seerr-search .section__head + .search-subhead {
+    margin-top: 0;
+}
+.kv-search .kv-search-slot--local > .poster-grid {
+    margin: 0;
+}
+
+/* Les cartes « à demander » : une grille régulière, du verre très léger, la demande en petite bulle. */
+.kv-search .seerr-search__grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+.kv-search .seerr-card {
+    gap: 16px;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kv-search .seerr-card--link:hover {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+.kv-search .seerr-card__body {
+    padding: 8px 8px 8px 0;
+}
+.kv-search .seerr-card__actions {
+    padding-top: 8px;
+    gap: 8px;
+}
+
+/* « Demander la série / le film » : partout où la carte paraît, une bulle de verre, pas de violet plein. */
+.seerr-card .btn.btn--ask {
+    height: 30px;
+    padding: 0 12px 0 10px;
+    gap: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--k-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+.seerr-card .btn.btn--ask:hover,
+.seerr-card .btn.btn--ask:focus-visible {
+    background: rgba(var(--k-accent-rgb), 0.16);
+    border-color: rgba(var(--k-accent-rgb), 0.42);
+}
+.seerr-card .btn.btn--ask:active {
+    transform: scale(0.97);
+}
+.seerr-card .btn.btn--ask .icon {
+    opacity: 0.8;
+}
+
+/* Téléphone : les rangées défilent au doigt, sans nom à gauche ; le champ un peu moins haut. */
+@media (max-width: 600px) {
+    .kv-search {
+        gap: 16px;
+    }
+    .kv-search__frow {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .kv-search__flabel {
+        display: none;
+    }
+    .kv-search .kv-search__chips {
+        margin-right: -16px;
+        padding-right: 16px;
+    }
+    .kv-search .kv-search__field .search-input {
+        height: 44px;
+    }
+    .kv-search .seerr-search__grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    .kv-search-results {
+        gap: 24px;
+    }
+}

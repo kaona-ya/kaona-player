@@ -1,0 +1,467 @@
+/* The Kaona Player profile (profile-view.js, Lucas, 17 Nov.) and the friends' panel (friends-panel.js). */
+.page--profile { max-width: 1320px; }
+/* The header, compact (Lucas, 18 Nov.): the text no taller than the picture, the buttons on the right. */
+.pf-head { display: flex; gap: 24px; align-items: center; padding: 8px 0 18px; }
+.pf-avatar { flex: none; width: 128px; height: 128px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: radial-gradient(120% 90% at 30% 20%, #6d5aa8, #2b2547 55%, #120f1f); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); font-size: 48px; font-weight: 700; color: #fff; }
+.pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pf-head__txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.pf-name { font-size: clamp(28px, 3.2vw, 42px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin: 0; overflow-wrap: anywhere; }
+.pf-handle { color: var(--k-muted); display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.pf-badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--k-panel-2); color: var(--k-muted); }
+.pf-bio { margin: 0; max-width: 640px; color: var(--k-fg); opacity: .85; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.pf-bio--add { background: none; border: 0; padding: 0; color: var(--k-dim); cursor: pointer; font: inherit; font-size: 13.5px; text-align: left; align-self: flex-start; }
+.pf-bio--add:hover { color: var(--k-fg); }
+.pf-counts { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--k-muted); font-size: 13.5px; }
+.pf-count { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: default; }
+button.pf-count { cursor: pointer; }
+button.pf-count:hover { color: var(--k-fg); }
+.pf-count b { color: var(--k-fg); font-variant-numeric: tabular-nums; }
+.pf-acts { display: flex; gap: 8px; align-items: center; align-self: flex-start; margin-top: 4px; flex: none; }
+.pf-act-btn { height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 1; }
+.pf-act-btn svg { display: block; flex: none; }
+.pf-act-btn--round { width: 36px; padding: 0; justify-content: center; }
+.pf-private { font-size: 12px; color: var(--k-accent); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--k-accent) 14%, transparent); }
+/* The tabs, soft and quiet (Lucas, 18 Nov.: « plus clean, soft minimalist »): text, one line under the one open. */
+.pf-tabs { display: flex; gap: 26px; margin: 2px 0 6px; border-bottom: 1px solid var(--k-line); }
+.pf-tab { position: relative; height: 40px; padding: 0; background: none; border: 0; color: var(--k-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; }
+.pf-tab:hover { color: var(--k-fg); }
+.pf-tab.is-on { color: var(--k-fg); }
+.pf-tab.is-on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--k-fg); }
+.pf-tab:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 4px; border-radius: 4px; }
+/* A phone (Lucas, 21 nov.): the tabs on one line, each on one line, sliding sideways when they do not all fit. */
+@media (max-width: 860px) {
+    .pf-tabs { gap: 20px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .pf-tabs::-webkit-scrollbar { display: none; }
+    .pf-tab { flex: none; white-space: nowrap; }
+}
+.pf-sec { margin-top: 26px; }
+/* Films (2:3) and albums (1:1): four posters and five squares (his top 5, 18 Nov.) are as tall with columns
+   of 8 and 15 parts. */
+.pf-favs { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 15fr); gap: 28px; margin-top: 16px; }
+.pf-favs__none { margin: 0; font-size: 13px; color: var(--k-dim); }
+.pf-favs h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); margin: 0 0 10px; display: flex; gap: 8px; align-items: center; height: 22px; }
+.pf-plus { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; background: none; color: var(--k-muted); display: inline-grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .15s ease, background .15s ease; }
+.pf-plus svg { display: block; }
+.pf-favs__col:hover .pf-plus, .pf-plus:focus-visible { opacity: 1; }
+.pf-plus:hover { background: var(--k-panel-2); color: var(--k-fg); }
+@media (hover: none) { .pf-plus { opacity: 1; } }
+.pf-mini { background: none; border: 0; color: var(--k-muted); font: inherit; text-transform: none; letter-spacing: 0; cursor: pointer; padding: 0; }
+.pf-mini:hover { color: var(--k-fg); }
+.pf-favs__films, .pf-favs__albums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.pf-favs__albums { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pf-poster { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--k-panel-2); border: 1px solid var(--k-line); padding: 0; cursor: pointer; }
+.pf-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-poster__t { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: 12px; color: var(--k-muted); text-align: center; }
+.pf-poster__meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; font-size: 11px; color: #ffd36b; background: linear-gradient(to top, rgba(0, 0, 0, .75), transparent); text-align: left; }
+.pf-heart { color: #ff6b8a; margin-left: 4px; }
+.pf-poster.is-on { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.pf-square { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: var(--k-fg); cursor: pointer; }
+.pf-square__art { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: var(--k-panel-2); }
+.pf-square__t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-square__s { font-size: 12px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-square--bare { gap: 0; }
+.pf-square--bare .pf-square__art { transition: filter .15s ease; }
+.pf-square--bare:hover .pf-square__art { filter: brightness(1.08); }
+/* The overview in two columns (« ça fait un peu vide à droite »). */
+.pf-overview { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
+.pf-main { min-width: 0; }
+.pf-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.pf-card { padding: 14px 16px; border-radius: 14px; background: var(--k-panel); border: 1px solid var(--k-line); }
+.pf-card h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); margin: 0 0 10px; }
+.pf-nums { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; font-size: 13.5px; }
+.pf-nums dt { color: var(--k-muted); }
+.pf-nums dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-card__link { display: inline-block; margin-top: 12px; font-size: 12.5px; color: var(--k-muted); text-decoration: none; }
+.pf-card__link:hover { color: var(--k-fg); }
+.pf-mini-list { display: flex; flex-direction: column; gap: 2px; }
+.pf-mini-row { display: grid; grid-template-columns: 16px 32px 1fr auto; gap: 10px; align-items: center; padding: 5px 4px; border-radius: 8px; background: none; border: 0; color: var(--k-fg); font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.pf-mini-row:hover { background: rgba(255, 255, 255, .05); }
+.pf-mini-row__n { color: var(--k-dim); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-mini-row__art { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--k-panel-2); }
+.pf-mini-row__t { min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-mini-row__c { font-size: 11.5px; color: var(--k-dim); }
+.pf-edit__handle { display: flex; align-items: center; gap: 6px; }
+.pf-edit__handle > span { color: var(--k-muted); }
+.pf-edit__handle .search { flex: 1; }
+.pf-edit__hint { font-size: 11.5px; }
+.pf-pick--albums { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-height: 60vh; overflow-y: auto; }
+.pf-pick__album { display: flex; flex-direction: column; gap: 4px; background: none; border: 0; padding: 0; color: var(--k-muted); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; min-width: 0; }
+.pf-pick__album span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-pick__art { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: var(--k-panel-2); }
+.pf-pick__album.is-on .pf-pick__art { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.pf-pick__album.is-on { color: var(--k-fg); }
+.pf-slot:hover { color: var(--k-fg); border-color: var(--k-muted); }
+.pf-feed { display: flex; flex-direction: column; }
+.pf-act { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 10px; background: none; border: 0; color: var(--k-fg); text-align: left; width: 100%; font: inherit; }
+.pf-act.is-playable { cursor: pointer; }
+.pf-act.is-playable:hover { background: rgba(255, 255, 255, .05); }
+.pf-act.is-playable:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
+.pf-act__art { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--k-panel-2); display: block; }
+.pf-act--film .pf-act__art { height: 60px; width: 40px; justify-self: center; }
+.pf-act__txt { min-width: 0; display: flex; flex-direction: column; }
+.pf-act__t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-act__s { font-size: 12.5px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-act__at { font-size: 12px; color: var(--k-dim); white-space: nowrap; }
+.pf-act__at.is-live { color: #4ade80; }
+.pf-act__at.is-live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(74, 222, 128, .2); }
+.pf-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
+.pf-artist { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: var(--k-fg); cursor: pointer; padding: 0; min-width: 0; }
+.pf-artist__art { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--k-panel-2); }
+.pf-artist__n { font-size: 13px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-artist__c { font-size: 11.5px; color: var(--k-dim); }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 16px; }
+.pf-feed, .pf-songs { max-width: 820px; }
+.pf-period { margin-top: 14px; }
+.pf-songs { list-style: none; margin: 0; padding: 0; }
+.pf-songs li { display: grid; grid-template-columns: 22px 38px 1fr auto; gap: 12px; align-items: center; padding: 5px 8px; border-radius: 8px; }
+.pf-songs li:hover { background: rgba(255, 255, 255, .05); }
+.pf-songs__n { text-align: right; color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.pf-songs__art { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; }
+.pf-songs__t { min-width: 0; display: flex; flex-direction: column; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-songs__t small { color: var(--k-muted); font-size: 12px; }
+.pf-songs__c { font-size: 12px; color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.pf-cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); grid-auto-columns: 13px; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.pf-cal__d { width: 13px; height: 13px; border-radius: 3px; background: var(--k-line); display: block; }
+.pf-cal__d--1 { background: color-mix(in srgb, var(--k-accent) 30%, transparent); }
+.pf-cal__d--2 { background: color-mix(in srgb, var(--k-accent) 52%, transparent); }
+.pf-cal__d--3 { background: color-mix(in srgb, var(--k-accent) 76%, transparent); }
+.pf-cal__d--4 { background: var(--k-accent); }
+.pf-cal__legend { font-size: 12px; margin-top: 6px; }
+.pf-filmstats { margin-top: 16px; }
+.pf-hist { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.pf-hist__bars { flex: 1; display: flex; align-items: flex-end; gap: 3px; height: 54px; }
+.pf-hist__bars i { flex: 1; border-radius: 2px 2px 0 0; background: #5ec27a; display: block; }
+.pf-hist__end { font-size: 10px; color: #5ec27a; white-space: nowrap; }
+.pf-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+/* Its lines run to the content's right edge, up to the friends' panel (Lucas, 20 Nov.). */
+.pf-diary { margin-top: 22px; }
+.pf-diary__m { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); margin: 0 0 6px; }
+.pf-diary__row { display: grid; grid-template-columns: 34px 34px 1fr 90px 22px 22px; gap: 12px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--k-line); }
+.pf-diary__d { font-size: 20px; font-weight: 600; color: var(--k-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.pf-diary__p { width: 34px; height: 51px; border-radius: 3px; object-fit: cover; background: var(--k-panel-2); display: block; }
+.pf-diary__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-diary__t small { color: var(--k-dim); }
+.pf-diary__r { color: #5ec27a; font-size: 13px; letter-spacing: 1px; }
+.pf-diary__l { color: #ff6b8a; }
+.pf-diary__w { color: var(--k-muted); }
+.pf-locked { margin: 28px auto; max-width: 520px; text-align: center; color: var(--k-muted); padding: 26px; border-radius: 16px; border: 1px dashed var(--k-line); }
+.pf-locked__i { font-size: 26px; display: block; margin-bottom: 6px; }
+.pf-invite { margin-top: 14px; max-width: 560px; }
+.pf-people { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.pf-person { display: flex; align-items: center; gap: 10px; }
+.pf-person__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; background: none; border: 0; color: var(--k-fg); cursor: pointer; text-align: left; font: inherit; }
+.pf-person__main:hover { background: rgba(255, 255, 255, .05); }
+.pf-person__av { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--k-panel-2); font-weight: 700; flex: none; }
+.pf-person__av img { width: 100%; height: 100%; object-fit: cover; }
+.pf-person__t { display: flex; flex-direction: column; min-width: 0; }
+.pf-person__t small { color: var(--k-dim); }
+.pf-people__acts { display: flex; gap: 6px; }
+.pf-edit { display: flex; flex-direction: column; gap: 8px; padding: 6px 16px 10px; }
+.pf-edit__l { font-size: 12px; color: var(--k-dim); }
+.pf-edit h3 { font-size: 13px; margin: 12px 0 2px; }
+.pf-bioin { resize: vertical; min-height: 72px; font: inherit; }
+.pf-edit__private { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; color: var(--k-muted); font-size: 13px; }
+.pf-edit__note { font-size: 12px; }
+.pf-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; padding: 8px 14px 12px; }
+
+/* The friends' panel (friends-panel.js): on the right, shown or hidden from the top bar. */
+.fpanel { position: fixed; top: var(--fpanel-top, 116px); right: 12px; bottom: calc(var(--k-bar-h, 88px) + 12px); width: 300px; z-index: 40; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)) , rgba(18, 20, 30, .38); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); transform: translateX(calc(100% + 24px)); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.fpanel.is-open { transform: none; }
+.fpanel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 0 10px 0 16px; }
+.fpanel__head h2 { font-size: 15px; line-height: 1; margin: 0; }
+.fpanel__x { flex: none; background: none; border: 0; padding: 0; color: var(--k-muted); cursor: pointer; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; line-height: 0; }
+.fpanel__x svg { display: block; }
+.fpanel__x:hover { background: rgba(255, 255, 255, .1); color: var(--k-fg); }
+.fpanel__body { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+.fpanel__empty { color: var(--k-muted); font-size: 13px; padding: 14px 10px; line-height: 1.5; }
+.fpanel__friend { display: grid; grid-template-columns: 38px 1fr; gap: 10px; padding: 8px; border-radius: 12px; background: none; border: 0; color: var(--k-fg); text-align: left; width: 100%; cursor: pointer; font: inherit; }
+.fpanel__friend:hover { background: rgba(255, 255, 255, .05); }
+.fpanel__av { position: relative; width: 38px; height: 38px; border-radius: 50%; background: var(--k-panel-2); display: grid; place-items: center; font-weight: 700; overflow: visible; }
+.fpanel__av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.fpanel__av.is-live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px rgba(18, 20, 30, .9); }
+.fpanel__txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fpanel__name { font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+.fpanel__name small { font-weight: 400; color: var(--k-dim); white-space: nowrap; }
+.fpanel__line { font-size: 12.5px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+.fpanel__line > svg { flex: none; display: block; opacity: .75; }
+.fpanel__line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fpanel__line b { color: var(--k-fg); font-weight: 500; }
+.fpanel__btn.is-on { color: var(--k-accent); }
+@media (max-width: 1100px) {
+    .pf-overview { grid-template-columns: 1fr; }
+    .pf-side { position: static; }
+}
+@media (max-width: 860px) {
+    .pf-head { flex-wrap: wrap; align-items: center; gap: 14px; }
+    .pf-avatar { width: 88px; height: 88px; font-size: 34px; }
+    .pf-acts { width: 100%; }
+    .pf-tabs { gap: 18px; overflow-x: auto; scrollbar-width: none; }
+    .pf-favs { grid-template-columns: 1fr; }
+    .pf-diary__row { grid-template-columns: 26px 30px 1fr 64px 16px; }
+    .pf-diary__w { display: none; }
+    .fpanel { left: 12px; width: auto; }
+}
+.pf-overview .pf-feed { max-width: none; }
+/* The page leaves room to the friends' panel while it is open (18 Nov.: it covered the artist's right column). */
+/* The panel takes its own room (18 Nov.: « que ça déplace les éléments pour faire de la place à cette sidebar »): the page narrows, its scroll bar and its wide blocks with it. */
+@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-right: 324px; transition: margin-right .22s cubic-bezier(.2, .8, .2, 1); } }
+
+/* The activity in one line (18 Nov.): « a écouté Artiste — Titre », « a vu Film (2024) ★★★★ ». */
+.pf-act { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 5px 8px; }
+.pf-act__art { width: 40px; height: 40px; }
+.pf-act--film .pf-act__art { width: 27px; height: 40px; }
+.pf-act__t { font-size: 14px; }
+.pf-act__t b { font-weight: 600; }
+.pf-act__v { color: var(--k-muted); }
+.pf-act__x { color: #ffd36b; font-size: 12.5px; }
+.pf-card__links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
+.pf-card__links .pf-card__link { margin-top: 0; }
+
+/* The music tab in two columns: the songs and the calendar on the right. */
+.pf-music { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 36px; align-items: start; }
+.pf-music__main, .pf-music__side { min-width: 0; }
+.pf-music__side .pf-songs { max-width: none; }
+.pf-music__side .pf-songs li { grid-template-columns: 20px 34px minmax(0, 1fr) auto; gap: 10px; padding: 4px 6px; }
+.pf-music__side .pf-songs__art { width: 34px; height: 34px; }
+.pf-music__side .pf-songs__t { font-size: 13.5px; }
+/* The 26 weeks fit the column (20 Nov.: 413px of fixed squares in a column of 300 to 380px cut off the newest
+   weeks, on the right): squares of a 26th of its width. */
+.pf-music__side .pf-cal { max-width: 100%; overflow: hidden; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.pf-music__side .pf-cal__d { width: 100%; height: auto; aspect-ratio: 1; border-radius: 2px; }
+@media (max-width: 1100px) { .pf-music { grid-template-columns: minmax(0, 1fr); } }
+
+/* Statistiques: bars per year and per month. */
+.pf-bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 6px; max-width: 900px; }
+.pf-bars__c { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.pf-bars__c i { display: block; width: 100%; max-width: 46px; border-radius: 5px 5px 2px 2px; background: linear-gradient(to top, color-mix(in srgb, var(--k-accent) 55%, transparent), var(--k-accent)); }
+.pf-bars__n { font-size: 10.5px; color: var(--k-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-bars__l { font-size: 11px; color: var(--k-muted); white-space: nowrap; }
+
+/* A Last.fm friend and his last song. */
+.pf-person__av { position: relative; overflow: visible; }
+.pf-person__av img { border-radius: 50%; }
+.pf-person__av.is-live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px var(--k-bg, #111); }
+.pf-person__song { flex: 0 1 46%; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: none; border: 0; color: var(--k-muted); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.pf-person__song:hover { background: rgba(255, 255, 255, .05); color: var(--k-fg); }
+.pf-person__song > svg { flex: none; display: block; }
+.pf-person__song > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-person__song b { color: var(--k-fg); font-weight: 500; }
+.pf-person__song small { flex: none; margin-left: auto; color: var(--k-dim); font-size: 11.5px; }
+
+/* Editing the profile, choosing films or albums: a window in the middle, not a sheet rising from the bottom
+   (Lucas, 18 Nov.: « une pop-up window minimaliste »), wherever a mouse is used. */
+@media (min-width: 700px) {
+    .asheet-wrap .asheet.asheet--form, .asheet-wrap .asheet.asheet--pick {
+        left: 50%; top: 50%; right: auto; bottom: auto; width: min(460px, calc(100vw - 48px)); max-height: min(86vh, 760px);
+        border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); padding: 6px 0 10px;
+        opacity: 0; transform: translate(-50%, -48%) scale(.98); transition: opacity .16s ease, transform .16s ease;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+    .asheet-wrap .asheet.asheet--pick { width: min(720px, calc(100vw - 48px)); }
+    .asheet-wrap.is-on .asheet.asheet--form, .asheet-wrap.is-on .asheet.asheet--pick { opacity: 1; transform: translate(-50%, -50%); }
+    .asheet--form .asheet__grip, .asheet--pick .asheet__grip { display: none; }
+    .asheet-wrap:has(.asheet--form) .asheet-scrim, .asheet-wrap:has(.asheet--pick) .asheet-scrim { background: rgba(0, 0, 0, .45); }
+}
+
+/* The panel's sections (Kaona, Last.fm) and a Last.fm friend's song. */
+.fpanel__sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--k-dim); margin: 12px 10px 4px; font-weight: 600; }
+.fpanel__sec:first-child { margin-top: 2px; }
+.fpanel__friend--lf { cursor: default; }
+.fpanel__friend--lf:hover { background: none; }
+button.fpanel__av { border: 0; padding: 0; color: var(--k-fg); cursor: pointer; font: inherit; font-weight: 700; }
+button.fpanel__name { background: none; border: 0; padding: 0; color: var(--k-fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; width: 100%; }
+button.fpanel__name:hover { text-decoration: underline; }
+.fpanel__song { display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; gap: 8px; align-items: center; margin-top: 4px; padding: 4px; border-radius: 8px; background: rgba(255, 255, 255, .04); border: 0; color: var(--k-muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; width: 100%; }
+.fpanel__song:hover { background: rgba(255, 255, 255, .09); color: var(--k-fg); }
+.fpanel__cover { width: 30px; height: 30px; border-radius: 5px; object-fit: cover; background: var(--k-panel-2); display: grid; place-items: center; }
+.fpanel__songtxt { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.fpanel__songtxt > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpanel__songtxt b { color: var(--k-fg); font-weight: 500; }
+.fpanel__playic { opacity: 0; display: grid; place-items: center; color: var(--k-fg); }
+.fpanel__playic svg { display: block; }
+.fpanel__song:hover .fpanel__playic { opacity: 1; }
+
+/* Five favourite films and five albums (18 Nov.): five posters (2:3) and five squares as tall with columns of
+   2 and 3 parts. */
+.pf-favs { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.pf-favs__films { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* The choosers: their grid scrolls, the Save button always in sight (« je ne peux pas sauvegarder »). */
+.asheet--pick .pf-pick { max-height: min(58vh, 560px); overflow-y: auto; }
+.asheet--pick .asheet__foot, .asheet--form .asheet__foot { position: sticky; bottom: -10px; background: inherit; padding-bottom: 10px; z-index: 1; }
+.asheet--pick .asheet__footbtn, .asheet--form .asheet__footbtn { background: var(--k-accent); color: #fff; cursor: pointer; }
+/* The music diary. */
+.pf-diary__row--music { grid-template-columns: 34px 40px minmax(0, 1fr) auto; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--k-line); color: var(--k-fg); font: inherit; text-align: left; cursor: pointer; }
+.pf-diary__row--music:hover { background: rgba(255, 255, 255, .04); }
+.pf-diary__p--sq { width: 40px; height: 40px; border-radius: 4px; }
+.pf-diary__c { font-size: 12px; color: var(--k-dim); white-space: nowrap; }
+
+/* « Modifier le profil » under the name, a soft pill (18 Nov.), in place of the buttons on the right. */
+.pf-edit-pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 8px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--k-line); background: rgba(255, 255, 255, .04); color: var(--k-muted); font: inherit; font-size: 12.5px; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.pf-edit-pill:hover { background: rgba(255, 255, 255, .09); color: var(--k-fg); }
+.pf-edit-pill svg { display: block; }
+.pf-head__txt { display: flex; flex-direction: column; }
+
+/* « Écouter avec » and the friends' mix (18 Nov.). */
+.fpanel__along { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; margin-top: 6px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--k-muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+.fpanel__along:hover { color: var(--k-fg); background: rgba(255, 255, 255, .1); }
+.fpanel__along.is-on { color: #4ade80; border-color: rgba(74, 222, 128, .4); }
+.fpanel__along svg { display: block; }
+.fpanel__alongbar { display: flex; align-items: center; gap: 8px; margin: 2px 4px 8px; padding: 8px 10px; border-radius: 12px; background: rgba(74, 222, 128, .12); color: #bbf7d0; font-size: 12.5px; }
+.fpanel__alongbar svg { display: block; flex: none; }
+.fpanel__alongbar span { flex: 1; min-width: 0; }
+.fpanel__alongstop { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.fpanel__sec--row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fpanel__mix { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; border: 0; background: var(--k-accent); color: #fff; font: inherit; font-size: 10.5px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.fpanel__mix svg { display: block; }
+
+/* The music diary from Last.fm (18 Nov.): the artist a link to his page, « il y a X », « Voir plus ». */
+.pf-diary__src { margin: 14px 0 0; font-size: 12.5px; }
+.pf-diary__a { border: 0; background: none; padding: 0; color: var(--k-dim); font: inherit; font-size: inherit; cursor: pointer; }
+.pf-diary__a:hover { color: var(--k-fg); text-decoration: underline; }
+.pf-diary__t .pf-diary__a { font-size: .86em; }
+.pf-diary__c.is-live { color: #4ade80; }
+.pf-diary__row--lf:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
+.pf-diary__more { display: block; margin: 16px auto 4px; }
+
+/* Maquette B (18 Nov.): one glass pill per friend. */
+.fpanel__glass { display: grid; grid-template-columns: 34px 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; margin: 0 0 8px; padding: 9px 10px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .06); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); color: var(--k-fg); text-align: left; font: inherit; box-sizing: border-box; }
+.fpanel__glass.is-playable { cursor: pointer; }
+.fpanel__glass.is-playable:hover, .fpanel__friend.fpanel__glass:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
+.fpanel__friend.fpanel__glass { grid-template-columns: 34px minmax(0, 1fr); }
+.fpanel__glass .fpanel__av { width: 34px; height: 34px; }
+.fpanel__gcover { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; display: grid; place-items: center; background: rgba(255, 255, 255, .08); color: var(--k-dim); }
+.fpanel__gtxt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fpanel__gtxt b, .fpanel__gtxt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpanel__gtxt b { font-size: 12.5px; font-weight: 600; }
+.fpanel__gtxt span { font-size: 11.5px; color: var(--k-dim); }
+.fpanel__gside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.fpanel__gside small { font-size: 11px; color: var(--k-dim); white-space: nowrap; }
+.fpanel__gside small.is-live { color: #4ade80; }
+.fpanel__gside small.is-live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #4ade80; vertical-align: 1px; }
+.fpanel__galong { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: var(--k-muted); cursor: pointer; padding: 0; }
+.fpanel__galong:hover { color: var(--k-fg); background: rgba(255, 255, 255, .12); }
+.fpanel__galong.is-on { color: #4ade80; border-color: rgba(74, 222, 128, .5); }
+.fpanel__galong svg { display: block; }
+
+/* The friends' panel: its width set by its left edge (18 Nov.). */
+.fpanel { width: var(--fpanel-w, 300px); }
+@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-right: calc(var(--fpanel-w, 300px) + 24px); } }
+html.is-fpanel-resizing .fpanel, html.is-fpanel-resizing .kaona__main { transition: none !important; }
+html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
+.fpanel__grip { position: absolute; left: -4px; top: 18px; bottom: 18px; width: 8px; cursor: ew-resize; z-index: 2; border-radius: 4px; }
+.fpanel__grip::after { content: ''; position: absolute; left: 3px; top: 50%; width: 2px; height: 36px; margin-top: -18px; border-radius: 2px; background: rgba(255, 255, 255, .0); transition: background .15s; }
+.fpanel__grip:hover::after, html.is-fpanel-resizing .fpanel__grip::after { background: rgba(255, 255, 255, .35); }
+@media (max-width: 860px) { .fpanel__grip { display: none; } }
+
+/* No cover: the ♪ in the middle of its square (18 Nov.: it sat in the corner, `display: block` above won over
+   .art--empty's centring). The same for the tops' squares and songs. */
+.pf-diary__p.art--empty, .pf-songs__art.art--empty, .pf-square__art.art--empty, .pf-act__art.art--empty { display: grid; place-items: center; line-height: 1; text-align: center; padding: 0; }
+.pf-diary__p.art--empty { font-size: 17px; }
+.pf-songs__art.art--empty { font-size: 16px; }
+.pf-square__art.art--empty { font-size: 34px; }
+/* A diary row selected (a click; Suppr takes it out, a right click its menu). */
+.pf-diary__row--music.is-selected { background: rgba(255, 255, 255, .1); }
+.pf-diary__row--music:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
+.pf-diary__row--music { user-select: none; }
+.pf-friends__none { margin-top: 18px; }
+/* The pills (« Musique / Films et séries », « 4 semaines / 6 mois / Depuis toujours ») scroll sideways, which clips
+   their shadow (18 Nov.: « l'ombre est coupée »): room for it inside the scroller, given back by its margins (as
+   .chips.d2-chips in theme.css). */
+.chips.pf-period { padding: 6px 16px 22px; margin: 8px -16px -6px; }
+
+/* The journal's « Artiste — Titre » (19 Nov.): the artist as the title's own words, a link under the pointer. */
+.pf-diary__t .pf-diary__a { font-size: inherit; color: inherit; font-weight: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.pf-diary__t .pf-diary__a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* A friend's name on his picture: a glass bubble (19 Nov.: Windows' own tooltip looked out of place). */
+.fpanel__tip { position: relative; }
+.fpanel__tip::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; z-index: 5; transform: translate(-4px, -50%); padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(24, 26, 36, .62); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); color: var(--k-fg); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s ease, transform .12s ease; }
+.fpanel__tip:hover::after, .fpanel__tip:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
+.fpanel__glass { overflow: visible; }
+
+/* A song row of the journal and of « Activités récentes »: its buttons on hover (20 Nov.), ♥, + Playlist, + Queue,
+   on a light glass pill just before « il y a X », which stays in sight (the title gives them room). Touch screens
+   keep the row's menu (long press). */
+.pf-row-end { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.pf-diary__acts { display: none; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .12); }
+@media (hover: hover) {
+    .pf-diary__row--music:hover .pf-diary__acts, .pf-diary__row--music:focus-within .pf-diary__acts,
+    .pf-act:hover .pf-diary__acts, .pf-act:focus-within .pf-diary__acts { display: flex; }
+}
+.pf-diary__btn { border-radius: 999px; white-space: nowrap; }
+.pf-diary__like { min-width: 28px; color: var(--k-dim); }
+.pf-diary__like:hover { color: var(--k-fg); }
+.pf-diary__like.is-on { color: var(--k-accent); }
+
+/* « Artiste — Titre » in « Activités récentes » (20 Nov.): each name a link under the pointer, as the journal's. */
+.pf-act__t .pf-diary__a { font: inherit; color: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+.pf-act__t .pf-diary__a:hover, .pf-diary__t .pf-diary__a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pf-act__t .pf-diary__a:focus-visible, .pf-diary__t .pf-diary__a:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; border-radius: 3px; }
+
+/* « Suivre » on someone's profile (20 Nov.): a light glass pill, the accent a hint; « Abonné » and « Demande
+   envoyée » quieter, their undo shown under the pointer. */
+.pf-follow { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .14)); background: color-mix(in srgb, var(--k-accent) 16%, rgba(255, 255, 255, .04)); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); color: var(--k-fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.pf-follow svg { display: block; flex: none; }
+.pf-follow:hover { background: color-mix(in srgb, var(--k-accent) 26%, rgba(255, 255, 255, .06)); }
+.pf-follow:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.pf-follow:disabled { opacity: .6; cursor: default; }
+.pf-follow.is-on, .pf-follow.is-pending { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); font-weight: 500; }
+.pf-follow.is-on svg { color: var(--k-accent); }
+/* « Blend » beside « Suivre » (20 Nov.): the same pill, plain glass. */
+.pf-blend { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); font-weight: 500; }
+.pf-blend:hover { background: rgba(255, 255, 255, .1); }
+.pf-follow.is-pending { color: var(--k-muted); }
+.pf-follow__undo { display: none; }
+@media (hover: hover) {
+    .pf-follow.is-on:hover .pf-follow__l, .pf-follow.is-pending:hover .pf-follow__l { display: none; }
+    .pf-follow.is-on:hover .pf-follow__undo, .pf-follow.is-pending:hover .pf-follow__undo { display: inline; }
+    .pf-follow.is-on:hover, .pf-follow.is-pending:hover { background: rgba(255, 255, 255, .09); color: var(--k-fg); }
+}
+
+/* The favourite films' rating (20 Nov.: five stars cut off on small posters): sized from the poster's own width,
+   so ★★★★★ and the ♥ always fit whole; the posters go full width under the albums when the page is narrow. */
+.pf-poster { container-type: inline-size; }
+.pf-poster__meta { font-size: 9px; font-size: clamp(6px, 12.5cqi, 11px); padding: 12px 6% 4px; white-space: nowrap; overflow: hidden; letter-spacing: -.02em; line-height: 1.2; }
+.pf-poster__meta .pf-heart { margin-left: .25em; }
+.pf-main { container: pf-main / inline-size; }
+@container pf-main (max-width: 830px) {
+    .pf-favs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .pf-favs__films, .pf-favs__albums { max-width: 720px; }
+}
+
+/* « Tes écoutes, jour par jour » (20 Nov.): its squares fill their column (the music tab's and the overview's
+   card), a glass bubble for each day, a soft shimmer while Last.fm is read the first time. */
+.pf-card--cal .pf-cal { max-width: min(100%, 420px); overflow: hidden; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.pf-card--cal .pf-cal__d { width: 100%; height: auto; aspect-ratio: 1; border-radius: 2px; }
+.pf-cal__d { cursor: default; transition: outline-color .1s ease; outline: 1px solid transparent; outline-offset: 1px; }
+.pf-cal__d:hover { outline-color: rgba(255, 255, 255, .55); }
+.pf-cal__d--x { background: repeating-linear-gradient(135deg, var(--k-line) 0 2px, transparent 2px 4px); }
+.pf-cal.is-loading .pf-cal__d { animation: pf-cal-shimmer 1.4s ease-in-out infinite; }
+.pf-cal.is-loading .pf-cal__d:nth-child(7n+2) { animation-delay: .1s; }
+.pf-cal.is-loading .pf-cal__d:nth-child(7n+4) { animation-delay: .2s; }
+.pf-cal.is-loading .pf-cal__d:nth-child(7n+6) { animation-delay: .3s; }
+@keyframes pf-cal-shimmer { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pf-cal.is-loading .pf-cal__d { animation: none; opacity: .7; } }
+.pf-caltip { position: fixed; left: 0; top: 0; z-index: 1000; display: flex; flex-direction: column; gap: 2px; max-width: 260px; padding: 7px 11px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(24, 26, 36, .55); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 10px 28px rgba(0, 0, 0, .3); color: var(--k-muted); font-size: 12px; line-height: 1.35; pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity .12s ease, transform .12s ease; }
+.pf-caltip.is-on { opacity: 1; transform: none; }
+.pf-caltip b { color: var(--k-fg); font-weight: 600; }
+.pf-caltip b::first-letter { text-transform: uppercase; }
+.pf-caltip__top { color: var(--k-fg); opacity: .8; }
+
+/* The friends' panel starts on the same line as the playlists' side bar (20 Nov.). */
+html[data-desk-layout='a'] .fpanel, html[data-desk-layout='b'] .fpanel { top: 112px; }
+/* Someone's page (21 Nov.): « Suivre » and « Blend » right under the name; a favourites' column he has nothing
+   in left out, the other one alone. */
+.pf-head__txt .pf-acts--under { align-self: flex-start; flex-wrap: wrap; margin: 2px 0 2px; width: auto; }
+.pf-favs.pf-favs--one { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+/* The calendar's periods (21 Nov.): ‹ juin – nov. 2026 ›, thin and quiet above the squares. */
+.pf-calnav { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.pf-calnav[hidden] { display: none; }
+.pf-calnav__l { min-width: 0; flex: 0 1 auto; font-size: 12.5px; color: var(--k-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-calnav__b { width: 24px; height: 24px; flex: none; display: grid; place-items: center; padding: 0 0 2px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .04); color: var(--k-fg); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; transition: background .15s ease, opacity .15s ease; }
+.pf-calnav__b:hover:not(:disabled) { background: rgba(255, 255, 255, .09); }
+.pf-calnav__b:disabled { opacity: .3; cursor: default; }
+.pf-calnav__b:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+/* L'onglet Artistes du profil (1er déc.) : la page Artistes posée dans le corps du profil, sans ses marges de page. */
+.pf-artists > .page { padding: 14px 0 0; margin: 0; max-width: none; }
+.pf-artists > .page > .page__head .page__title { font-size: 20px; }

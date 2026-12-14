@@ -1,0 +1,163 @@
+/* Kaona Kit 1.2.0 dans le module Vidéo : les listes (<select>) en menu de verre (kaona-select.js), et les gestes de
+   la vague 2 (kaona-gestes.js), en bas de cette feuille.
+   Règle de Lucas pour Kaona (menus et fenêtres) : un verre translucide clair, SANS flou ni voile sur
+   l'appli derrière. Le kit pose un backdrop-filter sur son bouton et son menu : retiré ici, jamais dans
+   vendor/. L'appli est sombre dans tous ses thèmes : le menu le reste même sur un système clair (le kit
+   suit prefers-color-scheme), dans la police de la page. */
+html .kselect.k-sel {
+    --ks-fg: var(--k-fg, rgba(246, 248, 255, 0.94));
+    --ks-dim: var(--k-muted, rgba(215, 224, 240, 0.62));
+    --ks-glass: rgba(20, 22, 32, 0.93);
+    --ks-solid: rgba(24, 26, 36, 0.97);
+    --ks-btn: rgba(255, 255, 255, 0.06);
+    --ks-btn-hi: rgba(255, 255, 255, 0.11);
+    --ks-hover: rgba(255, 255, 255, 0.09);
+    --ks-edge: rgba(255, 255, 255, 0.14);
+    --ks-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 42px -12px rgba(0, 0, 0, 0.6);
+    --kaona-accent: var(--k-accent, #c4a8ff);
+    font-family: inherit;
+    max-width: 100%;
+    vertical-align: middle;
+}
+html .kselect.k-sel .kselect__btn,
+html .kselect.k-sel .kselect__menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html .kselect.k-sel .kselect__menu {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--ks-glass);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+/* Au-dessus des lignes de réglages et des feuilles. */
+html .kselect.k-sel.is-open { z-index: 40; }
+
+/* Les mêmes places que la liste native (theme.css, .select et ses contextes). */
+html .kselect.k-sel--select .kselect__btn { min-height: 38px; border-radius: 11px; padding: 7px 12px; }
+.journal-filter .kselect.k-sel { min-width: 120px; font-size: 13px; }
+.kselect.k-sel--dl-sheet__select { max-width: 100%; }
+.kselect.k-sel--dl-sheet__select .kselect__btn { min-height: 40px; border-radius: 10px; }
+.kselect.k-sel--kvdash__select { min-width: 130px; font-size: 13px; }
+html .kselect.k-sel--kvdash__select .kselect__btn { min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
+
+/* Les filtres du catalogue (.catalog-pick) : la pastille porte déjà le cadre, le bouton n'en a pas. */
+.catalog-pick .kselect.k-sel { font-size: 13px; min-width: 0; }
+html .catalog-pick .kselect.k-sel .kselect__btn {
+    min-height: 34px;
+    padding: 0 4px 0 0;
+    background: none;
+    box-shadow: none;
+    font-weight: 600;
+}
+html .catalog-pick .kselect.k-sel.is-open .kselect__btn,
+html .catalog-pick .kselect.k-sel .kselect__btn:focus-visible { box-shadow: none; }
+@media (max-width: 900px) {
+    .catalog-pick .kselect.k-sel { flex: 1 1 auto; }
+}
+
+/* Téléphone : les réglages (grandes cibles) et les sélecteurs de la fiche (sans cadre). */
+html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .kselect.k-sel { min-width: 0; max-width: 100%; font-size: 15px; }
+html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .kselect.k-sel .kselect__btn { min-height: 44px; border-radius: 13px; }
+html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .kvages__controls .kselect.k-sel { flex: 1 1 150px; }
+html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .kselect.k-sel--kvdash__select { flex: 1 1 140px; min-width: 0; font-size: 14px; }
+html .detail-hero.is-phone .detail-hero__selectors .kselect.k-sel {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 64%;
+    font-size: 12.5px;
+}
+html .detail-hero.is-phone .detail-hero__selectors .kselect.k-sel .kselect__btn {
+    background: none;
+    box-shadow: none;
+    color: var(--k-muted);
+    font-weight: 600;
+    padding-left: 0;
+}
+
+/* ── 1.2.0 (kaona-os HANDOFFS/27, 27 nov. 2026) ─────────────────────────────────────────────────────────────────
+   Les couleurs de l'appli pour toutes les briques : le cœur, l'interrupteur, la pastille et le surligneur prennent
+   l'accent (--kaona-like vaut l'accent, décision de Lucas). Le module est sombre dans tous ses thèmes : le carré du
+   volume, la barre « Annuler » et la pastille le restent même sur un système clair. Aucun flou derrière (la règle de
+   Lucas pour Kaona) : le verre est une couleur posée une fois. */
+html {
+    --kaona-accent: var(--k-accent, #c4a8ff);
+    --kaona-like: var(--kaona-accent);
+    --kaona-mark: color-mix(in srgb, var(--kaona-accent) 40%, transparent);
+    --kaona-hud-z: 2147483000;
+    --kaona-undo-z: 2147482000;
+}
+html .khud,
+html .kundo,
+html .ktoast {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html .khud {
+    --kh-fg: rgba(255, 255, 255, 0.94);
+    --kh-off: rgba(255, 255, 255, 0.2);
+    --kh-glass: rgba(24, 26, 36, 0.9);
+    --kh-solid: rgba(24, 26, 36, 0.97);
+    --kh-edge: rgba(255, 255, 255, 0.14);
+}
+html .kundo {
+    --ku-fg: rgba(246, 248, 255, 0.94);
+    --ku-dim: rgba(215, 224, 240, 0.62);
+    --ku-glass: rgba(20, 22, 32, 0.93);
+    --ku-solid: rgba(24, 26, 36, 0.97);
+    --ku-btn: rgba(255, 255, 255, 0.12);
+    --ku-btn-hi: rgba(255, 255, 255, 0.2);
+    --ku-edge: rgba(255, 255, 255, 0.14);
+    --ku-act: color-mix(in srgb, var(--kaona-accent) 62%, #ffffff);
+    font-family: inherit;
+}
+html .kpill {
+    --kpill-bg: rgba(255, 255, 255, 0.13);
+    background: var(--kpill-bg);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+html .ktoggle { --ktg-off: rgba(255, 255, 255, 0.18); flex: none; }
+
+/* La pastille qui glisse (Recherche : Tout / Films / Séries ; les saisons d'une série) : elle porte le fond de l'onglet
+   choisi, l'onglet lui-même devient transparent. */
+.kv-search .kv-search__chips .kv-seg.kpill-host .kv-seg__b.is-on { background: transparent; border-color: transparent; }
+.kv-search .kv-seg.kpill-host > .kpill { --kpill-radius: 999px; }
+.season-chips.kpill-host > .kpill { --kpill-radius: 999px; --kpill-bg: color-mix(in srgb, var(--kaona-accent) 32%, transparent); }
+.season-chips.kpill-host > .kv-chip.btn--primary { background: transparent; border-color: color-mix(in srgb, var(--kaona-accent) 55%, transparent); box-shadow: none; }
+
+/* Le cœur des favoris (l'icône du kit) à la taille des icônes de la fiche. */
+.btn--fav .klike__ic { width: 18px; height: 18px; vertical-align: middle; }
+.kv-ph-ic .klike__ic { width: 20px; height: 20px; }
+
+/* Lecture / pause du lecteur : les deux moitiés du kit, à la taille de l'ancienne icône. */
+.osd-btn--play .kpp { width: 22px; height: 22px; display: block; }
+.osd-btn--play.osd-btn--centre .kpp { width: 30px; height: 30px; }
+
+/* Les mots trouvés (Recherche) : le surligneur du kit, sous le texte, dans la couleur d'accent. */
+.poster-card__title .kmark,
+.seerr-card__title .kmark { color: inherit; }
+
+/* « À voir » : la coche dessinée du kit à la place du caractère, et le nombre qui saute d'un cran. */
+.kvtowatch-btn .kv-desk-mark .kcheck { width: 0.95em; height: 0.95em; vertical-align: -0.1em; }
+.kvtowatch__n { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* Sur la TV et sur un appareil modeste, rien ne vole au-dessus de l'image : le kit suit déjà kaona-lite et
+   data-perf="low" ; ici, le carré du volume ne sert pas (le volume de la télé). */
+html.is-tv .khud { display: none; }
+
+/* Le cœur d'un favori : l'accent de l'appli (--kaona-like), plus le rose d'avant (décision de Lucas, 27 nov.). */
+html .btn--fav.is-on .icon,
+html .btn--fav.is-on svg {
+    fill: var(--kaona-like);
+    stroke: var(--kaona-like);
+}
+
+/* Téléphone : la barre « Rétablir » au-dessus de la barre d'onglets (theme.css --tabbar-space) et de l'encoche. */
+html:is(.os-ios, .os-android):not(.is-tv) { --kaona-undo-bottom: calc(var(--tabbar-space, 76px) + 12px); }
+
+/* Kaona Kit 1.3.0 : l'accent changé (Réglages › Apparence, kg.accentWave) recolore la barre latérale en 250 ms ; sous
+   les quatre garde-fous, la nouvelle couleur tout de suite (le kit tolère un fondu de 200 ms au plus). */
+@media (prefers-reduced-motion: reduce) {
+    html .kaona[data-nav] > .kaona__side, html .kaona > .kaona__side { transition: none; }
+}
+html.kaona-calm .kaona[data-nav] > .kaona__side, html.kaona-calm .kaona > .kaona__side,
+html.kaona-lite .kaona[data-nav] > .kaona__side, html.kaona-lite .kaona > .kaona__side,
+html[data-perf="low"] .kaona[data-nav] > .kaona__side, html[data-perf="low"] .kaona > .kaona__side { transition: none; }

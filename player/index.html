@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr" data-mode="music" data-kaona-player>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/png" href="/music/favicon.png" />
+    <title>Kaona Player</title>
+    <link rel="stylesheet" href="/shell.css" />
+</head>
+<body>
+    <iframe id="frame-music" class="p-frame" src="/music/index.html" title="Kaona Player — Music" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+    <div class="p-switch" id="player-switch" role="group" hidden>
+        <button type="button" class="p-switch__seg" data-mode="music"></button>
+        <button type="button" class="p-switch__seg" data-mode="video"></button>
+    </div>
+    <div class="p-settings-bar" id="player-settings-bar" hidden>
+        <div class="p-rubrics" id="player-rubrics" role="tablist">
+            <button type="button" class="p-rubrics__seg" role="tab" data-rubric="general"></button>
+            <button type="button" class="p-rubrics__seg" role="tab" data-rubric="music"></button>
+            <button type="button" class="p-rubrics__seg" role="tab" data-rubric="video"></button>
+        </div>
+        <button type="button" class="p-bug-btn" id="player-bug-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 9V7a4 4 0 0 1 8 0v2" />
+                <rect x="6" y="9" width="12" height="11" rx="6" />
+                <path d="M12 9v11M3 13h3M18 13h3M4.5 8.5l2 1.5M19.5 8.5l-2 1.5M4.5 18.5l2-1.5M19.5 18.5l-2-1.5" />
+            </svg>
+            <span class="p-bug-btn__label" id="player-bug-btn-label"></span>
+        </button>
+    </div>
+    <div class="p-modal" id="player-bug-modal" role="dialog" aria-modal="true" aria-labelledby="player-bug-title" hidden>
+        <div class="p-modal__backdrop" id="player-bug-backdrop"></div>
+        <form class="p-modal__card" id="player-bug-form">
+            <div class="p-modal__head">
+                <h2 class="p-modal__title" id="player-bug-title"></h2>
+                <button type="button" class="p-modal__close" id="player-bug-x" aria-label="Close">×</button>
+            </div>
+            <p class="p-modal__sub" id="player-bug-sub"></p>
+            <label class="p-modal__field">
+                <span id="player-bug-cat-label"></span>
+                <select id="player-bug-category" class="p-modal__input">
+                    <option value="bug" id="player-bug-opt-bug"></option>
+                    <option value="crash" id="player-bug-opt-crash"></option>
+                    <option value="ui" id="player-bug-opt-ui"></option>
+                    <option value="performance" id="player-bug-opt-perf"></option>
+                    <option value="other" id="player-bug-opt-other"></option>
+                </select>
+            </label>
+            <label class="p-modal__field">
+                <span id="player-bug-msg-label"></span>
+                <textarea id="player-bug-message" class="p-modal__input p-modal__textarea" rows="4" minlength="8" maxlength="2000" required></textarea>
+            </label>
+            <label class="p-modal__field">
+                <span id="player-bug-contact-label"></span>
+                <input id="player-bug-contact" class="p-modal__input" type="text" maxlength="160" />
+            </label>
+            <div class="p-modal__data">
+                <span id="player-bug-data-label"></span>
+                <pre class="p-modal__pre" id="player-bug-preview"></pre>
+                <label class="p-modal__check">
+                    <input type="checkbox" id="player-bug-screens" checked />
+                    <span id="player-bug-screens-label"></span>
+                </label>
+            </div>
+            <div class="p-modal__status" id="player-bug-status" role="status"></div>
+            <div class="p-modal__actions">
+                <button type="button" class="p-modal__btn" id="player-bug-cancel"></button>
+                <button type="submit" class="p-modal__btn p-modal__btn--primary" id="player-bug-submit"></button>
+            </div>
+        </form>
+    </div>
+    <script type="module" src="/shell.js"></script>
+</body>
+</html>

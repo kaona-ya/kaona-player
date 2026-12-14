@@ -1,0 +1,130 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "mainBinaryName": "kaona-player",
+  "app": {
+    "windows": [
+      {
+        "title": "Kaona Player",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 920,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#0b0c10",
+        "decorations": false
+      }
+    ]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "kaona"
+        ]
+      }
+    },
+    "updater": {
+      "endpoints": [
+        "https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+      ]
+    }
+  },
+  "bundle": {
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../NOTICE": "NOTICE",
+      "../licenses/*": "licenses/"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "flac"
+        ],
+        "mimeType": "audio/flac",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "mp3"
+        ],
+        "mimeType": "audio/mpeg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "mimeType": "audio/x-wav",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m4a",
+          "alac"
+        ],
+        "mimeType": "audio/mp4",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "aac"
+        ],
+        "mimeType": "audio/aac",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ogg"
+        ],
+        "mimeType": "audio/ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "opus"
+        ],
+        "mimeType": "audio/opus",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "aif",
+          "aiff"
+        ],
+        "mimeType": "audio/x-aiff",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wma"
+        ],
+        "mimeType": "audio/x-ms-wma",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ape"
+        ],
+        "mimeType": "audio/x-ape",
+        "role": "Viewer"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/kaona-player.desktop",
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-bad",
+          "libmpv2"
+        ]
+      }
+    },
+    "icon": [
+      "icons-player/32x32.png",
+      "icons-player/128x128.png",
+      "icons-player/128x128@2x.png"
+    ]
+  }
+}

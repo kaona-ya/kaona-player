@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaona Player",
+  "identifier": "fr.lucasmoreau.kaona.player",
+  "bundle": {
+    "android": {
+      "minSdkVersion": 26
+    }
+  }
+}

@@ -1,0 +1,85 @@
+# Fenêtre étroite (60bfd22) et bannière de mise à jour (12bba0f) sous Linux, de 900 à 1280 px, dans les deux
+# modes : la pilule ne couvre rien, la barre ne déborde pas, la bannière est sous la barre. La bannière est posée à
+# la main (banner.js, rien n'est téléchargé) ; rien ne joue.
+note fenetre etroite
+waitlog 120 player-selftest
+wait 3
+js closeselftest.js
+wait 1
+js music.js
+wait 4
+js banner.js
+wait 1
+xdo windowsize WIN 1280 760
+wait 3
+geom m-1280
+js measure.js
+wait 1
+shot m-1280
+xdo windowsize WIN 1161 720
+wait 3
+geom m-1161
+js measure.js
+wait 1
+shot m-1161
+xdo windowsize WIN 1160 720
+wait 3
+geom m-1160
+js measure.js
+wait 1
+shot m-1160
+xdo windowsize WIN 1100 700
+wait 3
+geom m-1100
+js measure.js
+wait 1
+shot m-1100
+xdo windowsize WIN 1000 680
+wait 3
+geom m-1000
+js measure.js
+wait 1
+shot m-1000
+xdo windowsize WIN 920 640
+wait 3
+geom m-920
+js measure.js
+wait 1
+shot m-920
+# Plus étroit que la largeur minimale : la fenêtre doit rester à 920 px.
+xdo windowsize WIN 880 640
+wait 3
+geom m-880
+js measure.js
+wait 1
+js video.js
+wait 8
+xdo windowsize WIN 1280 760
+wait 3
+geom v-1280
+js measure.js
+wait 1
+shot v-1280
+xdo windowsize WIN 1160 720
+wait 3
+geom v-1160
+js measure.js
+wait 1
+shot v-1160
+xdo windowsize WIN 1000 680
+wait 3
+geom v-1000
+js measure.js
+wait 1
+shot v-1000
+xdo windowsize WIN 920 640
+wait 3
+geom v-920
+js measure.js
+wait 1
+shot v-920
+js music.js
+wait 4
+js measure.js
+wait 1
+shot m-920-retour

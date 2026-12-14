@@ -1,0 +1,190 @@
+/* Jam Kaona (jam-view.js): the QR code in a corner while a Jam runs, and the
+   Jam screen. Sizes are those of a TV (a page 1920 px wide, tv.js): read from
+   the sofa. */
+
+/* The corner: black on white (the code's margin and the card are one), above
+   the player's bar and the now playing screen (9500), below the menus. */
+.jam-corner {
+    position: fixed;
+    right: 28px;
+    bottom: 112px;
+    z-index: 9550;
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    background: #fff;
+    color: #0b0c10;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    pointer-events: none;
+}
+.jam-corner__qr svg { display: block; }
+.jam-corner__txt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 18px 16px;
+    text-align: center;
+    font: 600 20px/1.25 var(--k-font, system-ui, sans-serif);
+}
+.jam-corner__txt b { font-size: 22px; font-weight: 800; }
+.jam-corner__txt span { color: #2b2d36; }
+.jam-corner__txt small { color: #5b5e6b; font-size: 17px; }
+.jam-corner--small .jam-corner__txt { padding: 0 12px 12px; font-size: 16px; }
+.jam-corner--small .jam-corner__txt b { font-size: 17px; }
+.jam-corner--small .jam-corner__txt small { font-size: 14px; }
+
+/* The Jam screen: over the whole Music side, two columns (the code, the queue). */
+.jam-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 9800;
+    display: flex;
+    background: rgba(8, 8, 14, 0.96);
+    color: var(--k-fg, #f3f4f8);
+}
+.jam-panel__box {
+    flex: 1;
+    min-height: 0;
+    max-width: 1840px;
+    margin: 0 auto;
+    padding: 34px 48px 40px;
+    overflow-y: auto;
+}
+.jam-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+/* In Kaona Player, the pill « Musique | Vidéo » sits at the top right, over the page: the screen starts under it. */
+html[data-in-player='1'] .jam-panel__box { padding-top: 78px; }
+.jam-panel__title h2 { margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+.jam-panel__state { display: block; margin-top: 4px; color: var(--k-accent, #c4a8ff); font-size: 18px; font-weight: 600; }
+.jam-panel__state.is-paused { color: #ffd77a; }
+
+.jam-cols { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 56px; align-items: start; }
+.jam-col--share { display: flex; flex-direction: column; gap: 12px; max-width: 600px; }
+.jam-col--hand { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.jam-share__qr { align-self: flex-start; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+.jam-share__qr svg { display: block; }
+.jam-share__lead { margin: 6px 0 0; font-size: 24px; font-weight: 700; }
+.jam-share__how { margin: 0; color: var(--k-dim, #a7abb8); font-size: 18px; line-height: 1.4; }
+
+.jam-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.jam-btn {
+    height: 48px;
+    padding: 0 20px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.jam-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.jam-btn:disabled { opacity: 0.6; cursor: default; }
+.jam-btn--primary { height: 56px; padding: 0 30px; border-color: transparent; background: var(--k-accent, #c4a8ff); color: #111; font-size: 19px; font-weight: 700; }
+.jam-btn--primary:hover { background: var(--k-accent, #c4a8ff); filter: brightness(1.08); }
+.jam-btn--danger { color: #ff9d9d; }
+.jam-btn.is-warn { color: #ffd77a; }
+.jam-btn.is-armed { border-color: transparent; background: #e5484d; color: #fff; }
+.jam-btn--icon { display: inline-grid; place-items: center; width: 48px; padding: 0; font-size: 18px; flex: none; }
+.jam-btn.is-dim { opacity: 0.35; cursor: default; }
+
+.jam-guests h3,
+.jam-queue__title { margin: 20px 0 10px; font-size: 20px; }
+.jam-guests__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.jam-chip {
+    height: 42px;
+    padding: 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font: inherit;
+    font-size: 17px;
+    cursor: pointer;
+}
+.jam-chip.is-away { opacity: 0.6; }
+.jam-chip.is-armed { border-color: transparent; background: #e5484d; color: #fff; }
+.jam-muted { margin: 0; color: var(--k-dim, #a7abb8); font-size: 17px; }
+.jam-small { margin-top: 8px; font-size: 15px; }
+
+.jam-now { display: flex; align-items: center; gap: 18px; margin-top: 18px; padding: 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); }
+.jam-now__art { flex: none; width: 96px; height: 96px; border-radius: 12px; object-fit: cover; }
+.jam-now__txt { min-width: 0; }
+.jam-now__txt small { display: block; color: var(--k-accent, #c4a8ff); font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.jam-now__txt b,
+.jam-row__txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jam-now__txt b { margin-top: 2px; font-size: 26px; }
+.jam-now__txt span,
+.jam-row__txt span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-dim, #a7abb8); }
+.jam-now__txt span { font-size: 18px; }
+
+.jam-queue { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.jam-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; }
+.jam-row.is-guest { background: rgba(var(--k-accent-rgb), 0.07); }
+.jam-row.is-guest .jam-row__txt span { color: var(--k-accent, #c4a8ff); }
+.jam-row__art { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.jam-row__txt { flex: 1; min-width: 0; }
+.jam-row__txt b { font-size: 19px; font-weight: 600; }
+.jam-row__txt span { font-size: 16px; }
+.jam-row__art.art--empty,
+.jam-now__art.art--empty { display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: var(--k-dim, #a7abb8); font-size: 22px; }
+
+.jam-intro { display: flex; align-items: center; gap: 56px; max-width: 1240px; margin: 48px auto 0; }
+.jam-intro__icon { flex: none; color: var(--k-accent, #c4a8ff); }
+.jam-intro__icon svg { display: block; }
+.jam-intro__lead { margin: 0 0 16px; font-size: 28px; font-weight: 700; line-height: 1.3; }
+.jam-intro__list { margin: 0 0 26px; padding-left: 1.2em; color: var(--k-dim, #a7abb8); font-size: 20px; line-height: 1.6; }
+.jam-error { margin: 14px 0 0; color: #ff9d9d; font-size: 18px; }
+.jam-note { margin: 18px 0 0; color: var(--k-dim, #a7abb8); font-size: 15px; }
+
+/* The bar's entry: a green dot while a Jam runs. */
+.nav__item--jam { position: relative; }
+.nav__item--jam.is-on::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #7ad6a0;
+    box-shadow: 0 0 0 2px var(--k-bg, #0b0c10);
+}
+
+/* A narrow window (a computer's, a phone's): one column. */
+@media (max-width: 1100px) {
+    .jam-panel__box { padding: 20px; }
+    .jam-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .jam-col--share { max-width: none; }
+    .jam-intro { flex-direction: column; gap: 24px; margin-top: 16px; text-align: center; }
+    .jam-intro__list { text-align: left; }
+}
+
+/* The QR code's button of the full-screen player (jam-view.js): its icon centred in the round button (the
+   span's line of text pushed it 3 px up, Lucas, 17 Nov.). */
+.mp-npfs .npfs__jamqr .icon { display: grid; place-items: center; line-height: 0; }
+
+/* « Ajouté par Léa » under the artist of the full-screen player (jam-view.js, paintBy). */
+.mp-npfs .jam-by {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 15px;
+    font-weight: 600;
+}
+html.is-tv .mp-npfs .jam-by { font-size: 22px; padding: 8px 18px; margin-top: 14px; }
+
+/* In the full-screen player, the corner sits in the corner (no player bar
+   there) and the cover and title move aside so it never covers them (Lucas, 17 Nov.). */
+html.has-jam-corner:has(.mp-npfs.is-on) .jam-corner { bottom: 28px; }
+html.is-tv.has-jam-corner .mp-npfs.is-on .npfs__stage { padding-right: 300px; box-sizing: border-box; }
+html.is-tv.has-jam-corner[data-jam-corner="big"] .mp-npfs.is-on .npfs__stage { padding-right: 380px; }
+html.is-tv.has-jam-corner .mp-npfs .lyr { right: 320px; }
+html.is-tv.has-jam-corner[data-jam-corner="big"] .mp-npfs .lyr { right: 400px; }

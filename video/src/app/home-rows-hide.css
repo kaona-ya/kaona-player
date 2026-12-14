@@ -1,0 +1,76 @@
+/* Masquer une rubrique de l'accueil (home-rows-hide.js) : verre clair et discret, rien d'opaque, rien derrière. */
+
+.hrh-hidden {
+    display: none !important;
+}
+
+/* Le bouton au survol du titre : un œil barré en trait fin, dans une pastille de verre. */
+.hrh-hide {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: 8px;
+    padding: 0;
+    vertical-align: middle;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: var(--k-dim);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.16s ease, color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.section__head:hover .hrh-hide,
+.hrh-hide:focus-visible {
+    opacity: 1;
+}
+.hrh-hide:hover,
+.hrh-hide:focus-visible {
+    color: var(--k-accent);
+    background: rgba(var(--k-accent-rgb), 0.12);
+    border-color: rgba(var(--k-accent-rgb), 0.32);
+    outline: none;
+}
+.hrh-hide svg {
+    display: block;
+}
+/* Au doigt, pas de survol : l'appui long sur l'en-tête ouvre « Masquer la rubrique ». */
+@media (hover: none) {
+    .hrh-hide {
+        display: none;
+    }
+}
+
+/* En bas de l'accueil, quand une rubrique est masquée. */
+.hrh-restore {
+    display: flex;
+    justify-content: center;
+    margin: 30px 0 10px;
+}
+.hrh-restore[hidden] {
+    display: none;
+}
+.hrh-restore__btn {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: var(--k-dim);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.hrh-restore__btn:hover,
+.hrh-restore__btn:focus-visible {
+    color: var(--k-accent);
+    background: rgba(var(--k-accent-rgb), 0.1);
+    border-color: rgba(var(--k-accent-rgb), 0.3);
+    outline: none;
+}
