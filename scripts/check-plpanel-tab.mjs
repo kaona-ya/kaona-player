@@ -42,7 +42,7 @@ export async function plpanelTabTests(test) {
         const css = fs.readFileSync('src/theme.css', 'utf8');
         assert.match(css, /\.plpanel-tab \{[^}]*top: calc\(50% - 36px\);[^}]*width: 22px; height: 72px;/, '22 x 72 px, in the middle of the height (never over a page title)');
         assert.match(css, /max-width: 860px\) \{ html:not\(\.plpanel-showcase\) \.plpanel, html:not\(\.plpanel-showcase\) \.plpanel-edge, html:not\(\.plpanel-showcase\) \.plpanel-tab \{ display: none; \}/, 'not on a phone, except in the showcase');
-        assert.doesNotMatch(css, /max-width: 860px\) \{ \.plpanel, /, 'the showcase is not hidden under 860 px (HANDOFFS/32)');
+        assert.doesNotMatch(css, /max-width: 860px\) \{ \.plpanel, /, 'the showcase is not hidden under 860 px (hand-over note 32)');
         assert.match(js, /classList\.toggle\('plpanel-showcase', showcase\)/, 'the showcase marks <html>');
         assert.match(fs.readFileSync('src/app/settings-layout.css', 'utf8'), /is-settings-route \.plpanel-tab/, 'not in the settings');
     });

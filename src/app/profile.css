@@ -348,9 +348,9 @@ button.fpanel__name:hover { text-decoration: underline; }
 @media (min-width: 861px) { html.has-fpanel .kaona__main { margin-right: calc(var(--fpanel-w, 300px) + 24px); } }
 html.is-fpanel-resizing .fpanel, html.is-fpanel-resizing .kaona__main { transition: none !important; }
 html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
-.fpanel__grip { position: absolute; left: -4px; top: 18px; bottom: 18px; width: 8px; cursor: ew-resize; z-index: 2; border-radius: 4px; }
-.fpanel__grip::after { content: ''; position: absolute; left: 3px; top: 50%; width: 2px; height: 36px; margin-top: -18px; border-radius: 2px; background: rgba(255, 255, 255, .0); transition: background .15s; }
-.fpanel__grip:hover::after, html.is-fpanel-resizing .fpanel__grip::after { background: rgba(255, 255, 255, .35); }
+.fpanel__grip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 5; }
+.fpanel__grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; transition: background .15s; }
+.fpanel__grip:hover::after, html.is-fpanel-resizing .fpanel__grip::after { background: rgba(var(--k-accent-rgb), 0.45); }
 @media (max-width: 860px) { .fpanel__grip { display: none; } }
 
 /* No cover: the ♪ in the middle of its square (18 Nov.: it sat in the corner, `display: block` above won over

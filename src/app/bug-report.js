@@ -10,10 +10,12 @@
 // address, no token: the form shows all of it before it is sent.
 
 import { h } from './dom.js';
+import { serviceUrl } from '../config/services.js';
 import { getLang } from './i18n.js';
 import { shellStrings } from '../../player/shell-lib.js';
 
-export const BUG_REPORT_URL = 'https://os.lucasmoreau.fr/api/kaona-os/bug-report';
+/** Where a report is sent (the build's configuration); '' when none is set up: the form is not offered. */
+export const bugReportUrl = () => serviceUrl('bugReport');
 const TIMEOUT_MS = 15000;
 const CATEGORIES = [['bug', 'bugCatBug'], ['crash', 'bugCatCrash'], ['ui', 'bugCatUi'], ['performance', 'bugCatPerf'], ['other', 'bugCatOther']];
 
@@ -41,7 +43,7 @@ export function bugPayload(envelope, { category = 'bug', message = '', contact =
 
 /** The discreet button beside « Réglages »; null under Kaona Player (its shell has one). */
 export function bugButton(ctx) {
-    if (ctx.playerShell) return null;
+    if (ctx.playerShell || !bugReportUrl()) return null;
     const s = shellStrings(getLang());
     return h('button', { type: 'button', class: 'btn btn--mini bug-btn', title: s.reportBug, 'aria-label': s.reportBug, onclick: () => openBugReport(ctx) },
         h('span', { class: 'bug-btn__icon', 'aria-hidden': 'true' }, '!'), h('span', { class: 'bug-btn__label' }, s.reportBug));
@@ -49,7 +51,7 @@ export function bugButton(ctx) {
 
 /** The form: a small glass card (theme.css .ask), nothing dimmed nor blurred behind. */
 export async function openBugReport({ platform = {} } = {}) {
-    if (document.querySelector('.bug-veil')) return;
+    if (document.querySelector('.bug-veil') || !bugReportUrl()) return;
     const s = shellStrings(getLang());
     const version = typeof platform.appVersion === 'function' ? await platform.appVersion().catch(() => '') : '';
     const envelope = bugEnvelope({ version, platform, hash: location.hash });
@@ -82,7 +84,7 @@ export async function openBugReport({ platform = {} } = {}) {
         const giveUp = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
         try {
             // The page's own fetch, as the shell's: the relay answers any origin (CORS *).
-            const res = await fetch(BUG_REPORT_URL, {
+            const res = await fetch(bugReportUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),

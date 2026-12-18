@@ -35,6 +35,8 @@ import kit, { KIT_LANGS } from './strings/kit.js';
 // The Microsoft Store package's line in Réglages (15 languages).
 import store, { STORE_LANGS } from './strings/store.js';
 import moderation, { MOD_LANGS } from './strings/moderation.js';
+// The interface's look (Réglages › Apparence, 15 languages).
+import look, { LOOK_LANGS } from './strings/look.js';
 
 export const LANGS = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh'];
 export const LANG_LABELS = {
@@ -48,7 +50,7 @@ export const RTL_LANGS = ['ar'];
 export const isRtl = (code) => RTL_LANGS.includes(code);
 /** The suite's key (localStorage): the setting, a code of LANGS or 'auto'. */
 export const LOCALE_KEY = 'kaona:locale';
-export const AREAS = { common, app, views, mobile, services, desktop, library, share, social, swipe, ytchannels, kit, store, moderation };
+export const AREAS = { common, app, views, mobile, services, desktop, library, share, social, swipe, ytchannels, kit, store, moderation, look };
 
 function table(i) {
     const out = {};
@@ -80,7 +82,7 @@ export async function ensureLang(code) {
     if (!code || TABLES[code] || !LOADERS[code]) return TABLES[code] || fr;
     if (!inflight.has(code)) {
         inflight.set(code, LOADERS[code]().then((m) => {
-            TABLES[code] = { ...(m.default || m), ...(SHARE_LANGS[code] || {}), ...(SOCIAL_LANGS[code] || {}), ...(SWIPE_LANGS[code] || {}), ...(YTCH_LANGS[code] || {}), ...(KIT_LANGS[code] || {}), ...(STORE_LANGS[code] || {}), ...(MOD_LANGS[code] || {}) };
+            TABLES[code] = { ...(m.default || m), ...(SHARE_LANGS[code] || {}), ...(SOCIAL_LANGS[code] || {}), ...(SWIPE_LANGS[code] || {}), ...(YTCH_LANGS[code] || {}), ...(KIT_LANGS[code] || {}), ...(STORE_LANGS[code] || {}), ...(MOD_LANGS[code] || {}), ...(LOOK_LANGS[code] || {}) };
             return TABLES[code];
         }).finally(() => inflight.delete(code)));
     }

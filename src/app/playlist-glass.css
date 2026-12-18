@@ -20,7 +20,6 @@ dialog.sheet:has(.sheet__list) .sheet__list { order: 2; flex: 1 1 auto; min-heig
 dialog.sheet:has(.sheet__list) .sheet__list::-webkit-scrollbar { display: none; }
 dialog.sheet:has(.sheet__list) .sheet__new input { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); }
 dialog.sheet:has(.sheet__list) .sheet__new input:focus { border-color: rgba(255, 255, 255, .32); }
-dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
 dialog.sheet:has(.sheet__list) .sheet__item:hover,
 dialog.sheet:has(.sheet__list) .sheet__item:focus-visible { background: rgba(255, 255, 255, .08); }
 dialog.sheet:has(.sheet__list) .sheet__tick { border-color: rgba(255, 255, 255, .45); }
@@ -30,9 +29,6 @@ dialog.sheet:has(.sheet__list) .sheet__new { gap: 6px; align-items: center; }
 dialog.sheet:has(.sheet__list) .sheet__new input { padding: 7px 12px; font-size: 13.5px; }
 dialog.sheet:has(.sheet__list) .sheet__new input::placeholder { color: var(--k-dim); opacity: .9; }
 dialog.sheet:has(.sheet__list) .sheet__new input:placeholder-shown ~ .btn--primary { display: none; }
-dialog.sheet:has(.sheet__list) .sheet__new .btn { padding: 6px 12px; font-size: 13px; }
-dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary) { background: transparent; border-color: transparent; color: var(--k-muted); }
-dialog.sheet:has(.sheet__list) .sheet__new .btn:not(.btn--primary):hover { color: var(--k-fg); background: rgba(255, 255, 255, .08); }
 dialog.sheet:has(.sheet__list) .sheet__item { gap: 12px; padding: 8px 10px; }
 
 /* ----- « X titres manquants » (views.js, the Kaona copy of a Spotify playlist) ----- */

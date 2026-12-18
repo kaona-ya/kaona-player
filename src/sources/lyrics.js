@@ -6,9 +6,9 @@
 // Cyrillic, Greek) and bilingual same-timestamp LRC grouping.
 
 import { localChanged } from '../app/prefs-bus.js';
+import { userAgent } from '../config/services.js';
 
 const LRCLIB = 'https://lrclib.net/api';
-const CLIENT = 'Kaona/0.1.0 (https://lucasmoreau.fr/kaona-player)';
 
 // "[mm:ss.xx] text" lines → [{ t (seconds), text }], or null when not LRC.
 export function parseLrc(text) {
@@ -346,7 +346,7 @@ export function bestHit(list, durationSec = 0) {
 
 export function createLyricsFinder({ fetchImpl } = {}) {
     const doFetch = fetchImpl || ((...a) => fetch(...a));
-    const headers = { Accept: 'application/json', 'User-Agent': CLIENT };
+    const headers = { Accept: 'application/json', 'User-Agent': userAgent() };
 
     async function get(params) {
         const url = `${LRCLIB}/get?${new URLSearchParams(params)}`;

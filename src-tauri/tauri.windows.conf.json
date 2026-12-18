@@ -27,6 +27,11 @@
     }
   },
   "bundle": {
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../NOTICE": "NOTICE",
+      "../licenses/*": "licenses/"
+    },
     "windows": {
       "nsis": {
         "installerHooks": "./windows/installer-hooks.nsh"

@@ -73,9 +73,7 @@ html, body { height: 100%; margin: 0; }
 /* iOS: no grey flash on tap, no text inflation in landscape. */
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 body {
-    background: radial-gradient(1200px 700px at 20% -10%, rgba(var(--k-accent-rgb), 0.14), transparent 60%),
-                radial-gradient(900px 600px at 100% 100%, rgba(var(--k-accent-2-rgb), 0.10), transparent 55%),
-                var(--k-bg);
+    background: var(--k-bg);
     transition: background 0.8s ease;
     color: var(--k-fg);
     font: 14px/1.45 var(--k-font);
@@ -110,8 +108,8 @@ input[type=range] { accent-color: var(--k-accent); }
 /* Sidebar */
 /* The same corner in Kaona Music and Kaona Video (docs/PONT-MUSIQUE-VIDEO.md §1): the orb at 28 px, the name at 12.5 px. */
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; }
-/* The soft orb, as on the phone's top bar (brand.png stays the app icon). */
-.brand__dot { width: 28px; height: 28px; background: url("./orb.png") center / contain no-repeat; }
+/* The app's own icon, as in the headers of the other Kaona apps. */
+.brand__dot { width: 28px; height: 28px; flex: none; border-radius: 8px; background: url("./app-icon.png") center / contain no-repeat; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 /* « Musique | Vidéo » (app-switch.js): the two modes, under the brand. */
 .k-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: -6px 6px 12px; padding: 3px; border-radius: 11px; border: 1px solid var(--k-line); background: rgba(255, 255, 255, 0.04); }
@@ -127,7 +125,7 @@ input[type=range] { accent-color: var(--k-accent); }
 .side__open-btn { display: flex; align-items: center; gap: 9px; margin: 0 6px 10px; padding: 9px 12px; border-radius: 11px; border: 1px solid rgba(var(--k-accent-rgb), 0.28); background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.18), rgba(var(--k-accent-2-rgb), 0.12)); color: var(--k-fg); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
 .side__open-btn:hover { background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.28), rgba(var(--k-accent-2-rgb), 0.2)); border-color: rgba(var(--k-accent-rgb), 0.5); }
 .side__open-btn > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.side__open-btn kbd { margin-left: auto; font: 10px var(--k-mono, ui-monospace, monospace); color: var(--k-dim); background: rgba(0, 0, 0, 0.3); padding: 2px 5px; border-radius: 5px; }
+.side__open-btn kbd { margin-left: auto; font: 10px var(--k-font); color: var(--k-dim); background: rgba(0, 0, 0, 0.3); padding: 2px 5px; border-radius: 5px; }
 /* A source's playlist dragged to another place (nav-sort.js). */
 .nav__group.is-sorting .nav__item { transition: transform 0.12s ease; }
 .nav__group .nav__item.is-dragging { transition: none; position: relative; z-index: 2; background: rgba(255, 255, 255, 0.08); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: grabbing; }
@@ -257,7 +255,6 @@ html[data-theme="glass"] .side__foot { background: rgba(14, 17, 26, 0.92); backd
    too, and the app behind as it is (no dimming, no blur: ::backdrop transparent). */
 .sheet { border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; padding: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .48); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); color: var(--k-fg); width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 560px); box-shadow: 0 22px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10); }
 .sheet::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.sheet .btn, .ask .btn { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); }
 .sheet .btn:hover:not(:disabled), .ask .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
 .sheet .btn--primary, .ask .btn--primary { background: color-mix(in srgb, var(--k-accent) 70%, transparent); border-color: color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .25)); color: #0b0c10; }
 .sheet .btn--primary:hover:not(:disabled), .ask .btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-accent) 86%, transparent); }
@@ -459,7 +456,7 @@ img.is-none:not([src]), img.is-none[src=''] {
 .tile__art.art--empty { font-size: 20px; }
 .tile__art--icon { display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; background: linear-gradient(135deg, #6b4bd8, #b9a4ff 60%, #8fd3ff); }
 .tile__txt { display: flex; flex-direction: column; min-width: 0; }
-.tile__title { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--k-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile__title { font-size: 13px; font-weight: 700; line-height: 1.3; padding-bottom: 1px; color: var(--k-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tile__sub { font-size: 11px; color: var(--k-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Library: one row per kind of thing the user owns. */
@@ -1320,7 +1317,7 @@ html[data-living="on"] .art--empty {
 .d2-rail__row { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 14px; overflow-x: auto; padding: 4px 2px 12px; }
 /* A thin bar in the accent (the living cover's colour when it is on), seen when the row is. */
 .d2-rail__row::-webkit-scrollbar, .d2-people::-webkit-scrollbar { height: 5px; }
-.d2-rail__row::-webkit-scrollbar-thumb, .d2-people::-webkit-scrollbar-thumb { border: 0; border-radius: 5px; background: rgba(var(--k-accent-rgb), .22); }
+.d2-rail__row::-webkit-scrollbar-thumb, .d2-people::-webkit-scrollbar-thumb { border: 0; border-radius: 5px; background: rgba(var(--k-accent-rgb), calc(.55 * var(--k-sb, 0))); }
 .d2-rail__row.k-scrolling::-webkit-scrollbar-thumb, .d2-people.k-scrolling::-webkit-scrollbar-thumb { background: rgba(var(--k-accent-rgb), .55); }
 .d2-rail__row::-webkit-scrollbar-thumb:active { background: rgba(var(--k-accent-rgb), .8); }
 .d2-rail__row::-webkit-scrollbar-track { margin: 0 4px; }
@@ -1441,7 +1438,7 @@ html[data-living="on"] .art--empty {
 
 /* ===== Suite 30 oct (A1, A2, B7, C10, C11, D14) ===== */
 
-/* B7 — Skins: Violet (lucasmoreau.fr), Glass, Dynamic & Card/Hero Tinting */
+/* B7 — Skins: Violet, Glass, Dynamic & Card/Hero Tinting */
 html[data-theme="violet"] {
     --k-bg: #110d1b;
     --k-bg-2: #191327;
@@ -2102,7 +2099,10 @@ html[data-desk-layout='b'] .page--home > .tiles .tile:nth-child(n + 5) { display
 
 /* c: the thin rail. */
 html[data-desk-layout='c'] .kaona { --side-w: 76px; }
-html[data-desk-layout='c'] .kaona__side { padding: 40px 8px 10px; align-items: center; overflow: visible; }
+html[data-desk-layout='c'] .kaona__side { padding: 40px 8px 10px; align-items: center; overflow: hidden; min-height: 0; }
+/* In a short window the list of places scrolls inside the rail: Réglages, at its foot, stays in view and is never covered. */
+html[data-desk-layout='c'] .kaona__side > .nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+html[data-desk-layout='c'] .kaona__side > .nav::-webkit-scrollbar { display: none; }
 html[data-desk-layout='c'] .kaona__side > .account,
 html[data-desk-layout='c'] .kaona__side > .k-switch,
 html[data-desk-layout='c'] .kaona__side > .side__open-btn,
@@ -2289,7 +2289,7 @@ html.kaona-calm .plpanel-tab, html.kaona-lite .plpanel-tab, html[data-perf='low'
 /* Pinned: the page makes room. */
 @media (min-width: 861px) { html.has-plpanel .kaona__main { margin-left: 304px; transition: margin-left .22s cubic-bezier(.2, .8, .2, 1); } }
 /* Under 860 px the bar is hidden (a phone has its own tabs), except for the product page's showcase
-   (?plpanel=open, html.plpanel-showcase, HANDOFFS/32 of kaona-studio): its window may be narrower. */
+   (?plpanel=open, html.plpanel-showcase): its window may be narrower. */
 @media (max-width: 860px) { html:not(.plpanel-showcase) .plpanel, html:not(.plpanel-showcase) .plpanel-edge, html:not(.plpanel-showcase) .plpanel-tab { display: none; } }
 @media (min-width: 600px) and (max-width: 860px) { html.plpanel-showcase.has-plpanel .kaona__main { margin-left: 304px; } }
 

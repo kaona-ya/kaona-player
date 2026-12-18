@@ -100,7 +100,7 @@ export function setupSoundPopover({ bar, getAudioOut, getFx, toast, here = 'cet 
         const fx = getFx();
         if (!off && fx && fx.onChange) off = fx.onChange(paint);
         if (btn) {
-            const title = [fxOk() ? tr('fxView.buttonTitle') : '', eqOk() ? tr('eqPopover.title') : ''].filter(Boolean).join(' · ');
+            const title = [fxOk() ? tr('fxView.title') : '', eqOk() ? tr('eqPopover.title') : ''].filter(Boolean).join(' · ');
             btn.title = title;
             btn.setAttribute('aria-label', title);
         }

@@ -18,6 +18,7 @@
 import { h, thumb } from './dom.js';
 import { t } from './i18n.js';
 import { icon } from './icons.js';
+import { bindEdgeResize } from './side-resize.js';
 import { openExternal } from './attribution.js';
 import { knownCover, fillCover } from './artist-photos.js';
 import { withKnownTracks, FRIENDS_LAST_KEY } from './friends-last.js';
@@ -59,7 +60,7 @@ export function stillImg(url, letter, size = 80) {
     return canvas;
 }
 
-export function setupFriendsPanel({ kaona, go, library = null, platform = null, getPlayer = () => null, toast = null, autoOpen = true }) {
+export function setupFriendsPanel({ kaona, go, library = null, platform = null, getPlayer = () => null, toast = null, autoOpen = true, queueBody = null, historyBody = null, onState = null }) {
     let panel = null;
     let body = null;
     let timer = 0;
@@ -70,7 +71,16 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
     const inlineHosts = new Set();
     let inlineTimer = 0;
     const liveHosts = () => { for (const el of [...inlineHosts]) if (!el.isConnected) inlineHosts.delete(el); return [...inlineHosts]; };
-    const wanted = () => isOpen() || liveHosts().length > 0;
+    // The panel holds three tabs (queue, history, friends' activity); the friends' rows are read only while
+    // theirs is the one shown, or while a page holds them.
+    const TABS = [['queue', 'common.queue'], ['history', 'history.title'], ['friends', 'sidePanel.friends']];
+    const TAB_KEY = 'kaona:sidePanelTab';
+    let active = 'queue';
+    try { const k = localStorage.getItem(TAB_KEY); if (TABS.some(([id]) => id === k)) active = k; } catch { /* no storage */ }
+    const panes = {};
+    let tabEls = {};
+    const friendsShown = () => isOpen() && active === 'friends';
+    const wanted = () => friendsShown() || liveHosts().length > 0;
 
     // A friend's name on his picture's pointer (20 Nov.): one bubble on the page, on the panel's left at the
     // picture's height (above it when the panel takes the whole width), so it covers neither the song nor its
@@ -97,44 +107,49 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
     }
     function tipHide() { if (tipEl) tipEl.classList.remove('is-on'); }
 
+    const WIDTH_KEY = 'kaona:friendsPanelWidth';
+    const DEFAULT_WIDTH = 300;
     function build() {
         if (panel) return;
-        body = h('div', { class: 'fpanel__body' });
-        panel = h('aside', { class: 'fpanel', 'aria-label': t('friends.title') },
-            h('div', { class: 'fpanel__head' }, h('h2', null, t('friends.title')),
+        body = h('div', { class: 'fpanel__body', role: 'tabpanel' });
+        panes.friends = body;
+        panes.queue = h('div', { class: 'fpanel__body fpanel__pane--queue', role: 'tabpanel' });
+        panes.history = h('div', { class: 'fpanel__body fpanel__pane--history', role: 'tabpanel' });
+        tabEls = {};
+        const strip = h('div', { class: 'fpanel__tabs', role: 'tablist', 'aria-label': t('sidePanel.tabs') },
+            ...TABS.map(([id, key]) => (tabEls[id] = h('button', { type: 'button', class: 'fpanel__tab', role: 'tab', 'data-tab': id, onclick: () => showTab(id) }, t(key)))));
+        panel = h('aside', { class: 'fpanel', 'aria-label': t('sidePanel.tabs') },
+            h('div', { class: 'fpanel__head' }, strip,
                 h('button', { type: 'button', class: 'fpanel__x', 'aria-label': t('common.close'), onclick: () => toggle(false) }, icon('close', { size: 16 }))),
-            body);
+            panes.queue, panes.history, body);
+        syncTabs();
         body.addEventListener('scroll', tipHide, { passive: true });
-        // Its width (Lucas, 18 Nov.: « resize la sidebar en largeur »): its left edge dragged, kept on the device.
-        const grip = h('div', { class: 'fpanel__grip', 'aria-hidden': 'true', title: t('friends.resize') });
+        // Its width: its left edge dragged like the sidebar's right one (side-resize.js), kept on the device.
+        const grip = h('div', { class: 'fpanel__grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('friends.resize'), title: t('friends.resize') });
         panel.append(grip);
-        grip.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            grip.setPointerCapture(e.pointerId);
-            const x0 = e.clientX;
-            const w0 = panel.getBoundingClientRect().width;
-            document.documentElement.classList.add('is-fpanel-resizing');
-            const move = (ev) => setWidth(w0 + (x0 - ev.clientX));
-            const up = () => {
-                grip.removeEventListener('pointermove', move);
-                grip.removeEventListener('pointerup', up);
-                document.documentElement.classList.remove('is-fpanel-resizing');
-                try { localStorage.setItem('kaona:friendsPanelWidth', String(Math.round(panel.getBoundingClientRect().width))); } catch { /* no storage */ }
-            };
-            grip.addEventListener('pointermove', move);
-            grip.addEventListener('pointerup', up);
-        });
-        grip.addEventListener('dblclick', () => { setWidth(300); try { localStorage.removeItem('kaona:friendsPanelWidth'); } catch { /* no storage */ } });
         let saved = 0;
-        try { saved = Number(localStorage.getItem('kaona:friendsPanelWidth')) || 0; } catch { /* no storage */ }
+        try { saved = Number(localStorage.getItem(WIDTH_KEY)) || 0; } catch { /* no storage */ }
+        bindEdgeResize(grip, {
+            root: panel,
+            // Arabic mirrors the page: the panel is on the left and its edge to drag is its right one.
+            widthAt: (ev, box) => (document.documentElement.dir === 'rtl' ? ev.clientX - box.left : box.right - ev.clientX),
+            clamp: panelWidth,
+            apply: setWidth,
+            keep: (w) => { try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* no storage */ } },
+            reset: () => { saved = 0; setWidth(DEFAULT_WIDTH); try { localStorage.removeItem(WIDTH_KEY); } catch { /* no storage */ } },
+            current: () => saved || panel.getBoundingClientRect().width,
+            remember: (w) => { saved = w; },
+            activeClass: 'is-fpanel-resizing',
+            host: document.documentElement,
+        });
         if (saved) setWidth(saved);
+        // The 45 % bound follows the window: a width kept in a wide window shrinks with it, and comes back.
+        window.addEventListener('resize', () => { if (saved) setWidth(saved); }, { passive: true });
         document.body.append(panel);
     }
-    function setWidth(px) {
-        const w = Math.max(260, Math.min(Math.round(window.innerWidth * 0.45), Math.round(px)));
-        document.documentElement.style.setProperty('--fpanel-w', w + 'px');
-    }
+    // At most 45 % of the window, and never less than 620 px left to the page (a narrow window keeps the 300 px).
+    function panelWidth(px) { return Math.max(300, Math.min(Math.round(window.innerWidth * 0.45), window.innerWidth - 620, Math.round(px))); }
+    function setWidth(px) { document.documentElement.style.setProperty('--fpanel-w', panelWidth(px) + 'px'); }
 
     // One row's data, whoever it comes from: `key` namespaced (a Kaona @ may be someone's Last.fm name).
     function kaonaEntry(f) {
@@ -327,8 +342,8 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
     }
 
     let refreshSeq = 0;
-    // Where the rows go: the panel's body when it is open, and each page holding them (inline()).
-    const targets = () => [...(isOpen() && body ? [body] : []), ...liveHosts()];
+    // Where the rows go: the panel's body when its friends' tab is shown, and each page holding them (inline()).
+    const targets = () => [...(friendsShown() && body ? [body] : []), ...liveHosts()];
     async function refresh() {
         if (!wanted()) return;
         const seq = ++refreshSeq;
@@ -398,22 +413,74 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
         return host;
     }
 
-    function toggle(on = !isOpen()) {
+    // The top bar's friends button is lit while the panel shows the friends' tab.
+    function syncButtons() {
+        const on = friendsShown();
+        for (const b of buttons) { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    }
+    // The tab shown: its pane, its tab (aria-selected), kept on this device; the pane read afresh.
+    function syncTabs() {
+        for (const [id] of TABS) {
+            if (panes[id]) panes[id].hidden = id !== active;
+            if (tabEls[id]) { tabEls[id].classList.toggle('is-on', id === active); tabEls[id].setAttribute('aria-selected', String(id === active)); tabEls[id].tabIndex = id === active ? 0 : -1; }
+        }
+    }
+    let queueAt = 0;
+    let historyAt = 0;
+    /** The queue's rows, drawn again (a change in the queue, the sleep timer…), the scroll kept. */
+    function refreshQueue(force = false) {
+        if (!isOpen() || active !== 'queue' || typeof queueBody !== 'function') return;
+        const pane = panes.queue;
+        // A row held or swiped is not replaced under the pointer: drawn again a moment after.
+        if (!force && pane.querySelector('.is-dragging, .is-swiping')) { clearTimeout(queueAt); queueAt = setTimeout(() => refreshQueue(), 250); return; }
+        const at = pane.scrollTop;
+        try { pane.replaceChildren(queueBody()); } catch (e) { pane.replaceChildren(h('p', { class: 'fpanel__empty' }, String((e && e.message) || e))); }
+        pane.scrollTop = at;
+    }
+    async function refreshHistory(force = false) {
+        if (!isOpen() || active !== 'history' || typeof historyBody !== 'function') return;
+        const pane = panes.history;
+        if (!force && pane.firstChild && Date.now() - historyAt < 30000) return;
+        historyAt = Date.now();
+        if (!pane.firstChild) pane.replaceChildren(h('p', { class: 'fpanel__empty' }, t('profile.loading')));
+        try {
+            const el = await historyBody();
+            if (active === 'history' && isOpen() && el) pane.replaceChildren(el);
+        } catch (e) { pane.replaceChildren(h('p', { class: 'fpanel__empty' }, String((e && e.message) || e))); }
+    }
+    function showTab(id) {
+        if (!TABS.some(([k]) => k === id)) return;
         build();
+        active = id;
+        try { localStorage.setItem(TAB_KEY, id); } catch { /* no storage */ }
+        syncTabs();
+        syncButtons();
+        tipHide();
+        if (isOpen()) { if (id === 'friends') refresh(); else if (id === 'queue') refreshQueue(true); else refreshHistory(true); }
+        if (typeof onState === 'function') onState();
+    }
+
+    function toggle(on = !isOpen(), tab = '') {
+        build();
+        if (tab && TABS.some(([k]) => k === tab)) { active = tab; try { localStorage.setItem(TAB_KEY, tab); } catch { /* no storage */ } syncTabs(); }
         panel.classList.toggle('is-open', on);
         if (!on) tipHide();
         document.documentElement.classList.toggle('has-fpanel', on);
         try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* no storage */ }
-        for (const b of buttons) { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+        syncButtons();
         clearInterval(timer);
         // A window in the background asks nothing (26 Nov.: about 31 Last.fm calls every two minutes, all night).
-        if (on) { refresh(); timer = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) refresh(); }, REFRESH_MS); }
+        if (on) {
+            if (active === 'friends') refresh(); else if (active === 'queue') refreshQueue(true); else refreshHistory(true);
+            timer = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) refresh(); }, REFRESH_MS);
+        }
+        if (typeof onState === 'function') onState();
     }
 
     /** The top bar's button (desk-layout.js). */
     function button() {
-        const b = h('button', { type: 'button', class: 'desk-icon fpanel__btn', title: t('friends.title'), 'aria-label': t('friends.title'), 'aria-pressed': isOpen() ? 'true' : 'false', onclick: () => toggle() }, icon('together', { size: 19 }));
-        b.classList.toggle('is-on', isOpen());
+        const b = h('button', { type: 'button', class: 'desk-icon fpanel__btn', title: t('friends.title'), 'aria-label': t('friends.title'), 'aria-pressed': friendsShown() ? 'true' : 'false', onclick: () => (friendsShown() ? toggle(false) : toggle(true, 'friends')) }, icon('together', { size: 19 }));
+        b.classList.toggle('is-on', friendsShown());
         buttons.add(b);
         return b;
     }
@@ -432,5 +499,5 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
     // The Hub's Last.fm pages (« Écouter avec », 20 Nov.).
     const listenWith = ({ lastfm, label }) => startAlong(lastfmEntry({ name: lastfm, realname: label }));
     // play: a song by name found in his sources (inbox.js plays a card received with it).
-    return { toggle, button, refresh, inline, listenWith, play: (tr) => play(tr) };
+    return { toggle, button, refresh, refreshQueue, showTab, isOpen, tab: () => active, inline, listenWith, play: (tr) => play(tr) };
 }

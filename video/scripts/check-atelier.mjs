@@ -65,7 +65,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
     assert.ok(t.includes('que dans l’application Kaona Player') && t.includes('Aucun dossier vidéo'), t);
 }
 
-// L'Atelier du NAS, « VIP Only » : caché au grand public, montré au VIP et à l'admin, caché à l'admin en aperçu.
+// L'Atelier du lecteur réseau, « VIP Only » : caché au grand public, montré au VIP et à l'admin, caché à l'admin en aperçu.
 {
     const cases = [
         ['grand public', { accountAdmin: false }, false],
@@ -92,7 +92,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
     assert.ok(appJs.includes("add('#/atelier', 'tools', 'Atelier')") && appJs.includes("pcOnly(navItem('#/atelier'"), 'Entrées de l’Atelier');
     const flat = appJs.replace(/\s+/g, ' ');
     assert.ok(flat.includes("else if (route.name === 'atelier' && !platform.android && platform.os !== 'ios') main.append(") && flat.includes("/^#\\/atelier\\/assembler/.test(route.raw) ? atelierMergePage({") && flat.includes(': atelierPage({ platform, localVideos'), 'Les pages, ordinateur seulement');
-    // L'Atelier du NAS : les trois accroches passent par la même règle (admin et VIP).
+    // L'Atelier du lecteur réseau : les trois accroches passent par la même règle (admin et VIP).
     assert.ok(flat.includes("/^#\\/atelier\\/nas/.test(route.raw) && nasAtelierAllowed() ? atelierMergePage({ platform: nasAtelierHost(),"), 'La page du NAS');
     assert.equal(flat.split('nas: nasAtelierAllowed() ? () => nasAtelierHost().ready() : false').length - 1, 2, 'La carte, sur l’Atelier et sur Fichiers locaux');
     assert.ok(flat.includes('staffView({ adminReal, vipReal, accountAdmin, preview: previewNonAdmin() })'), 'L’aperçu utilisateur standard compte');
@@ -229,7 +229,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
     assert.deepEqual(toasts, ['Film assemblé']);
 }
 
-// Lot 3, le NAS : l'hôte (atelier-nas.js) parle à kaona-api, la page ne montre que des noms, l'avancement se lit.
+// Lot 3, le lecteur réseau : l'hôte (atelier-nas.js) parle à kaona-api, la page ne montre que des noms, l'avancement se lit.
 {
     const { createNasAtelier, nasPath } = await import('../src/app/atelier-nas.js');
     const { atelierMergePage, atelierMergeWith } = await import('../src/app/atelier-merge.js');
@@ -261,7 +261,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
     let t = page.text();
     assert.ok(t.includes('Assembler un film sur le NAS') && t.includes('Film.2024.1080p.mkv') && t.includes('Nom du nouveau film') && !t.includes('nas:'), t);
     assert.ok(!page.all().some((n) => n.tagName === 'button' && n.text().includes('Changer')), 'pas de choix de dossier sur le NAS');
-    // Ajouter le remux par la recherche : son Atmos (par MediaInfo du NAS).
+    // Ajouter le remux par la recherche : son Atmos (par MediaInfo du lecteur réseau).
     page.all().find((n) => n.tagName === 'button' && n.text().includes('Ajouter un film du NAS')).fire('click');
     assert.ok(page.all().some((n) => n.className === 'atelier-merge__find'), 'la recherche s’ouvre');
     const { atelierMergeDrop } = await import('../src/app/atelier-merge.js');

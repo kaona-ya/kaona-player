@@ -25,7 +25,8 @@ const json = (fn, fallback) => {
     }
 };
 
-const UPDATES_API = 'https://kaona-api.lucasmoreau.fr/v1/updates/video';
+// The update server: kaona-api's address from the build (VITE_KAONA_API); without it, no update is looked for.
+const UPDATES_API = (import.meta.env && import.meta.env.VITE_KAONA_API) ? String(import.meta.env.VITE_KAONA_API).replace(/\/+$/, '') + '/v1/updates/video' : '';
 let pendingUpdate = null;
 
 /** Les méthodes de l'hôte Tauri remplacées sur Android. */
@@ -123,6 +124,7 @@ export function androidHost(bridge, invoke) {
         // et ouvre l'installeur d'Android : même clé de signature, donc les données restent (comptes, sources).
         canUpdate: true,
         async checkUpdate() {
+            if (!UPDATES_API) return null;
             const current = await this.appVersion();
             const ask = async (target) => {
                 const res = await this.fetchImpl(`${UPDATES_API}/${target}/universal/${encodeURIComponent(current)}`, { method: 'GET', headers: { Accept: 'application/json' } });

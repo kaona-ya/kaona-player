@@ -5,27 +5,34 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, PUBLIC_API, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage } from './publish-target.mjs';
+import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage } from './publish-target.mjs';
 import { signedVersion, signedVersionProblem, signArgs } from './signed-version.mjs';
 
 const ADMIN = 'https://admin.example.net:8443';
+// The public address has no default: the tests give one, as the environment does.
+const PUBLIC_API = 'https://api.example.com';
+const pt = (o) => publishTarget({ ...o, env: { KAONA_API: PUBLIC_API, ...(o.env || {}) } });
 // A fake file system: the path's content, null when it does not exist (as readText).
 const files = (map) => (name) => (name in map ? map[name] : null);
 
 export async function publishTargetTests(test) {
     await test('publication : sans KAONA_API_ADMIN_URL, adresse publique ; le jeton commun par sa variable ou son fichier', () => {
-        const t = publishTarget({ app: 'player', env: { KAONA_UPDATES_TOKEN_FILE: '/run/jeton' }, readFile: files({ '/run/jeton': 'commun\n' }) });
+        const t = pt({ app: 'player', env: { KAONA_UPDATES_TOKEN_FILE: '/run/jeton' }, readFile: files({ '/run/jeton': 'commun\n' }) });
         assert.deepEqual(t, { app: 'player', putBase: PUBLIC_API, readBase: PUBLIC_API, token: 'commun', via: 'public' });
-        const custom = publishTarget({ app: 'root', env: { KAONA_API: 'http://127.0.0.1:8080/', KAONA_UPDATES_TOKEN: 'env' }, readFile: files({}) });
+        const custom = pt({ app: 'root', env: { KAONA_API: 'http://127.0.0.1:8080/', KAONA_UPDATES_TOKEN: 'env' }, readFile: files({}) });
         assert.equal(custom.putBase, 'http://127.0.0.1:8080', 'KAONA_API seul garde son rôle');
         assert.equal(custom.readBase, 'http://127.0.0.1:8080');
         assert.equal(custom.token, 'env');
         assert.match(describeTarget(t), /adresse publique/);
     });
 
+    await test('publication : sans KAONA_API le script s’arrête, aucune adresse par défaut', () => {
+        assert.throws(() => publishTarget({ app: 'player', env: {}, readFile: files({}) }), /KAONA_API absent/);
+    });
+
     await test('publication : rien n’est lu d’un emplacement par défaut', () => {
         const asked = [];
-        const t = publishTarget({ app: 'video', env: {}, readFile: (name) => { asked.push(name); return 'ne doit pas servir'; } });
+        const t = pt({ app: 'video', env: {}, readFile: (name) => { asked.push(name); return 'ne doit pas servir'; } });
         assert.deepEqual(asked, [], 'aucun fichier lu sans variable _FILE');
         assert.equal(t.token, '');
         assert.equal(t.via, 'public');
@@ -49,12 +56,12 @@ export async function publishTargetTests(test) {
     });
 
     await test('publication : KAONA_API_ADMIN_URL envoie par le port admin, la lecture reste publique', () => {
-        const t = publishTarget({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN + '/', KAONA_UPDATES_TOKEN: 'commun' }, readFile: files({}) });
+        const t = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN + '/', KAONA_UPDATES_TOKEN: 'commun' }, readFile: files({}) });
         assert.equal(t.putBase, ADMIN);
         assert.equal(t.readBase, PUBLIC_API, 'ce que les applis installées liront, et les liens montrés');
         assert.equal(t.via, 'admin');
         // The same from files named by the environment (a machine that keeps them apart).
-        const fromFile = publishTarget({ app: 'video', env: { KAONA_API_ADMIN_URL_FILE: '/run/admin', KAONA_UPDATES_TOKEN_FILE: '/run/jeton' }, readFile: files({ '/run/admin': ADMIN, '/run/jeton': 'jeton-secret' }) });
+        const fromFile = pt({ app: 'video', env: { KAONA_API_ADMIN_URL_FILE: '/run/admin', KAONA_UPDATES_TOKEN_FILE: '/run/jeton' }, readFile: files({ '/run/admin': ADMIN, '/run/jeton': 'jeton-secret' }) });
         assert.equal(fromFile.putBase, ADMIN);
         assert.ok(!describeTarget(fromFile).includes('jeton-secret'), 'jamais le jeton à l’écran');
         assert.match(describeTarget(fromFile), /adresse admin https:\/\/admin\.example\.net:8443/);
@@ -62,10 +69,10 @@ export async function publishTargetTests(test) {
 
     await test('publication : un jeton par appli avant le jeton commun', () => {
         const env = { KAONA_UPDATES_TOKEN: 'commun', KAONA_UPDATES_TOKEN_PLAYER: 'player-env' };
-        assert.equal(publishTarget({ app: 'player', env, readFile: files({}) }).token, 'player-env');
-        assert.equal(publishTarget({ app: 'video', env, readFile: files({}) }).token, 'commun', 'pas celui d’une autre appli');
-        assert.equal(publishTarget({ app: 'video', env: { ...env, KAONA_UPDATES_TOKEN_VIDEO_FILE: '/run/video' }, readFile: files({ '/run/video': 'video-fichier' }) }).token, 'video-fichier');
-        assert.equal(publishTarget({ app: 'root', env: {}, readFile: files({}) }).token, '', 'aucun : le script le dit et s’arrête');
+        assert.equal(pt({ app: 'player', env, readFile: files({}) }).token, 'player-env');
+        assert.equal(pt({ app: 'video', env, readFile: files({}) }).token, 'commun', 'pas celui d’une autre appli');
+        assert.equal(pt({ app: 'video', env: { ...env, KAONA_UPDATES_TOKEN_VIDEO_FILE: '/run/video' }, readFile: files({ '/run/video': 'video-fichier' }) }).token, 'video-fichier');
+        assert.equal(pt({ app: 'root', env: {}, readFile: files({}) }).token, '', 'aucun : le script le dit et s’arrête');
     });
 
     await test('publication : une adresse admin mal écrite est refusée, jamais devinée', () => {
@@ -73,22 +80,22 @@ export async function publishTargetTests(test) {
         assert.equal(checkAdminUrl('http://127.0.0.1:8080'), 'http://127.0.0.1:8080', 'la machine elle-même');
         for (const bad of ['http://admin.example.net:8443', 'admin:8443', 'https://user:pw@admin.example:8443', 'https://admin.example:8443/v1/updates', 'ftp://admin.example']) {
             assert.throws(() => checkAdminUrl(bad), Error, bad);
-            assert.throws(() => publishTarget({ env: { KAONA_API_ADMIN_URL: bad }, readFile: files({}) }), Error, bad);
+            assert.throws(() => pt({ env: { KAONA_API_ADMIN_URL: bad }, readFile: files({}) }), Error, bad);
         }
     });
 
     await test('publication : le port admin muet arrête avant la construction, l’adresse publique n’est pas sondée', async () => {
-        const admin = publishTarget({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN }, readFile: files({}) });
+        const admin = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN }, readFile: files({}) });
         const asked = [];
         assert.equal(await ensureReachable(admin, { fetchImpl: async (u) => { asked.push(u); return { status: 401 }; } }), true, 'une réponse HTTP suffit');
         assert.deepEqual(asked, [ADMIN + '/v1/updates/player/manifest']);
         await assert.rejects(() => ensureReachable(admin, { fetchImpl: async () => { throw new TypeError('fetch failed'); } }), /ne répond pas[\s\S]*joignable d’ici/);
-        const pub = publishTarget({ app: 'root', env: {}, readFile: files({}) });
+        const pub = pt({ app: 'root', env: {}, readFile: files({}) });
         assert.equal(await ensureReachable(pub, { fetchImpl: async () => { throw new Error('ne doit pas être appelé'); } }), true);
     });
 
     await test('publication : PUT par l’adresse d’envoi avec le jeton, l’erreur du serveur rendue', async () => {
-        const t = publishTarget({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN, KAONA_UPDATES_TOKEN_PLAYER: 'p' }, readFile: files({}) });
+        const t = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN, KAONA_UPDATES_TOKEN_PLAYER: 'p' }, readFile: files({}) });
         const seen = [];
         await putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async (u, o) => { seen.push([u, o.method, o.headers.Authorization]); return { ok: true, text: async () => 'ok' }; } });
         assert.deepEqual(seen, [[ADMIN + '/v1/updates/player/manifest', 'PUT', 'Bearer p']]);
@@ -100,7 +107,7 @@ export async function publishTargetTests(test) {
         for (const f of scripts) {
             const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
             assert.match(src, /import \{ targetOrExit, preflight(?:, [A-Za-z, ]+)? \} from '(\.\/|\.\.\/\.\.\/scripts\/)publish-target\.mjs';/, f);
-            assert.match(src, /= targetOrExit\('(root|player|video)', (process\.)?env\);/, f + ' : son canal');
+            assert.match(src, /= targetOrExit\('(root|player|video)', ((process\.)?env|localEnv\(root\))\);/, f + ' : son canal');
             assert.match(src, /await preflight\(/, f + ' : le port admin sondé avant d’envoyer');
             assert.doesNotMatch(src, /fetch\(api \+ pathname, \{ method: 'PUT'/, f + ' : plus de PUT vers l’adresse de lecture');
             assert.doesNotMatch(src, /KAONA_API_ADMIN_URL \|\|/, f + ' : l’adresse admin ne se lit qu’à un endroit');

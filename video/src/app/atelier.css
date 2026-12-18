@@ -73,7 +73,7 @@
 .atelier-merge__percent { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 44px; }
 .atelier-merge__done { margin-bottom: 30px; }
 .atelier-merge__done p { margin: 0 0 10px; }
-/* Le NAS : chercher un film de la bibliothèque (atelier-merge.js). */
+/* Le lecteur réseau : chercher un film de la bibliothèque (atelier-merge.js). */
 .atelier-merge__find { display: grid; gap: 8px; margin-top: 4px; max-width: 640px; }
 .atelier-merge__find-input { width: 100%; }
 .atelier-merge__found { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- WorkManager (androidx.work:work-runtime, the offline downloads of KaonaDownloads.kt) brings
          RECEIVE_BOOT_COMPLETED into the merged manifest, to take a queued download up again right after the
-         phone restarts. Kaona Player starts nothing at boot: the permission is taken out (kaona-os HANDOFFS/25
+         phone restarts. Kaona Player starts nothing at boot: the permission is taken out (hand-over note 25
          §3.11, 27 Nov. 2026). A download still waiting is taken up again when the app is next opened
          (WorkManager reschedules its work when it starts). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />

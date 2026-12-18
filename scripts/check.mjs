@@ -75,6 +75,7 @@ import { retours13novTests } from './check-retours-13nov.mjs';
 import { retours21novTests } from './check-retours-21nov.mjs';
 import { spotifyEngineTests } from './check-spotify-engine.mjs';
 import { spotifyAdminTests } from './check-spotify-admin.mjs';
+import { spotifySdkProbeTests } from './check-spotify-sdk-probe.mjs';
 import { pairingTests } from './check-pairing.mjs';
 import { nativeAudioTests } from './check-native-audio.mjs';
 import { bitPerfectTests } from './check-bit-perfect.mjs';
@@ -128,6 +129,7 @@ import { quotaPlayTests } from './check-quota-play.mjs';
 import { newPlaylistsFirstTests } from './check-new-playlists-first.mjs';
 import { rowPlaylistsTests } from './check-row-playlists.mjs';
 import { swipeTests } from './check-swipe.mjs';
+import { setServices, services, serviceUrl, userAgent } from '../src/config/services.js';
 import { publishTargetTests } from './check-publish-target.mjs';
 import { lot3Tests } from './check-lot3.mjs';
 import { lot4Tests } from './check-lot4.mjs';
@@ -139,7 +141,9 @@ import { startupTests } from './check-startup.mjs';
 import { kaonaKitTests } from './check-kaona-kit.mjs';
 import { plpanelTabTests } from './check-plpanel-tab.mjs';
 import { msixTests } from './check-msix.mjs';
+import { lookTests } from './check-look.mjs';
 import { checkAndroidFfmpeg, checkConfigH } from './check-android-ffmpeg.mjs';
+import { checkNotices, checkTauriResources, checkGradle, checkXcodegen, XCODEGEN, GRADLE_FILES, noticeAssetNames, missingInApk } from './check-notices.mjs';
 import { setLangSetting } from '../src/app/i18n.js';
 
 // The texts the tests read are the French ones, whatever the machine's language.
@@ -153,12 +157,52 @@ async function test(name, fn) {
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
-await test('uppwind: the old address (uppwind.lucasmoreau.fr, its mirror) is read as beta.uppwind.com', () => {
+// The former catalogue hosts are the build's configuration: the tests give their own.
+setServices({ uppwindOldHosts: ['uppwind.example.com', 'uppwind-v.example.com'] });
+
+await test('demo catalogue: its address comes from the configuration, never from the code; none, nothing added', async () => {
+    const { seedDemoMusic, loadAppConfig: loadCfg, resetAppConfig } = await import('../src/app/demo-sources.js');
+    const { setServices, services } = await import('../src/config/services.js');
+    const before = { ...services() };
+    const added = [];
+    const library = { ensureDemoCatalogue: async (u) => { added.push(u); } };
+    resetAppConfig();
+    setServices({ api: '', demoMusic: '' });
+    await seedDemoMusic({ library, fetchImpl: async () => { throw new Error('no address: nothing is asked'); } });
+    assert.deepEqual(added, []);
+    // The build names it.
+    setServices({ demoMusic: 'https://catalogue.example.com/' });
+    await seedDemoMusic({ library });
+    assert.deepEqual(added, ['https://catalogue.example.com']);
+    // kaona-api's public configuration names it (https only).
+    setServices({ demoMusic: '', api: 'https://api.example.com' });
+    resetAppConfig();
+    const cfg = await loadCfg({ fetchImpl: async () => ({ ok: true, json: async () => ({ demoMusicUrl: 'https://c2.example.com', demoVideoUrl: 'http://bad.example.com' }) }) });
+    assert.equal(cfg.demoMusic, 'https://c2.example.com');
+    assert.equal(cfg.demoVideo, undefined);
+    resetAppConfig();
+    setServices(before);
+});
+await test('uppwind: the old address (uppwind.example.com, its mirror) is read as beta.uppwind.com', () => {
     assert.equal(UPPWIND_DEFAULT_URL, 'https://beta.uppwind.com');
-    for (const u of ['', 'https://uppwind.lucasmoreau.fr', 'uppwind.lucasmoreau.fr/', 'HTTPS://Uppwind.LucasMoreau.fr', 'https://uppwind-v.lucasmoreau.fr/'])
+    for (const u of ['', 'https://uppwind.example.com', 'uppwind.example.com/', 'HTTPS://Uppwind.Example.com', 'https://uppwind-v.example.com/'])
         assert.equal(normalizeUppwindUrl(u), 'https://beta.uppwind.com', u);
     assert.equal(normalizeUppwindUrl('https://beta.uppwind.com/'), 'https://beta.uppwind.com');
     assert.equal(normalizeUppwindUrl('https://autre.example/x/'), 'https://autre.example/x', 'another address is kept');
+});
+
+await test('services: no address in the code; a missing one is empty, only https (or loopback) is taken', () => {
+    const before = { ...services() };
+    assert.equal(services().api, '', 'nothing configured: nothing assumed');
+    assert.equal(userAgent(), 'Kaona/0.1.0');
+    setServices({ api: 'https://api.example.com/', bugReport: 'http://example.com/x', mydiscover: 'http://127.0.0.1:1430/m' });
+    assert.equal(services().api, 'https://api.example.com');
+    assert.equal(services().bugReport, '', 'plain http to another machine refused');
+    assert.equal(serviceUrl('mydiscover', '?a=1'), 'http://127.0.0.1:1430/m?a=1');
+    assert.equal(serviceUrl('spotifyRelay', '/x'), '', 'a service not set up has no address');
+    setServices({ contact: 'https://www.example.com/kaona-player' });
+    assert.equal(userAgent(), 'Kaona/0.1.0 (https://www.example.com/kaona-player)');
+    setServices({ api: before.api, bugReport: before.bugReport, mydiscover: before.mydiscover, contact: before.contact });
 });
 
 await test('md5 test vectors', () => {
@@ -199,7 +243,7 @@ await test('subsonic error handling', async () => {
     assert.equal(calls.length, 1);
 });
 
-// What uppwind.lucasmoreau.fr/api/tracks answers, in small.
+// What uppwind.example.com/api/tracks answers, in small.
 const UPPWIND_PAYLOAD = {
     albumCount: 2, trackCount: 3,
     albums: [
@@ -549,7 +593,7 @@ await test('an Uppwind source of the account, written otherwise, is added once',
 
     // Its id the usual one, its username empty.
     const a = await device('android', 'lucas@example.org');
-    const src = { kind: 'uppwind', name: 'Catalogue Uppwind', url: 'https://uppwind.lucasmoreau.fr', username: '', addedAt: 1 };
+    const src = { kind: 'uppwind', name: 'Catalogue Uppwind', url: 'https://uppwind.example.com', username: '', addedAt: 1 };
     src.id = a.library.accountSourceId(src);
     await a.kaona.putSource(src);
     await syncs(a.library);
@@ -563,7 +607,7 @@ await test('an Uppwind source of the account, written otherwise, is added once',
 
     // Its id and address written otherwise (another version, by hand).
     const b = await device('tablet', 'other@example.org');
-    await b.kaona.putSource({ id: 'src:ecrite-a-la-main', kind: 'uppwind', name: 'Catalogue Uppwind', url: 'uppwind.lucasmoreau.fr/', username: '', addedAt: 1 });
+    await b.kaona.putSource({ id: 'src:ecrite-a-la-main', kind: 'uppwind', name: 'Catalogue Uppwind', url: 'uppwind.example.com/', username: '', addedAt: 1 });
     await syncs(b.library);
     assert.equal(b.library.servers.length, 1, 'the same catalogue, recognised by its address and artists');
     assert.equal(sources('other@example.org').length, 1);
@@ -576,7 +620,7 @@ await test('an Uppwind source of the account, written otherwise, is added once',
 
     // Typed by hand on a device, no artists still means the default ones.
     const c = await device('mac', 'third@example.org');
-    const upw = await c.library.addUppwind({ url: 'https://uppwind.lucasmoreau.fr', artists: '' });
+    const upw = await c.library.addUppwind({ url: 'https://uppwind.example.com', artists: '' });
     assert.equal(upw.username, 'Uppermost, Avvem');
     await syncs(c.library);
     assert.equal(c.library.servers.length, 1);
@@ -1420,6 +1464,7 @@ await retours13novTests(test);
 await retours21novTests(test);
 await spotifyEngineTests(test);
 await spotifyAdminTests(test);
+await spotifySdkProbeTests(test);
 await pairingTests(test);
 await nativeAudioTests(test);
 await bitPerfectTests(test);
@@ -1615,6 +1660,7 @@ await test('kept screens: only real changes drop them (kept-pages.js)', async ()
 await kaonaKitTests(test);
 await plpanelTabTests(test);
 await msixTests(test);
+await lookTests(test);
 
 await test('Android FFmpeg extension: LGPL-2.1, checksums, both projects (check-android-ffmpeg.mjs)', async () => {
     assert.deepEqual(checkAndroidFfmpeg(), []);
@@ -1625,6 +1671,34 @@ await test('Android FFmpeg extension: LGPL-2.1, checksums, both projects (check-
     assert.ok(checkConfigH(lgpl.replace('CONFIG_VERSION3 0', 'CONFIG_VERSION3 1')).length);
     assert.ok(checkConfigH(lgpl.replace('android"', 'android --enable-nonfree"')).length);
     assert.ok(checkConfigH(lgpl.replace('LGPL version 2.1 or later', 'LGPL version 3 or later')).length);
+});
+
+await test('Notices and licence texts shipped with every app (check-notices.mjs)', async () => {
+    assert.deepEqual(checkNotices(), []);
+    // The check itself: a configuration that forgets one of them fails.
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const read = (rel) => readFileSync(path.join(repo, rel), 'utf8');
+    const video = 'video/src-tauri/tauri.conf.json';
+    const conf = JSON.parse(read(video));
+    delete conf.bundle.resources['../../NOTICE'];
+    assert.ok(checkTauriResources(video, JSON.stringify(conf)).some((e) => e.includes('NOTICE')));
+    conf.bundle.resources = ['lib/*'];
+    assert.ok(checkTauriResources(video, JSON.stringify(conf)).length);
+    for (const rel of GRADLE_FILES) {
+        const gradle = read(rel);
+        assert.ok(checkGradle(rel, gradle.replace(/\n\s*notice\.set\([^\n]*/, '')).some((e) => e.includes('notice')), rel);
+        assert.ok(checkGradle(rel, gradle.replace(/addGeneratedSourceDirectory/, 'addStaticSourceDirectory')).length, rel);
+    }
+    const yml = read(XCODEGEN);
+    assert.ok(checkXcodegen(XCODEGEN, yml.replace(/\r?\n\s*- path: \.\.\/\.\.\/\.\.\/licenses\r?\n\s*buildPhase: resources/, '')).some((e) => e.includes('licenses')));
+    assert.ok(checkXcodegen(XCODEGEN, yml.replace(/(path: \.\.\/\.\.\/\.\.\/NOTICE\r?\n\s*buildPhase: )resources/, '$1sources')).some((e) => e.includes('NOTICE')));
+    // A built APK: every text under assets/notices/, or the release stops.
+    const apk = noticeAssetNames();
+    assert.ok(apk.includes('assets/notices/THIRD-PARTY-NOTICES.md') && apk.includes('assets/notices/licenses/LGPL-2.1.txt'));
+    assert.deepEqual(missingInApk(['AndroidManifest.xml', ...apk]), []);
+    assert.deepEqual(missingInApk(apk.filter((n) => !n.endsWith('/NOTICE'))), ['assets/notices/NOTICE']);
 });
 
 console.log(`\n${passed} test group(s) passed${process.exitCode ? ', with failures' : ''}`);

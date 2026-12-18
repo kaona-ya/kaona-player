@@ -77,7 +77,7 @@ final class KaonaActivities: NSObject {
             playbackEnd: date(msg["playbackEnd"]),
             done: msg["done"] as? Bool ?? false
         )
-        // Une demande au NAS (notif-core.js) : passé cette heure sans nouvelles, l'activité le dit.
+        // Une demande au lecteur réseau (notif-core.js) : passé cette heure sans nouvelles, l'activité le dit.
         let content = ActivityContent(state: state, staleDate: date(msg["staleAt"]))
         let existing = Activity<KaonaActivityAttributes>.activities.first { $0.attributes.key == key }
 
@@ -95,7 +95,7 @@ final class KaonaActivities: NSObject {
                 Task { await activity.update(content) }
                 return
             }
-            // Une demande au NAS n'est commencée qu'une fois (`start`) : fermée de la main, elle ne revient pas.
+            // Une demande au lecteur réseau n'est commencée qu'une fois (`start`) : fermée de la main, elle ne revient pas.
             if kind == "request" && msg["start"] as? Bool != true { return }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 KaonaLogLineSwift("activité refusée : activités en direct désactivées")

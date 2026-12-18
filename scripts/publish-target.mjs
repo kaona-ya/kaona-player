@@ -3,17 +3,15 @@
 //
 // kaona-api can take the uploads (PUT /v1/updates/…) on an admin address of its own. So:
 //   - the PUTs (files and manifest) go to KAONA_API_ADMIN_URL (or the file named by KAONA_API_ADMIN_URL_FILE),
-//     else to KAONA_API or https://kaona-api.lucasmoreau.fr;
+//     else to KAONA_API;
 //   - what the installed apps will read (the offer, the file's HEAD, the links printed) stays on the public address
-//     (KAONA_API or https://kaona-api.lucasmoreau.fr): the check is the one a client makes, and a manifest never
+//     (KAONA_API, which has no default: the script stops without it): the check is the one a client makes, and a manifest never
 //     carries an admin address (it names files only; kaona-api writes the address);
 //   - the token: KAONA_UPDATES_TOKEN_<APP> or KAONA_UPDATES_TOKEN_<APP>_FILE (one per channel), else the shared
 //     KAONA_UPDATES_TOKEN or KAONA_UPDATES_TOKEN_FILE.
 // An admin address that is set but does not answer stops the script before it builds anything: never a silent
 // fall back to the public address. Nothing secret is in this file or printed by it.
 import fs from 'node:fs';
-
-export const PUBLIC_API = 'https://kaona-api.lucasmoreau.fr';
 
 const trimBase = (u) => String(u || '').trim().replace(/\/+$/, '');
 
@@ -98,10 +96,11 @@ export function checkAdminUrl(raw) {
 /**
  * The target of one channel's publication. `app`: the channel's key (root, player, video).
  * Returns { putBase, readBase, token, via } where via says where the PUTs go: 'admin' (the admin address) or
- * 'public' (KAONA_API or kaona-api.lucasmoreau.fr).
+ * 'public' (KAONA_API).
  */
 export function publishTarget({ app = 'root', env = process.env, readFile = readText } = {}) {
-    const readBase = trimBase(env.KAONA_API) || PUBLIC_API;
+    const readBase = trimBase(env.KAONA_API);
+    if (!readBase) throw new Error('KAONA_API absent : l’adresse publique de kaona-api (https://…), à poser dans l’environnement ou dans .env.local');
     const adminRaw = envValue('KAONA_API_ADMIN_URL', { env, readFile });
     const adminBase = adminRaw ? checkAdminUrl(adminRaw) : '';
     const key = String(app || 'root').toLowerCase().replace(/[^a-z0-9]/g, '');

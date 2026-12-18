@@ -1,7 +1,7 @@
 // Les télés de chaque profil (8 déc. 2026, kaona-api tv.js : /v1/me/tv) : la Télécommande de tous les profils.
 // Chaque compte Kaona ID range ses télés (nom, type, marque, modèle, lieu, adresse locale, MAC, entrée de la
 // box), huit au plus ; personne ne voit celles d'un autre (la box du chalet reste sur le profil
-// de Camille). Le NAS ne les pilote pas : elles sont rangées pour l'appli.
+// de Camille). Le lecteur réseau ne les pilote pas : elles sont rangées pour l'appli.
 //
 // Jamais rien d'écrasé :
 //   - aucune écriture sans un geste de l'utilisateur : `load()` ne fait que lire ; `add`, `save` et `remove`

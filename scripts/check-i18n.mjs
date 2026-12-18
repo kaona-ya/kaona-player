@@ -133,16 +133,20 @@ export async function i18nTests(test) {
         const read = (f) => fs.readFileSync(f, 'utf8');
         // Music alone: beside the title of Réglages. Under Kaona Player: the shell's, never two.
         assert.match(read('src/app/views.js'), /pageWith\(t\('common\.settings'\), null, bugButton\(\{ playerShell, platform \}\)/);
-        const { bugButton, bugEnvelope, BUG_REPORT_URL } = await import('../src/app/bug-report.js');
+        const { bugButton, bugEnvelope } = await import('../src/app/bug-report.js');
+        const { setServices } = await import('../src/config/services.js');
+        setServices({ bugReport: 'https://api.example.com/bug-report' });
         assert.equal(bugButton({ playerShell: {} }), null);
+        setServices({ bugReport: '' });
+        assert.equal(bugButton({}), null, 'no relay configured: no button');
         assert.equal(bugEnvelope({ lang: 'en' }).app, 'kaona-player');
         // The shell: beside the rubrics of Réglages (its bar on a phone, the page's own row on a computer).
         assert.match(read('player/index.html'), /id="player-rubrics"[\s\S]*?<\/div>\s*<button type="button" class="p-bug-btn" id="player-bug-btn">/);
         assert.match(read('player/frame-boot.js'), /row\.appendChild\(group\);\s*row\.appendChild\(bug\);/);
         const shellJs = read('player/shell.js');
         assert.match(shellJs, /app: 'kaona-player',/);
-        assert.ok(shellJs.includes(`const BUG_REPORT_URL = '${BUG_REPORT_URL}';`));
-        assert.match(shellJs, /fetch\(BUG_REPORT_URL,/);
+        assert.ok(shellJs.includes("const bugReportUrl = () => BUG_REPORT_URL;"));
+        assert.match(shellJs, /fetch\(bugReportUrl\(\),/);
         assert.match(shellJs, /xEl\.setAttribute\('aria-label', s\.bugCancel\)/, 'the × is not left in English');
         const { SHELL_LOCALES, shellStrings } = await import('../player/shell-lib.js');
         const keys = Object.keys(shellStrings('en')).sort();
@@ -150,9 +154,13 @@ export async function i18nTests(test) {
     });
 
     await test('Signaler un bug: the relay only, the same words in 15 languages, nothing private sent', async () => {
-        const { bugEnvelope, bugPayload, BUG_REPORT_URL } = await import('../src/app/bug-report.js');
+        const { bugEnvelope, bugPayload, bugReportUrl } = await import('../src/app/bug-report.js');
+        const { setServices } = await import('../src/config/services.js');
         const { SHELL_LOCALES, shellStrings } = await import('../player/shell-lib.js');
-        assert.equal(BUG_REPORT_URL, 'https://os.lucasmoreau.fr/api/kaona-os/bug-report');
+        setServices({ bugReport: 'https://api.example.com/bug-report/' });
+        assert.equal(bugReportUrl(), 'https://api.example.com/bug-report', 'the relay is the configured one');
+        setServices({ bugReport: 'http://insecure.example.com/x' });
+        assert.equal(bugReportUrl(), '', 'plain http to another machine is not taken');
         assert.deepEqual([...SHELL_LOCALES].sort(), [...LANGS].sort(), 'the shell speaks the languages of Music');
         for (const code of LANGS) {
             const s = shellStrings(code);

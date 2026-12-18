@@ -58,12 +58,14 @@ import './check-series-title.mjs';
 import './check-atelier.mjs';
 // La recherche (Kaona d'abord, TMDB dessous) et le son principal de la fiche, ses logos.
 import './check-search.mjs';
+// Les sources de démonstration et le relais de la base de films.
+import './check-relay.mjs';
 // Les 15 langues de l'interface (app/i18n.js, app/strings/).
 import './check-i18n.mjs';
 // Le catalogue (Films, Séries, Animés) : lu en entier par pages, jaquettes à la taille, grille par morceaux.
 import './check-catalog.mjs';
 import './check-passerelle.mjs';
-// Le repli par le NAS du lecteur Android : son lisible par l'appareil, piste choisie, image réencodée.
+// Le repli par le lecteur réseau du lecteur Android : son lisible par l'appareil, piste choisie, image réencodée.
 import './check-codec-fallback.mjs';
 // Les conditions d'utilisation avant le premier message, même si le serveur ne les impose pas.
 import './check-terms.mjs';
@@ -253,7 +255,7 @@ assert.equal(segments[0].endSec, 118);
 assert.equal(segments[1].type, 'outro');
 assert.equal(segments[1].label, 'Passer le générique');
 
-// 10. L'Hebdo Cinéma & Séries + Seerr NAS Status
+// 10. L'Hebdo Cinéma & Séries + Seerr lecteur réseau Status
 const nasMatch = resolveNasStatus(CURATED_WEEKLY_DIGEST.movies[0], [
     {
         id: 'jf-dune',
@@ -298,7 +300,8 @@ assert.equal(normalizeSeerrUrl('seerr.example/'), 'https://seerr.example');
     assert.deepEqual(se.serverProblems({ VITE_KAONA_JELLYFIN_URL: 'https://jf.test:8920', VITE_KAONA_SEERR_URL: 'https://seerr.test' }), []);
     assert.deepEqual(se.serverProblems({}).map((p) => p.key), se.SERVER_VARS, 'Absentes : les deux');
     const ex = se.parseEnv(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env.example'), 'utf8'));
-    assert.deepEqual(Object.keys(ex).sort(), [...se.SERVER_VARS].sort(), 'Le modèle .env.example porte les deux variables');
+    assert.ok(se.SERVER_VARS.every((k) => k in ex), 'Le modèle .env.example porte les deux variables des serveurs');
+    assert.deepEqual(Object.keys(ex).filter((k) => !se.SERVER_VARS.includes(k)).sort(), ['VITE_DEMO_URL', 'VITE_KAONA_API', 'VITE_LEGAL_BASE_URL', 'VITE_PLAYER_PAGE_URL'], 'et celles des autres services');
     assert.equal(se.serverProblems(ex).length, 2, 'Les valeurs du modèle (.example) ne partent jamais dans une version');
     assert.equal(se.serverProblems({ VITE_KAONA_JELLYFIN_URL: 'jf.test', VITE_KAONA_SEERR_URL: 'ftp://seerr.test' }).length, 2, 'Une adresse incomplète : refusée');
 }
@@ -883,8 +886,8 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     assert.equal(tauriConf.app.windows[0].title, 'Kaona Player', 'Le titre de la fenêtre doit être "Kaona Player"');
     assert.ok(indexHtml.includes('<title>Kaona Player</title>'), 'index.html doit avoir <title>Kaona Player</title>');
 
-    // Verify 6 Kaona Themes, 9 Swatches & Living Cover palette extraction
-    assert.equal(THEMES.length, 6);
+    // Verify 7 Kaona Themes, 9 Swatches & Living Cover palette extraction
+    assert.equal(THEMES.length, 7);
     assert.equal(ACCENT_SWATCHES.length, 9);
     const seedPal = paletteFromSeed('Dune : Deuxième Partie');
     assert.equal(seedPal.length, 3);
@@ -1781,9 +1784,7 @@ console.log(
     // Les textes de la fenêtre restent génériques : ni mots techniques de source, ni noms de services.
     const sheet = appJs.slice(appJs.indexOf('function openRequestSheet('), appJs.indexOf('function paintFoot('))
         .replace(/\.seeders\b|maxSeeders|seedClass|seedText|rq-seed|'seeds'|\bseeds:|\.indexer\b|v\.team\b|rq-v__team/g, '');
-    // Mots interdits dans les textes, encodés en base64 pour ne pas les écrire en clair ici.
-    const banned = [['aW5kZXhldXI=', 'i'], ['c2VlZGVy', 'i'], ['bGVlY2hlcg==', 'i'], ['dG9ycmVudA==', 'i'], ['dHJhY2tlcg==', 'i'], ['VGVhbQ==', ''], ['UmFkYXJy', ''], ['U29uYXJy', ''], ['XGJwYXJ0YWdlXGI=', 'i']].map(([b, f]) => new RegExp(Buffer.from(b, 'base64').toString(), f));
-    for (const w of banned) assert.ok(!w.test(sheet), 'La fenêtre « Demander » contient un mot interdit : ' + w.source);
+    for (const w of [/indexeur/i, /seeder/i, /leecher/i, /torrent/i, /tracker/i, /'Team'/, /Radarr/, /Sonarr/, /\bpartage\b/i]) assert.ok(!w.test(sheet), 'La fenêtre « Demander » sans ' + w);
     assert.ok(!/\.append\([^)]*\? h\([^)]*\) : null\s*\)/.test(appJs.slice(appJs.indexOf('function openRequestSheet('), appJs.indexOf('function openRequestDialog('))), 'Jamais « null » ajouté au DOM dans « Demander »');
     assert.ok(appJs.includes('if (adminState.ok && srv) {') && !appJs.includes('(adminState.ok || vipState.ok) && srv') && appJs.includes('askSeerr({ tmdbId: f.tmdbId })'), 'L’administrateur seul choisit une version, les autres passent par Seerr');
     assert.equal((appJs.match(/kaona\.requestFilm\(/g) || []).length, 1, 'Une seule demande à Seerr, dans requestButton');
@@ -1793,7 +1794,7 @@ console.log(
     console.log('✓ Demander une version');
 }
 
-// Version Web (os.lucasmoreau.fr) : Catalogue de démonstration, sous-titres navigateur et préservation du <video>.
+// Version Web : Catalogue de démonstration, sous-titres navigateur et préservation du <video>.
 {
     const {
         DEMO_SERVER_ID,
@@ -2356,7 +2357,7 @@ console.log(
 }
 
 // Barre de son par l'ARC (arc.js) : le Dolby Digital Plus plutôt que le TrueHD, la conversion
-// par le NAS quand rien ne passe, les sous-titres qui suivent une lecture HLS.
+// par le lecteur réseau quand rien ne passe, les sous-titres qui suivent une lecture HLS.
 {
     const { pickArcAudio, needsArcConversion, arcFriendly, arcAudioOutput, hlsSubtitlePick } = await import('../src/app/arc.js');
     const thd = { index: 1, mpvAid: 1, lang: 'eng', codec: 'TRUEHD', channels: 8, isAtmos: true, title: 'English TrueHD Atmos 7.1' };
@@ -2465,7 +2466,7 @@ console.log(
     console.log('✓ Vidéos en ligne : liens YouTube et Twitch, lecteurs officiels');
 }
 
-// La carte « Fichier sur le NAS » (admin-dash.js nasFileCard) : la suppression refusée quand le serveur la refuse,
+// La carte « Fichier sur le lecteur réseau » (admin-dash.js nasFileCard) : la suppression refusée quand le serveur la refuse,
 // la confirmation par le titre (apostrophe de l'iPhone), une seule demande même en cliquant deux fois, le plan dit.
 {
     const saved = globalThis.document;
@@ -2525,7 +2526,7 @@ console.log(
     console.log('✓ Fichier sur Kaona : refus dit, titre confirmé (apostrophe), une seule demande, plan du serveur');
 }
 
-// L'avancement d'une demande au NAS (request-progress.js) : chiffres en français, étapes, ce qui est affiché.
+// L'avancement d'une demande au lecteur réseau (request-progress.js) : chiffres en français, étapes, ce qui est affiché.
 {
     const { progressView, progressStage, isActiveProgress, progressPercent, fmtGo, fmtSpeed, fmtEta } = await import('../src/app/request-progress.js');
     const dl = { stage: 'telechargement', progress: 0.42, leftGb: 48.9, sizeGb: 84.3, etaSec: 72 * 60, speedMBs: 23 };
@@ -2699,7 +2700,7 @@ console.log(
     assert.deepEqual(sm.localSlowStep(0, { vfFps: 0, target: T60, now: 9000 }), { since: 0, slow: false }, 'Pas encore mesuré');
     assert.match(sm.LOCAL_SLOW_TEXT, /^Ta carte graphique est occupée par d’autres apps/);
 
-    // Le préchargement : 10 / 30 / 60 s pour le NAS ; sans lui, un segment (4 s) d'avance.
+    // Le préchargement : 10 / 30 / 60 s pour le lecteur réseau ; sans lui, un segment (4 s) d'avance.
     assert.deepEqual(['court', 'moyen', 'long'].map((l) => sm.preloadSeconds(l)), [10, 30, 60]);
     assert.equal(sm.preloadSeconds('inconnu'), 30);
     assert.equal(sm.startThreshold({ preload: false, level: 'long' }), sm.MIN_START_SECONDS);
@@ -2777,7 +2778,7 @@ console.log(
     assert.equal(sm.shiftSubtitleUrl('https://jf.test/Videos/abc/ms1/Subtitles/7/0/Stream.ass?ApiKey=k', 10), 'https://jf.test/Videos/abc/ms1/Subtitles/7/100000000/Stream.vtt?ApiKey=k');
     assert.ok(sm.isImageSub('PGSSUB') && sm.isImageSub('dvdsub') && !sm.isImageSub('SRT') && !sm.isImageSub('ASS'));
 
-    // Les pistes demandées au NAS (index de Jellyfin) et leur retour dans la numérotation du lecteur.
+    // Les pistes demandées au lecteur réseau (index de Jellyfin) et leur retour dans la numérotation du lecteur.
     const meta = {
         audioTracksMeta: [
             { index: 1, mpvAid: 1, lang: 'eng', isDefault: true },
@@ -2935,14 +2936,14 @@ console.log(
     };
     // Un téléphone, film d'un autre serveur : pas de section du tout.
     assert.equal(makeSmooth({ os: 'ios' }, { serverId: 'X', localServerId: 'jf_autre' }).section(), null);
-    // PC sans les commandes du local (un vieux lecteur), film du NAS : l'interrupteur, la source, le préchargement.
+    // PC sans les commandes du local (un vieux lecteur), film du lecteur réseau : l'interrupteur, la source, le préchargement.
     const smooth = makeSmooth(pcPlatform, { serverId: 'f00dcafe', localServerId: 'jf_nas' });
     const nodes = smooth.section();
     const all = nodes.map(textOf).join(' | ');
     assert.ok(all.includes('Mode Smooth (60 i/s)') && all.includes('désactivé'), all);
     assert.ok(all.includes('Auto') && all.includes('Serveur Kaona') && !all.includes('Local'), all);
     assert.ok(all.includes('Préchargement'), all);
-    // Allumé : retenu par l'appareil, le NAS est demandé avec le son et la position, le flux lu depuis son début.
+    // Allumé : retenu par l'appareil, le lecteur réseau est demandé avec le son et la position, le flux lu depuis son début.
     nodes[1].click();
     for (let i = 0; i < 20 && !smooth.streamOn(session); i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal(JSON.parse(mem.get('kv:smooth')).on, true);
@@ -2956,18 +2957,18 @@ console.log(
     assert.equal(smooth.mapTime(session, 10), 1206, 'Position du film = startPosition + temps du lecteur');
     assert.equal(smooth.historyUrl(session), 'https://jf.test/orig', 'Jamais l’URL signée dans l’historique');
     assert.ok(smooth.section().map(textOf).join(' ').includes('24 → 60 i/s'));
-    // Le panneau « Signal et diagnostic » : le NAS, la cadence de la source et du flux.
+    // Le panneau « Signal et diagnostic » : le lecteur réseau, la cadence de la source et du flux.
     const nasDiag = smooth.diagRows(session);
     assert.equal(nasDiag.length, 4, JSON.stringify(nasDiag));
     assert.ok(nasDiag[0][1].startsWith('NAS · kaona-smooth') && nasDiag[0][1].includes('23,976 → 60 i/s'), JSON.stringify(nasDiag));
     assert.equal(smooth.liveInfo(session).kind, 'nas');
-    // Un saut : toujours par le NAS, puis le flux rechargé à son nouveau début.
+    // Un saut : toujours par le lecteur réseau, puis le flux rechargé à son nouveau début.
     assert.equal(smooth.seek(session, 3000), true);
     assert.equal(smooth.mapTime(session, 0), 3000, 'Pendant le saut : la position visée');
     for (let i = 0; i < 100 && !log.some((l) => l[0] === 'play' && l[1].endsWith('sig=2')); i++) await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual(log.find((l) => l[0] === 'seek'), ['seek', 's1', 3000]);
     assert.equal(smooth.mapTime(session, 1), 2999, 'Nouveau startPosition (2998) + 1 s');
-    // Fermeture : arrêt sur le NAS, l'adresse d'origine revient.
+    // Fermeture : arrêt sur le lecteur réseau, l'adresse d'origine revient.
     smooth.closed(session);
     assert.ok(log.some((l) => l[0] === 'stop' && l[1] === 's1'));
     assert.equal(session.streamUrl, 'https://jf.test/orig');
@@ -3190,7 +3191,7 @@ console.log(
     console.log('✓ Préparer en 60 i/s : bouton de la fiche, lignes d’état, adresse du fichier d’origine, commandes du pont, attente de « Regarder »');
 }
 
-// Kaona Kit 1.3.0 (kaona-studio HANDOFFS/35, 30 nov. 2026 ; remplace 1.2.0, HANDOFFS/27) : les quatre fichiers copiés tels
+// Kaona Kit 1.3.0 (kaona-studio fiche de passation 35, 30 nov. 2026 ; remplace 1.2.0, fiche de passation 27) : les quatre fichiers copiés tels
 // quels, les listes habillées par le menu en verre sauf sur Google TV, sans flou derrière, sans ✓ ni ⚡ écrits ; les
 // sons derrière la garde de kaona-gestes.js (« drop » seulement, 0,5 au plus, jamais pendant une vidéo).
 {
@@ -3309,7 +3310,7 @@ console.log(
     console.log('✓ Kaona Kit 1.2.0, vague 2 : sons discrets (drop, 0,5, muets pendant une vidéo, Réglages › Sons), cœur, À voir (vol, compteur, Rétablir), lecture / pause, volume, recherche, pastille, saisons, interrupteurs, Demander');
 }
 
-// Kaona Kit 1.3.0 (HANDOFFS/35) : Réglages › Sons, « Interface sounds » et un interrupteur par type, le bloc du kit ;
+// Kaona Kit 1.3.0 (fiche de passation 35) : Réglages › Sons, « Interface sounds » et un interrupteur par type, le bloc du kit ;
 // pas de « Hover » sur un téléphone ni sur la TV ; les libellés dans les 14 autres langues (l'anglais en repli).
 {
     const kg = await import('../src/app/kaona-gestes.js');

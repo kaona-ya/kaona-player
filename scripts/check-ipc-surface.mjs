@@ -1,6 +1,6 @@
 // What a page from elsewhere and another app may reach. Run by scripts/check.mjs.
 //
-// The child web view of MyDiscover (embed.rs, https://lucasmoreau.fr) is a remote origin. Tauri 2.12 checks
+// The child web view of MyDiscover (embed.rs, the configured site) is a remote origin. Tauri 2.12 checks
 // the ACL for every command a remote origin sends (webview/mod.rs: `plugin_command.is_some() ||
 // has_app_acl_manifest || !is_local`), and a capability only covers a remote URL when it says `remote`: none of
 // Kaona's does, so that page reaches no command (update_install included). This test keeps it so.
@@ -24,10 +24,12 @@ export async function ipcSurfaceTests(test) {
         }
         assert.ok(seen >= 4);
         assert.doesNotMatch(read('src-tauri/tauri.conf.json'), /"remote"\s*:/);
-        // The embedded page is an external URL, only on lucasmoreau.fr.
+        // The embedded page is an external URL, only on the configured site (none configured: nothing is accepted).
         const embed = read('src-tauri/src/embed.rs');
         assert.match(embed, /WebviewUrl::External\(parsed\)/);
-        assert.match(embed, /parsed\.scheme\(\) != "https" \|\| parsed\.host_str\(\) != Some\("lucasmoreau\.fr"\)/);
+        assert.match(embed, /is_page_address\(&parsed, &site_hosts\(\)\)/);
+        assert.match(embed, /u\.scheme\(\) == "https" && site\.first\(\)\.is_some_and\(\|first\| u\.host_str\(\) == Some\(\*first\)\)/);
+        assert.match(embed, /option_env!\("KAONA_EMBED_HOSTS"\)/, 'the hosts come from the build, none in the code');
     });
 
     await test('Android : le FileProvider ne prête que le cache et les fichiers propres de l’app, Player et Video', () => {

@@ -2282,7 +2282,7 @@ extension KaonaAudio {
 // ----- mobile data: metered or not, and the engine's bytes there ------------------------
 
 /// NWPathMonitor says when the network costs (mobile data, a hotspot), as
-/// iOS sees it through a VPN such as Tailscale: window.__kaonaNet(metered).
+/// iOS sees it through a VPN such as mesh VPN: window.__kaonaNet(metered).
 /// The bytes AVPlayer brought in while metered are added up per day
 /// (UserDefaults), so data-usage.js can ask for a month from any day.
 final class KaonaNet {

@@ -709,11 +709,9 @@ html, body { overscroll-behavior: none; }
     body[data-tab="discover"] .page__head .page__title { display: none; }
     body[data-tab="search"] .page__head { margin-bottom: 0; }
     .search-wrap { margin-bottom: 20px; }
-    /* Home keeps Kaona's own colours, not the cover's (too much). */
+    /* Home keeps Kaona's own background, not the cover's. */
     body[data-tab="home"] {
-        background: radial-gradient(1200px 700px at 20% -10%, rgba(196, 168, 255, 0.10), transparent 60%),
-                    radial-gradient(900px 600px at 100% 100%, rgba(143, 211, 255, 0.07), transparent 55%),
-                    var(--k-bg);
+        background: var(--k-bg);
     }
 }
 
@@ -1036,7 +1034,7 @@ img.is-broken { opacity: 0; }
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     }
     .kaona__top.is-deep .back-btn svg { width: 21px; height: 21px; }
-    body:has(.kaona__top.is-deep) .kaona__main { -webkit-mask-image: none; mask-image: none; }
+    body.is-deep-page .kaona__main { -webkit-mask-image: none; mask-image: none; }
     .kaona__top.is-deep ~ .kaona__main > .page { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top)) + 58px); }
     /* A page with no hero (« Titres likés », Écoutes récentes…): its title on
        the line of the floating back arrow, centred on it. The arrow spans

@@ -1,5 +1,5 @@
 // The relay of Kaona's Windows app to Spotify's official player (the Web
-// Playback SDK), served at https://lucasmoreau.fr/kaona-player/sp-relay.html.
+// Playback SDK), served by the web version, at /kaona-player/sp-relay.html.
 //
 // The app could run the SDK itself, but the SDK is a script of Spotify's,
 // and a script in the app's page can call everything the app can (its

@@ -1,5 +1,5 @@
 // « Mon journal » (étape 10) : tous les films vus du profil, d'après kaona-api (GET /v1/video/journal :
-// son journal Letterboxd, ce qu'il marque dans Kaona, ses films du NAS vus jusqu'au bout). Ici, ce
+// son journal Letterboxd, ce qu'il marque dans Kaona, ses films du lecteur réseau vus jusqu'au bout). Ici, ce
 // que la grille en fait : tris, filtres, et les mots des notes et des sources.
 
 export const SORTS = [
@@ -85,7 +85,7 @@ export function starsLabel(r) {
 // « 3,5 » : une note en chiffres.
 export const ratingText = (r) => (Number(r) > 0 ? String(Number(r)).replace('.', ',') : '');
 
-// D'où le film vient dans le journal : « Letterboxd · vu sur le NAS ».
+// D'où le film vient dans le journal : « Letterboxd · vu sur le lecteur réseau ».
 const SOURCE_WORDS = { letterboxd: 'Letterboxd', kaona: 'marqué dans Kaona', jellyfin: 'vu sur Kaona' };
 export const sourcesLabel = (sources = []) => sources.map((s) => SOURCE_WORDS[s] || s).join(' · ');
 

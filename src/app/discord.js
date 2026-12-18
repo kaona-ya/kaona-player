@@ -11,6 +11,7 @@
 
 import { t, getLang } from './i18n.js';
 import { SECRET_PARAMS } from './share-card.js';
+import { services } from '../config/services.js';
 
 // Discord shows the cover by fetching it from its own servers: only covers of
 // public catalogues go (SoundCloud, Spotify, Deezer, Apple, Last.fm, YouTube,
@@ -39,8 +40,8 @@ export function spotifyShownBySpotify(td, spotifyToo = false) {
     return !!(td && td.service === 'spotify' && !spotifyToo);
 }
 
-// Shown when no public cover was found: Kaona's icon, as published with the web app.
-const KAONA_ICON = 'https://lucasmoreau.fr/kaona-player/favicon.png';
+// Shown when no public cover was found: Kaona's icon, from the build's configuration (none when not set up).
+const kaonaIcon = () => services().icon;
 
 export function createDiscordPresence({ platform, db, findCover = null }) {
     let enabled = false;
@@ -68,7 +69,7 @@ export function createDiscordPresence({ platform, db, findCover = null }) {
     function coverOf(id, td) {
         const own = publicCover(td.cover);
         if (own) return own;
-        if (covers.has(id)) return covers.get(id) || KAONA_ICON;
+        if (covers.has(id)) return covers.get(id) || kaonaIcon();
         covers.set(id, null);
         if (typeof findCover === 'function') {
             Promise.resolve(findCover(td)).then((url) => {
@@ -79,7 +80,7 @@ export function createDiscordPresence({ platform, db, findCover = null }) {
                 if ((lastState && lastState.track === id) || String(id).startsWith('remote:')) { lastSig = ''; lastSent = 0; update(lastState); }
             }, () => {});
         }
-        return KAONA_ICON;
+        return kaonaIcon();
     }
 
     function presenceOf(st) {

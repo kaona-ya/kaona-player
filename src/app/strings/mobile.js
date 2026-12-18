@@ -133,6 +133,12 @@ export default {
     'mobile.devices.playing': ['En lecture', 'Playing'],
     'mobile.devices.paused': ['En pause', 'Paused'],
     'mobile.devices.available': ['Disponible', 'Available'],
+    'mobile.devices.spotifyConnect': ["Spotify Connect", "Spotify Connect"],
+    'mobile.devices.spotifyOn': ["Les titres Spotify jouent sur {name}", "Spotify songs play on {name}"],
+    'mobile.devices.spotifyPick': ["Choisir un ordinateur ou une enceinte", "Choose a computer or a speaker"],
+    'mobile.devices.spotifyPhone': ["Ce téléphone (app Spotify)", "This phone (Spotify app)"],
+    'mobile.devices.spotifyNone': ["Aucun autre appareil Spotify allumé", "No other Spotify device is on"],
+    'mobile.devices.spotifyRestricted': ["Ne se pilote pas à distance", "Can’t be controlled remotely"],
     'mobile.devices.sheetTitle': ['Écouter sur', 'Listen on'],
     'mobile.devices.all': ['Tous les appareils', 'All devices'],
 

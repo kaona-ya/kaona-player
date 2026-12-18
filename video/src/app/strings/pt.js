@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "Notificações e mensagens",
     "Terminé, copie, annulation, erreur": "Concluído, cópia, cancelamento, erro",
     "Fenêtres, dépôts, capture": "Janelas, largar, captura",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "menos de um minuto",
     "Fin à {time}": "Termina às {time}",
     "fin à {time}": "termina às {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "Pré-visualização de utilizador padrão",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "Oculta o que é reservado ao administrador, para ver a app como outro perfil. O Comando fica.",
     "Mise à jour disponible : {version}": "Atualização disponível: {version}",
+    "Série": "Série",
+    "Film": "Filme",
+    "{time} restantes": "{time} restantes",
+    "à {time}": "aos {time}",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "Filmes e séries",
+    "fiches": "fichas",
+    "{n} résultats": "{n} resultados",
+    "Sur cet appareil": "Neste dispositivo",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "A pesquisa de filmes e séries não está disponível no momento.",
+    "Trop de recherches : réessayez dans un instant.": "Demasiadas pesquisas: tenta novamente daqui a pouco.",
+    "Plus de genres": "Mais géneros",
+    "Moins de genres": "Menos géneros",
 };

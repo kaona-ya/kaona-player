@@ -568,11 +568,12 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     font-size: 13.5px;
     letter-spacing: 0.02em;
 }
-/* L'orbe doux, comme dans Kaona Music (favicon.png reste l'icône de l'appli). */
+/* L'icône de l'appli, comme dans les en-têtes des autres applis Kaona. */
 .brand__dot {
     width: 24px;
     height: 24px;
-    background: url("/orb-soft.png") center / contain no-repeat;
+    border-radius: 8px;
+    background: url("/app-icon.png") center / contain no-repeat;
     flex: none;
 }
 .brand__tag {
@@ -1222,7 +1223,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     line-height: 1.3;
     pointer-events: none;
 }
-/* « Vus sur Letterboxd » : un film qui n'est pas sur le NAS ne s'ouvre pas */
+/* « Vus sur Letterboxd » : un film qui n'est pas sur le lecteur réseau ne s'ouvre pas */
 .poster-card.is-elsewhere {
     cursor: default;
 }
@@ -3239,7 +3240,7 @@ body.is-playing .update-banner {
     }
 }
 
-/* Administration : services du NAS et tableau de bord de la bibliothèque (lecture seule) */
+/* Administration : services du lecteur réseau et tableau de bord de la bibliothèque (lecture seule) */
 .lib-services {
     display: flex;
     flex-wrap: wrap;
@@ -3311,7 +3312,7 @@ body.is-playing .update-banner {
     border: 1px solid var(--k-line);
     border-radius: 10px;
 }
-/* La bibliothèque met longtemps à arriver (le NAS relit Jellyfin) : l'attente se voit à la place du tableau, avec
+/* La bibliothèque met longtemps à arriver (le lecteur réseau relit Jellyfin) : l'attente se voit à la place du tableau, avec
    le temps écoulé ; les filtres n'apparaissent qu'avec les lignes (Lucas, 13 nov.). */
 .lib-wait {
     display: grid;
@@ -3909,7 +3910,7 @@ html.is-keyboard .dl-pill {
     margin: 0;
 }
 
-/* Administration : les cartes d'état du NAS ; l'alerte de transcodage du lecteur */
+/* Administration : les cartes d'état du lecteur réseau ; l'alerte de transcodage du lecteur */
 .adm-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -6296,7 +6297,7 @@ html.is-tv .sub-style__chip.tv-focused {
     margin: 4px 0 10px;
 }
 
-/* Recherche : « Demander sur le NAS » (admin et VIP), tout film ou série de TMDB par Seerr. */
+/* Recherche : « Demander sur le lecteur réseau » (admin et VIP), tout film ou série de TMDB par Seerr. */
 .seerr-search {
     margin-top: 28px;
 }
@@ -6438,7 +6439,7 @@ html.is-tv .sub-style__chip.tv-focused {
     display: none;
     height: 0;
 }
-/* Recherche : les deux parties, « Déjà sur le NAS » et « Pas encore téléchargés ». */
+/* Recherche : les deux parties, « Déjà sur le lecteur réseau » et « Pas encore téléchargés ». */
 .search-section__head {
     display: flex;
     align-items: baseline;
@@ -6882,7 +6883,7 @@ html.is-tv .sub-style__chip.tv-focused {
 .seerr-search--bare {
     margin-top: 6px;
 }
-/* « Déjà sur le NAS » sous ce qui est à demander. */
+/* « Déjà sur le lecteur réseau » sous ce qui est à demander. */
 .search-section__head--after {
     margin-top: 28px;
 }
@@ -7325,7 +7326,7 @@ html.is-tv .sub-style__chip.tv-focused {
     }
 }
 
-/* La version que le NAS prendrait, les alertes */
+/* La version que le lecteur réseau prendrait, les alertes */
 .rq-pick {
     margin-top: 14px;
     padding: 14px 16px;
@@ -9568,7 +9569,7 @@ html.is-tv .still-watching .btn.tv-focused {
     }
 }
 
-/* Le débit jusqu'au NAS (Réglages) : un grand chiffre, le verdict, la barre de mesure. */
+/* Le débit jusqu'au lecteur réseau (Réglages) : un grand chiffre, le verdict, la barre de mesure. */
 .speed-test__row {
     display: flex;
     align-items: center;
@@ -10347,7 +10348,7 @@ html.is-tv .osd-popover .osd-skin.tv-focused {
     user-select: none;
     -webkit-user-select: none;
 }
-/* Les jaquettes des rubriques du NAS (Ajoutés récemment, Épisodes à suivre, Reprendre…) à la taille de celles
+/* Les jaquettes des rubriques du lecteur réseau (Ajoutés récemment, Épisodes à suivre, Reprendre…) à la taille de celles
    de Découvrir (Tendances, Films populaires), et plus larges sur la TV. Le téléphone garde ses tailles. */
 :root {
     --row-art: clamp(150px, 11.5vw, 190px);
@@ -11129,7 +11130,7 @@ html.is-tv .choice__tile.tv-focused {
     border-radius: 999px;
     background: var(--k-accent);
 }
-/* Le nom des films : un vrai titre du NAS, en logo ou écrit. */
+/* Le nom des films : un vrai titre du lecteur réseau, en logo ou écrit. */
 .choice__name {
     display: flex;
     align-items: flex-end;
@@ -11524,7 +11525,7 @@ html.is-tv .choice__tile.tv-focused {
     html .detail-hero.is-phone .detail-hero__actions .vote-btn__label {
         display: block;
     }
-    /* Le bouton principal d'une fiche TMDB (Lire, Demander le film, Regarder sur le NAS) reste une grande pilule. */
+    /* Le bouton principal d'une fiche TMDB (Lire, Demander le film, Regarder sur le lecteur réseau) reste une grande pilule. */
     html .detail-hero.is-phone .detail-hero__actions > .btn--primary {
         flex: 1 0 100%;
         width: 100%;

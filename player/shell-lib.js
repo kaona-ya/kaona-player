@@ -540,6 +540,8 @@ export const MUSIC_NAMES = [
     '__kaonaFolders', '__kaonaStretch', '__kaonaStride',
     // Next on the locked screen, the engine's list run out (KaonaAudio.swift systemNext, native-queue.js).
     '__kaonaNativeNext',
+    // The iPhone's Spotify App Remote: answers and pushed states (SpotifyBridge.swift, src/hosts/spotify-remote.js).
+    '__kaonaSpotify',
 ];
 export const VIDEO_NAMES = [
     'kaonaVideo', '__kaonaRemoteMessage', '__kaonaPlaybackError', '__kaonaTvPicture', '__kaonaVideoFallback',
@@ -745,11 +747,13 @@ export function pillLabels(language) {
 // PILL_GAP: from the round buttons; PILL_ROOM: the least it keeps from what stands before it.
 export const PILL_GAP = 12;
 export const PILL_ROOM = 8;
-export function pillDock({ bar, items = [], pillWidth = 0, viewWidth = Infinity, keep = false } = {}) {
+export function pillDock({ bar, items = [], pillWidth = 0, viewWidth = Infinity, keep = false, rtl = false } = {}) {
     if (!bar || !(bar.height > 0) || bar.height > 130 || !(bar.width > viewWidth * 0.6)) return null;
     const line = items.filter((r) => r && r.width > 0 && r.height > 0 && r.top <= bar.bottom && r.bottom >= bar.top + 20);
     // The round buttons at the right end of the bar: from the rightmost one leftwards, as long as they
     // follow each other (a tab further left, « Plus » say, is not one of them).
+    // Right to left (Arabic): the round buttons are at the left end, the pill goes just right of them.
+    if (rtl) return pillDockRtl(bar, line, pillWidth, keep);
     const seen = line.filter((r) => r.left >= bar.width * 0.5).sort((x, y) => y.left - x.left);
     const group = [];
     for (const r of seen) {
@@ -767,6 +771,23 @@ export function pillDock({ bar, items = [], pillWidth = 0, viewWidth = Infinity,
     // (Lucas, 4 Dec.: « elle devient toute petite et plaquée en haut de la fenêtre » for an instant).
     if (!keep && right - pillWidth < before + PILL_ROOM) return null;
     return { left: Math.max(8, Math.round(right - pillWidth)), mid };
+}
+
+function pillDockRtl(bar, line, pillWidth, keep) {
+    const seen = line.filter((r) => r.right <= bar.width * 0.5).sort((x, y) => x.right - y.right);
+    const group = [];
+    for (const r of seen) {
+        if (group.length && r.left > group[group.length - 1].right + 24) break;
+        group.push(r);
+    }
+    if (!group.length) return null;
+    const edge = Math.max(...group.map((r) => r.right));
+    const mid = group.reduce((m, r) => m + r.top + r.height / 2, 0) / group.length;
+    // What stands after them on the line (a tab, the name): the pill goes only where it leaves that room.
+    const after = Math.min(bar.right ?? bar.width, ...line.filter((r) => r.left >= edge).map((r) => r.left));
+    const left = edge + PILL_GAP;
+    if (!keep && left + pillWidth > after - PILL_ROOM) return null;
+    return { left: Math.max(8, Math.round(left)), mid };
 }
 
 // Shared Jellyfin server normalization & bidirectional mapping (Music ⇄ Video).
@@ -862,7 +883,7 @@ export function musicThemeToVideo({ mode = 'dark', accent = 'kaona', livingCover
 //   1. Music decides. A sign-in made in Music reaches Video; a sign-out made
 //      in Music stays one: nothing signs Music in again but the user.
 //   2. A Video session with a `jellyfin` field is Video's own: it made it from
-//      its Jellyfin token (the profile of the NAS: admin, VIP, « Mon profil »).
+//      its Jellyfin token (the profile of the network drive: admin, VIP, « Mon profil »).
 //      It is never replaced, never removed, never copied into Music.
 //   3. A Video session without that field is a copy of Music's (or an e-mail
 //      sign-in made in Video). It follows Music: replaced when Music's

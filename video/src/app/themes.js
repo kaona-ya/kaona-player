@@ -4,6 +4,7 @@
 
 export const THEMES = [
     { id: 'default', label: 'Sombre (Kaona)' },
+    { id: 'light', label: 'Clair' },
     { id: 'oled', label: 'Noir OLED' },
     { id: 'warm', label: 'Ambre chaud' },
     { id: 'violet', label: 'Violet' },

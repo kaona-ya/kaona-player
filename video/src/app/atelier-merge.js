@@ -3,7 +3,7 @@
 // garde-fous (atelier-core.js, checkPlan), puis mkvmerge (atelier.rs) écrit un NOUVEAU fichier, avec sa
 // progression et Annuler. Le calcul est dans atelier-core.js ; ici, l'écran seulement.
 // L'état reste en mémoire tant que l'app tourne : aller voir les infos d'un fichier et revenir ne perd rien.
-// Deux modes, chacun son état : l'ordinateur (`#/atelier/assembler`, atelier.rs) et le NAS (`#/atelier/nas`,
+// Deux modes, chacun son état : l'ordinateur (`#/atelier/assembler`, atelier.rs) et le lecteur réseau (`#/atelier/nas`,
 // lot 3 : l'hôte vient d'atelier-nas.js, `ctx.platform.nas`, et kaona-api fait le travail ; admin et VIP).
 
 import { h, fmtBytes } from './dom.js';
@@ -197,7 +197,7 @@ function view(ctx) {
         icon('plus', { size: 16 }),
         nas ? (files.length ? ' Ajouter un film du NAS…' : ' Choisir le film de base…') : files.length ? ' Ajouter un fichier…' : ' Choisir le film de base…'
     );
-    // NAS : chercher un film de la bibliothèque (Jellyfin), le choisir l'ajoute.
+    // lecteur réseau : chercher un film de la bibliothèque (Jellyfin), le choisir l'ajoute.
     let finder = null;
     if (nas && state.find) {
         const results = h('div', { class: 'atelier-merge__found' });

@@ -17,7 +17,7 @@ import { cleanQuickConnectArgs } from '../kaona-client/index.js';
 
 const HEARTBEAT_MS = 15000;
 const MAX_REFS = 120;
-const MAX_UP_NEXT = 20; // what comes next, shown by lucasmoreau.fr/nowplaying
+const MAX_UP_NEXT = 20; // what comes next, shown by the web now-playing page
 
 /// connect:approveJellyfin as stored: 'ask' (the default: a question each
 /// time), 'auto' (no question, except for a Jellyfin administrator), 'off'.
@@ -118,7 +118,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
 
     // The songs after this one, as another device shows them: titles, and the
     // cover by the track's rule (https only, never an address with a server's credentials: share-card.js
-    // accountCover; lucasmoreau.fr/nowplaying, 4 nov.).
+    // accountCover; the web now-playing page).
     function upNext(p) {
         if (typeof library.getTrackSync !== 'function') return [];
         const q = p.queue();
@@ -178,7 +178,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
         if (key !== lastKey) { lastKey = key; publishSoon(); }
     }
 
-    // A playlist of a service asked from elsewhere (lucasmoreau.fr/nowplaying):
+    // A playlist of a service asked from elsewhere (the web now-playing page):
     // { service: 'spotify', id: its id there, name, shuffle }. Lucas (4 nov.):
     // each Spotify playlist has its twin on his Jellyfin, often in FLAC, and
     // that twin plays first: a playlist of a personal server whose name is the

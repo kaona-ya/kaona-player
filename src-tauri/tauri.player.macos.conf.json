@@ -29,7 +29,7 @@
     },
     "updater": {
       "endpoints": [
-        "https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+        "https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
       ]
     }
   },

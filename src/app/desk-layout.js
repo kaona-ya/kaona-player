@@ -11,6 +11,7 @@
 // its side bar. The bar is the side bar's own buttons, moved: what they do
 // stays app.js's. Styles: theme.css, « Kaona Player's layouts on a computer ».
 
+import { icon as lineIcon } from './icons.js';
 import { t } from './i18n.js';
 import { setupPlaylistsSidebar, syncPlaylistsSidebar } from './playlists-sidebar.js';
 
@@ -207,6 +208,43 @@ function watchDeskBar(side) {
     } catch { /* no document.fonts */ }
 }
 
+/** The narrowest the search pill keeps its word; narrower than that it shows its icon only. */
+const SEARCH_MIN = 140;
+const SEARCH_ICON = 40;
+
+/**
+ * Where the search pill (centered on the bar) can stand between the tabs left on the bar and the pill's room:
+ * its left edge and its width, or null when it fits where it is. `lo` and `hi`: the free stretch; `from`, `w`:
+ * its own place; `mid`: the bar's middle. Pure.
+ */
+export function searchSpot({ lo, hi, from, w, mid }) {
+    if (from >= lo && from + w <= hi) return null;
+    const avail = Math.max(0, hi - lo);
+    const width = avail >= SEARCH_MIN ? Math.min(w, avail) : SEARCH_ICON;
+    const left = Math.min(Math.max(mid - width / 2, lo), Math.max(lo, hi - width));
+    return { left, width, compact: width < SEARCH_MIN };
+}
+
+/** Puts the search pill back in the middle (`spot` null), or where the bar leaves it room (nav, right: the bar's tabs and round buttons). */
+function placeSearch(mid, spot) {
+    mid.classList.remove('is-compact');
+    mid.style.removeProperty('--lk-search-shift');
+    mid.style.removeProperty('--lk-search-w');
+    if (!spot || !mid.offsetParent) return;
+    const sr = spot.side.getBoundingClientRect();
+    const rtl = getComputedStyle(spot.side).direction === 'rtl';
+    const edges = [...spot.nav.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+    const here = mid.getBoundingClientRect();
+    const middle = sr.left + sr.width / 2;
+    const lo = rtl ? spot.right.right + PILL_RESERVE : Math.max(sr.left, ...edges.map((r) => r.right)) + 12;
+    const hi = rtl ? Math.min(sr.right, ...edges.map((r) => r.left)) - 12 : spot.right.left - PILL_RESERVE;
+    const at = searchSpot({ lo, hi, from: here.left, w: here.width, mid: middle });
+    if (!at) return;
+    mid.classList.toggle('is-compact', at.compact);
+    mid.style.setProperty('--lk-search-w', Math.round(at.width) + 'px');
+    mid.style.setProperty('--lk-search-shift', Math.round(at.left + at.width / 2 - middle) + 'px');
+}
+
 /** The tabs that fit beside the round buttons and the pill's room; the others in « Plus ». */
 function fitDeskTabs() {
     const b = deskBar;
@@ -224,9 +262,15 @@ function fitDeskTabs() {
             const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
             const widths = tabs.map((el) => el.getBoundingClientRect().width);
             const keep = tabs.map((el, i) => (i === 0 || el === plBtn || el.classList.contains('is-active') ? i : -1)).filter((i) => i >= 0);
-            const room = rr.left - PILL_RESERVE - nr.left;
+            let room = rr.left - PILL_RESERVE - nr.left;
+            // The Uppwind look's search pill (look-uppwind.js) sits in the middle of the bar: the tabs stop before it.
+            const mid = side.querySelector(':scope > .lk-search');
+            if (mid) placeSearch(mid, null);
+            if (mid && mid.offsetParent) room = Math.min(room, mid.getBoundingClientRect().left - 12 - nr.left);
             const out = pickFolds({ widths, gap, room, plus: moreBtn.getBoundingClientRect().width, keep });
             if (out.length) more.prepend(...out.map((i) => tabs[i]));
+            moreBtn.hidden = !more.children.length;
+            if (mid) placeSearch(mid, { side, nav, right: rr });
         }
     }
     moreBtn.hidden = !more.children.length;
@@ -393,7 +437,7 @@ function deskHero() {
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'btn desk-hero__go';
-    go.textContent = '▶  ' + (canPlay ? t('desk.listen') : t('desk.open'));
+    go.append(lineIcon('play', { size: 14 }), document.createTextNode(' ' + (canPlay ? t('desk.listen') : t('desk.open'))));
     go.addEventListener('click', () => {
         if (canPlay && typeof window.__kaonaHeroPlay === 'function') window.__kaonaHeroPlay();
         else src.click();
@@ -452,7 +496,7 @@ function heroCarousel(page, items) {
         const go = document.createElement('button');
         go.type = 'button';
         go.className = 'btn desk-hero__go';
-        go.textContent = '▶  ' + (canPlay ? t('desk.listen') : t('desk.open'));
+        go.append(lineIcon('play', { size: 14 }), document.createTextNode(' ' + (canPlay ? t('desk.listen') : t('desk.open'))));
         go.addEventListener('click', () => { if (canPlay) window.__kaonaHeroPlayItem(it); else open(); });
         acts.append(go);
         if (canPlay && it.route) {

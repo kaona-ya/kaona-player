@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "알림 및 메시지",
     "Terminé, copie, annulation, erreur": "완료, 복사, 취소, 오류",
     "Fenêtres, dépôts, capture": "창, 놓기, 캡처",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "1분 미만",
     "Fin à {time}": "{time} 종료",
     "fin à {time}": "{time} 종료",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "일반 사용자 미리보기",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "관리자 전용 항목을 숨겨 다른 프로필처럼 앱을 봅니다. 리모컨은 그대로 남습니다.",
     "Mise à jour disponible : {version}": "업데이트 가능: {version}",
+    "Série": "시리즈",
+    "Film": "영화",
+    "{time} restantes": "{time} 남음",
+    "à {time}": "{time}부터",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "영화와 시리즈",
+    "fiches": "상세 정보",
+    "{n} résultats": "결과 {n}개",
+    "Sur cet appareil": "이 기기",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "영화와 시리즈 검색을 지금은 사용할 수 없습니다.",
+    "Trop de recherches : réessayez dans un instant.": "검색이 너무 많습니다. 잠시 후 다시 시도하세요.",
+    "Plus de genres": "장르 더 보기",
+    "Moins de genres": "장르 줄이기",
 };

@@ -6,6 +6,7 @@
 
 import { h } from './dom.js';
 import { t, onLangChange } from './i18n.js';
+import { afterStartup, UPDATE_CHECK_AFTER_MS } from './after-startup.js';
 
 const DAY = 86400000;
 
@@ -47,7 +48,7 @@ export function compareVersions(a, b) {
 }
 
 /**
- * The release notes as 3 or 4 short bullets at most (HANDOFFS/24 §2.3): one per line or « - » item, the
+ * The release notes as 3 or 4 short bullets at most (hand-over note 24 §2.3): one per line or « - » item, the
  * Markdown marks and headings dropped, each cut at `max` characters on a word.
  */
 export function shortNotes(text, { count = 4, max = 90 } = {}) {
@@ -65,9 +66,7 @@ export function shortNotes(text, { count = 4, max = 90 } = {}) {
 const HOUR = 3600000;
 
 // `appName`: the name the banner gives (Kaona Player in its Music mode, app.js's APP_NAME).
-// Nothing leaves on its own in the first minutes after a launch (kaona-studio HANDOFFS/25, 29 Nov.: a sandbox that starts
-// the app counts every request it makes): the first quiet check waits 5 minutes. The user's own « Rechercher » is at once.
-export const AUTO_UPDATE_DELAY_MS = 5 * 60 * 1000;
+// The first quiet check starts UPDATE_CHECK_AFTER_MS after the launch (after-startup.js). The user's own « Rechercher » is at once.
 
 // `onAvailable(found | null)`: after each check that answered (the window bar's icon, 8 Dec.).
 export function createUpdates({ platform, db, toast, appName = 'Kaona Player', every = (f, ms) => setInterval(f, ms), onAvailable = null }) {
@@ -161,7 +160,7 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
         if (!(await db.settings.get('updates:auto', true))) return;
         const last = await db.settings.get('updates:lastCheck', 0);
         if (Date.now() - last < DAY) return;
-        setTimeout(() => check({ quiet: true }), AUTO_UPDATE_DELAY_MS);
+        afterStartup(() => check({ quiet: true }), UPDATE_CHECK_AFTER_MS);
     }
 
     return { check, install, startup, due, get available() { return available; }, get upToDate() { return upToDate; } };

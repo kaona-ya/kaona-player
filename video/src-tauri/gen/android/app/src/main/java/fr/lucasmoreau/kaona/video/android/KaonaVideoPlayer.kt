@@ -548,7 +548,7 @@ object KaonaVideoPlayer {
         val targetFps = snapToCinemaCadence(fps.toDouble()).takeIf { it > 0f } ?: fps
         // Sur la TV, une seule fréquence par lecture : Jellyfin annonce 23,976, le décodeur arrondit à 24,0
         // une demi-seconde plus tard. Les deux changements (plus le retour à 60 Hz que le Dolby Vision de
-        // la box impose entre les deux) faisaient perdre l'image à la LG au premier essai.
+        // la box impose entre les deux) faisaient perdre l'image à la LG au premier essai (Avatar, 6 nov.).
         if (isTvMode && tvAppliedFps > 0f && kotlin.math.abs(targetFps - tvAppliedFps) < 0.1f) return
         if (isTvMode) tvAppliedFps = targetFps
 
@@ -574,7 +574,7 @@ object KaonaVideoPlayer {
                 val (baseW, baseH) = UiRefresh.baseSize(disp)
                 // Le mode le PLUS proche, pas le premier « proche » : la box liste 23,976 Hz avant 24,000 Hz, et
                 // un film à 24,000 images par seconde sortait à 23,976 Hz (une image sautée toutes les 42 s,
-                // mesuré). Pareil pour 29,97 et 30, 59,94 et 60.
+                // mesuré sur Andor le 10 nov.). Pareil pour 29,97 et 30, 59,94 et 60.
                 val sameSize = disp.supportedModes.filter { it.physicalWidth == baseW && it.physicalHeight == baseH }
                 fun nearest(hz: Float, tolerance: Float) = sameSize
                     .filter { kotlin.math.abs(it.refreshRate - hz) < tolerance }
@@ -697,7 +697,7 @@ object KaonaVideoPlayer {
             0.0
         }
         // La fréquence RÉELLE de l'écran (Display.mode), pas celle demandée : si un changement échoue ou tombe
-        // sur un mode voisin, l'affichage le dit (par exemple « 24 Hz » affiché pour un écran à 23,976 Hz).
+        // sur un mode voisin, l'affichage le dit (10 nov. : « 24 Hz » affiché pour un écran à 23,976 Hz).
         // Le mode DroidLogic ne sert plus qu'aux vieux boîtiers dont Android reste à 60 Hz quand le HDMI change.
         val androidAt60 = kotlin.math.abs(displayHz - 60.0) < 0.6
         val rawHz = when {
@@ -780,7 +780,7 @@ object KaonaVideoPlayer {
 
         // Les décodeurs de l'appareil d'abord, puis l'extension FFmpeg de Media3 en secours (son seulement : DTS,
         // TrueHD, Dolby… ; EXTENSION_RENDERER_MODE_ON la charge par réflexion). Rien ne décode plus l'image en
-        // logiciel : un format d'image sans décodeur passe par le NAS (checkVideoSupportOrFallback).
+        // logiciel : un format d'image sans décodeur passe par le lecteur réseau (checkVideoSupportOrFallback).
         val renderersFactory = run {
             object : DefaultRenderersFactory(activity.applicationContext) {
                 // Le mode nuit (NightMode.kt) : son compresseur dans la chaîne du son décodé, et un récepteur qui
@@ -1034,7 +1034,7 @@ object KaonaVideoPlayer {
                         // tout seul, trois fois, au même endroit, au lieu de rester arrêté sans rien dire
                         // (passage en 480p : Jellyfin n'avait pas répondu à temps).
                         // La réponse HTTP de Jellyfin, quand il y en a une : 401/403 (session expirée), 404
-                        // (fichier remplacé côté serveur) ne se réessaient pas ; 5xx (conversion en cours) oui.
+                        // (fichier remplacé par Radarr) ne se réessaient pas ; 5xx (conversion du lecteur réseau) oui.
                         val http = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
                         val network = (error.errorCode in PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED..PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
                             error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
@@ -1255,7 +1255,7 @@ object KaonaVideoPlayer {
         p.playWhenReady = play
     }
 
-    // Le repli par le NAS (video/src/app/codec-fallback.js), une fois par adresse : un film Jellyfin lu tel quel
+    // Le repli par le lecteur réseau (video/src/app/codec-fallback.js), une fois par adresse : un film Jellyfin lu tel quel
     // (static=true) repart en HLS. Sans serveur (hors-ligne, fichier de l'appareil), un message seulement ; un flux
     // déjà préparé par le serveur (HLS) ne se replie pas (le journal suffit).
     private fun requestFallback(reason: String, aid: String?, withoutServer: String) {
@@ -1292,7 +1292,7 @@ object KaonaVideoPlayer {
     }
 
     // L'image : seulement les formats que plus rien ne décode sans décodeur logiciel (MPEG-2, H.264 10 bits),
-    // jamais un HEVC ou un Dolby Vision « trop gros » pour l'appareil, qui partiraient réencodés au NAS pour rien.
+    // jamais un HEVC ou un Dolby Vision « trop gros » pour l'appareil, qui partiraient réencodés au lecteur réseau pour rien.
     private fun checkVideoSupportOrFallback(tracks: Tracks) {
         if (fallbackTriggeredForUrl == currentUrl) return
         val videoGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
@@ -1321,7 +1321,8 @@ object KaonaVideoPlayer {
         return bits != Format.NO_VALUE && bits > 8
     }
 
-    private const val UPDATE_PREFIX = "https://kaona-api.lucasmoreau.fr/v1/updates/"
+    // The update server's address, from the build (empty: no update address is accepted).
+    private val UPDATE_PREFIX: String get() = BuildConfig.KAONA_UPDATE_PREFIX
 
     // Contrôle d'un APK de mise à jour : null s'il est bon, sinon la raison (en clair, pour l'écran).
     private fun checkUpdateApk(ctx: android.content.Context, apk: File): String? {
@@ -1358,7 +1359,7 @@ object KaonaVideoPlayer {
         }
     }
 
-    // Une adresse pour le journal, sans clé ni jeton (le NAS lit le journal de la box par adb).
+    // Une adresse pour le journal, sans clé ni jeton (le lecteur réseau lit le journal de la box par adb).
     fun redactUrl(url: String): String =
         url.replace(Regex("(?i)([?&](api_?key|x-emby-token|token|access_token|PlaySessionId|DeviceId)=)[^&#]*"), "$1…")
 
@@ -1388,7 +1389,7 @@ object KaonaVideoPlayer {
         }
     }
 
-    // `aid` : la piste son que le lecteur vient de choisir (numéro de piste du lecteur), à garder dans le flux du NAS.
+    // `aid` : la piste son que le lecteur vient de choisir (numéro de piste du lecteur), à garder dans le flux du lecteur réseau.
     private fun notifyJsFallback(reason: String, aid: String? = null) {
         val web = webViewRef ?: return
         val qReason = JSONObject.quote(reason)
@@ -1449,7 +1450,7 @@ object KaonaVideoPlayer {
                     .setMimeType(inferSubtitleMime(sUrl))
                     .setLanguage("fr")
                     // Pas « Whisper IA » : n'importe quel fichier de Jellyfin passe par là, et le menu marquait IA
-                    // un .srt fait à la main.
+                    // un .srt fait à la main (S24+, 17 nov.).
                     .setLabel(if (idx == 0) "Sous-titres externes" else "Sous-titres externes #${idx + 1}")
                     .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                     .setRoleFlags(C.ROLE_FLAG_SUBTITLE)
@@ -1591,7 +1592,7 @@ object KaonaVideoPlayer {
                     if (tType == "audio") "Piste Audio #$seqId ($lang)" else "Sous-titres #$seqId ($lang)"
                 }
                 // Les sous-titres lus par media3 arrivent en « application/x-media3-cues » : leur vrai format est dans
-                // codecs (text/x-ssa…). Sans ça, le menu affichait « X-MEDIA3-CUES » au lieu de « Stylés ».
+                // codecs (text/x-ssa…). Sans ça, le menu affichait « X-MEDIA3-CUES » au lieu de « Stylés » (13 nov.).
                 val trackMime = (if (fmt.sampleMimeType == "application/x-media3-cues") fmt.codecs else fmt.sampleMimeType).orEmpty()
                 val codecName = when (trackMime) {
                     MimeTypes.TEXT_SSA -> "ASS"
@@ -1970,7 +1971,7 @@ object KaonaVideoPlayer {
             }
             fun done(error: String) = report("window.__kaonaUpdateDone && window.__kaonaUpdateDone(${JSONObject.quote(error)})")
             // Seul le serveur de mises à jour de Kaona est accepté.
-            if (!url.startsWith(UPDATE_PREFIX)) return done("adresse de mise à jour refusée")
+            if (UPDATE_PREFIX.isEmpty() || !url.startsWith(UPDATE_PREFIX)) return done("adresse de mise à jour refusée")
             Thread {
                 try {
                     val dir = File(act.cacheDir, "updates").apply { mkdirs() }

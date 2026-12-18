@@ -1,4 +1,4 @@
-/* L'avancement d'une demande au NAS (request-progress.js) : sur la fiche, sous ses boutons, et « En cours » en tête de
+/* L'avancement d'une demande au lecteur réseau (request-progress.js) : sur la fiche, sous ses boutons, et « En cours » en tête de
    « Mes demandes ». Verre léger, rien d'opaque, texte fin ; la barre dans l'accent du thème. */
 
 .rqp {

@@ -25,7 +25,7 @@
 // without an http(s) address (error 153). Same messages, through the relay.
 
 import { h } from './dom.js';
-import { YOUTUBE_EMBED_ORIGIN, YOUTUBE_RELAY_ORIGIN, YOUTUBE_RELAY_URL } from '../sources/youtube.js';
+import { YOUTUBE_EMBED_ORIGIN, youtubeRelayOrigin, youtubeRelayUrl } from '../sources/youtube.js';
 import { t, onLangChange } from './i18n.js';
 
 const S = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
@@ -62,7 +62,7 @@ export function createYouTubeDock({ platform = {}, toast = () => {}, onFail = ()
     const ios = () => /iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '') || platform.os === 'ios';
     const origin = () => (typeof location !== 'undefined' && /^https?:/.test(location.origin) ? location.origin : '');
     const relay = platform.kind === 'tauri';
-    const frameOrigin = relay ? YOUTUBE_RELAY_ORIGIN : YOUTUBE_EMBED_ORIGIN;
+    const frameOrigin = relay ? youtubeRelayOrigin() : YOUTUBE_EMBED_ORIGIN;
 
     function build() {
         if (dock) return;
@@ -127,7 +127,7 @@ export function createYouTubeDock({ platform = {}, toast = () => {}, onFail = ()
 
     function onMessage(e) {
         if (!frame || e.source !== frame.contentWindow) return;
-        if (relay ? e.origin !== YOUTUBE_RELAY_ORIGIN : e.origin !== YOUTUBE_EMBED_ORIGIN && e.origin !== 'https://www.youtube.com') return;
+        if (relay ? !youtubeRelayOrigin() || e.origin !== youtubeRelayOrigin() : e.origin !== YOUTUBE_EMBED_ORIGIN && e.origin !== 'https://www.youtube.com') return;
         let d = e.data;
         if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
         if (!d || typeof d !== 'object' || !d.event) return;
@@ -223,9 +223,11 @@ export function createYouTubeDock({ platform = {}, toast = () => {}, onFail = ()
 
     function embedUrl(videoId, start, autoplay) {
         if (relay) {
+            // No relay set up in this build: nothing to frame.
+            if (!youtubeRelayUrl()) return 'about:blank';
             const r = new URLSearchParams({ v: videoId, autoplay: autoplay ? '1' : '0' });
             if (start > 1) r.set('start', String(Math.floor(start)));
-            return `${YOUTUBE_RELAY_URL}?${r}`;
+            return `${youtubeRelayUrl()}?${r}`;
         }
         const q = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', iv_load_policy: '3', autoplay: autoplay ? '1' : '0' });
         if (start > 1) q.set('start', String(Math.floor(start)));

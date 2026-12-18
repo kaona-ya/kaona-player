@@ -1,7 +1,7 @@
-// Kaona Kit 1.2.0, the « vague 2 » gestures of Kaona Player's Music side (HANDOFFS/27, kit/CARTE-DES-GESTES.md,
+// Kaona Kit 1.2.0, the « vague 2 » gestures of Kaona Player's Music side (fiche de passation 27, kit/CARTE-DES-GESTES.md,
 // « Le plan Vague 2 », Kaona Player). The kit (vendor/kaona-kit/1.2.0) does the motion; this file says where.
 //
-// Rules (Lucas, 27 Nov., and HANDOFFS/21):
+// Rules (Lucas, 27 Nov., and hand-over note 21):
 // - The final state is always set at once (the kit's rule): a gesture skipped (reduced motion, html.kaona-calm,
 //   html.kaona-lite, data-perf="low", a hidden tab, a video playing in full screen) only loses its motion.
 // - Nothing over a video that plays: every gesture first asks isVideoFullscreen() (kaona-kit.js).

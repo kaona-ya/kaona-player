@@ -1,4 +1,4 @@
-// L'activité en direct d'une demande au NAS sur l'iPhone (Lucas, 23 nov. : « voir où est-ce que ça en est »,
+// L'activité en direct d'une demande au lecteur réseau sur l'iPhone (Lucas, 23 nov. : « voir où est-ce que ça en est »,
 // écran verrouillé et Dynamic Island) : titre, pourcentage, temps restant, puis « Arrivée sur Kaona… » et
 // « Disponible sur Kaona ».
 //

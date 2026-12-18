@@ -3,6 +3,11 @@
   "productName": "Kaona Music",
   "identifier": "fr.lucasmoreau.kaona.player",
   "bundle": {
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../NOTICE": "NOTICE",
+      "../licenses/*": "licenses/"
+    },
     "category": "public.app-category.music",
     "copyright": "© Lucas Moreau (Kaonaya)",
     "macOS": {

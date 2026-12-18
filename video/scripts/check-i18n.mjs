@@ -99,7 +99,7 @@ assert.ok(LANGS.includes(pickLang()));
 
 console.log(`✓ Langues : ${LANGS.length} langues, ${ref.length} phrases chacune, repères identiques, repli anglais puis français, arabe de droite à gauche`);
 
-// HANDOFFS/34 §3 : l'heure de fin et le temps restant du lecteur passent par L() (la démo web en anglais
+// fiche de passation 34 §3 : l'heure de fin et le temps restant du lecteur passent par L() (la démo web en anglais
 // montrait « Fin à 22:58 »). Plus aucun gabarit français en dur pour eux dans app.js.
 {
     const fs = await import('node:fs');

@@ -1,6 +1,6 @@
 // « Mes télés » dans la Télécommande (8 déc. 2026) : les télés du profil, rangées sur son compte Kaona ID
 // (/v1/me/tv, tv-profiles-core.js). Tous les profils, pas seulement l'administrateur ; la télé du salon pilotée
-// par le NAS (tv-salon.js) reste à part. Rien n'est écrit sans un bouton : ajouter, enregistrer, supprimer
+// par le lecteur réseau (tv-salon.js) reste à part. Rien n'est écrit sans un bouton : ajouter, enregistrer, supprimer
 // (confirmé). Les réglages de l'appareil (`tv:*`) ne sont jamais écrits : `deviceTv()` (app.js) donne
 // seulement l'adresse et l'entrée de sa télé, pour préremplir « Ajouter la télé de cet appareil ».
 // Son CSS est dans theme.css (.tvs pour la carte, .tvp-* pour le reste).

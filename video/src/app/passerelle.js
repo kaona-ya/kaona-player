@@ -18,7 +18,8 @@
 import { L } from './i18n.js';
 import './passerelle.css';
 
-export const PLAYER_PAGE = 'https://kaona.lucasmoreau.fr/product/kaona-player';
+// Kaona Player's download page, from the build (VITE_PLAYER_PAGE_URL); without it the button is left out.
+export const PLAYER_PAGE = String((import.meta.env && import.meta.env.VITE_PLAYER_PAGE_URL) || '');
 const WINDOWS_APPS = 'ms-settings:appsfeatures';
 
 /** Ouvre une adresse hors de l'appli (le greffon opener de Tauri, sinon une fenêtre du navigateur). */
@@ -76,7 +77,7 @@ export async function showPasserelle({ platform = {} } = {}) {
             if (!ok) say(L('Kaona Player n’a pas pu s’ouvrir.'));
         } }, L('Ouvrir Kaona Player')));
     }
-    actions.append(el('button', { class: `kv-passerelle__btn${playerThere ? '' : ' kv-passerelle__btn--main'}`, type: 'button', onClick: () => {
+    if (PLAYER_PAGE) actions.append(el('button', { class: `kv-passerelle__btn${playerThere ? '' : ' kv-passerelle__btn--main'}`, type: 'button', onClick: () => {
         openOutside(PLAYER_PAGE).catch(() => say(PLAYER_PAGE));
     } }, L('Télécharger Kaona Player')));
     if (os === 'windows' && !phone) {

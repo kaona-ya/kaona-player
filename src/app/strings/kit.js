@@ -89,7 +89,7 @@ const TEXTS = {
         '분',
         '分钟',
     ),
-    // Kaona Kit 1.1.0 pass (HANDOFFS/24 §4, 27 Nov.): « Profil » (the Kaona ID) and « Sources & comptes »
+    // Kaona Kit 1.1.0 pass (hand-over note 24 §4, 27 Nov.): « Profil » (the Kaona ID) and « Sources & comptes »
     // (where the music comes from) told apart, and the updater's « up to date » state.
     'kp.profile.title': L(
         'Profil · Kaona ID',

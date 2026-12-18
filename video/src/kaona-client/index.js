@@ -1,5 +1,5 @@
 // Kaona ID & Google TV Pairing Client for Kaona Video (Android, Google TV, Windows, iOS)
-// Connects to https://kaona-api.lucasmoreau.fr (shared Kaona ID backend) and local LAN Pairing Bridge.
+// Connects to kaona-api (shared Kaona ID backend, address from the build) and local LAN Pairing Bridge.
 // Synchronizes:
 //   - Account session (/v1/auth/magic-link, /v1/auth/magic-link/verify, /v1/auth/device-code, /v1/auth/device-code/poll, /v1/auth/device-code/approve)
 //   - Server sources (/v1/me/sources — GET, PUT /v1/me/sources/:id, DELETE /v1/me/sources/:id)
@@ -11,7 +11,9 @@
 
 import { hash } from '../app/dom.js';
 
-export const DEFAULT_KAONA_API = 'https://kaona-api.lucasmoreau.fr';
+// The address of kaona-api comes from the build (VITE_KAONA_API, in a .env.local that git ignores). Without it
+// the client has no server to call and says so.
+export const DEFAULT_KAONA_API = String((import.meta.env && import.meta.env.VITE_KAONA_API) || '').replace(/\/+$/, '');
 // The admin's port is not written here: it comes from the build (VITE_KAONA_ADMIN, in a .env.local that
 // git ignores) or from the setting kaona:adminUrl. Without it, the admin's routes say so instead of guessing.
 export const DEFAULT_KAONA_ADMIN = String((import.meta.env && import.meta.env.VITE_KAONA_ADMIN) || '');
@@ -663,7 +665,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('PUT', '/v1/me/settings', { body: { values } });
         },
 
-        // The profile: the Jellyfin account of the NAS opens its Kaona ID (made the first
+        // The profile: the Jellyfin account of the network drive opens its Kaona ID (made the first
         // time, without an e-mail for the family). kaona-api checks the token with its own
         // Jellyfin and never keeps it. Another server's id is refused (400).
         async signInWithJellyfin({ serverId, token, device = 'Kaona Video', localServerId = '' } = {}) {
@@ -751,7 +753,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('POST', '/v1/video/piste', { body: { tmdbId, title, type, lang } });
         },
 
-        // Black bars (kaona-api, crop.js): where the picture is in an item's frame, read on the NAS;
+        // Black bars (kaona-api, crop.js): where the picture is in an item's frame, read on the network drive;
         // asked with the profile's own Jellyfin token, which says it sees this item.
         async getCrop(itemId, jellyfinToken, source = '') {
             if (!session) return { status: 'indisponible' };
@@ -792,7 +794,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/letterboxd/friends-feed', { timeoutMs: 20000 });
         },
         // Trakt (kaona-api, trakt.js): linked by a code typed on trakt.tv/activate; then what Jellyfin
-        // says the profile played goes to its Trakt history (syncTrakt, with the NAS's token).
+        // says the profile played goes to its Trakt history (syncTrakt, with the network drive's token).
         async getTrakt() {
             if (!session) return null;
             return call('GET', '/v1/me/trakt');
@@ -867,14 +869,14 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', '/v1/video/recommandations', { timeoutMs: 120000 });
         },
-        // Le journal Letterboxd : ses derniers films (fiche TMDB, place sur le NAS), puis tous ses films vus.
+        // Le journal Letterboxd : ses derniers films (fiche TMDB, place sur le lecteur réseau), puis tous ses films vus.
         async getLetterboxdDiary() {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', '/v1/video/letterboxd', { timeoutMs: 60000 });
         },
         // « Mon journal » (journal.js de kaona-api) : tous ses films vus, avec le jeton Jellyfin du
-        // profil pour ses films du NAS vus jusqu'au bout ; un film marqué vu, noté, aimé ou retiré ;
-        // la fiche d'un film, sur le NAS ou non.
+        // profil pour ses films du lecteur réseau vus jusqu'au bout ; un film marqué vu, noté, aimé ou retiré ;
+        // la fiche d'un film, sur le lecteur réseau ou non.
         async getJournal(jellyfinToken = '') {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', '/v1/video/journal', { headers: jellyfinToken ? { 'X-Jellyfin-Token': String(jellyfinToken) } : {}, timeoutMs: 60000 });
@@ -883,7 +885,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('PUT', `/v1/video/journal/${encodeURIComponent(tmdbId)}`, { body });
         },
-        // Les fonds Unsplash d'un thème (kaona-api, wallpapers.js ; la clé reste sur le NAS).
+        // Les fonds Unsplash d'un thème (kaona-api, wallpapers.js ; la clé reste sur le lecteur réseau).
         async getWallpapers(theme = 'nature') {
             if (!session) return { theme, photos: [] };
             return call('GET', `/v1/video/fonds?theme=${encodeURIComponent(theme)}`);
@@ -895,12 +897,12 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/video/prochainement');
         },
 
-        // La fiche d'une série (recherche, Mes demandes) : résumé, saisons avec ce que le NAS en a, etc.
+        // La fiche d'une série (recherche, Mes demandes) : résumé, saisons avec ce que le lecteur réseau en a, etc.
         async getSerie(tmdbId) {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', `/v1/video/serie/${encodeURIComponent(tmdbId)}`, { timeoutMs: 30000 });
         },
-        // La page d'un acteur ou d'un réalisateur : qui c'est, ses films et séries, ce que le NAS en a.
+        // La page d'un acteur ou d'un réalisateur : qui c'est, ses films et séries, ce que le lecteur réseau en a.
         async getPerson(personId) {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', `/v1/video/personne/${encodeURIComponent(personId)}`, { timeoutMs: 30000 });
@@ -1028,7 +1030,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // L'avancement d'une demande (request-progress.js) : { tmdbId, type, title, stage, progress (0 à 1), leftGb,
         // sizeGb, etaSec, speedMBs, problem, episodes }, stage : attente, telechargement, rangement, disponible,
         // probleme ou inconnu.
-        // Le jeton Jellyfin du profil : kaona-api redemande son appartenance au NAS à chaque appel.
+        // Le jeton Jellyfin du profil : kaona-api redemande son appartenance au lecteur réseau à chaque appel.
         async requestProgress({ tmdb, type = 'movie', jellyfinToken = '' } = {}) {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', `/v1/video/demandes/progression?tmdb=${encodeURIComponent(tmdb)}&type=${type === 'tv' ? 'tv' : 'movie'}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 15000 });
@@ -1038,8 +1040,8 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', '/v1/video/demandes/en-cours', { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 15000 });
         },
-        // Le mode fluide (Smooth 60 i/s, app/smooth.js) : le NAS interpole le film en 60 i/s et le sert en HLS.
-        // Le jeton Jellyfin du serveur du film prouve qu'il est bien celui du NAS (kaona-api refuse tout autre
+        // Le mode fluide (Smooth 60 i/s, app/smooth.js) : le lecteur réseau interpole le film en 60 i/s et le sert en HLS.
+        // Le jeton Jellyfin du serveur du film prouve qu'il est bien celui du lecteur réseau (kaona-api refuse tout autre
         // serveur) ; la session Kaona ID part en plus quand il y en a une. Réponse : { sid, playlist (URL HLS
         // signée), state (URL signée), expiresAt, startPosition, generation, downscaled, sourceFps, outFps, audioIndex… } ;
         // erreurs { error, code } : occupe (503), dv5 et deja-fluide (422), fichier-absent et « smooth indisponible »
@@ -1066,7 +1068,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('DELETE', `/v1/video/smooth/${encodeURIComponent(sid)}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 8000 });
         },
         // La télé du salon (kaona-api tv.js, l'administrateur seulement) : son état, ses réglages, et allumer,
-        // éteindre, le volume, l'entrée, « Allumer la box ». Le NAS parle à la télé ; la clé d'appairage y reste.
+        // éteindre, le volume, l'entrée, « Allumer la box ». Le lecteur réseau parle à la télé ; la clé d'appairage y reste.
         async tvState(jellyfinToken = '') {
             if (!session) throw new Error('Connexion Kaona ID requise.');
             return call('GET', '/v1/video/tv', { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 20000 });
@@ -1081,7 +1083,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('POST', `/v1/video/tv/${encodeURIComponent(action)}`, { body, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: action === 'appairer' ? 80000 : 45000 });
         },
         // Les télés de chaque profil (kaona-api tv.js, 8 déc. : /v1/me/tv), la Télécommande de tous : rangées
-        // sur le compte, jamais pilotées par le NAS. Rien n'y est écrit sans un geste de l'utilisateur
+        // sur le compte, jamais pilotées par le lecteur réseau. Rien n'y est écrit sans un geste de l'utilisateur
         // (tv-profiles.js) : POST ajoute toujours une télé, PUT ne change que les champs envoyés, et
         // `ifUpdatedAt` refuse en 409 une écriture partie d'une version changée ailleurs.
         async myTvs() {

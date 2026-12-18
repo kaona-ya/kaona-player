@@ -9,8 +9,8 @@ private func videoActivitySymbol(for kind: String) -> String {
     kind == "tv" ? "tv" : kind == "request" ? "film.stack" : "arrow.down.circle.fill"
 }
 
-/// Une demande au NAS (kind « request », notif-core.js) : le temps restant en compte à rebours, qui avance seul
-/// entre deux relevés ; passé l'heure prévue sans nouvelles, « Sans nouvelles du NAS ».
+/// Une demande au lecteur réseau (kind « request », notif-core.js) : le temps restant en compte à rebours, qui avance seul
+/// entre deux relevés ; passé l'heure prévue sans nouvelles, « Sans nouvelles du lecteur réseau ».
 @available(iOS 16.2, *)
 private struct KaonaRequestLine: View {
     let context: ActivityViewContext<KaonaActivityAttributes>

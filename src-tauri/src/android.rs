@@ -152,7 +152,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
         Some(f) => f,
         None => find(&app).await?.ok_or("aucune mise à jour disponible")?,
     };
-    // Only from an official host, in HTTPS (apk_host.rs, HANDOFFS/17), redirects included.
+    // Only from an official host, in HTTPS (apk_host.rs, hand-over note 17), redirects included.
     if !crate::apk_host::is_official_apk_url(&found.url) {
         return Err("adresse du fichier refusée (hôte non officiel)".into());
     }

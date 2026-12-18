@@ -198,7 +198,7 @@ function normTitle(s) {
 }
 
 /**
- * Computes download progress & NAS status from Seerr's `mediaInfo` and cross-references with Jellyfin items.
+ * Computes download progress & network drive status from Seerr's `mediaInfo` and cross-references with Jellyfin items.
  */
 export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
     const tmdbId = hebdoItem.tmdbId ? Number(hebdoItem.tmdbId) : null;
@@ -467,7 +467,7 @@ export function createSeerrClient({ url = DEFAULT_SEERR_URL, apiKey = '', auto4k
         },
 
         /**
-         * Sends a media request to Seerr (`POST /api/v1/request`) for the user's NAS.
+         * Sends a media request to Seerr (`POST /api/v1/request`) for the user's network drive.
          */
         async requestMedia({ mediaType = 'movie', tmdbId, is4k = auto4k, seasons = 'all' }) {
             if (!apiKey) {

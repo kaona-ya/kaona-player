@@ -12,7 +12,7 @@ export const posterOf = (path) => (path ? (/^https:\/\//.test(path) ? path : `${
 // Les films que le profil a vus dans Jellyfin, par id TMDB.
 export const seenTmdbIds = (items = []) => new Set(items.filter((it) => it.watched && it.tmdbId).map((it) => Number(it.tmdbId)));
 
-// Ce que l'appli montre : les listes de kaona-api, sans les films déjà vus ; chaque film du NAS
+// Ce que l'appli montre : les listes de kaona-api, sans les films déjà vus ; chaque film du lecteur réseau
 // avec son élément Jellyfin quand la bibliothèque l'a (pour « Lire » et sa fiche).
 export function forYouLists(recos = {}, items = []) {
     const seen = seenTmdbIds(items);

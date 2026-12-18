@@ -72,10 +72,14 @@ import { createConcerts } from './concerts.js';
 import { viewConcerts } from './concerts-view.js';
 import { setupSideResize } from './side-resize.js';
 import { setupShortcuts } from './shortcuts-help.js';
+import { createUserShortcuts } from './user-shortcuts.js';
 import { setupCommandPalette } from './command-palette.js';
 import { setupDevicesMenu } from './devices-menu.js';
 import { formatQuickConnectCode } from './connect.js';
 import { setupWindowControls } from './window-controls.js';
+import { seedDemoMusic } from './demo-sources.js';
+import { afterStartup } from './after-startup.js';
+import { installTooltips } from './tooltips.js';
 import { createAppSwitch, PLAYER_NAME } from './app-switch.js';
 import { setupDeskLayout, arrangeDeskSidebar, deskTopBar } from './desk-layout.js';
 // Historique and the album journal (Lucas, 13 Nov.): history-view.js, album-journal-view.js.
@@ -86,6 +90,7 @@ import { viewJournal } from './journal-tabs.js';
 // The app's name where the system shows it (the tray): Kaona Player.
 const APP_NAME = PLAYER_NAME;
 import { setupBarSleep } from './bar-sleep.js';
+import { setupUppwindLook } from './look-uppwind.js';
 import { createRadioKeep } from './radio-keep.js';
 import { createYtChannels } from './yt-channels.js';
 import { createSourcePrep } from './source-prep.js';
@@ -144,6 +149,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // Theme, chosen accent and the cover's glow (themes.js, Réglages › Apparence).
     const themes = createThemeManager({
         db, root, fetchImpl: platform.fetchImpl,
+        // The light theme: a computer only (the phone and the TV draw their own dark screens).
+        light: !platform.mobile && !document.documentElement.classList.contains('is-tv'),
+        // A device with no track, folder, server or play yet starts on the Uppwind theme (themes.js).
+        isNewInstall: async () => {
+            const [tracks, folders, servers] = await Promise.all([db.tracks.count(), db.folders.list(), db.servers.list()]);
+            return !tracks && !folders.length && !servers.length;
+        },
         // Pochette vivante on: the accent takes its colours; off again, the
         // cover's accent (accent:cover) or the one chosen in Apparence.
         onPalette: (colors) => {
@@ -160,6 +172,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     cross.start();
     // Desktop: the timer's moon in the player bar, next to « + » (bar-sleep.js).
     if (!platform.mobile) setupBarSleep({ bar, sleep });
+    // The Uppwind look's behaviours around the bar (look-uppwind.js), when it is the look chosen in Apparence.
+    const uppwindLook = setupUppwindLook({ bar, side: sidebar, getPlayer: () => player, themes, platform, go: (path) => go(path) });
     const lyricsPanel = createLyricsPanel({ getPlayer: () => player, library, toast });
     // ----- Credits and « Prochainement » (Lucas, 13 Nov.) -----
     // Who made a record (credits.js: MusicBrainz, the servers' tags; Discogs
@@ -193,6 +207,9 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const credit = createNowPlayingCredit({
         getPlayer: () => player, platform,
         getStream: () => (player && player._audio && player._audio.__kaonaStream ? player._audio.__kaonaStream.current : null),
+        // The iPhone's Spotify app playing the song on screen (spotify-app.js, made further down: asked
+        // before that, it throws, and the credit takes it as none).
+        spotifyRef: () => spotifyApp.followedRef,
     });
     let accentOn = true;
     let lastCover = null;
@@ -242,7 +259,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A song's radio and the mixes of the day (radio.js), played at once.
     // What he knows already, the same on every device (known.js, kaona-api): radios and discoveries leave it out.
     const known = createKnown({ library, kaona, db });
-    library.onChange((what) => { if (what === 'ready') known.load().then(() => known.push()).catch(() => {}); });
+    let demoSeeded = false;
+    library.onChange((what) => {
+        if (what !== 'ready') return;
+        known.load().then(() => known.push()).catch(() => {});
+        // The demonstration catalogue, once, a little after the first screen (demo-sources.js).
+        if (!demoSeeded) { demoSeeded = true; afterStartup(() => seedDemoMusic({ library, fetchImpl: platform.fetchImpl }), 3000); }
+    });
     // 👍 / 👎 (feedback.js): what the mixes and radios keep or set aside.
     const feedback = createFeedback({ db, library });
     feedback.load().catch(() => {});
@@ -622,6 +645,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         const head = route.parts[0] || 'home';
         const isRoot = head in TAB_ROOTS;
         topbar.classList.toggle('is-deep', !isRoot);
+        document.body.classList.toggle('is-deep-page', !isRoot);
         document.body.dataset.tab = isRoot ? head : '';
         document.body.classList.toggle('is-offline', !!library.offlineNow);
         const offPill = () => (library.offlineNow ? h('button', { class: 'off-pill', 'aria-label': t('app.offline.more'), onclick: () => {
@@ -1106,6 +1130,12 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         return true;
     }
     async function render() {
+        // A computer has no queue page: « /queue » opens the right panel on its queue tab and leaves the page.
+        if (route.parts[0] === 'queue' && !platform.mobile && window.__kaonaFriends) {
+            window.__kaonaFriends.toggle(true, 'queue');
+            if (history.length > 1) history.back(); else location.replace('#/home');
+            return;
+        }
         const mine = ++renderSeq;
         const r = route;
         const t0 = sinceStart();
@@ -1230,7 +1260,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         jellyfin: () => jellyfinMark('jf-mark nav__mark'),
         kaona: () => h('span', { class: 'nav__mark nav__mark--orb', 'aria-hidden': 'true' }),
     };
-    const markOf = (kind) => MARKS[kind] || (() => h('span', { class: 'nav__mark', 'aria-hidden': 'true' }, '☁'));
+    const markOf = (kind) => MARKS[kind] || (() => icon('cloud', { size: 16, cls: 'nav__mark' }) || h('span', { class: 'nav__mark', 'aria-hidden': 'true' }, '☁'));
     // Playlists and folders hidden in the library (« Masquer », synced).
     let hiddenKeys = new Set();
     let pinnedIds = new Set(); // library:pinned, marked in the bar
@@ -1415,7 +1445,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function playlistFolders() {
         const list = [];
         const folder = (key, label, mark, count, items, onReorder, kind = key) => list.push({ key, own: label, label: folderNames[key] || label, mark, items, onReorder, kind });
-        folder('kaona', 'Kaona', MARKS.kaona, library.playlists.length, [
+        folder('kaona', 'Kaona Playlists', MARKS.kaona, library.playlists.length, [
             // Lucas (4 nov.): the songs liked on every platform, first in the folder.
             navItem(t('common.liked'), '/liked', null, { icon: 'liked', sub: true }),
             ...library.playlists.filter((p) => !hiddenKeys.has('pl:' + p.id)).map((p) => { const el = hideOnRightClick(navItem(p.title, '/playlist/' + encodeURIComponent(p.id), null, { icon: 'playlist', sub: true, title: t('app.sidebar.dragHint'), pinned: pinnedIds.has(p.id) }), 'pl:' + p.id, p.title); el.dataset.dropPlaylist = p.id; el.dataset.sortId = p.id; return el; }),
@@ -1501,7 +1531,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         });
         return [
             item,
-            ...(kaonaLists.length ? folderEls('dig:kaona', folderNames.kaona || 'Kaona', MARKS.kaona, kaonaLists) : []),
+            ...(kaonaLists.length ? folderEls('dig:kaona', folderNames.kaona || 'Kaona Playlists', MARKS.kaona, kaonaLists) : []),
             ...(albums.length ? folderEls('dig:albums', t('app.sidebar.likedAlbums'), MARKS.spotify, albums) : []),
             ...(lists.length ? folderEls('dig:playlists', t('common.playlists'), MARKS.spotify, lists) : []),
         ];
@@ -1714,6 +1744,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // Quick command palette (Ctrl+K / ⌘K) and keyboard shortcuts (shortcuts-help.js).
     const palette = !platform.mobile ? setupCommandPalette({ library, getPlayer: () => player, go, radio, sleep, toast }) : null;
     if (!platform.mobile) setupShortcuts({ getPlayer: () => player, platform, onOpenPalette: () => palette && palette.toggle() });
+    // The shortcuts the user adds (right click › Ajouter un raccourci…, listed in Réglages › Raccourcis).
+    if (!platform.mobile) ctx.userShortcuts = createUserShortcuts({ platform, go, toast });
     // "/" goes to the search and focuses it, unless the user is typing.
     document.addEventListener('keydown', (e) => {
         // Ctrl+Shift+M (⌘⇧M on a Mac): the mini-player (desktop app).
@@ -1761,6 +1793,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function onQueueToggle(open) {
         // A phone: the queue is a tab of the « now playing » sheet (the page stays for its links).
         if (open && route.parts[0] !== 'queue' && openQueueTab()) { syncQueueButton(); return; }
+        // A computer: the queue is the right panel's first tab, never a page of its own.
+        if (!platform.mobile && window.__kaonaFriends) { window.__kaonaFriends.toggle(open, 'queue'); return; }
         if (open) {
             if (route.parts[0] !== 'queue') { routeBeforeQueue = route.raw; go('/queue'); }
         } else if (route.parts[0] === 'queue') {
@@ -1770,7 +1804,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function syncQueueButton() {
         const btn = document.querySelector('[data-mu="queue"]');
         if (!btn) return;
-        const on = route.parts[0] === 'queue';
+        const fp = window.__kaonaFriends;
+        const on = !platform.mobile && fp ? fp.isOpen() && fp.tab() === 'queue' : route.parts[0] === 'queue';
         btn.setAttribute('aria-pressed', String(on));
         btn.classList.toggle('is-on', on);
     }
@@ -1884,6 +1919,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         allowed: spotifyForAdmin,
         // Lucas, 18 Nov.: « réveille Spotify » (Spotify not running: it opens on the song, then comes back).
         switchApp: iphoneSpotify,
+        // The SDK's App Remote, when the host gives one (src/hosts/spotify-remote.js): the Web API stays the fallback.
+        appRemote: iphoneSpotify ? platform.spotifyRemote || null : null,
     });
     // The iPhone: Spotify only in its own app, so a song's other copy (SoundCloud) comes first (library.js sourceRank).
     if (iphoneSpotify && typeof library.setSpotifyOutside === 'function') library.setSpotifyOutside(true);
@@ -1914,17 +1951,18 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const winControls = platform.kind === 'tauri' && ['windows', 'macos', 'linux'].includes(platform.os)
         ? setupWindowControls(root, { mac: platform.os === 'macos', edges: platform.os === 'linux', themes, toast, onSettings: openGeneralSettings })
         : Promise.resolve(null);
+    // A computer with a mouse (not a phone, not the TV): the page draws the tooltips (tooltips.js).
+    if (!platform.mobile && !document.documentElement.classList.contains('is-tv')) installTooltips();
 
-    // Desktop integration: what the media keys, the Ctrl+Alt chords and the
+    // Desktop integration: what the media keys and the
     // tray menu ask for, and the tray tooltip that follows the track.
     // « Démarrer réduit » and « Masquer du Dock quand réduit » (8 Dec.): off, and on (the Mac's behaviour until then).
-    const DESKTOP_DEFAULTS = { 'desktop:mediaKeys': true, 'desktop:shortcuts': true, 'desktop:closeToTray': true, 'desktop:startHidden': false, 'desktop:hideDock': true };
+    const DESKTOP_DEFAULTS = { 'desktop:mediaKeys': true, 'desktop:closeToTray': true, 'desktop:startHidden': false, 'desktop:hideDock': true };
     async function applyDesktopSettings() {
         if (!platform.desktop) return;
-        const [keys, chords, tray, startHidden, hideDock] = await Promise.all(Object.keys(DESKTOP_DEFAULTS).map((k) => db.settings.get(k, DESKTOP_DEFAULTS[k])));
+        const [keys, tray, startHidden, hideDock] = await Promise.all(Object.keys(DESKTOP_DEFAULTS).map((k) => db.settings.get(k, DESKTOP_DEFAULTS[k])));
         const taken = [];
         try { taken.push(...((await platform.setMediaKeys(keys)) || [])); } catch (e) { console.warn('[media keys]', e); }
-        try { taken.push(...((await platform.setGlobalShortcuts(chords)) || [])); } catch (e) { console.warn('[shortcuts]', e); }
         ctx.shortcutsTaken = taken;
         platform.setCloseToTray(tray).catch(() => {});
         if (platform.setStartHidden) platform.setStartHidden(!!startHidden).catch(() => {});
@@ -2015,14 +2053,10 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     }
     let lastTooltip = '';
     let lastTaskbar = null;
-    // The tray's tooltip follows the track (and the language).
+    // The tray's tooltip is the application's name, nothing else.
     function pushTooltip() {
         if (!platform.desktop || !player) return;
-        const st = player.state();
-        const td = st.trackData;
-        const song = td ? `${td.title}${td.artist ? ' — ' + td.artist : ''}` : '';
-        const wake = radioAlarm && !st.playing ? radioAlarm.tip() : '';
-        const tip = (!td ? APP_NAME : st.playing ? `${APP_NAME} · ${song}` : t('app.tray.paused', { song })) + (wake ? ' · ' + wake : '');
+        const tip = APP_NAME;
         if (tip !== lastTooltip) { lastTooltip = tip; platform.setTrayTooltip(tip).catch(() => {}); }
     }
 
@@ -2175,6 +2209,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
 
     function attachPlayer(p) {
         player = p;
+        uppwindLook.refresh();
         if (typeof p.extend === 'function') {
             autoplay = createAutoplay({ player: p, recommender, db, library, book, log: (x) => iosBridge.log(x) });
             // A row of Découvrir, or a lane of the suite (its ghosts, recommend.js), playing:
@@ -2185,7 +2220,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             discoverKit.named.prepare(p, { ahead: platform.mobile && platform.os === 'ios' ? 6 : 0, isMine: () => true, keep: (c) => !discoverish(c) });
             discoverKit.cache.readopt().catch(() => {});
             // Lanes come (a list end, a song's radio) or one is chosen: the queue's chips follow.
-            autoplay.onChange(() => { refreshQueueTab(); if (route.parts[0] === 'queue') scheduleRender(); });
+            autoplay.onChange(() => { refreshQueueTab(); if (window.__kaonaFriends) window.__kaonaFriends.refreshQueue(); if (route.parts[0] === 'queue') scheduleRender(); });
         }
         setTimeout(() => { iosBridge.start(); spotifyApp.start(); dataUsage.start(); }, 1500);
         ytDock.attach(p);
@@ -2243,6 +2278,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             if (sig !== queueSig) {
                 queueSig = sig;
                 renderSidebar();
+                if (window.__kaonaFriends) window.__kaonaFriends.refreshQueue();
                 if (route.parts[0] === 'queue') scheduleRender();
             }
         });
@@ -2309,7 +2345,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A phone has no panel: the same rows at the top of the Hub (hub-view.js, Lucas 21 Nov.).
     // The bell left of Messages (music-bell.js, Lucas 4 Dec.: the same round buttons as Kaona Video's bar).
     window.__kaonaBell = setupMusicBell({ go });
-    window.__kaonaFriends = setupFriendsPanel({ kaona, go, library, platform, getPlayer: () => player, toast, autoOpen: !platform.mobile });
+    window.__kaonaFriends = setupFriendsPanel({ kaona, go, library, platform, getPlayer: () => player, toast, autoOpen: !platform.mobile,
+        // The panel's queue and history tabs: the same rows as the pages' (views.viewQueue, history-view.js).
+        queueBody: () => views.viewQueue(ctx, { embedded: true }),
+        historyBody: () => viewHistory(ctx),
+        onState: () => syncQueueButton() });
     if (!platform.mobile) sidebarSoon();
     // « Partager » on the pages and the messages between members (share-menu.js, inbox.js): the inbox's button by the friends'.
     // A phone too (Lucas, 21 nov.): the menu as a sheet, the inbox full screen with its button on the home's top bar.
@@ -2492,6 +2532,10 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         discord,
         share: (shared) => createShare({ library, fetchImpl: platform.fetchImpl, toast, getPlayer: () => player, go, openSheet: openActionSheet, choosePlaylist, log: (t) => iosBridge.log(t) }).handle(shared),
         onEngineAudio: (audio) => { ytDock.setAudio(audio); spotify.setAudio(audio); },
+        // The iPhone's Spotify app as the player's clock (spotify-app.js transport(), host-common.js).
+        spotifyTransport: () => spotifyApp.transport(),
+        spotifyLoadSource: (audio, t, src) => spotifyApp.loadSource(audio, t, src),
+        spotifyPlays: (id) => spotifyApp.plays(id),
         onBarPaint: (st) => { fallback.onBarPaint(st); paintSuggested(st); if (qualityBadge) qualityBadge.paint(st); if (platform.bitPerfect) lockBarVolume(bar); },
         // The bar shows another device (remote-bar.js): full screen is that device's song.
         openFullscreen: () => !!(remoteBar && remoteBar.shown() && openRemoteNowPlaying()),

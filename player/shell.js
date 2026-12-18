@@ -22,13 +22,15 @@ import {
     STALL_TICK_MS, createStallWatch, stallLine,
     secureSessionStore, SESSION_SECRET,
 } from './shell-lib.js';
+import { setupRoundWindow } from './round-window.js';
+import { BUG_REPORT_URL } from './shell-config.js';
 
 const SRC = { music: '/music/index.html', video: '/video/index.html' };
 const TITLE = { music: 'Kaona Player', video: 'Kaona Player' };
 const APP_GLOBAL = { music: 'kaona', video: 'kaonaVideo' };
 const DB = { music: 'sqlite:kaona.db', video: 'sqlite:kaona-video.db' };
 const ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
-const BUG_REPORT_URL = 'https://os.lucasmoreau.fr/api/kaona-os/bug-report';
+const bugReportUrl = () => BUG_REPORT_URL;
 const BUG_REPORT_TIMEOUT_MS = 15000;
 // What the first sync kept in localStorage (replaced by SYNC_MEMO_KEY): removed at start.
 // Not `kaona:locale`: Kaona Music keeps its language there now (i18n.js, 24 Nov.).
@@ -827,11 +829,12 @@ function dockPill() {
     const wasDocked = root.hasAttribute('data-pill-docked');
     if (bar) root.setAttribute('data-pill-docked', '');
     const r = pill.getBoundingClientRect();
-    let place = bar ? pillDock({ bar, items, pillWidth: r.width, viewWidth: window.innerWidth }) : null;
+    const rtl = root.dir === 'rtl';
+    let place = bar ? pillDock({ bar, items, pillWidth: r.width, viewWidth: window.innerWidth, rtl }) : null;
     // The window being resized: the frame folds its tabs a frame later, so the pill stays on the bar meanwhile, and
     // the real answer comes once the window has stood still (pillSettle).
     if (!place && bar && wasDocked && Date.now() - pillResizedAt < PILL_SETTLE_MS) {
-        place = pillDock({ bar, items, pillWidth: r.width, viewWidth: window.innerWidth, keep: true });
+        place = pillDock({ bar, items, pillWidth: r.width, viewWidth: window.innerWidth, keep: true, rtl });
         pillSettleLater();
     }
     root.toggleAttribute('data-pill-docked', !!place);
@@ -1402,7 +1405,7 @@ function refreshBugPreview() {
 }
 
 function openBugModal() {
-    if (!bugModal) return;
+    if (!bugModal || !bugReportUrl()) return;
     const statusEl = document.getElementById('player-bug-status');
     if (statusEl) {
         statusEl.textContent = '';
@@ -1456,7 +1459,7 @@ async function submitBugReport(ev) {
             message: message.slice(0, 2000),
             contact: contact.slice(0, 160),
         };
-        const res = await withTimeout(fetch(BUG_REPORT_URL, {
+        const res = await withTimeout(fetch(bugReportUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -1710,6 +1713,8 @@ window.kaonaPlayer = kaonaPlayer;
 
 routeNativeNames();
 window.addEventListener('kaona-native', onNative);
+// Windows: rounded corners while the window is neither maximized nor full screen (round-window.js, shell.css).
+setupRoundWindow();
 // The one thread of the shell and both frames, watched: a freeze over 1.5 s goes in the iPhone's
 // journal once it is over, with the mode and the screen on display (createStallWatch, shell-lib.js).
 {
@@ -1772,6 +1777,8 @@ if (rubricsBox) {
     });
 }
 if (bugBtn) bugBtn.addEventListener('click', openBugModal);
+// No address to send reports to: the button is not offered.
+if (bugBtn && !bugReportUrl()) bugBtn.hidden = true;
 if (bugForm) bugForm.addEventListener('submit', submitBugReport);
 if (bugScreens) bugScreens.addEventListener('change', refreshBugPreview);
 for (const closeId of ['player-bug-cancel', 'player-bug-x', 'player-bug-backdrop']) {

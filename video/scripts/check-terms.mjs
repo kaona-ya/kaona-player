@@ -8,7 +8,7 @@ import { createKaonaClient, setVideoTermsHook } from '../src/kaona-client/index.
 
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
-function fakeApi({ terms = { version: 1, accepted: false, url: 'https://lucasmoreau.fr/kaona-player/terms' } } = {}) {
+function fakeApi({ terms = { version: 1, accepted: false, url: 'https://www.example.com/kaona-player/terms' } } = {}) {
     const calls = [];
     const fetchImpl = async (url, init = {}) => {
         const path = url.replace('https://api.test', '');
@@ -35,7 +35,7 @@ const db = { settings: { get: async () => null, set: async () => {} } };
     assert.equal(r.message.id, 7);
     assert.equal(shown.length, 1);
     assert.equal(shown[0].version, 1);
-    assert.equal(shown[0].url, 'https://lucasmoreau.fr/kaona-player/terms');
+    assert.equal(shown[0].url, 'https://www.example.com/kaona-player/terms');
     assert.deepEqual(calls, ['GET /v1/auth/me', 'POST /v1/me/terms', 'POST /v1/messages/bob']);
     calls.length = 0;
     await kc.sendMessage('bob', { text: 'encore' });

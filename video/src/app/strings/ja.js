@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "通知とメッセージ",
     "Terminé, copie, annulation, erreur": "完了・コピー・キャンセル・エラー",
     "Fenêtres, dépôts, capture": "ウィンドウ・ドロップ・キャプチャ",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "1分未満",
     "Fin à {time}": "終了 {time}",
     "fin à {time}": "終了 {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "一般ユーザーのプレビュー",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "管理者専用のものを隠し、ほかのプロフィールと同じようにアプリを表示します。リモコンは残ります。",
     "Mise à jour disponible : {version}": "アップデートがあります：{version}",
+    "Série": "シリーズ",
+    "Film": "映画",
+    "{time} restantes": "残り{time}",
+    "à {time}": "{time}から",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "映画とシリーズ",
+    "fiches": "作品ページ",
+    "{n} résultats": "{n} 件",
+    "Sur cet appareil": "このデバイス上",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "映画とシリーズの検索は現在利用できません。",
+    "Trop de recherches : réessayez dans un instant.": "検索が多すぎます。しばらくしてからもう一度お試しください。",
+    "Plus de genres": "ジャンルをもっと見る",
+    "Moins de genres": "ジャンルを減らす",
 };

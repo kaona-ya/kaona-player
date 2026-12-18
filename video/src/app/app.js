@@ -63,10 +63,10 @@ import {
 } from '../sources/seerr.js';
 import { createKaonaClient } from '../kaona-client/index.js';
 import { setupVideoFriends } from './friends-video.js';
-// L'avancement d'une demande au NAS (fiches et « Mes demandes »), relu toutes les 15 s.
+// L'avancement d'une demande au lecteur réseau (fiches et « Mes demandes »), relu toutes les 15 s.
 import { mountSheetProgress, requestsInProgressSection, progressView, isActiveProgress, fmtEta } from './request-progress.js';
 import { createRequestActivities } from './request-activity.js';
-// Le mode fluide, Smooth 60 i/s : le NAS interpole le film et le sert en HLS (smooth.js).
+// Le mode fluide, Smooth 60 i/s : le lecteur réseau interpole le film et le sert en HLS (smooth.js).
 import { createSmooth } from './smooth.js';
 // « Préparer en 60 i/s » (Bêta) : le film calculé une fois en 59,94 i/s sur le PC, lu ensuite sans filtre.
 import { createPrepare60, liveUrl as prepare60LiveUrl } from './prepare60.js';
@@ -86,8 +86,11 @@ import {
     DEMO_RECOMMENDATIONS,
     DEMO_JOURNAL_FILMS,
     createDemoClient,
+    createDemoItem,
     parseSubtitleTextToCues,
 } from '../sources/demo.js';
+import { resolveDemoVideoUrl, loadDemoClipSpecs } from '../sources/demo-clips.js';
+import { createMovieRelay, resolveMovieRelayUrl } from '../sources/movie-relay.js';
 import { formatLogos } from './logos.js';
 // La recherche (Kaona d'abord, TMDB dessous) et la fiche (logos des formats, boutons en verre) : 25 nov.
 import { createLatest, externalGroups, searchSectionOrder } from './search-core.js';
@@ -344,7 +347,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         markLoaded: () => markStarted(),
         closePlayer: () => closePlayback(),
     });
-    // Le mode fluide (smooth.js) : son interrupteur dans le menu « Vidéo », le flux du NAS dans le lecteur habituel.
+    // Le mode fluide (smooth.js) : son interrupteur dans le menu « Vidéo », le flux du lecteur réseau dans le lecteur habituel.
     const smooth = createSmooth({
         platform,
         getKaona: () => kaona,
@@ -386,7 +389,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         clientOf: (id) => clients.get(id) || null,
         playPrepared: (job, opts) => playPrepared60(job, opts),
         storage: typeof localStorage !== 'undefined' ? localStorage : null,
-        // La cloche aussi sans le pont de Windows : les demandes du profil du NAS (refreshBellNotes).
+        // La cloche aussi sans le pont de Windows : les demandes du profil du lecteur réseau (refreshBellNotes).
         showBell: () => kaona.isSignedIn() && !!profileServer(),
         // « Regarder en 60 i/s » : la lecture tenue derrière le calcul (prepare60.js playLive).
         getSession: () => activeSession,
@@ -477,8 +480,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     let searchFilter = 'all'; // 'all' | 'dv' | 'hdr' | '4k' | 'anime' | 'ai'
     let searchQuery = '';
-    // Recherche par genre (Lucas, 9 nov.), films ou séries, et le tri de « Demander sur le NAS ».
+    // Recherche par genre (Lucas, 9 nov.), films ou séries, et le tri de « Demander sur le lecteur réseau ».
     let searchGenre = '';
+    // Les genres au-delà d'« Aventure » se déplient d'un « + » (une ligne, pas dix-huit pastilles).
+    let searchGenresOpen = false;
+    const GENRES_SHOWN = 6;
+    function genreChoices() {
+        const all = [{ key: '', label: isPhone() ? 'Tous les genres' : 'Tous' }, ...SEARCH_GENRES];
+        const shown = all.slice(0, GENRES_SHOWN + 1);
+        const rest = all.slice(GENRES_SHOWN + 1);
+        if (searchGenresOpen || rest.some((g) => g.key === searchGenre)) return [...shown, { more: true, label: 'Moins de genres' }, ...rest];
+        return [...shown, { more: true, label: 'Plus de genres' }];
+    }
     let searchType = 'all'; // 'all' | 'movie' | 'tv'
     let seerrTri = 'populaires'; // 'populaires' | 'notes' | 'recents'
     let searchDecade = ''; // '' | '2020' … '1980' | 'avant1980'
@@ -667,7 +680,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         );
         posterSeen.observe(el);
     }
-    // L'image d'une jaquette : si celle de TMDB ne vient pas, celle du NAS ; si celle du NAS ne vient pas non
+    // L'image d'une jaquette : si celle de TMDB ne vient pas, celle du lecteur réseau ; si celle du lecteur réseau ne vient pas non
     // plus, le titre écrit, et l'affiche de TMDB est cherchée (le titre n'a peut-être pas été reconnu).
     // Les jaquettes de Jellyfin à la taille où elles sont dessinées (poster-size.js) : le navigateur prend dans
     // `srcset` le palier qu'il faut pour la largeur de la carte × la densité de l'écran. Avant : 600 px pour toutes les
@@ -882,7 +895,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Le mode nuit dans mpv : un compresseur puis un limiteur (ffmpeg), seuls filtres audio de Kaona.
     // Il lui faut un son décodé : avec un ampli, le son est décodé ici le temps du mode nuit.
     // Barres noires (étape 6, crop.js) : ce que kaona-api a repéré dans le fichier, redemandé
-    // chaque minute tant que le NAS l'analyse ; mpv recadre (video-crop) à chaque relevé de position.
+    // chaque minute tant que le lecteur réseau l'analyse ; mpv recadre (video-crop) à chaque relevé de position.
     let cropTimer = null;
     async function loadCrop(s) {
         clearTimeout(cropTimer);
@@ -1062,7 +1075,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // La sortie audio de cet appareil (Réglages, audio-output.js), donnée à mpv à chaque lancement ;
     // changée pendant une lecture, elle vaut tout de suite : la piste est rechargée pour que mpv
     // choisisse de nouveau entre décoder le son et le passer tel quel.
-    // Ce que dit le lecteur quand la barre de son par l'ARC change le chemin du son (arc.js). La conversion du NAS
+    // Ce que dit le lecteur quand la barre de son par l'ARC change le chemin du son (arc.js). La conversion du lecteur réseau
     // (ffmpeg) ne sait pas refaire l'Atmos : le son converti est un Dolby Digital Plus 5.1 classique.
     const ARC_CONVERT_TOAST = 'Barre de son : son converti en Dolby Digital Plus 5.1 par le NAS (sans l’Atmos), image d’origine';
     const ARC_KEEP_TOASTS = {
@@ -1476,6 +1489,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     let demoMode = false;
+    let demoClipsUrl = '';
+    // La base de films par un relais de kaona-api (movie-relay.js) : la clé reste sur le serveur ; sans relais, null.
+    let movieRelay = createMovieRelay({});
+    const kaonaBase = () => String((import.meta.env && import.meta.env.VITE_KAONA_API) || '');
     async function setDemoMode(on) {
         demoMode = !!on;
         await db.settings.set('video:demoMode', demoMode);
@@ -1494,7 +1511,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         await themes.load();
         const urlWantsDemo =
             typeof location !== 'undefined' && /[?&]demo=1\b/.test(String(location.search || ''));
-        demoMode = urlWantsDemo || !!(await db.settings.get('video:demoMode', false));
+        // Never chosen: the demonstration source is on when the configuration gives it an address (and off otherwise).
+        const storedDemo = await db.settings.get('video:demoMode', null);
+        demoClipsUrl = await resolveDemoVideoUrl({ apiBase: kaonaBase(), fetchImpl: platform.fetchImpl }).catch(() => '');
+        demoMode = urlWantsDemo || (storedDemo === null ? !!demoClipsUrl : !!storedDemo);
+        movieRelay = createMovieRelay({ url: await resolveMovieRelayUrl({ setting: await db.settings.get('video:movieRelayUrl', ''), apiBase: kaonaBase(), fetchImpl: platform.fetchImpl }).catch(() => ''), fetchImpl: platform.fetchImpl });
         settings.theme = await db.settings.get('video:theme', themes.state().theme || 'default');
         settings.hdrPassthrough = await db.settings.get('video:hdrPassthrough', true);
         settings.toneMapping = await db.settings.get('video:toneMapping', 'bt.2446a');
@@ -1886,7 +1907,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         }
         if (clients.size === 0 && demoMode) {
-            clients.set(DEMO_SERVER_ID, createDemoClient());
+            const clips = demoClipsUrl ? (await loadDemoClipSpecs({ url: demoClipsUrl, fetchImpl: platform.fetchImpl })).map(createDemoItem) : [];
+            clients.set(DEMO_SERVER_ID, createDemoClient({ clips }));
         }
         startRemoteTargets();
         Promise.all([...clients.values()].map((c) => c.isAdmin?.().catch(() => null))).then((r) => {
@@ -2082,7 +2104,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     /* la page a changé */
                 }
             }
-            // La première lecture : les autres pages qui s'en servent (bandeau de l'accueil, « Sur le NAS » des fiches,
+            // La première lecture : les autres pages qui s'en servent (bandeau de l'accueil, « Sur le lecteur réseau » des fiches,
             // Pour vous) sont redessinées si l'on est encore en haut ; avant, l'accueil attendait le catalogue.
             if (!wasLoaded && catalogLoaded && !catalogWaiters.size && !activeSession && main.scrollTop <= 8 && ['home', 'pour-vous', 'film', 'serie'].includes(route.name)) render();
             return allCachedItems;
@@ -2265,7 +2287,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (items.length >= 12) break;
         }
         // Les autres rangées de l'Accueil Kaona (chacune se cache dans ses réglages) : les nouveautés du
-        // NAS et les favoris, en affiches. Un toucher ouvre la fiche.
+        // lecteur réseau et les favoris, en affiches. Un toucher ouvre la fiche.
         const posters = (list) =>
             mergeVersions(list)
                 .filter((it) => it.sourceKind === 'jellyfin' && (it.posterUrl || it.backdropUrl))
@@ -2323,7 +2345,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         `Kaona Video (${platform.mobile ? 'mobile' : platform.os === 'macos' ? 'Mac' : platform.os === 'windows' ? 'PC' : platform.os})`;
 
     // Ouvre le Kaona ID du compte Jellyfin d'un serveur : kaona-api vérifie le jeton auprès de son
-    // propre Jellyfin et refuse (400) un serveur qui n'est pas celui du NAS.
+    // propre Jellyfin et refuse (400) un serveur qui n'est pas celui du lecteur réseau.
     async function signInProfileWith(srv) {
         const info = await probeJellyfin(srv.url, platform.fetchImpl);
         if (!info || !info.Id) return false;
@@ -2750,7 +2772,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         );
     }
     // « Aperçu utilisateur standard » (8 déc.) : l'administrateur voit l'appli comme un autre profil (ni
-    // Administration, ni Espace VIP, ni Atelier du NAS, ni la télé du salon). Seulement pour le vrai administrateur.
+    // Administration, ni Espace VIP, ni Atelier du lecteur réseau, ni la télé du salon). Seulement pour le vrai administrateur.
     function previewRow() {
         if (!isRealAdmin()) return null;
         const on = previewNonAdmin();
@@ -3871,7 +3893,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 ...allCachedItems.map((it) => ({
                     icon: it.type === 'Series' ? '📺' : '🎬',
                     title: it.title,
-                    sub: `${it.type === 'Series' ? 'Série' : 'Film'}${it.year ? ' · ' + it.year : ''}${it.dvProfile ? ' · Dolby Vision ' + it.dvProfile : ''}`,
+                    sub: `${it.type === 'Series' ? L('Série') : L('Film')}${it.year ? ' · ' + it.year : ''}${it.dvProfile ? ' · Dolby Vision ' + it.dvProfile : ''}`,
                     run: () => go(`#/item/${it.serverId}/${it.rawId}`),
                 })),
                 ...localVideos.map((v) => ({
@@ -4075,7 +4097,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'hero-card__meta' },
-                        [it.year, it.type === 'Series' ? 'Série' : it.durationSec ? fmtRuntime(it.durationSec) : null, it.isDolbyVision ? 'Dolby Vision' : null]
+                        [it.year, it.type === 'Series' ? L('Série') : it.durationSec ? fmtRuntime(it.durationSec) : null, it.isDolbyVision ? 'Dolby Vision' : null]
                             .filter(Boolean)
                             .join(' · ')
                     ),
@@ -4420,7 +4442,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // L'Atelier (atelier.js) : MediaInfo, et bientôt mkvmerge, sur ses propres fichiers ; ordinateur seulement.
         else if (route.name === 'atelier' && !platform.android && platform.os !== 'ios')
             main.append(
-                // Lot 3 : sur le NAS, pour l'administrateur et les VIP (kaona-api revérifie le rôle à chaque appel). Les autres
+                // Lot 3 : sur le lecteur réseau, pour l'administrateur et les VIP (kaona-api revérifie le rôle à chaque appel). Les autres
                 // n'en voient rien : #/atelier/nas leur montre l'Atelier ordinaire.
                 /^#\/atelier\/nas/.test(route.raw) && nasAtelierAllowed()
                     ? atelierMergePage({ platform: nasAtelierHost(), toast: (m) => toast(m), go: (hsh) => go(hsh), pickFile: async () => null, openInfo: () => {}, play: () => {} })
@@ -4724,7 +4746,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // =========================================================================
-    // 1. L'HEBDO CINÉMA & SÉRIES (Billet hebdomadaire + Seerr NAS Integration)
+    // 1. L'HEBDO CINÉMA & SÉRIES (Billet hebdomadaire + Seerr lecteur réseau Integration)
     // =========================================================================
     async function renderHebdoView() {
         const now = new Date();
@@ -5540,6 +5562,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // série dans TMDB (la recherche de Seerr, par kaona-api) et le demande en son nom, sans clé Seerr (kaona-api
     // trouve son compte Seerr par son compte Jellyfin ; Seerr valide les demandes).
     const canSearchSeerr = () => !!profileServer() && kaona.isSignedIn();
+    // Un serveur à soi (Jellyfin) est relié : seulement alors, « Déjà sur Kaona » et « Demander » ont un sens.
+    const hasNas = () => [...clients.values()].some((c) => !c.isDemo);
+    // La recherche de films et de séries : par kaona-api avec un serveur relié, sinon par le relais (sans clé ici).
+    const canSearchTitles = () => canSearchSeerr() || movieRelay.configured;
+    const searchTitles = (params) => (canSearchSeerr() ? kaona.searchTitles(params) : movieRelay.search(params).then((r) => r || { results: [], unavailable: true }));
     // « Demander » un film, réservé au compte administrateur : un profil relié à un serveur Jellyfin (Seerr par kaona-api), ou quelqu'un qui a son propre
     // Seerr. Sans source reliée, « Demander » ne s'ouvre pas : la fiche, la bande-annonce, les pouces et la note restent.
     const mayRequest = () => isRealAdmin() && (canSearchSeerr() || !!seerrClient.configured);
@@ -5563,8 +5590,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 : h(
                       'div',
                       { class: 'section__head search-section__head' },
-                      h('h2', { class: 'section__title' }, 'Pas encore sur Kaona'),
-                      h('span', { class: 'search-section__note' }, 'à demander')
+                      h('h2', { class: 'section__title' }, hasNas() ? 'Pas encore sur Kaona' : 'Films et séries'),
+                      h('span', { class: 'search-section__note' }, hasNas() ? 'à demander' : 'fiches')
                   )
         );
         if (q.length < 2 && !genre && !searchDecade) {
@@ -5579,7 +5606,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (seq !== seerrSearchSeq) return;
             let results = [];
             try {
-                results = ((await kaona.searchTitles({ q: q.length >= 2 ? q : '', genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {}).results || [];
+                results = ((await searchTitles({ q: q.length >= 2 ? q : '', genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {}).results || [];
             } catch (err) {
                 if (seq === seerrSearchSeq) clear(body), body.append(h('p', { class: 'lib-dim' }, `Recherche impossible : ${err.message || err}`));
                 return;
@@ -5590,11 +5617,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 body.append(h('p', { class: 'lib-dim' }, genre ? 'Rien de ce genre dans TMDB pour cette recherche.' : 'Aucun film ni série de ce nom dans TMDB.'));
                 return;
             }
-            // Ce que le NAS a déjà est plus haut (« Déjà sur le NAS ») : ici, seulement ce qui manque, ou en partie.
+            // Ce que le lecteur réseau a déjà est plus haut (« Déjà sur le lecteur réseau ») : ici, seulement ce qui manque, ou en partie.
             const missing = results.filter((r) => r.status !== 5);
             if (!missing.length) {
                 if (bare) body.append(h('p', { class: 'lib-dim' }, 'Tout ce qui correspond est déjà sur Kaona.'));
-                else wrap.remove(); // tout est déjà là : la section « Sur le NAS » suffit
+                else wrap.remove(); // tout est déjà là : la section « Sur le lecteur réseau » suffit
                 return;
             }
             const groups = [
@@ -5617,7 +5644,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         wrap.append(body);
         const paint = (list) => {
             clear(body);
-            // Ce qui manque au NAS seulement : à demander d'un toucher (Lucas, 9 nov.).
+            // Ce qui manque au lecteur réseau seulement : à demander d'un toucher (Lucas, 9 nov.).
             const missing = list.filter((r) => r.status !== 5);
             if (!missing.length) return wrap.remove();
             body.append(h('div', { class: 'seerr-search__grid' }, missing.slice(0, 16).map(seerrCard)));
@@ -5718,7 +5745,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const eta = fmtEta(p && p.etaSec).replace(/^encore /, '');
         return [v.pct !== null ? `${v.pct} %` : 'Téléchargement', eta].filter(Boolean).join(' · ');
     }
-    // Les affiches des titres que Seerr ne connaît pas (une version choisie directement pour le NAS).
+    // Les affiches des titres que Seerr ne connaît pas (une version choisie directement pour le lecteur réseau).
     const progressPosters = new Map();
     async function progressPoster(p) {
         const key = `${p.type}:${p.tmdbId}`;
@@ -5859,10 +5886,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const dls = r.downloads || [];
                 const pct = dls.length ? Math.round((dls.reduce((s, d) => s + d.progress, 0) / dls.length) * 100) : null;
                 const openSheet = () => go(r.mediaType === 'tv' ? `#/serie/${r.tmdbId}` : `#/film/${r.tmdbId}`);
-                // Lucas, 11 nov. : plus de pastille « Disponible sur le NAS » ni de bouton « Fiche » ; l'état en mots
+                // Lucas, 11 nov. : plus de pastille « Disponible sur le lecteur réseau » ni de bouton « Fiche » ; l'état en mots
                 // avec un point de couleur, l'affiche et le titre ouvrent la fiche, les infos sur deux lignes.
                 const shortState = String(stateText).replace(/ sur (le|ton|votre) NAS$/i, '');
-                const what = [r.mediaType === 'tv' ? 'Série' : 'Film', r.year, r.is4k ? '4K' : ''].filter(Boolean).join(' · ');
+                const what = [r.mediaType === 'tv' ? L('Série') : L('Film'), r.year, r.is4k ? '4K' : ''].filter(Boolean).join(' · ');
                 const when = [
                     r.seasons && r.seasons.length ? `Saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : '',
                     r.requestedAt ? `demandé le ${new Date(r.requestedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : '',
@@ -6000,7 +6027,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'seerr-card__body' },
                 h('div', { class: 'seerr-card__title seerr-card__title--link' }, r.title, h('span', { class: 'seerr-card__chev', 'aria-hidden': 'true' }, '›')),
-                h('div', { class: 'seerr-card__meta' }, [isTv ? 'Série' : 'Film', r.dateLabel || r.year].filter(Boolean).join(' · ')),
+                h('div', { class: 'seerr-card__meta' }, [isTv ? L('Série') : L('Film'), r.dateLabel || r.year].filter(Boolean).join(' · ')),
                 r.overview ? h('p', { class: 'seerr-card__overview' }, r.overview) : null,
                 h('div', { class: 'seerr-card__actions' }, actions)
             )
@@ -6031,21 +6058,26 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'section__head search-section__head search-section__head--after' },
-                    h('h2', { class: 'section__title' }, 'Pas encore sur Kaona'),
-                    h('span', { class: 'search-section__note' }, note)
+                    h('h2', { class: 'section__title' }, hasNas() ? 'Pas encore sur Kaona' : 'Films et séries'),
+                    h('span', { class: 'search-section__note' }, hasNas() ? note : 'fiches')
                 );
             if (externalSlot.childElementCount) externalSlot.classList.add('is-busy');
             else setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('à demander'), h('p', { class: 'lib-dim kv-search-wait' }, 'Recherche dans TMDB…')));
             externalTimer = setTimeout(async () => {
                 if (!live()) return;
                 let results = [];
+                let answer = null;
                 try {
-                    results = ((await kaona.searchTitles({ q, genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {}).results || [];
+                    answer = (await searchTitles({ q, genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {};
+                    results = answer.results || [];
                 } catch (err) {
                     if (live()) setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('à demander'), h('p', { class: 'lib-dim' }, `Recherche impossible : ${err.message || err}`)));
                     return;
                 }
                 if (!live()) return;
+                // Pas de relais (ou il ne répond pas) : un mot clair, jamais une erreur.
+                if (answer && answer.unavailable) return setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('fiches'), h('p', { class: 'lib-dim' }, 'La recherche de films et de séries n’est pas disponible pour le moment.')));
+                if (answer && answer.limited) return setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('fiches'), h('p', { class: 'lib-dim' }, 'Trop de recherches : réessayez dans un instant.')));
                 const groups = externalGroups(results, local);
                 // Tout est déjà sur Kaona (ou rien dans TMDB) : la section se retire, sans rien déplacer au-dessus.
                 if (!groups.length) return setSlot(externalSlot);
@@ -6055,7 +6087,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     if (groups.length > 1) body.push(h('h3', { class: 'search-subhead' }, `${label} · ${list.length}`));
                     body.push(h('div', { class: 'seerr-search__grid' }, list.map(seerrCard)));
                 }
-                setSlot(externalSlot, h('section', { class: 'seerr-search' }, head(`${n} à demander`), ...body));
+                setSlot(externalSlot, h('section', { class: 'seerr-search' }, head(hasNas() ? `${n} à demander` : L('{n} résultats', { n })), ...body));
                 // Kaona Kit 1.2.0 : les nouvelles cartes arrivent l'une après l'autre, les mots tapés surlignés.
                 kg.searchResults(externalSlot, [...externalSlot.querySelectorAll('.seerr-search__grid')], q);
             }, 400);
@@ -6066,7 +6098,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const live = () => latest.isCurrent(token) && resultsWrap.isConnected;
             clearTimeout(externalTimer);
             const q = searchQuery.trim().toLowerCase();
-            // Rien de tapé, aucun genre : les tendances qui manquent au NAS, puis les sorties à venir.
+            // Rien de tapé, aucun genre : les tendances qui manquent au lecteur réseau, puis les sorties à venir.
             if (q.length < 2 && !searchGenre && !searchDecade && searchFilter === 'all') {
                 if (localMode !== 'idle') setSlot(localSlot, renderTrendingInSearch(), renderUpcomingInSearch());
                 localMode = 'idle';
@@ -6074,8 +6106,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 return;
             }
             // Rien de tapé, un genre ou une décennie : directement ce qui est à demander (Lucas, 9 nov.), pas
-            // ce que le NAS a déjà.
-            if (q.length < 2 && searchFilter === 'all' && canSearchSeerr()) {
+            // ce que le lecteur réseau a déjà.
+            if (q.length < 2 && searchFilter === 'all' && canSearchTitles()) {
                 localMode = 'bare';
                 setSlot(localSlot);
                 setSlot(externalSlot, renderSeerrSearch('', { bare: true }));
@@ -6118,7 +6150,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 return it.type !== 'Episode';
             });
 
-            // Une décennie : les titres du NAS de ces années-là.
+            // Une décennie : les titres du lecteur réseau de ces années-là.
             if (searchDecade) {
                 const from = searchDecade === 'avant1980' ? 0 : Number(searchDecade);
                 const to = searchDecade === 'avant1980' ? 1979 : from + 9;
@@ -6146,7 +6178,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'section__head search-section__head' },
-                    h('h2', { class: 'section__title' }, 'Déjà sur Kaona'),
+                    h('h2', { class: 'section__title' }, hasNas() ? 'Déjà sur Kaona' : 'Sur cet appareil'),
                     h('span', { class: 'search-section__note' }, all.length ? L('{n} à regarder tout de suite', { n: all.length }) : 'rien pour l’instant')
                 ),
                 all.length === 0
@@ -6156,7 +6188,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // Kaona Kit 1.2.0 : seules les cartes nouvelles arrivent (pas celles déjà là à la frappe d'avant), et les
             // mots tapés sont surlignés dans les titres.
             kg.searchResults(localSlot, localSlot.querySelector('.poster-grid'), q);
-            if (canSearchSeerr() && searchFilter === 'all') fillExternal(token, q.length >= 2 ? searchQuery.trim() : '', all);
+            if (canSearchTitles() && searchFilter === 'all') fillExternal(token, q.length >= 2 ? searchQuery.trim() : '', all);
             else setSlot(externalSlot);
         };
 
@@ -6242,8 +6274,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     filterRow('Afficher', [typeSeg, h('span', { class: 'kv-search__gap', 'aria-hidden': 'true' }), ...qualityPills], 'search-filters'),
                     filterRow(
                         'Genre',
-                        [{ key: '', label: isPhone() ? 'Tous les genres' : 'Tous' }, ...SEARCH_GENRES].map((g) =>
-                            pill(searchGenre === g.key, { 'data-tv-key': `genre:${g.key || 'tous'}`, onClick: () => { searchGenre = g.key; render(); } }, g.label)
+                        genreChoices().map((g) =>
+                            g.more
+                                ? pill(false, { 'data-tv-key': 'genre:plus', 'aria-expanded': String(searchGenresOpen), 'aria-label': g.label, title: g.label, onClick: () => { searchGenresOpen = !searchGenresOpen; render(); } }, searchGenresOpen ? '−' : '+')
+                                : pill(searchGenre === g.key, { 'data-tv-key': `genre:${g.key || 'tous'}`, onClick: () => { searchGenre = g.key; render(); } }, g.label)
                         )
                     ),
                     // Les décennies (Lucas, 9 nov.) : seules, avec un genre ou un titre.
@@ -6697,7 +6731,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // il pilote le premier écran Kaona trouvé.
         let padTarget = null;
         const pad = platform.tv ? null : buildRemotePad(() => padTarget);
-        // La télé LG du salon et la box (tv-salon.js, Lucas, 23 nov.) : l'administrateur seulement, par le NAS.
+        // La télé LG du salon et la box (tv-salon.js, Lucas, 23 nov.) : l'administrateur seulement, par le lecteur réseau.
         const salon = canPlayOnTv()
             ? tvSalonSection({
                   getKaona: () => kaona,
@@ -8125,7 +8159,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               { class: 'item-hero__play-label' },
                               icon('play', { size: 18 }),
                               canResume
-                                  ? `Reprendre${remainingSec ? ` · ${fmtRuntime(remainingSec)} restantes` : ''}`
+                                  ? `${L('Reprendre')}${remainingSec ? ` · ${L('{time} restantes', { time: fmtRuntime(remainingSec) })}` : ''}`
                                   : 'Lecture'
                           )
                       )
@@ -8181,7 +8215,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         canResume
                             ? fichePlayButton({
                                   label: 'Reprendre',
-                                  sub: [`à ${fmtTime(item.positionSec)}`, remainingSec ? `${fmtRuntime(remainingSec)} restantes` : '', quality].filter(Boolean).join(' · '),
+                                  sub: [L('à {time}', { time: fmtTime(item.positionSec) }), remainingSec ? L('{time} restantes', { time: fmtRuntime(remainingSec) }) : '', quality].filter(Boolean).join(' · '),
                                   progress: item.playedPercentage || (item.durationSec ? (item.positionSec / item.durationSec) * 100 : 0),
                                   attrs: { 'data-tv-key': 'detail-resume' },
                                   onClick: play(true),
@@ -8549,7 +8583,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
             // La distribution en cercles, les vidéos et les détails de TMDB (Lucas, 9 nov.).
             if (item.tmdbId && (item.type === 'Movie' || item.type === 'Series')) wrap.append(sheetExtras(item.type === 'Series' ? 'tv' : 'movie', item.tmdbId, item.title));
-            // L'administrateur : le fichier du film sur le NAS, une meilleure version, la suppression (admin-dash.js).
+            // L'administrateur : le fichier du film sur le lecteur réseau, une meilleure version, la suppression (admin-dash.js).
             const adminSrv = profileServer();
             if (item.type === 'Movie' && adminState.ok && adminSrv && adminSrv.id === serverId) {
                 wrap.append(
@@ -8704,7 +8738,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // =========================================================================
-    // SOURCES & SERVERS VIEW (Jellyfin + Seerr NAS Configuration + Local Folders)
+    // SOURCES & SERVERS VIEW (Jellyfin + Seerr network drive Configuration + Local Folders)
     // =========================================================================
     // « Serveurs de votre compte » : ceux que le compte Kaona connaît et que cet appareil n'a pas encore.
     function accountServersCard() {
@@ -8747,7 +8781,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     function renderSourcesView() {
-        // Rien de prérempli : d'autres que la famille installent Kaona Video, l'adresse du NAS ne leur est pas donnée.
+        // Rien de prérempli : d'autres que la famille installent Kaona Video, l'adresse du lecteur réseau ne leur est pas donnée.
         let srvName = 'Mon Jellyfin';
         let srvUrl = '';
         let srvUser = '';
@@ -8792,7 +8826,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 toast('Serveur Jellyfin connecté avec succès !');
                 await reloadServers();
                 go('#/');
-                // Ce compte Jellyfin devient le profil de l'appareil (son Kaona ID), s'il est celui du NAS.
+                // Ce compte Jellyfin devient le profil de l'appareil (son Kaona ID), s'il est celui du lecteur réseau.
                 syncProfile(saved).catch(() => {});
             } catch (err) {
                 statusEl.textContent = `Erreur : ${err.message}`;
@@ -9953,7 +9987,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // Les suivis reliés par un code (Trakt, Simkl, MDBList) : le code à taper sur le site du service (ou son QR,
-    // lu avec le téléphone), puis les films et les épisodes finis sur le NAS partent vers l'historique du
+    // lu avec le téléphone), puis les films et les épisodes finis sur le lecteur réseau partent vers l'historique du
     // service (kaona-api, trakt.js et simkl.js). Jamais de mot de passe ici ; rien n'est retiré là-bas.
     const CODE_TRACKERS = {
         trakt: { name: 'Trakt', get: () => kaona.getTrakt(), link: () => kaona.linkTrakt(), poll: () => kaona.pollTrakt(), unlink: () => kaona.unlinkTrakt(), sync: (t) => kaona.syncTrakt(t) },
@@ -10057,7 +10091,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return box;
     }
 
-    // Les lectures finies sur le NAS vers Trakt, Simkl et MDBList : à l'ouverture et après chaque lecture.
+    // Les lectures finies sur le lecteur réseau vers Trakt, Simkl et MDBList : à l'ouverture et après chaque lecture.
     // kaona-api lit Jellyfin une fois pour les deux, au plus toutes les cinq minutes par service, et ne
     // fait rien pour un service que le profil n'a pas relié.
     let trackersSyncAt = 0;
@@ -10282,7 +10316,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
     }
 
-    // « Vus sur Letterboxd » (Pour vous) : les derniers films du journal, notés ; ceux du NAS ouvrent leur fiche.
+    // « Vus sur Letterboxd » (Pour vous) : les derniers films du journal, notés ; ceux du lecteur réseau ouvrent leur fiche.
     function letterboxdSection(recents) {
         const films = new Map(allCachedItems.filter((it) => it.type === 'Movie' && it.tmdbId).map((it) => [Number(it.tmdbId), it]));
         const nas = profileServer();
@@ -10400,7 +10434,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // « Mon journal » (étape 10) : tous les films vus du profil, d'après kaona-api (son Letterboxd, ce qu'il
-    // marque ici, ses films du NAS vus jusqu'au bout), gardé 5 minutes ; relu après chaque marque.
+    // marque ici, ses films du lecteur réseau vus jusqu'au bout), gardé 5 minutes ; relu après chaque marque.
     async function loadJournal({ force = false } = {}) {
         const me = kaona.me();
         if (!me) return null;
@@ -10609,11 +10643,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
     }
 
-    // La fiche d'un film (sur le NAS ou non) : TMDB par kaona-api, ses notes, sa bande-annonce, et ce
-    // que le profil en a : vu, sa note, son ♥, ses dates. « Lire » s'il est sur le NAS, « Demander » sinon.
+    // La fiche d'un film (sur le lecteur réseau ou non) : TMDB par kaona-api, ses notes, sa bande-annonce, et ce
+    // que le profil en a : vu, sa note, son ♥, ses dates. « Lire » s'il est sur le lecteur réseau, « Demander » sinon.
     // ─── Les fiches détaillées (Lucas, 9 nov.) : la distribution en cercles (chaque personne a sa page, avec
     // ses films et séries), toutes les bandes-annonces et vidéos, les détails en tableau (statut, sortie, durée,
-    // classification, pays d'origine, langue originale…). Communs aux fiches TMDB et à celles du NAS. ───
+    // classification, pays d'origine, langue originale…). Communs aux fiches TMDB et à celles du lecteur réseau. ───
     const tmdbImg = (size, path) => (path ? `https://image.tmdb.org/t/p/${size}${path}` : '');
     const regionName = (code) => {
         try {
@@ -10758,7 +10792,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         ];
     }
 
-    // La fiche d'un titre du NAS : la distribution, les vidéos et les détails de TMDB (par kaona-api), sous la fiche.
+    // La fiche d'un titre du lecteur réseau : la distribution, les vidéos et les détails de TMDB (par kaona-api), sous la fiche.
     function sheetExtras(kind, tmdbId, title) {
         const box = h('div', { class: 'sheet-extras' });
         if (!kaona.isSignedIn() || !tmdbId) return box;
@@ -10778,7 +10812,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // La page d'une personne (Lucas, 9 nov.) : sa photo, ce qu'elle fait, sa naissance, sa biographie ; ses titres
-    // les plus connus, ceux du NAS, puis toute sa filmographie (les plus récents d'abord), filtrée.
+    // les plus connus, ceux du lecteur réseau, puis toute sa filmographie (les plus récents d'abord), filtrée.
     const DEPARTMENTS = { Acting: 'Interprétation', Directing: 'Réalisation', Writing: 'Scénario', Production: 'Production', Sound: 'Musique', Camera: 'Image', Editing: 'Montage', Creator: 'Création' };
     const personFilter = { kind: 'all' };
     async function renderPersonView(id) {
@@ -10869,7 +10903,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // Le haut de la fiche d'un titre de TMDB (Lucas, 10 nov.) :
-    //  - « fondue » (F1, PC et TV) : la grande image qui se fond à gauche et en bas, comme la fiche d'un titre du NAS ;
+    //  - « fondue » (F1, PC et TV) : la grande image qui se fond à gauche et en bas, comme la fiche d'un titre du lecteur réseau ;
     //  - « encadree » (téléphone) : l'ancienne fiche, dans un cadre.
     function sheetStatusPill(status, isTv) {
         if (status === 'disponible') return h('span', { class: 'sheet-pill is-ok' }, 'Sur Kaona');
@@ -10883,7 +10917,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const wide = f.backdropPath ? (/^https:\/\//.test(f.backdropPath) ? f.backdropPath : `https://image.tmdb.org/t/p/w1280${f.backdropPath}`) : '';
         return h(
             'div',
-            // Téléphone : la même fiche que celle du NAS (fond plein haut, fondu en bas, tout centré), plus de
+            // Téléphone : la même fiche que celle du lecteur réseau (fond plein haut, fondu en bas, tout centré), plus de
             // colonne alignée à gauche (Lucas, 11 nov.).
             { class: 'detail-hero' + (isPhone() ? ' is-phone is-tmdb' : style === 'fondue' ? ' is-wide is-tmdb' : '') },
             wide ? h('div', { class: 'detail-hero__backdrop', style: { backgroundImage: `url("${wide}")` } }) : null,
@@ -10899,7 +10933,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // L'avancement d'une demande sous les boutons de la fiche (request-progress.js) ; relu après « Demander ».
     let sheetProgress = { refresh() {} };
-    // Arrivé sur le NAS pendant que la fiche est ouverte : « Lire » ouvre la fiche du NAS, sinon la fiche est refaite.
+    // Arrivé sur le lecteur réseau pendant que la fiche est ouverte : « Lire » ouvre la fiche du lecteur réseau, sinon la fiche est refaite.
     async function openArrivedOnNas(kind, tmdbId) {
         try {
             const fresh = kind === 'tv' ? await kaona.getSerie(tmdbId) : await kaona.getFilm(tmdbId);
@@ -10913,7 +10947,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function renderFilmSheet(tmdbId) {
         const wrap = h('div', null, skeleton('detail', 'Chargement de la fiche…'));
         main.append(wrap);
-        if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo')) {
+        if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo') && !movieRelay.configured) {
             clear(wrap);
             wrap.append(h('p', { class: 'lib-error' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'));
             return;
@@ -10922,6 +10956,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         try {
             if (kaona.isSignedIn()) {
                 f = await kaona.getFilm(tmdbId);
+            } else if (movieRelay.configured && (f = await movieRelay.film(tmdbId))) {
+                /* la fiche vient du relais : rien d'autre à chercher */
             } else {
                 const jItem = DEMO_JOURNAL_FILMS.find((x) => Number(x.tmdbId) === Number(tmdbId));
                 const cItem = allCachedItems.find((x) => Number(x.tmdbId) === Number(tmdbId));
@@ -10996,7 +11032,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         { const invite = movieInviteButton({ getKaona: () => kaona, film: { tmdbId, title: f.title, year: f.year, posterPath: f.posterPath }, toast }); if (invite) actions.append(invite); }
 
         wrap.append(...[
-            // Téléphone : le bouton Retour par-dessus le fond, comme sur la fiche du NAS.
+            // Téléphone : le bouton Retour par-dessus le fond, comme sur la fiche du lecteur réseau.
             isPhone() ? h('div', { class: 'detail-back', style: { marginBottom: '14px' } }, h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => history.back() }, icon('back', { size: 16 }), 'Retour')) : null,
             tmdbSheetHero({
                 kind: 'movie',
@@ -11040,18 +11076,19 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // La fiche d'une série de TMDB (recherche, Mes demandes, accueil) : ce qu'elle est, ses saisons avec ce que
-    // le NAS en a, sa distribution, et « Demander… » pour les saisons qui manquent (Lucas, 9 nov.).
+    // le lecteur réseau en a, sa distribution, et « Demander… » pour les saisons qui manquent (Lucas, 9 nov.).
     async function renderSerieSheet(tmdbId) {
         const wrap = h('div', null, skeleton('detail', 'Chargement de la fiche…'));
         main.append(wrap);
-        if (!kaona.isSignedIn()) {
+        if (!kaona.isSignedIn() && !movieRelay.configured) {
             clear(wrap);
             wrap.append(h('p', { class: 'lib-error' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'));
             return;
         }
         let f;
         try {
-            f = await kaona.getSerie(tmdbId);
+            f = kaona.isSignedIn() ? await kaona.getSerie(tmdbId) : await movieRelay.serie(tmdbId);
+            if (!f) throw new Error('relais indisponible');
         } catch (err) {
             clear(wrap);
             wrap.append(h('p', { class: 'lib-error' }, `Fiche indisponible : ${err.message}`), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
@@ -12215,7 +12252,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 S.quality = (mode === 'retarget' ? null : S.qualities.find((q) => q.default)) || null;
                 S.view.res = qualityRes(S.quality);
                 if (isTv) {
-                    // Par défaut, les saisons qui manquent au NAS et déjà diffusées, sans les épisodes spéciaux.
+                    // Par défaut, les saisons qui manquent au lecteur réseau et déjà diffusées, sans les épisodes spéciaux.
                     if (mode === 'request') for (const s of S.seasons) if (s.number > 0 && seasonState(s) === 'free') S.picked.add(s.number);
                     const missing = S.seasons.filter((s) => s.number > 0 && !['there', 'asked'].includes(seasonState(s)));
                     const asked = mode === 'retarget' ? [...(r.seasons || [])].sort((a, b) => a - b)[0] : null;
@@ -12257,7 +12294,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return openRequestSheet(r, { mode: 'retarget', onDone });
     }
 
-    // « Demander » un film absent du NAS. L'admin et les VIP choisissent la version (fenêtre des versions,
+    // « Demander » un film absent du lecteur réseau. L'admin et les VIP choisissent la version (fenêtre des versions,
     // openVersionsPanel) ; les autres profils passent par Seerr, qui la choisit selon son réglage.
     function requestButton(f) {
         if (!mayRequest()) return document.createTextNode('');
@@ -12452,7 +12489,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'adm-req__meta' },
-                        [r.mediaType === 'tv' ? 'Série' : 'Film', r.seasons && r.seasons.length ? `saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : '', r.profileName ? qualityName({ name: r.profileName }) : '', r.is4k ? 'serveur 4K' : '']
+                        [r.mediaType === 'tv' ? L('Série') : L('Film'), r.seasons && r.seasons.length ? `saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : '', r.profileName ? qualityName({ name: r.profileName }) : '', r.is4k ? 'serveur 4K' : '']
                             .filter(Boolean)
                             .join(' · ')
                     ),
@@ -12502,7 +12539,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // ─── Découvrir (Lucas, 9 nov.) : les listes de Jellyseerr dans Kaona — tendances, populaires, à venir, par
     // genre (triés et filtrés), par studio et par chaîne — pour trouver quoi demander. Un titre ouvre sa fiche
-    // (ou celle du NAS quand il y est), où l'on demande. ───
+    // (ou celle du lecteur réseau quand il y est), où l'on demande. ───
     const DISCOVER_LISTS = {
         tendances: ['Tendances de la semaine', 'films et séries, d’après TMDB'],
         'films-populaires': ['Films populaires', ''],
@@ -12533,7 +12570,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 t.rating ? h('span', { class: 'disc-card__rating' }, `★ ${String(t.rating).replace('.', ',')}`) : null
             ),
             h('span', { class: 'disc-card__title' }, t.title),
-            h('span', { class: 'disc-card__meta' }, [t.mediaType === 'tv' ? 'Série' : 'Film', t.year].filter(Boolean).join(' · '))
+            h('span', { class: 'disc-card__meta' }, [t.mediaType === 'tv' ? L('Série') : L('Film'), t.year].filter(Boolean).join(' · '))
         );
     }
 
@@ -12669,7 +12706,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ),
             row
         );
-        // Les films du NAS à regarder, puis ceux à demander ; une carte comme celles de Découvrir (discoverCard).
+        // Les films du lecteur réseau à regarder, puis ceux à demander ; une carte comme celles de Découvrir (discoverCard).
         const fill = (data) => {
             const lists = forYouLists(data || {}, allCachedItems);
             const films = [...lists.surLeNas, ...lists.aDemander].slice(0, 20);
@@ -12682,7 +12719,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             row.append(
                 ...films.map((f) => {
                     const card = discoverCard({ tmdbId: f.tmdbId, title: f.title, year: f.year, posterPath: f.posterPath, mediaType: 'movie', status: status(f), jellyfinId: f.item ? f.item.rawId : null });
-                    // Un film du NAS : sa fiche sur son serveur (le sien, pas forcément celui du profil).
+                    // Un film du lecteur réseau : sa fiche sur son serveur (le sien, pas forcément celui du profil).
                     if (f.item)
                         card.addEventListener(
                             'click',
@@ -12740,7 +12777,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     const jf = nas.status === 'available' ? nas.jellyfinItem : null;
                     const status = jf ? 5 : Number(item.mediaInfo?.status) || 0;
                     const card = discoverCard({ tmdbId: item.tmdbId, title: item.title, year: item.year, posterUrl: item.posterUrl, mediaType: item.mediaType === 'tv' ? 'tv' : 'movie', status });
-                    // Déjà sur le NAS : sa fiche Jellyfin.
+                    // Déjà sur le lecteur réseau : sa fiche Jellyfin.
                     if (jf)
                         card.addEventListener(
                             'click',
@@ -12841,7 +12878,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // Une liste en entier, page après page ; un genre (et les populaires) se trie et se filtre (langue d'origine,
-    // décennie, note), et l'on peut cacher ce que le NAS a déjà.
+    // décennie, note), et l'on peut cacher ce que le lecteur réseau a déjà.
     const discoverFilters = { tri: 'populaires', langue: '', decennie: '', note: '', absent: false };
     function renderDiscoverList(r) {
         const isGenre = r.liste === 'genre' || r.liste === 'theme';
@@ -12959,7 +12996,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // « Pour vous » : les films que kaona-api conseille au profil (ses pouces, son Letterboxd, par les
-    // données TMDB de Seerr), sans ceux que Jellyfin dit déjà vus. « Lire » pour ceux du NAS,
+    // données TMDB de Seerr), sans ceux que Jellyfin dit déjà vus. « Lire » pour ceux du lecteur réseau,
     // « Demander » (à Seerr, au nom du profil) pour les autres ; « Pas pour moi » les écarte.
     async function renderForYouView() {
         main.append(
@@ -13022,7 +13059,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 )
             );
         }
-        // onNas null : chaque film selon qu'il est sur le NAS ou non (la liste « à voir » mêle les deux).
+        // onNas null : chaque film selon qu'il est sur le lecteur réseau ou non (la liste « à voir » mêle les deux).
         const section = (title, sub, films, onNas) =>
             h(
                 'section',
@@ -14489,7 +14526,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const columns = [{ id: 'title', label: 'Titre' }, ...visibleColumns().filter((c) => c.id !== 'lastPlayed' || adminState.ok)];
         const shown = new Set(columns.map((c) => c.id));
         const extra = columns.filter((c) => c.text);
-        // Une case de MediaInfo encore vide : le fichier n'est pas encore lu, ou MediaInfo n'est pas sur le NAS.
+        // Une case de MediaInfo encore vide : le fichier n'est pas encore lu, ou MediaInfo n'est pas sur le lecteur réseau.
         const unread = mediainfo && mediainfo.configured ? ['…', 'MediaInfo n’a pas encore lu ce fichier'] : ['—', 'MediaInfo n’est pas installé sur Kaona'];
         const plain = (c, r) => {
             const text = c.text(r);
@@ -14866,7 +14903,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         );
     }
 
-    // Le débit jusqu'au NAS (Lucas, 9 nov.) : ce que le réseau de cet appareil laisse passer, et ce
+    // Le débit jusqu'au lecteur réseau (Lucas, 9 nov.) : ce que le réseau de cet appareil laisse passer, et ce
     // que ça permet de lire sans pause de chargement. Le dernier résultat reste affiché.
     function speedVerdict(mbps) {
         if (mbps >= 150) return 'Tout passe, même les remux 4K Dolby Vision les plus lourds.';
@@ -15125,6 +15162,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Le thème : son fond, un panneau et la couleur d'accent.
     const THEME_PREVIEW = {
         default: '#0b0c10',
+        light: 'linear-gradient(160deg, #eceef2, #dfe2e8 60%)',
         oled: '#000000',
         warm: 'linear-gradient(160deg, #241a12, #13100d 60%)',
         violet: 'linear-gradient(160deg, #22183a, #110d1b 60%)',
@@ -15156,7 +15194,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return span;
     }
 
-    // Réglages › Sons (Kaona Kit 1.3.0, HANDOFFS/35) : « Interface sounds » puis un interrupteur par type, le bloc du kit
+    // Réglages › Sons (Kaona Kit 1.3.0, fiche de passation 35) : « Interface sounds » puis un interrupteur par type, le bloc du kit
     // (kg.soundsBlock). Le module Vidéo ne joue que la goutte discrète (le j'aime, l'ajout à « À voir », type « Windows,
     // drops, capture »), jamais pendant une vidéo ni sur lecture / pause ou le volume ; les autres types valent pour la
     // partie Musique, qui lit les mêmes clés (kaona:sons, kaona:sons:off). Pas de « Hover » sur téléphone ni sur la TV.
@@ -15279,7 +15317,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     render();
                 },
             }),
-            // La langue du titre écrit sur les jaquettes (Lucas, 20 nov.) : celles du NAS, ou celles de TMDB.
+            // La langue du titre écrit sur les jaquettes (Lucas, 20 nov.) : celles du lecteur réseau, ou celles de TMDB.
             choiceTiles({
                 id: 'posters',
                 label: 'Jaquettes',
@@ -15932,7 +15970,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // Une barre de son derrière une télé ou un projecteur, par sa prise HDMI ARC (arc.js) : le Dolby Digital
-    // Plus (Atmos) plutôt que le TrueHD, que l'ARC ne transporte pas ; le NAS convertit le son quand rien
+    // Plus (Atmos) plutôt que le TrueHD, que l'ARC ne transporte pas ; le lecteur réseau convertit le son quand rien
     // d'autre ne passe. Seulement avec mpv (PC) ou le lecteur natif d'Android : ni l'iPhone ni le navigateur
     // n'ont de sortie HDMI à régler.
     function renderSoundbarCard() {
@@ -16951,12 +16989,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!activeSession) return;
         activeSession.sid = String(sidValue);
         activeSession.subChanged = true;
-        // Son converti pour la barre de son : le lecteur numérote les sous-titres du flux du NAS ; on retient
+        // Son converti pour la barre de son : le lecteur numérote les sous-titres du flux du lecteur réseau ; on retient
         // aussi celui du fichier, pour le retrouver si le son repasse tel quel (arc.js).
         if (activeSession.arcSource) activeSession.arcSource.sid = sourceSidFromHls(activeSession.subtitleTracksMeta, sidValue);
         // Une piste du film ou « Désactivés » : plus de sous-titre externe choisi (le menu ne le coche plus).
         activeSession.extSubUrl = '';
-        // Son converti (barre de son) : le numéro du flux du NAS, ramené à celui du fichier.
+        // Son converti (barre de son) : le numéro du flux du lecteur réseau, ramené à celui du fichier.
         const fileSid = activeSession.arcSource ? activeSession.arcSource.sid : String(sidValue);
         const subMeta = String(fileSid) === 'no' ? null : (activeSession.subtitleTracksMeta || []).find((m) => String(m.mpvSid ?? m.index) === String(fileSid));
         rememberSeriesTracks(
@@ -17164,7 +17202,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             streamUrl = offlineCopy.path;
             playMethod = 'DirectPlay';
         } else if (client) {
-            // Barre de son par l'ARC, piste qu'elle ne prend pas (TrueHD, DTS, multicanal décodé) : le NAS convertit
+            // Barre de son par l'ARC, piste qu'elle ne prend pas (TrueHD, DTS, multicanal décodé) : le lecteur réseau convertit
             // le son en E-AC-3 5.1 et garde l'image telle quelle (HLS, copie de la vidéo ; arc.js).
             const plan =
                 settings.soundbarArc && useDesktopMpv && selectedQuality === 'original' && typeof client.directStreamHlsUrl === 'function'
@@ -17564,7 +17602,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!duoHold && movieNight.active) movieNight.playerClosed();
         // Ce PC jouait le son d'un film de la TV : sa propre lecture passe avant.
         if (audioFollower?.active) await audioFollower.stop(true);
-        // Le mode fluide du film précédent s'arrête sur le NAS.
+        // Le mode fluide du film précédent s'arrête sur le lecteur réseau.
         smooth.sessionStarting();
         stopTimers();
         lastActivityAt = Date.now();
@@ -17675,8 +17713,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 try {
                     const st = await platform.mpvGetState();
                     activeSession.paused = st.paused;
-                    // Le mode fluide : la position du flux du NAS ramenée au temps du film, la durée du film gardée,
-                    // et la fin du flux (le NAS en retard) n'est pas celle du film.
+                    // Le mode fluide : la position du flux du lecteur réseau ramenée au temps du film, la durée du film gardée,
+                    // et la fin du flux (le lecteur réseau en retard) n'est pas celle du film.
                     activeSession.timePos = smooth.mapTime(activeSession, st.timePos || 0);
                     if (st.duration > 0 && !smooth.keepsDuration(activeSession)) activeSession.duration = st.duration;
                     if (st.eof && !smooth.endIsReal(activeSession)) st.eof = false;
@@ -17781,7 +17819,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
         renderTheater();
         pokeIdleTimer();
-        // Le mode fluide retenu sur cet appareil : il se remet pour un film du NAS.
+        // Le mode fluide retenu sur cet appareil : il se remet pour un film du lecteur réseau.
         smooth.sessionStarted(activeSession);
     }
 
@@ -18966,7 +19004,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // Les pistes en cours, en index Jellyfin, pour que la télécommande les affiche.
     // --- Cast direct vers un Chromecast (Android, KaonaCast.kt) -------------------------------------------
-    // Le téléphone envoie le film au récepteur Chromecast de Jellyfin, qui le lit depuis le NAS au nom du
+    // Le téléphone envoie le film au récepteur Chromecast de Jellyfin, qui le lit depuis le lecteur réseau au nom du
     // profil (sa reprise y est gardée) ; ici, une barre « Sur la TV » sert de télécommande (Lucas, 9 nov.).
     let castState = { state: 'none', device: '' };
     let castNow = null; // { title, subtitle, posterUrl, serverId, positionSec, durationSec, paused }
@@ -19911,7 +19949,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         window.__kaonaPlaybackError = (info) => showPlaybackError(info || {});
         window.__kaonaTvPicture = (ok, message) => onTvPictureAnswer(!!ok, String(message || ''));
 
-        // Le repli par le NAS (codec-fallback.js) : une piste que l'appareil ne lit pas, image ou son. `detail.aid` :
+        // Le repli par le lecteur réseau (codec-fallback.js) : une piste que l'appareil ne lit pas, image ou son. `detail.aid` :
         // la piste son que le lecteur vient de choisir (un choix fait à la main ne passe pas par la séance).
         window.__kaonaVideoFallback = async (reason, detail) => {
             const s = activeSession;
@@ -20394,7 +20432,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             on('play', () => video()?.play());
             on('pause', () => video()?.pause());
             on('seekbackward', () => {
-                // Le mode fluide : le saut passe par le NAS (seekTo), le flux n'a pas le film entier.
+                // Le mode fluide : le saut passe par le lecteur réseau (seekTo), le flux n'a pas le film entier.
                 if (smooth.isOn(activeSession)) return void seekRelative(-10);
                 const v = video();
                 if (v) v.currentTime = Math.max(0, v.currentTime - 10);
@@ -20412,7 +20450,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function closePlayback() {
         if (!activeSession) return;
         const ended = activeSession;
-        // Le mode fluide : arrêt sur le NAS, et l'adresse d'origine du film pour l'historique.
+        // Le mode fluide : arrêt sur le lecteur réseau, et l'adresse d'origine du film pour l'historique.
         smooth.closed(ended);
         activeSession = null;
         releaseDuoHold(ended);
@@ -22499,7 +22537,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
 
         if (openPopover === 'audio') {
-            // Le mode fluide : les pistes du film d'origine (le flux du NAS n'en porte qu'une).
+            // Le mode fluide : les pistes du film d'origine (le flux du lecteur réseau n'en porte qu'une).
             const smoothAudio = smooth.audioPopover();
             if (smoothAudio) return smoothAudio;
             const audioTracks = tracks.filter((t) => t.trackType === 'audio');
@@ -22525,7 +22563,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'osd-popover' },
                 h('div', { class: 'osd-popover__title' }, 'Pistes Audio'),
-                // Son converti pour la barre de son : le flux du NAS n'a qu'une piste ; on montre celles du fichier.
+                // Son converti pour la barre de son : le flux du lecteur réseau n'a qu'une piste ; on montre celles du fichier.
                 activeSession?.arcSource && jfAudio.length
                     ? jfAudio.map((a) =>
                           h(
@@ -22566,7 +22604,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           !activeSession.isOfflinePlayback &&
                                           (activeSession.quality || 'original') === 'original'
                                       ) {
-                                          // Barre de son par l'ARC : une piste qu'elle ne prend pas passe par le NAS.
+                                          // Barre de son par l'ARC : une piste qu'elle ne prend pas passe par le lecteur réseau.
                                           activeSession.aid = String(t.id);
                                           await switchPlaybackQuality('original', { reload: true });
                                       } else if (platform.nativeMpv && mpvInfo.available) {
@@ -22801,7 +22839,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     },
                     h('span', null, 'Désactivés')
                 ),
-                // Son converti pour la barre de son (arc.js) : le flux du NAS ne porte que le sous-titre demandé ;
+                // Son converti pour la barre de son (arc.js) : le flux du lecteur réseau ne porte que le sous-titre demandé ;
                 // on montre ceux du fichier, et un choix recharge le flux (un sous-titre en image repasse le film en
                 // lecture directe, le son décodé ici).
                 ...(activeSession?.arcSource
@@ -23561,7 +23599,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function seekTo(sec) {
         if (!activeSession) return;
         let targetSec = Math.max(0, Number(sec) || 0);
-        // Le mode fluide : un saut dans ce que le NAS a produit, ou une demande au NAS de repartir de là.
+        // Le mode fluide : un saut dans ce que le lecteur réseau a produit, ou une demande au lecteur réseau de repartir de là.
         if (smooth.seek(activeSession, targetSec)) {
             updateTheaterDom();
             pokeIdleTimer();

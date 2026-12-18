@@ -19,7 +19,7 @@
 //   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
 //   KAONA_UPDATES_TOKEN_PLAYER          Kaona Player's channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr), RELEASE_NOTES (optional)
+//   KAONA_API (the public address of kaona-api, no default), RELEASE_NOTES (optional)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   KAONA_VIDEO_DIR  Kaona Video (default video/ of this repository), committed

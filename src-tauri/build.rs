@@ -113,6 +113,9 @@ fn main() {
     // Again when vendor-video.mjs copies another Kaona Video (tauri-build's own
     // rerun-if-changed lines would otherwise hide video-src/ from Cargo).
     println!("cargo:rerun-if-changed=video-src");
+    // The addresses the app is built with (embed.rs, apk_host.rs): a change builds them again.
+    println!("cargo:rerun-if-env-changed=KAONA_EMBED_HOSTS");
+    println!("cargo:rerun-if-env-changed=KAONA_APK_HOSTS");
     // As tauri_build::build(), with the plugin `video` declared.
     let attributes = tauri_build::Attributes::new().plugin(
         "video",

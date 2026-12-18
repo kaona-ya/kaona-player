@@ -15,14 +15,16 @@
 
 import { normalizeTitle, artistNames, cleanTitle } from '../app/match.js';
 import { t } from '../app/i18n.js';
+import { services, serviceUrl } from '../config/services.js';
 
 export const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
 export const YOUTUBE_EMBED_ORIGIN = 'https://www.youtube-nocookie.com';
 // The apps (tauri://localhost, http://tauri.localhost) have no http(s) address,
 // which YouTube refuses (error 153): they frame this page of the web version,
 // which frames the player and passes the messages along (public/yt-relay.js).
-export const YOUTUBE_RELAY_ORIGIN = 'https://lucasmoreau.fr';
-export const YOUTUBE_RELAY_URL = YOUTUBE_RELAY_ORIGIN + '/kaona-player/yt-relay.html';
+// The relay page's origin and address, from the build's configuration ('' when none is set up: no relay).
+export const youtubeRelayOrigin = () => services().youtubeRelayOrigin;
+export const youtubeRelayUrl = () => serviceUrl('youtubeRelayOrigin', '/kaona-player/yt-relay.html');
 const CACHE_DAYS = 30;
 const CACHE_MAX = 200; // the web build keeps its settings in localStorage: stay small
 

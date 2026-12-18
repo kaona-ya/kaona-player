@@ -4,6 +4,12 @@
 // 3. Mounts the Kaona Video shell & Theater OSD
 
 import './theme.css';
+// The shared « Aura » buttons (theme-g.css, aura-g.css, aura-g.js, aura-bind.js), then the app's own touches.
+import './app/theme-g.css';
+import './app/aura-g.css';
+import './app/aura-g.js';
+import './app/aura-video.css';
+import { setupAura } from './app/aura-bind.js';
 import './app/share-video.css';
 import './app/inbox-video.css';
 // Le panneau des films des amis (app/friends-video.js) : importé ici, app.js étant aussi lu par les tests de node.
@@ -15,7 +21,7 @@ import './app/online-videos.css';
 import './app/atelier.css';
 // La soirée film à deux (app/movie-night.js).
 import './app/movie-night.css';
-// L'avancement des demandes au NAS (app/request-progress.js).
+// L'avancement des demandes au lecteur réseau (app/request-progress.js).
 import './app/request-progress.css';
 // Le mode fluide, Smooth 60 i/s (app/smooth.js).
 import './app/smooth.css';
@@ -25,7 +31,7 @@ import './app/fiche.css';
 import './app/search-view.css';
 // Masquer une rubrique de l'accueil (app/home-rows-hide.js).
 import './app/home-rows-hide.css';
-// Kaona Kit 1.3.0 (kaona-studio HANDOFFS/35) : copié tel quel dans vendor/. Les sons d'abord, enveloppés tout de suite par
+// Kaona Kit 1.3.0 (kaona-studio fiche de passation 35) : copié tel quel dans vendor/. Les sons d'abord, enveloppés tout de suite par
 // app/kaona-gestes.js (seulement « drop », 0,5 au plus, jamais pendant une vidéo, Réglages › Sons), puis les gestes.
 // Le bloc des réglages (kaona-sons-reglages.js) est chargé dans boot(), APRÈS installSounds() : il retient le KaonaSons
 // qu'il trouve, et doit retenir la garde (ses sons d'essai suivent alors les règles du module).
@@ -34,6 +40,7 @@ import { installSounds } from './app/kaona-gestes.js';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.css';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
 import './app/kaona-kit.css';
+import './app/light-video.css';
 import { detectPlatform } from './platform.js';
 import { createApp } from './app/app.js';
 import { applyTvViewport, detectTvPanel } from './app/tv.js';
@@ -45,6 +52,7 @@ import { installSelects } from './app/kaona-select.js';
 async function boot() {
     // Les sons du kit derrière la garde du module Vidéo, avant le premier menu (app/kaona-gestes.js).
     installSounds();
+    setupAura();
     await import('../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js').catch((e) => console.error(e));
     // La langue (celle de Kaona Player, sinon kaona:locale, sinon le système) avant le premier écran (app/i18n.js).
     await startLang().catch((e) => console.error(e));

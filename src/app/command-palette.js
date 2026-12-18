@@ -4,6 +4,8 @@
 import { h } from './dom.js';
 import { fold } from './match.js';
 import { t as tr } from './i18n.js';
+import { icon as lineIcon } from './icons.js';
+import { GLYPH_ICONS } from './sheet-glyphs.js';
 
 export function buildPaletteItems({ query = '', library, actions = [], limit = 20 }) {
     const q = fold(query).trim();
@@ -233,7 +235,7 @@ export function setupCommandPalette({ library, getPlayer, go, radio, sleep, toas
                     },
                     onclick: (e) => execute(it, { playNext: e.shiftKey }),
                 },
-                h('span', { class: 'cmd-palette__icon', 'aria-hidden': 'true' }, it.icon || '•'),
+                h('span', { class: 'cmd-palette__icon', 'aria-hidden': 'true' }, (GLYPH_ICONS[it.icon] && lineIcon(GLYPH_ICONS[it.icon], { size: 16 })) || it.icon || '•'),
                 h('span', { class: 'cmd-palette__main' },
                     h('span', { class: 'cmd-palette__title' }, it.title),
                     it.sub ? h('small', { class: 'cmd-palette__sub' }, it.sub) : null));

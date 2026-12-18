@@ -6,13 +6,15 @@
 // started through the Web API on its device, as for the SDK in the web version.
 
 import { t } from './i18n.js';
+import { services } from '../config/services.js';
 
-// The relay published with the web version. A dev build can point to a copy
-// served elsewhere (VITE_SPOTIFY_RELAY, e.g. public/ on 127.0.0.1:1430): it
-// must not be the app's own address, or it would reach what the app can.
-export const SPOTIFY_RELAY_URL = (import.meta.env && import.meta.env.VITE_SPOTIFY_RELAY) || 'https://lucasmoreau.fr/kaona-player/sp-relay.html';
+// The relay page published with the web version (VITE_SPOTIFY_RELAY, or a copy served from the machine itself,
+// e.g. public/ on loopback port 1430). It must not be the app's own address, or it would reach what the app can.
+// '' when none is set up.
+export const spotifyRelayUrl = () => services().spotifyRelay;
 
-export function createRelayPlayer({ name, volume = 0.8, getToken, url = SPOTIFY_RELAY_URL }) {
+export function createRelayPlayer({ name, volume = 0.8, getToken, url = spotifyRelayUrl() }) {
+    if (!url) throw new Error('relay not set up');
     const origin = new URL(url).origin;
     const listeners = new Map();
     let frame = null;

@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "Уведомления и сообщения",
     "Terminé, copie, annulation, erreur": "Готово, копирование, отмена, ошибка",
     "Fenêtres, dépôts, capture": "Окна, перетаскивание, захват",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "меньше минуты",
     "Fin à {time}": "Конец в {time}",
     "fin à {time}": "конец в {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "Предпросмотр обычного пользователя",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "Скрывает то, что доступно только администратору, чтобы увидеть приложение как другой профиль. Пульт остаётся.",
     "Mise à jour disponible : {version}": "Доступно обновление: {version}",
+    "Série": "Сериал",
+    "Film": "Фильм",
+    "{time} restantes": "осталось {time}",
+    "à {time}": "с {time}",
+    "Go": "ГБ",
+    "Mo": "МБ",
+    "Ko": "КБ",
+    "Films et séries": "Фильмы и сериалы",
+    "fiches": "карточки",
+    "{n} résultats": "Результатов: {n}",
+    "Sur cet appareil": "На этом устройстве",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "Поиск фильмов и сериалов сейчас недоступен.",
+    "Trop de recherches : réessayez dans un instant.": "Слишком много запросов: повторите чуть позже.",
+    "Plus de genres": "Больше жанров",
+    "Moins de genres": "Меньше жанров",
 };

@@ -4,6 +4,10 @@
 // routes read as what the page is asked to open. Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
+import { setServices } from '../src/config/services.js';
+
+// The page's address is the build's configuration: the tests give their own.
+setServices({ mydiscover: 'https://www.example.com/mydiscover' });
 import { createSpotify, resetSpotifyPause, spotifyBlocked } from '../src/sources/spotify.js';
 import { diggingAlbums, diggingPlaylists, refreshDiggingAlbums, diggingSelectOf, resetDigging, diggingKaonaPlaylists, diggingKaonaPath } from '../src/app/digging.js';
 import { createDiggingKaona, createTwinCache, buildRows, knownRow, encodePick, fromBase64Url, toBase64Url, coverHash, twinKey, MAX_SONGS, MAX_DATA, tilesData, coverToken } from '../src/app/digging-kaona.js';
@@ -128,7 +132,7 @@ export async function diggingTests(test) {
             const open = async (select) => { viewMyDiscover({ platform, main: null, select }); await tick(); };
 
             await open({ kind: 'album', id: '4aawyAB9vmqN3uQ7FjRGTy' });
-            assert.equal(shows[0], 'https://lucasmoreau.fr/mydiscover?embed=kaona#album=4aawyAB9vmqN3uQ7FjRGTy&n=0', 'made with the pick in its address');
+            assert.equal(shows[0], 'https://www.example.com/mydiscover?embed=kaona#album=4aawyAB9vmqN3uQ7FjRGTy&n=0', 'made with the pick in its address');
             assert.deepEqual(sent, [], 'nothing more to send');
             await open({ kind: 'album', id: '4aawyAB9vmqN3uQ7FjRGTy' });
             await open({ kind: 'album', id: '4aawyAB9vmqN3uQ7FjRGTy' });
@@ -151,7 +155,7 @@ export async function diggingTests(test) {
 
             await open(null);
             assert.deepEqual(sent.at(-1), { kind: 'home', id: '', n: 5 }, '#/digging: the page’s root');
-            assert.ok(shows.slice(1).every((u) => u.startsWith('https://lucasmoreau.fr/mydiscover?embed=kaona')));
+            assert.ok(shows.slice(1).every((u) => u.startsWith('https://www.example.com/mydiscover?embed=kaona')));
 
             const before = sent.length;
             hideMyDiscover(platform);
@@ -488,11 +492,11 @@ export async function diggingTests(test) {
             const made = { ...platform, embedShow: async ({ url }) => { shows.push(url); return true; } };
             viewMyDiscover({ platform: made, main: null, select: a });
             await tick();
-            assert.equal(shows.at(-1), 'https://lucasmoreau.fr/mydiscover?embed=kaona#kaona=' + a.id + '&n=0');
+            assert.equal(shows.at(-1), 'https://www.example.com/mydiscover?embed=kaona#kaona=' + a.id + '&n=0');
             hideMyDiscover(made);
             viewMyDiscover({ platform: made, main: null, select: { kind: 'kaona', pending: true } });
             await tick();
-            assert.equal(shows.at(-1), 'https://lucasmoreau.fr/mydiscover?embed=kaona', 'pending: the page’s root address');
+            assert.equal(shows.at(-1), 'https://www.example.com/mydiscover?embed=kaona', 'pending: the page’s root address');
             hideMyDiscover(made);
         } finally {
             globalThis.document = prev.document;

@@ -14,7 +14,7 @@
 //   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
 //   KAONA_UPDATES_TOKEN_ROOT            Kaona Music's channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr)
+//   KAONA_API (the public address of kaona-api, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (optional, else the last commit's subject)
@@ -38,6 +38,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { localConfigArgs, localEnv } from './local-config.mjs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { releaseNotes } from './release-notes.mjs';
@@ -49,7 +50,7 @@ const args = new Set(process.argv.slice(2));
 const opt = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : ''; };
 const prebuilt = opt('artifact');
 
-const env = { ...process.env };
+const env = localEnv(root);
 updaterKeyOrExit(env);
 // Where the uploads go and with which token (scripts/publish-target.mjs): the admin address when
 // KAONA_API_ADMIN_URL (or KAONA_API_ADMIN_URL_FILE) says so, else the public address.
@@ -131,7 +132,7 @@ if (!args.has('--no-build') && !prebuilt) {
     // A Mac needs only the app (and its update archive): no disk image, whose
     // window layout is scripted through the Finder.
     const bundles = target === 'darwin' ? ['--bundles', 'app'] : [];
-    const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', ...bundles, '--config', path.join(root, 'src-tauri/tauri.release.conf.json')], { cwd: root, env, stdio: 'inherit' });
+    const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', ...bundles, '--config', path.join(root, 'src-tauri/tauri.release.conf.json'), ...localConfigArgs(root, 'base')], { cwd: root, env, stdio: 'inherit' });
     restoreKeychains();
     if (r.status !== 0) fail('le build a échoué');
 }

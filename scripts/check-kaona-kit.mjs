@@ -8,7 +8,7 @@ import { playUiSound, setUiSoundVolume, guardKitSounds, UI_SOUND_MAX_VOLUME } fr
 import { compareVersions, shortNotes } from '../src/app/updates.js';
 import kitStrings, { KIT_LANGS } from '../src/app/strings/kit.js';
 
-// sha256 of kaona-studio docs/kaona-studio/kit/ 1.3.0 (30 Nov. 2026, HANDOFFS/35): a copy edited by hand fails here.
+// sha256 of kaona-studio docs/kaona-studio/kit/ 1.3.0 (30 Nov. 2026): a copy edited by hand fails here.
 // kaona-sons.js is 1.1.0 (the sound types), kaona-sons-reglages.js is new (the « Interface sounds » block).
 const KIT_130 = {
     'kaona-sons.js': 'ce1a436c2957b99a01c5169ea792ed09e071e391d835e82c59ffc0f2e0761ff1',
@@ -93,7 +93,7 @@ export async function kaonaKitTests(test) {
         assert.deepEqual(heard, ['click']);
     });
 
-    // HANDOFFS/21, the iPhone's three points (27 Nov.): the audio context woken inside a touch (WKWebView), silent
+    // The iPhone's three points (27 Nov.): the audio context woken inside a touch (WKWebView), silent
     // while the native engine plays (rule 3, above), never a sound on play / pause or the volume.
     await test('kaona-kit: iPhone, audio woken in a touch, phone player controls silent, native session untouched', () => {
         const src = fs.readFileSync(path.join('src', 'app', 'kaona-kit.js'), 'utf8');
@@ -152,7 +152,7 @@ export async function kaonaKitTests(test) {
         assert.ok(!all.includes(String.fromCodePoint(0x2713)) && !all.includes(String.fromCodePoint(0x26A1)), 'no U+2713 nor U+26A1');
     });
 
-    // Kaona Kit 1.2.0, the « vague 2 » gestures (src/app/kit-gestures.js, HANDOFFS/27; scripts/bench-kit.mjs runs them).
+    // Kaona Kit 1.2.0, the « vague 2 » gestures (src/app/kit-gestures.js, hand-over note 27; scripts/bench-kit.mjs runs them).
     await test('kaona-kit 1.2.0: gestures branched where the plan says, sounds and guards as Lucas decided', () => {
         const read = (...p) => fs.readFileSync(path.join(...p), 'utf8').replace(/\r\n/g, '\n');
         const g = read('src', 'app', 'kit-gestures.js');
@@ -194,7 +194,7 @@ export async function kaonaKitTests(test) {
         assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s+\*, \*::before, \*::after \{ transition: none !important; \}/);
     });
 
-    // Kaona Kit 1.3.0 (HANDOFFS/35): « Interface sounds » and one switch per sound type, the kit's block.
+    // Kaona Kit 1.3.0 (hand-over note 35): « Interface sounds » and one switch per sound type, the kit's block.
     await test('kaona-kit 1.3.0: the sounds block, no Hover row on phone or TV, its texts in the 15 languages', async () => {
         const { SOUND_TYPES, shownSoundTypes, soundLabels } = await import('../src/app/sounds-settings.js');
         assert.deepEqual(SOUND_TYPES, ['hover', 'click', 'toggles', 'notify', 'feedback', 'windows']);

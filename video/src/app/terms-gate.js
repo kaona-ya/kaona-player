@@ -5,7 +5,9 @@
 
 import { L } from './i18n.js';
 
-const TERMS_URL = 'https://lucasmoreau.fr/kaona-player/terms';
+// The terms' page: the site's legal folder from the build (VITE_LEGAL_BASE_URL); none configured, no link.
+const LEGAL_BASE = String((import.meta.env && import.meta.env.VITE_LEGAL_BASE_URL) || '').replace(/\/+$/, '');
+const TERMS_URL = LEGAL_BASE ? LEGAL_BASE + '/terms' : '';
 
 /** La fenêtre ; rend true une fois acceptées, false sinon. `open(url)` : ouvrir le texte complet. */
 export function showVideoTermsGate({ url = TERMS_URL, open = (u) => window.open(u, '_blank', 'noopener,noreferrer') } = {}) {
@@ -28,9 +30,9 @@ export function showVideoTermsGate({ url = TERMS_URL, open = (u) => window.open(
             'Un filtre refuse les mots haineux et les menaces.',
         ]) list.append(el('li', null, L(r)));
         const read = el('a', null, L('Lire les conditions complètes'));
-        read.href = url;
+        if (url) read.href = url; else read.hidden = true;
         read.style.cssText = 'color:var(--k-accent,#c4a8ff);font-size:13px';
-        read.addEventListener('click', (e) => { e.preventDefault(); open(url); });
+        read.addEventListener('click', (e) => { e.preventDefault(); if (url) open(url); });
         const btns = el('div');
         btns.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
         const cancel = el('button', 'btn', L('Annuler'));

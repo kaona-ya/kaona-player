@@ -1,7 +1,7 @@
 {
   "name": "kaona-app",
   "private": true,
-  "version": "0.3.8",
+  "version": "0.3.10",
   "license": "FSL-1.1-ALv2",
   "description": "Kaona : lecteur de musique pour les fichiers locaux, un serveur de musique personnel et les services de streaming. Bureau (Tauri 2), mobile et web depuis un seul frontend.",
   "type": "module",
@@ -11,7 +11,7 @@
     "build:web": "vite build --base=/kaona-player/ --outDir dist-web",
     "preview:web": "vite preview --base=/kaona-player/ --outDir dist-web --port 4173 --strictPort",
     "preview": "vite preview",
-    "tauri": "tauri",
+    "tauri": "node scripts/tauri.mjs",
     "check": "node scripts/check.mjs",
     "check:layout": "node scripts/check-phone-layout.mjs",
     "check:home": "node scripts/check-home-swipe.mjs",

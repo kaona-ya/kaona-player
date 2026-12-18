@@ -24,7 +24,7 @@
 //   KAONA_NOTARY_PROFILE                notarytool's keychain profile (default kaona-notary)
 //   KAONA_VIDEO_MAC_DIR                 a checkout of Kaona Video for Mac (no default; relative: to ~),
 //                                       read only: libmpv and its libraries, src-tauri/lib/*.dylib
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr), RELEASE_NOTES (optional),
+//   KAONA_API (the public address of kaona-api, no default), RELEASE_NOTES (optional),
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   CARGO_TARGET_DIR (optional)
@@ -36,6 +36,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { localConfigArgs, localEnv } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +61,7 @@ if (process.platform !== 'darwin' || process.arch !== 'arm64') fail(`Kaona Playe
 const platformKey = 'darwin-aarch64';
 if (!fs.existsSync(tauri)) fail('CLI de Tauri absente : npm ci d’abord (le .command le fait)');
 
-const env = { ...process.env };
+const env = localEnv(root);
 updaterKeyOrExit(env);
 // Where the uploads go and with which token (scripts/publish-target.mjs): the admin address when
 // KAONA_API_ADMIN_URL (or KAONA_API_ADMIN_URL_FILE) says so, else the public address.
@@ -286,7 +287,7 @@ const started = Date.now();
     const r = spawnSync(process.execPath, [tauri, 'build', '--bundles', 'app',
         '--config', path.join(root, 'src-tauri/tauri.player.conf.json'),
         '--config', path.join(root, 'src-tauri/tauri.player.macos.conf.json'),
-        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: true } })], { cwd: root, env, stdio: 'inherit' });
+        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: true } }), ...localConfigArgs(root, 'player')], { cwd: root, env, stdio: 'inherit' });
     restoreKeychains();
     if (r.status !== 0) fail('le build a échoué');
 }
@@ -343,8 +344,6 @@ for (const f of [path.join(appPath, 'Contents', 'Info.plist'), tgz, sig]) if (!f
     if (sg.status !== 0 || !fs.existsSync(sig)) fail('signature de l’archive de mise à jour impossible');
     console.log('→ ticket agrafé, Gatekeeper l’accepte, archive de mise à jour refaite et signée');
 }
-// To download by hand: a .zip of the stapled app, which Hybrid Analysis can
-// open (it refuses the .app.tar.gz: « exceeds the single-level file limit »). The .tar.gz stays for the updater.
 const handZip = path.join(bundleDir, `${product}.zip`);
 fs.rmSync(handZip, { force: true });
 execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, handZip]);

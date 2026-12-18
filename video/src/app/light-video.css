@@ -1,0 +1,29 @@
+/* Light theme (themes.js 'light'): pearl grey with slightly white glass, the same values as the shell
+   and Kaona Music. The variables carry most of it; the rules below redraw what was written for a dark room. */
+html[data-theme="light"] {
+    color-scheme: light;
+    --k-bg: #dfe2e8;
+    --k-bg-2: #e6e8ed;
+    --k-panel: rgba(255, 255, 255, 0.26);
+    --k-panel-2: rgba(255, 255, 255, 0.42);
+    --k-line: rgba(28, 32, 42, 0.085);
+    --k-fg: #1c1e24;
+    --k-muted: rgba(28, 30, 36, 0.68);
+    --k-dim: rgba(28, 30, 36, 0.48);
+    --mp-bg: #e6e8ed;
+    --mp-panel: rgba(255, 255, 255, 0.42);
+}
+html[data-theme="light"] body,
+html[data-theme="light"] .kaona { background: #e3e5ea; color: var(--k-fg); }
+/* Over a film's picture the words stay white (a dark scrim sits under them). */
+html[data-theme="light"] :is(.hero-card__title, .hero-card__meta, .hero-card__tagline, .item-hero__title, .item-hero__meta) { color: #fff; }
+/* The toast: glass, not a dark slab. */
+html[data-theme="light"] .toast {
+    background: rgba(240, 241, 245, 0.7);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    border-color: rgba(var(--k-accent-rgb), 0.3);
+    box-shadow: 0 14px 40px -14px rgba(30, 35, 55, 0.35);
+}
+/* Accent-coloured words on pale glass: the accent, darkened for contrast. */
+html[data-theme="light"] .sources-card__add { color: color-mix(in srgb, var(--k-accent) 62%, black); }

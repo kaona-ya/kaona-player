@@ -1,5 +1,5 @@
 // Appearance & themes ported from Uppwind:
-// - Visual themes: Dark, OLED Black, Warm, Violet (lucasmoreau.fr), Glass, and
+// - Visual themes: Dark, OLED Black, Warm, Violet, Glass, and
 //   Dynamic (full-viewport blurred cover backdrop + WCAG-bounded surfaces).
 // - Kaona's accent, 8 Uppwind accent swatches + custom hex colour
 // - Living Cover (wall-glow): 3 vivid colours lifted from the current cover
@@ -17,7 +17,7 @@ function newBackground(mode) {
     if (typeof document === 'undefined') return '';
     const html = document.documentElement;
     const before = html.dataset.theme;
-    const eff = resolveEffectiveTheme(mode);
+    const eff = baseThemeOf(mode);
     if (!eff || eff === before) return '';
     html.dataset.theme = eff;
     const bg = getComputedStyle(html).getPropertyValue('--k-bg').trim();
@@ -29,16 +29,32 @@ function newBackground(mode) {
 export const BUTTON_STYLES = ['plain', 'circle', 'square'];
 export const buttonStyleOf = (v) => (BUTTON_STYLES.includes(v) ? v : 'plain');
 
+// The whole interface's look (html[data-look]): Kaona's own, or Uppwind's (look-uppwind.css and
+// look-uppwind.js: the player bar as a floating glass ribbon, the side panels as glass cards, the cover's light).
+// The look follows the theme: the « Uppwind » theme is the Uppwind look, every other theme is Kaona's own.
+export const LOOKS = ['kaona', 'uppwind'];
+export const lookOf = (v) => (LOOKS.includes(v) ? v : 'kaona');
+export const lookOfMode = (mode) => (mode === 'uppwind' ? 'uppwind' : 'kaona');
+// The parts of the Uppwind look, each ticked or not in Réglages (all on at first). The setting keeps the parts
+// switched off (theme:lookOff), so that a part added later starts on; <html data-look-off="…"> lists them.
+export const LOOK_PARTS = ['ribbon', 'glow', 'halo', 'next', 'doze', 'ring', 'room', 'glass', 'rail', 'topbar', 'pane'];
+export const lookOffOf = (v) => (Array.isArray(v) ? LOOK_PARTS.filter((p) => v.includes(p)) : []);
+
 // [id, label]: the label is read in the interface's language each time.
 const themeEntry = (id, label) => Object.defineProperty([id], 1, { get: label, enumerable: true });
 export const THEMES = [
     themeEntry('dark', () => t('themes.dark')),
+    themeEntry('light', () => t('themes.light')),
     themeEntry('oled', () => t('themes.oled')),
     themeEntry('warm', () => t('themes.warm')),
     themeEntry('violet', () => t('themes.violet')),
     themeEntry('glass', () => t('themes.glass')),
     themeEntry('dynamic', () => t('themes.dynamic')),
+    themeEntry('uppwind', () => t('themes.uppwind')),
 ];
+
+// Kaona's own tint (--kg-tint) when no accent is chosen.
+const DEFAULT_TINT = '#e0609c';
 
 // The first one is Kaona's own (theme.css): chosen, nothing is overridden.
 export const ACCENT_PALETTE = [
@@ -165,6 +181,12 @@ export function resolveEffectiveTheme(mode) {
     return THEMES.some(([id]) => id === mode) ? mode : 'dark';
 }
 
+/** The palette a theme is drawn on (html[data-theme]): the Uppwind theme is the dark palette with its own look on top. */
+export function baseThemeOf(mode) {
+    const eff = resolveEffectiveTheme(mode);
+    return eff === 'uppwind' ? 'dark' : eff;
+}
+
 export function resolveAccentColors(accentIdOrHex) {
     const preset = ACCENT_PALETTE.find((p) => p.id === accentIdOrHex);
     if (preset) {
@@ -203,8 +225,16 @@ export function resolveAccentColors(accentIdOrHex) {
 
 // onPalette(colors): the Pochette vivante's three colours ([r, g, b] each)
 // once read for the song that plays, null when it goes off or has no cover.
-export function createThemeManager({ db, root = null, fetchImpl = null, onPalette = null } = {}) {
+// isNewInstall(): true on a device that holds nothing yet (app.js). With no theme stored, such a device starts on
+// NEW_INSTALL_MODE; the answer is kept once under NEW_INSTALL_KEY (not synced), so later changes to the library never
+// switch the theme. Any other device keeps 'dark'. A theme chosen in Réglages is stored under 'theme:mode' and wins.
+// `light`: the light theme may show here (a computer); elsewhere, chosen on another device and synced,
+// it shows as Sombre.
+export const NEW_INSTALL_KEY = 'theme:newInstall';
+export const NEW_INSTALL_MODE = 'uppwind';
+export function createThemeManager({ db, root = null, fetchImpl = null, onPalette = null, isNewInstall = null, light = true } = {}) {
     let mode = 'dark';
+    const shown = (m) => { const eff = resolveEffectiveTheme(m); return eff === 'light' && !light ? 'dark' : eff; };
     let accent = 'kaona';
     let accentSheet = null;
     let dynamicSheet = null;
@@ -212,6 +242,7 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
     let livingOpacity = 0.55;
     let cardTint = true;
     let buttons = 'plain';
+    let lookOff = [];
     let currentCover = '';
     let glowEl = null;
     let dynBackdropEl = null;
@@ -221,11 +252,12 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
 
     function applyDomTheme() {
         if (typeof document === 'undefined') return;
-        const eff = resolveEffectiveTheme(mode);
-        document.documentElement.dataset.theme = eff;
+        document.documentElement.dataset.theme = baseThemeOf(shown(mode));
         document.documentElement.dataset.themeMode = mode;
         document.documentElement.dataset.cardTint = cardTint ? 'on' : 'off';
         document.documentElement.dataset.btnStyle = buttons;
+        document.documentElement.dataset.look = lookOfMode(mode);
+        document.documentElement.dataset.lookOff = lookOff.join(' ');
     }
 
     // The CSP (style-src 'self') refuses a <style> element: the chosen accent
@@ -235,14 +267,14 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
         if (typeof document === 'undefined') return;
         const c = resolveAccentColors(accent);
         // The cover's accent (accent.js) is inline on <html>, over this sheet: a chosen accent
-        // goes there too, and the cover's no longer replaces it (Lucas, 20 Nov.).
+        // goes there too, and the cover's no longer replaces it.
         setChosenAccent(c.id === 'kaona' ? null : c.rgb, c.rgb2);
         if (typeof CSSStyleSheet !== 'function' || !('adoptedStyleSheets' in document)) return;
         if (!accentSheet) {
             accentSheet = new CSSStyleSheet();
             document.adoptedStyleSheets = [...document.adoptedStyleSheets, accentSheet];
         }
-        accentSheet.replaceSync(c.id === 'kaona' ? '' : `:root { --k-accent: ${c.hex}; --k-accent-2: ${c.hex2}; --k-accent-rgb: ${c.rgb.join(', ')}; --k-accent-2-rgb: ${c.rgb2.join(', ')}; }`);
+        accentSheet.replaceSync(c.id === 'kaona' ? `:root { --kg-tint: ${DEFAULT_TINT}; }` : `:root { --kg-tint: ${c.hex}; --k-accent: ${c.hex}; --k-accent-2: ${c.hex2}; --k-accent-rgb: ${c.rgb.join(', ')}; --k-accent-2-rgb: ${c.rgb2.join(', ')}; }`);
     }
 
     function applyDynamicSurfaceVars(colors) {
@@ -399,22 +431,38 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
         if (onPalette) onPalette(colors);
     }
 
+    async function newInstallDefault() {
+        if (typeof isNewInstall !== 'function') return false;
+        let kept = await db.settings.get(NEW_INSTALL_KEY, null).catch(() => null);
+        if (kept !== 'yes' && kept !== 'no') {
+            kept = await Promise.resolve(isNewInstall()).then((v) => (v ? 'yes' : 'no'), () => 'no');
+            await db.settings.set(NEW_INSTALL_KEY, kept).catch(() => {});
+        }
+        return kept === 'yes';
+    }
+
     async function load() {
         if (db && db.settings) {
-            const [m, a, lc, op, ct, bs] = await Promise.all([
-                db.settings.get('theme:mode', 'dark').catch(() => 'dark'),
+            const [m, a, lc, op, ct, bs, lo, lr] = await Promise.all([
+                db.settings.get('theme:mode', null).catch(() => null),
                 db.settings.get('theme:accent', 'kaona').catch(() => 'kaona'),
                 db.settings.get('theme:livingCover', false).catch(() => false),
                 db.settings.get('theme:livingOpacity', 0.55).catch(() => 0.55),
                 db.settings.get('theme:cardTint', true).catch(() => true),
                 db.settings.get('theme:buttons', 'plain').catch(() => 'plain'),
+                db.settings.get('theme:lookOff', []).catch(() => []),
+                db.settings.get('theme:livingReset', false).catch(() => true),
             ]);
             if (typeof m === 'string') mode = resolveEffectiveTheme(m);
+            else if (await newInstallDefault()) mode = NEW_INSTALL_MODE;
             if (typeof a === 'string') accent = a;
-            livingCover = !!lc;
+            // The animated background starts off: an older « on » is cleared once, then the user's choice is kept.
+            livingCover = lr ? !!lc : false;
+            if (!lr) { db.settings.set('theme:livingCover', false).catch(() => {}); db.settings.set('theme:livingReset', true).catch(() => {}); }
             if (Number.isFinite(Number(op))) livingOpacity = Math.max(0.05, Math.min(1, Number(op)));
             cardTint = ct !== false;
             buttons = buttonStyleOf(bs);
+            lookOff = lookOffOf(lo);
         }
         applyDomTheme();
         applyDomAccent();
@@ -467,10 +515,19 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
         emitThemeChange();
     }
 
+    async function setLookPart(part, on) {
+        if (!LOOK_PARTS.includes(part)) return;
+        lookOff = lookOffOf(on ? lookOff.filter((p) => p !== part) : [...lookOff, part]);
+        applyDomTheme();
+        if (db && db.settings) await db.settings.set('theme:lookOff', lookOff).catch(() => {});
+        emitThemeChange();
+    }
+
     return {
         load,
-        state: () => ({ mode, effective: resolveEffectiveTheme(mode), accent, livingCover, livingOpacity, cardTint, buttons }),
+        state: () => ({ mode, effective: shown(mode), lightOk: light, accent, livingCover, livingOpacity, cardTint, buttons, look: lookOfMode(mode), lookOff: [...lookOff] }),
         setButtons,
+        setLookPart,
         setMode,
         setAccent,
         setLivingCover,
@@ -489,22 +546,29 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
 export function appearanceSection({ themes, toast }) {
     if (!themes) return null;
     const st = themes.state();
-    const themeBtns = THEMES.map(([id, label]) => h('button', {
-        type: 'button',
-        class: 'chip' + (st.mode === id ? ' is-on' : ''),
-        'aria-pressed': String(st.mode === id),
-        onclick: async (e) => {
-            // Kaona Kit 1.2.0 (s3·b1, mode cover): a disc of the new background opens from the chip, then the theme.
-            await themeGesture(e.currentTarget, newBackground(id), () => themes.setMode(id));
-            for (const b of themeBtns) {
-                const on = b.dataset.themeId === id;
-                b.classList.toggle('is-on', on);
-                b.setAttribute('aria-pressed', String(on));
-            }
-            if (toast) toast(t('themes.applied'));
-        },
-        dataset: { themeId: id },
-    }, label));
+    const visible = THEMES.filter(([id]) => id !== 'light' || st.lightOk !== false);
+    const themeBtns = visible.map(([id, label]) => {
+        const bg = newBackground(id) || 'var(--k-bg)';
+        return h('button', {
+            type: 'button',
+            class: 'theme-tile' + (st.mode === id ? ' is-on' : ''),
+            'aria-pressed': String(st.mode === id),
+            onclick: async (e) => {
+                // Kaona Kit 1.2.0 (s3·b1, mode cover): a disc of the new background opens from the tile, then the theme.
+                await themeGesture(e.currentTarget, newBackground(id), () => themes.setMode(id));
+                for (const b of themeBtns) {
+                    const on = b.dataset.themeId === id;
+                    b.classList.toggle('is-on', on);
+                    b.setAttribute('aria-pressed', String(on));
+                }
+                if (lookParts) lookParts.hidden = id !== 'uppwind';
+                if (toast) toast(t('themes.applied'));
+            },
+            dataset: { themeId: id },
+        }, h('span', { class: 'theme-tile__demo', 'aria-hidden': 'true', style: { background: bg } }), h('span', { class: 'theme-tile__name' }, label));
+    });
+    // Columns that leave no short row: seven themes in one row, eight in two rows of four, six in three, otherwise the nearest even split.
+    const themeCols = visible.length === 7 ? 7 : visible.length === 8 ? 4 : visible.length % 3 === 0 ? 3 : visible.length % 2 === 0 ? 2 : visible.length;
 
     const swatchBtns = ACCENT_PALETTE.map((p) => {
         const on = st.accent === p.id;
@@ -563,7 +627,15 @@ export function appearanceSection({ themes, toast }) {
         }),
         opVal);
 
-    // « Style des boutons » (Lucas, 21 nov.): three tiles, each with three buttons drawn in its look.
+    // Under the themes: each part of the Uppwind look, ticked or not (shown while the Uppwind theme is chosen).
+    const offNow = new Set(st.lookOff || []);
+    const lookParts = typeof themes.setLookPart === 'function' ? h('fieldset', { class: 'look-parts', hidden: st.mode !== 'uppwind' },
+        h('legend', { class: 'muted' }, t('look.parts')),
+        ...LOOK_PARTS.map((part) => h('label', { class: 'check look-parts__p' },
+            h('input', { type: 'checkbox', checked: !offNow.has(part), onchange: (e) => themes.setLookPart(part, !!e.target.checked) }),
+            ' ', h('span', null, h('span', { class: 'look-parts__name' }, t('look.part.' + part)), h('small', { class: 'muted' }, t('look.part.' + part + '.note')))))) : null;
+
+    // « Style des boutons »: three tiles, each with three buttons drawn in its look.
     const demoIcon = (name) => { const b = h('span', { class: 'btn-style__b', 'aria-hidden': 'true' }); b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${iconPath(name)}</svg>`; return b; };
     const styleTiles = typeof themes.setButtons === 'function' ? BUTTON_STYLES.map((id) => h('button', {
         type: 'button',
@@ -581,9 +653,9 @@ export function appearanceSection({ themes, toast }) {
         h('h2', { class: 'section__title' }, t('themes.title')),
         styleTiles.length ? h('div', { style: { marginBottom: '4px' } }, h('span', null, t('themes.buttons'))) : null,
         styleTiles.length ? h('div', { class: 'btn-styles', role: 'group', 'aria-label': t('themes.buttons') }, ...styleTiles) : null,
-        h('div', { class: 'form__row', style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' } },
-            h('span', { style: { minWidth: '70px' } }, t('themes.theme')),
-            h('div', { class: 'top-chips', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', overflow: 'visible' } }, ...themeBtns)),
+        h('div', { style: { marginBottom: '4px' } }, h('span', null, t('themes.theme'))),
+        h('div', { class: 'theme-tiles', role: 'group', 'aria-label': t('themes.theme'), style: { '--tt-cols': String(themeCols) } }, ...themeBtns),
+        lookParts,
         h('div', { class: 'form__row', style: { alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' } },
             h('span', { style: { minWidth: '70px' } }, t('themes.accent')),
             h('div', { class: 'theme-swatches' }, ...swatchBtns, customColorInput)),

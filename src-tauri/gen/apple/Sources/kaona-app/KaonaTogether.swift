@@ -53,7 +53,7 @@ struct KaonaListenTogether: GroupActivity {
 }
 
 /// What the host plays now. `itemId` nil: a song that cannot be shared (not
-/// on the NAS's Jellyfin): the guests pause.
+/// on the network drive's Jellyfin): the guests pause.
 struct TogetherState: Codable {
     var itemId: String?
     var title: String
@@ -636,7 +636,7 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
     }
 
     /// La requête d'un service (« jellyfin », « kaona »), avec son secret ; nil s'il manque.
-    /// `jellyfinToken` : le jeton du profil Jellyfin en plus (X-Jellyfin-Token, kaona-api redemande au NAS qui
+    /// `jellyfinToken` : le jeton du profil Jellyfin en plus (X-Jellyfin-Token, kaona-api redemande au lecteur réseau qui
     /// est le profil), tiré de l'en-tête d'autorisation gardé au trousseau.
     private func request(_ service: String, _ path: String, _ cfg: [String: Any], jellyfinToken: Bool = false) -> URLRequest? {
         guard path.hasPrefix("/"), let part = cfg[service] as? [String: Any], let base = part["base"] as? String,
@@ -653,7 +653,7 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
         return request
     }
 
-    /// Une demande au NAS avance encore (l'état du dernier relevé, sur `work`).
+    /// Une demande au lecteur réseau avance encore (l'état du dernier relevé, sur `work`).
     private func following() -> Bool {
         guard let prog = readJSON("state.json")?["prog"] as? [String: Any], let active = prog["active"] as? [String: Any] else { return false }
         return !active.isEmpty
@@ -766,7 +766,7 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
     private func schedule() {
         guard readJSON("config.json")?["on"] as? Bool == true else { return }
         let request = BGAppRefreshTaskRequest(identifier: taskId)
-        // Une demande au NAS en cours : un réveil plus tôt (iOS reste seul juge de l'heure réelle).
+        // Une demande au lecteur réseau en cours : un réveil plus tôt (iOS reste seul juge de l'heure réelle).
         request.earliestBeginDate = Date(timeIntervalSinceNow: following() ? 15 * 60 : 60 * 60)
         do {
             try BGTaskScheduler.shared.submit(request)

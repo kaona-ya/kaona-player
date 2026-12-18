@@ -1,5 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kaona Music",
-  "identifier": "fr.lucasmoreau.kaona.player"
+  "identifier": "fr.lucasmoreau.kaona.player",
+  "app": {
+    "security": {
+      "csp": {
+        "script-src": "'self' https://sdk.scdn.co",
+        "frame-src": "https://www.youtube-nocookie.com https://sdk.scdn.co"
+      }
+    }
+  }
 }

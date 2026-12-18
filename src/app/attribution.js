@@ -98,10 +98,33 @@ export function soundcloudCredit(t, platform, { compact = false } = {}) {
         t.permalinkUrl ? link(platform, t.permalinkUrl, compact ? 'SoundCloud ↗' : tr('attribution.listenOn'), 'sc-credit__go') : null);
 }
 
+const isSpotify = (t) => !!t && t.service === 'spotify';
+
+/// A Spotify song's page on Spotify (its link, or one made from its id), or ''.
+export function spotifyTrackUrl(t) {
+    if (!isSpotify(t)) return '';
+    const link = String(t.permalinkUrl || '');
+    if (/^https:\/\/open\.spotify\.com\//.test(link)) return link;
+    const sub = String(t.subId || '');
+    return /^[A-Za-z0-9]{22}$/.test(sub) ? `https://open.spotify.com/track/${sub}` : '';
+}
+
+/// Spotify's attribution for a song of its catalogue (its Design Guidelines): its logo, and a link that
+/// opens the song in Spotify. The logo's box is at least 70 px wide (attribution.css .sp-credit__logo).
+export function spotifyCredit(t, platform) {
+    if (!isSpotify(t)) return null;
+    const url = spotifyTrackUrl(t);
+    return h('span', { class: 'sp-credit' },
+        h('span', { class: 'sp-credit__logo', role: 'img', 'aria-label': 'Spotify' }, spotifyMark('sp-mark'), h('span', { class: 'sp-credit__word', 'aria-hidden': 'true' }, 'Spotify')),
+        url ? link(platform, url, tr('attribution.openSpotify'), 'sp-credit__go') : null);
+}
+
 /// The credit of the track that plays, inside the player's "now playing"
 /// screen (.mp-npfs) and its bar (.mu-np__txt). Call onPlayerChange() from
 /// the player's listener.
-export function createNowPlayingCredit({ getPlayer, platform, getStream = () => null }) {
+/// `spotifyRef()`: the Spotify song Spotify plays for the one on screen (spotify:track:…), or '' — its credit
+/// shows also when the song on screen is the user's own copy of it.
+export function createNowPlayingCredit({ getPlayer, platform, getStream = () => null, spotifyRef = () => '' }) {
     let shownKey = '';
 
     function place(container, cls, build, before = null) {
@@ -122,12 +145,17 @@ export function createNowPlayingCredit({ getPlayer, platform, getStream = () => 
         const t = st.trackData || (st.track && player.getTrack(st.track)) || null;
         const stream = getStream();
         const preview = !!(stream && stream.preview);
+        let spRef = '';
+        try { spRef = String(spotifyRef() || ''); } catch { spRef = ''; }
+        const spId = /^spotify:track:([A-Za-z0-9]{22})$/.exec(spRef);
         const fs = document.querySelector('.mp-npfs:not(.k-npfs-remote)');
         const bar = document.querySelector('.mu-np__txt');
-        const key = [t && t.id, preview, !!fs, !!bar, fs && fs.querySelector('.np-credit') ? 1 : 0, bar && bar.querySelector('.bar-credit') ? 1 : 0].join('|');
+        const key = [t && t.id, spRef, preview, !!fs, !!bar, fs && fs.querySelector('.np-credit') ? 1 : 0, bar && bar.querySelector('.bar-credit') ? 1 : 0].join('|');
         if (!force && key === shownKey) return;
         shownKey = key;
         const credit = () => {
+            if (isSpotify(t)) return spotifyCredit(t, platform);
+            if (spId) return spotifyCredit({ service: 'spotify', subId: spId[1] }, platform);
             if (!isSoundCloud(t)) return null;
             return soundcloudCredit(preview && t.access !== 'preview' ? { ...t, access: 'preview' } : t, platform);
         };

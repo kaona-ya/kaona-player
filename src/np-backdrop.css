@@ -1,7 +1,7 @@
 /* Animated backgrounds of the full-screen "now playing" view, drawn by
    src/app/np-backdrop.js. The player's own canvas (.npfs__cv, blurred with
    ctx.filter, which WebKit ignores) is hidden, and so is its shade: as on
-   lucasmoreau.fr/nowplaying, one vignette only keeps the type legible, the
+   the web now-playing page, one vignette only keeps the type legible, the
    cover shows bright.
 
    The blur base and its warp pass get the blur as a CSS filter on a

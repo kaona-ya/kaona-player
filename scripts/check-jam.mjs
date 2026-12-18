@@ -16,7 +16,7 @@ const A = id(1);
 const B = id(2);
 const C = id(3);
 const PIC = id(0xa1b);
-const LINK = 'https://kaona-api.lucasmoreau.fr/jam#CP2JGWJ6IB276BCHNE';
+const LINK = 'https://api.example.com/jam#CP2JGWJ6IB276BCHNE';
 
 // A library with two Jellyfin servers (a friend's, then kaona-api's) and a SoundCloud song.
 function setup({ kept = null, nas = null } = {}) {
@@ -70,8 +70,8 @@ function setup({ kept = null, nas = null } = {}) {
             return { roomId: 'room1234567890abcdef', hostToken: 'host-token-of-the-room', key: 'CP2JGWJ6IB276BCHNE', link: LINK, expiresAt: 99 };
         },
         jamSync: async (roomId, token, body) => { calls.push(['sync', roomId, token, JSON.parse(JSON.stringify(body))]); return answer(body); },
-        jamNewKey: async (roomId, token) => { calls.push(['key', roomId, token]); return { key: 'ABCDEFGHIJKLMNOPQR', link: 'https://kaona-api.lucasmoreau.fr/jam#ABCDEFGHIJKLMNOPQR' }; },
-        jamRemoveGuest: async (roomId, token, g) => { calls.push(['kick', roomId, token, g]); return { ok: true, key: 'ZZZZZZZZZZZZZZZZZZ', link: 'https://kaona-api.lucasmoreau.fr/jam#ZZZZZZZZZZZZZZZZZZ' }; },
+        jamNewKey: async (roomId, token) => { calls.push(['key', roomId, token]); return { key: 'ABCDEFGHIJKLMNOPQR', link: 'https://api.example.com/jam#ABCDEFGHIJKLMNOPQR' }; },
+        jamRemoveGuest: async (roomId, token, g) => { calls.push(['kick', roomId, token, g]); return { ok: true, key: 'ZZZZZZZZZZZZZZZZZZ', link: 'https://api.example.com/jam#ZZZZZZZZZZZZZZZZZZ' }; },
         jamClose: async (roomId, token) => { calls.push(['close', roomId, token]); return { ok: true }; },
     };
     const toasts = [];
@@ -90,13 +90,13 @@ function setup({ kept = null, nas = null } = {}) {
 
 export async function jamTests(test) {
     await test('jam: the QR code holds the link in capitals before its #, a code of version 3', () => {
-        assert.deepEqual(jamQrSegments(LINK), [['HTTPS://KAONA-API.LUCASMOREAU.FR/JAM', 'Alphanumeric'], ['#', 'Byte'], ['CP2JGWJ6IB276BCHNE', 'Alphanumeric']]);
-        assert.equal(jamQrText(LINK), 'HTTPS://KAONA-API.LUCASMOREAU.FR/JAM#CP2JGWJ6IB276BCHNE');
+        assert.deepEqual(jamQrSegments(LINK), [['HTTPS://API.EXAMPLE.COM/JAM', 'Alphanumeric'], ['#', 'Byte'], ['CP2JGWJ6IB276BCHNE', 'Alphanumeric']]);
+        assert.equal(jamQrText(LINK), 'HTTPS://API.EXAMPLE.COM/JAM#CP2JGWJ6IB276BCHNE');
         assert.equal(jamQrMatrix(LINK).size, 29, 'version 3: 29 squares a side');
         assert.equal(jamQrMatrix(LINK, { capitals: false }).size, 33, 'as is: version 4');
         // An address the alphanumeric mode cannot write (an underscore), or no key: as is.
         assert.deepEqual(jamQrSegments('https://my_host.example/jam#CP2JGWJ6IB276BCHNE'), [['https://my_host.example/jam#CP2JGWJ6IB276BCHNE', 'Byte']]);
-        assert.deepEqual(jamQrSegments('https://kaona-api.lucasmoreau.fr/jam'), [['https://kaona-api.lucasmoreau.fr/jam', 'Byte']]);
+        assert.deepEqual(jamQrSegments('https://api.example.com/jam'), [['https://api.example.com/jam', 'Byte']]);
     });
 
     await test('jam: the room opens with kaona-api’s Jellyfin token, to kaona-api only, without Kaona ID', async () => {
@@ -195,13 +195,13 @@ export async function jamTests(test) {
         await jam.start();
         assert.ok(memory.get('kaona:jam:room'), 'kept for the page’s life');
         await jam.newQr();
-        assert.equal(jam.status.link, 'https://kaona-api.lucasmoreau.fr/jam#ABCDEFGHIJKLMNOPQR');
+        assert.equal(jam.status.link, 'https://api.example.com/jam#ABCDEFGHIJKLMNOPQR');
         setAnswer(() => ({ adds: [], guests: [{ id: 'g-sam', name: 'Sam', here: true }] }));
         await jam.sync();
         await jam.removeGuest('g-sam');
         assert.deepEqual(calls.find((c) => c[0] === 'kick').slice(2), ['host-token-of-the-room', 'g-sam']);
         assert.deepEqual(jam.status.guests, []);
-        assert.equal(jam.status.link, 'https://kaona-api.lucasmoreau.fr/jam#ZZZZZZZZZZZZZZZZZZ', 'the link he had lets him in no more');
+        assert.equal(jam.status.link, 'https://api.example.com/jam#ZZZZZZZZZZZZZZZZZZ', 'the link he had lets him in no more');
         await jam.stop();
         assert.deepEqual(calls.at(-1), ['close', 'room1234567890abcdef', 'host-token-of-the-room']);
         assert.equal(jam.status.on, false);

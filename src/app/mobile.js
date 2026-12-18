@@ -1516,16 +1516,23 @@ const DEVICE_ICONS = {
     web: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>',
     // The Spotify app of this phone (spotify-app.js).
     spotify: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7 9.3c3.4-1 7.2-.7 10.2 1M7.6 12.5c2.8-.8 5.9-.5 8.4.9M8.3 15.5c2.2-.6 4.5-.4 6.4.7"/></svg>',
+    // A Spotify Connect speaker (or any device that is neither a computer nor a phone).
+    speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.5"/><circle cx="12" cy="7" r="1.2"/></svg>',
 };
+// A Spotify Connect device's type (Web API) as one of the icons above.
+const spotifyDeviceIcon = (type) => (type === 'Computer' ? DEVICE_ICONS.desktop : type === 'Smartphone' || type === 'Tablet' ? DEVICE_ICONS.mobile : DEVICE_ICONS.speaker);
 const EQ = '<span class="k-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
 const shortName = (name) => String(name || '').replace(/^Kaona\s+/i, '');
 const devices = { connect: null, remote: null, at: 0, buttons: new Set(), mini: null, screen: null, timer: null, kind: 'mobile', settling: null, connectRemote: null, spotify: null, sp: null };
 
 // The device shown: one that plays, Spotify first (this phone's app); else
 // the one that was playing.
+// Spotify plays a song Kaona knows: the player's own screens show it (spotify-app.js transport()), not
+// the remote control's.
+const spotifyFollowed = () => !!(devices.spotify && devices.spotify.following);
 function pickRemote() {
     const playing = (d) => !!(d && d.state && d.state.playing && d.state.track);
-    const s = devices.sp && devices.sp.state && devices.sp.state.track ? devices.sp : null;
+    const s = devices.sp && devices.sp.state && devices.sp.state.track && !spotifyFollowed() ? devices.sp : null;
     const c = devices.connectRemote;
     devices.remote = playing(s) ? s : playing(c) ? c : (s || c || null);
 }
@@ -1638,9 +1645,12 @@ function paintDevices() {
 function devicesSheet() {
     if (!devices.connect) { if (ctx) ctx.go('/devices'); return; }
     const others = devices.connect.others || [];
-    const remote = devices.remote;
     const p = ctx.player();
-    const here = p && p.state();
+    // Kaona's player on Spotify's song (its clock is Spotify's): the sound is Spotify's, not this device's.
+    const followed = spotifyFollowed() && devices.sp && devices.sp.state && devices.sp.state.track ? devices.sp : null;
+    const st = p && p.state();
+    const here = st && followed ? { ...st, playing: false } : st;
+    const remote = followed || devices.remote;
     const items = [{
         iconHtml: DEVICE_ICONS[devices.kind] || DEVICE_ICONS.mobile,
         label: tr('mobile.devices.thisDevice'),
@@ -1661,7 +1671,11 @@ function devicesSheet() {
             sub: `${s.playing ? tr('mobile.devices.playing') : tr('mobile.devices.paused')} · ${s.track.title}${sp.device ? ' · ' + sp.device : ''}`,
             active: !!s.playing,
             trailing: s.playing ? h('span', { class: 'k-eq-wrap' }) : null,
-            onclick: () => { devices.remote = sp; paintDevices(); openRemoteScreen(); },
+            onclick: () => {
+                // A song Kaona knows: its own « en cours », as any other song's.
+                if (followed) { const pl = ctx.player(); if (pl && typeof pl.openFullscreen === 'function') pl.openFullscreen(); return; }
+                devices.remote = sp; paintDevices(); openRemoteScreen();
+            },
         };
     })()] : []), ...others.map((d) => {
         const s = d.state || {};
@@ -1685,11 +1699,23 @@ function devicesSheet() {
             },
         };
     })];
+    // Remote control mode (spotify-app.js useDevice): where Spotify's songs play. Only when Spotify plays for
+    // this account (the administrator account: spotify-admin.js); the list is asked for once the row is touched.
+    const sa = devices.spotify;
+    if (sa && sa.ready && typeof sa.devices === 'function') {
+        const chosen = sa.target;
+        items.push({
+            iconHtml: chosen ? spotifyDeviceIcon(chosen.type) : DEVICE_ICONS.spotify,
+            label: tr('mobile.devices.spotifyConnect'),
+            sub: chosen ? tr('mobile.devices.spotifyOn', { name: chosen.name }) : tr('mobile.devices.spotifyPick'),
+            active: !!chosen,
+            onclick: () => setTimeout(spotifyConnectSheet, 260),
+        });
+    }
     // A friend's listening link (together.js join): pasted here.
     const tg = ctx.together;
     if (tg && typeof tg.join === 'function' && !(tg.status && tg.status.role === 'guest')) items.push({ icon: '⇆', label: tr('mobile.together.join'), sub: tr('mobile.together.joinSub'), onclick: () => setTimeout(joinLinkSheet, 260) });
-    // Jam Kaona (jam-view.js), on a computer: its screen, the QR code to scan and the queue the friends fill
-    // (Lucas, 17 Nov.: « porter le Jam sur Windows »).
+    // Jam Kaona (jam-view.js), on a computer: its screen, the QR code to scan and the queue the friends fill.
     if (typeof ctx.openJam === 'function') items.push({ iconHtml: DEVICE_ICONS.jam, label: tr('jam.title'), sub: tr('jam.menuSub'), onclick: () => setTimeout(ctx.openJam, 260) });
     openActionSheet({
         cover: null, title: tr('mobile.devices.sheetTitle'), className: 'asheet--devices',
@@ -1698,6 +1724,47 @@ function devicesSheet() {
     });
     // The bars of a device that plays.
     document.querySelectorAll('.asheet--devices .k-eq-wrap').forEach((el) => { el.innerHTML = EQ; });
+}
+
+// « Spotify Connect »: this phone's Spotify app, or a Connect device awake now (a computer, a speaker). The one
+// touched plays Spotify's songs from then on, driven from here by Spotify's Web API: the Spotify app is never
+// brought forward (spotify-app.js useDevice).
+async function spotifyConnectSheet() {
+    const sa = devices.spotify;
+    if (!sa) return;
+    let list;
+    try { list = await sa.devices(); } catch (e) { ctx.toast(tr('mobile.devices.spotifyError', { msg: e.message || e }), 4000); return; }
+    const chosen = sa.target;
+    const pick = async (id, name) => {
+        try {
+            await sa.useDevice(id);
+            haptic();
+            ctx.toast(tr('mobile.devices.spotifyOn', { name }));
+        } catch (e) {
+            ctx.toast(tr('mobile.devices.spotifyError', { msg: e.message || e }), 4000);
+        }
+        paintDevices();
+    };
+    const phoneName = tr('mobile.devices.spotifyPhone');
+    const others = list.filter((d) => !d.phone && d.type !== 'Smartphone');
+    const items = [{
+        iconHtml: DEVICE_ICONS.mobile,
+        label: phoneName,
+        active: !chosen,
+        onclick: () => { if (chosen) pick(null, phoneName); },
+    }, ...others.map((d) => ({
+        iconHtml: spotifyDeviceIcon(d.type),
+        label: d.name,
+        sub: d.restricted ? tr('mobile.devices.spotifyRestricted') : d.active ? tr('mobile.devices.playing') : tr('mobile.devices.available'),
+        active: !!d.chosen,
+        onclick: () => { if (!d.restricted && !d.chosen) pick(d.id, d.name); },
+    }))];
+    openActionSheet({
+        cover: null, title: tr('mobile.devices.spotifyConnect'),
+        sub: others.length ? '' : tr('mobile.devices.spotifyNone'),
+        className: 'asheet--devices',
+        items,
+    });
 }
 
 // The link a friend sent, pasted: the guest's side starts (together.js join).
@@ -2155,8 +2222,9 @@ export function setupDevices({ connect, kind = 'mobile' }) {
     if (p && typeof p.on === 'function') p.on(() => paintRemoteMini());
 }
 
-// Spotify (spotify-app.js): this phone's Spotify app plays, Kaona drives it,
-// like another device: the mini-player and « en cours » of remote control.
+// Spotify (spotify-app.js): this phone's Spotify app plays, Kaona drives it. A song Kaona knows shows in
+// the player's own mini-player and « en cours »; a playlist Kaona does not have, like another device: the
+// mini-player and « en cours » of remote control.
 export function setupSpotifyRemote(sp) {
     devices.spotify = sp;
     sp.watch((d) => {
@@ -2164,8 +2232,17 @@ export function setupSpotifyRemote(sp) {
         devices.sp = d;
         pickRemote();
         paintDevices();
-        // Lucas, 18 Nov.: a Jellyfin song, then a Spotify one: back from Spotify, « en cours » showed
-        // Kaona's song, paused. Spotify takes over while Kaona's own screen is open: Spotify's instead.
+        // A song Kaona knows: the player's own screens follow Spotify's state (its clock, spotify-app.js
+        // transport()). The player hears nothing of Spotify's reports: its bar and « en cours » are painted again.
+        if (spotifyFollowed()) {
+            if (devices.screen && devices.screen.classList.contains('is-on')) closeRemoteScreen();
+            const p = ctx && ctx.player();
+            if (p && typeof p.paintBar === 'function') p.paintBar(true);
+            syncNowPlaying();
+            return;
+        }
+        // Spotify takes over while Kaona's own screen is open and the song is not Kaona's (a playlist that
+        // is not the user's): Spotify's remote screen instead of Kaona's last song, paused.
         if (d && !was && document.querySelector('.mp-npfs.is-on')) {
             const p = ctx && ctx.player();
             if (p && typeof p.closeFullscreen === 'function') p.closeFullscreen();

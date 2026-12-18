@@ -2,7 +2,12 @@
 
 Le code de Kaona Player, © Lucas Moreau (Kaonaya), est sous la licence décrite dans le fichier de licence
 du dépôt (voir aussi [`NOTICE`](NOTICE)). Les composants ci-dessous gardent leur propre licence ; les textes
-sont dans [`licenses/`](licenses/), installé avec l'application.
+sont dans [`licenses/`](licenses/). Ce fichier, `NOTICE` et `licenses/` sont joints à chaque application :
+installés avec les applications d'ordinateur (Kaona Player, Kaona Music et le build seul de Kaona Video), dans
+l'APK Android (`assets/notices/`, les deux projets `gen/android`) et dans l'appli iPhone (ressources de l'app,
+une fois le projet Xcode régénéré par `xcodegen generate`).
+`scripts/check-notices.mjs` (lancé par `npm run check`) échoue si l'une de ces configurations en oublie un, et
+`scripts/release-android.mjs` refuse de publier un APK qui ne les contient pas.
 
 ## libmpv — LGPL-2.1, avec FFmpeg en LGPL-3.0 (lecture des films)
 
@@ -53,13 +58,22 @@ sont à l'adresse notée dans `TOOLS.txt` (`mkvtoolnix-<version>.tar.xz`).
 
 ## Sous-titres ASS sur Android — ass-kt, ass-media (MIT)
 
-[ass-kt et ass-media](https://github.com/peerless2012/libass-android) (MIT) affichent les sous-titres
-stylés dans l'appli Android. Leur `libass.so` contient [libass](https://github.com/libass/libass) (ISC) et
-les bibliothèques qu'elle utilise : [FreeType](https://freetype.org) (FreeType License, au choix avec la
-GPL 2), [FriBidi](https://github.com/fribidi/fribidi) (LGPL 2.1 ou ultérieure,
-[texte](licenses/LGPL-2.1.txt)), [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (licence « Old MIT ») et
-[Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) (licence de type MIT). `libass.so` est
-une bibliothèque séparée de l'APK, chargée au lancement.
+[ass-kt et ass-media](https://github.com/peerless2012/libass-android) 0.5.1 (MIT,
+[texte](licenses/MIT-ass-kt-ass-media.txt)) affichent les sous-titres stylés dans l'appli Android. Leur
+`libass.so` contient [libass](https://github.com/libass/libass) (ISC, [texte](licenses/ISC-libass.txt)) et
+les bibliothèques qu'elle utilise :
+
+- [FreeType](https://freetype.org) : FreeType License ([texte](licenses/FreeType-FTL.txt)), au choix avec la
+  GPL 2 ;
+- [FriBidi](https://github.com/fribidi/fribidi) : LGPL 2.1 ou ultérieure ([texte](licenses/LGPL-2.1.txt)) ;
+- [HarfBuzz](https://github.com/harfbuzz/harfbuzz) : licence « Old MIT » ([texte](licenses/HarfBuzz-Old-MIT.txt)) ;
+- [Fontconfig](https://www.freedesktop.org/wiki/Software/fontconfig/) : licence de type MIT
+  ([texte](licenses/Fontconfig.txt)) ;
+- [Expat](https://github.com/libexpat/libexpat) : MIT ([texte](licenses/MIT-Expat.txt)) ;
+- [libunibreak](https://github.com/adah1972/libunibreak) : licence zlib ([texte](licenses/Zlib-libunibreak.txt)).
+
+Les textes viennent des sources de ces bibliothèques aux commits que la version 0.5.1 d'ass-kt compile.
+`libass.so` est une bibliothèque séparée de l'APK, chargée au lancement.
 
 ## SDK Spotify pour iOS
 
@@ -67,7 +81,8 @@ Sur iPhone, Kaona Player utilise le [SDK Spotify pour iOS](https://github.com/sp
 (`SpotifyiOS`, 5.0.1) pour ouvrir l'appli Spotify. Il est fourni par Spotify sous ses
 [conditions d'utilisation pour les développeurs](https://developer.spotify.com/terms) et n'est pas couvert par
 la licence de Kaona Player. Il contient [MPMessagePack](https://github.com/gabriel/MPMessagePack), dont la
-licence est fournie avec le SDK (dossier `Licenses` de son dépôt).
+licence (MIT) est fournie avec le SDK (dossier `Licenses` de son dépôt) et jointe à l'appli
+([texte](licenses/MIT-MPMessagePack.txt)).
 
 ## Mozilla Public License 2.0
 
@@ -81,6 +96,12 @@ Utilisés sans modification : [symphonia](https://github.com/pdeljanov/Symphonia
 Police [Inter](https://github.com/rsms/inter). Licence : [`licenses/OFL-1.1-Inter.txt`](licenses/OFL-1.1-Inter.txt)
 (copie de `src/assets/fonts/OFL.txt`).
 
+## Gradle Wrapper — Apache-2.0
+
+`gradlew`, `gradlew.bat` et `gradle/wrapper/` des projets Android (`src-tauri/gen/android`,
+`video/src-tauri/gen/android`) viennent de [Gradle](https://gradle.org) et sont sous licence Apache 2.0
+([texte](licenses/Apache-2.0.txt)). Ils servent à la construction et ne sont pas dans les applis.
+
 ## Logos des radios
 
 Les logos de `src/app/radio-logos/` sont des marques qui appartiennent à leurs radios. Ils ne servent qu'à
@@ -90,4 +111,10 @@ licence de ce dépôt.
 ## Autres dépendances
 
 Sous des licences permissives (MIT, Apache-2.0, BSD, ISC, Zlib), listées dans `package-lock.json` et
-les `Cargo.lock` ; leurs notices sont reprises dans le code compilé.
+les `Cargo.lock`.
+
+Sur Android, les bibliothèques déclarées dans les `build.gradle.kts` (AndroidX, Material Components, Media3,
+WorkManager, Kotlin, OkHttp et Okio) sont sous licence Apache 2.0 ([texte](licenses/Apache-2.0.txt)) ;
+la liste des suffixes publics fournie avec OkHttp est sous MPL 2.0 ([texte](licenses/MPL-2.0.txt)). Le SDK
+Google Cast (`play-services-cast-framework`) est fourni par Google sous ses propres conditions et n'est pas
+couvert par la licence de Kaona Player.

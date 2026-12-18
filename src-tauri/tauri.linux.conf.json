@@ -16,6 +16,11 @@
     ]
   },
   "bundle": {
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../NOTICE": "NOTICE",
+      "../licenses/*": "licenses/"
+    },
     "linux": {
       "deb": {
         "recommends": [

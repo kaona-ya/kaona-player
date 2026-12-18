@@ -292,7 +292,7 @@ export function setupPlaylistsSidebar() {
     let chosen = false;
     try { kept = localStorage.getItem(KEY); chosen = localStorage.getItem(CHOSEN) === '1'; } catch { /* no storage */ }
     const showcase = showcaseWantsBar(pageSearch());
-    // The showcase's frame may be under 860 px wide: the bar is not hidden there (theme.css, HANDOFFS/32).
+    // The showcase's frame may be under 860 px wide: the bar is not hidden there (theme.css, hand-over note 32).
     document.documentElement.classList.toggle('plpanel-showcase', showcase);
     setPinned(startPinned(kept, chosen, showcase), { keep: false });
 }
@@ -312,7 +312,7 @@ function pageSearch() {
     return s;
 }
 
-/** The web version opened with ?plpanel=open (the product page's frame, lucasmoreau.fr/kaona-player). */
+/** The web version opened with ?plpanel=open (the product page's frame). */
 export function showcaseWantsBar(search = '') {
     try { return new URLSearchParams(search || '').get('plpanel') === 'open'; } catch { return false; }
 }

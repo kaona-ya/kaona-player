@@ -9,7 +9,7 @@ import android.os.Looper
 
 /**
  * Mobile data or not, for the stream quality (stream-quality.js): the system's
- * "metered", which looks through a VPN such as Tailscale at the network under
+ * "metered", which looks through a VPN such as mesh VPN at the network under
  * it. Told to the page now and at each change (window.__kaonaNet).
  */
 object KaonaNetwork {

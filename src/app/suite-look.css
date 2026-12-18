@@ -1,0 +1,265 @@
+/* The look shared by the Kaona apps, on top of either interface style (main.js imports it after
+   look-uppwind.css): the window's buttons, the menus and tooltips, and the light theme. Nothing else of
+   the layout, the sidebar, the rail or the player bar is set here. */
+
+/* ── The window's buttons (window-controls.js) ─────────────────────────────────────────────────────
+   A little inside the window's rounded corner. Windows and Linux: thin strokes, Réduire and Agrandir
+   held back until the pointer is over the group, Fermer the clearest; its hover a soft red. */
+.k-winbtns { top: 8px; right: 10px; gap: 2px; align-items: center; }
+.k-winbtn { width: 32px; height: 26px; border-radius: 7px; transition: background .12s, color .12s, opacity .12s; }
+.k-winbtn:not(.k-winbtn--close):not(.k-winbtn--update) { opacity: .45; }
+.k-winbtns:hover .k-winbtn, .k-winbtn:focus-visible { opacity: 1; }
+.k-winbtn:hover { background: rgba(255, 255, 255, .08); color: var(--k-fg); }
+.k-winbtn:active { background: rgba(255, 255, 255, .12); }
+.k-winbtn--close:hover, .k-winbtn--close:focus-visible { background: rgba(255, 93, 108, .16); color: #ff8a95; }
+.k-winbtn--close:active { background: rgba(255, 93, 108, .24); color: #ff8a95; }
+
+/* The Mac: three dots in the top right corner, in the order green, yellow, red (Fermer in the corner),
+   their colours softened; full colours and symbols over the group. Thème, Réglages and the update keep
+   their strokes, before the dots. */
+.k-winbar--mac .k-winbtns { top: 11px; right: 16px; gap: 0; }
+.k-winbar--mac .k-winbtn--min, .k-winbar--mac .k-winbtn--max, .k-winbar--mac .k-winbtn--close {
+    width: 20px; height: 26px; border-radius: 0; opacity: 1; background: none;
+}
+.k-winbar--mac .k-winbtn--max { order: 1; margin-inline-start: 6px; }
+.k-winbar--mac .k-winbtn--min { order: 2; }
+.k-winbar--mac .k-winbtn--close { order: 3; }
+.k-windot { display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; }
+.k-windot svg { display: none; fill: none; stroke: rgba(0, 0, 0, .6); stroke-width: 1.1; stroke-linecap: round; }
+.k-winbtn--close .k-windot { background: color-mix(in srgb, #ff5f57 52%, #2a2c34); }
+.k-winbtn--min .k-windot { background: color-mix(in srgb, #febc2e 52%, #2a2c34); }
+.k-winbtn--max .k-windot { background: color-mix(in srgb, #28c840 52%, #2a2c34); }
+.k-winbar--mac .k-winbtns:hover .k-winbtn--close .k-windot { background: #ff5f57; }
+.k-winbar--mac .k-winbtns:hover .k-winbtn--min .k-windot { background: #febc2e; }
+.k-winbar--mac .k-winbtns:hover .k-winbtn--max .k-windot { background: #28c840; }
+.k-winbar--mac .k-winbtns:hover .k-windot svg { display: block; }
+.k-winbar--mac .k-winbtn--min:hover, .k-winbar--mac .k-winbtn--max:hover, .k-winbar--mac .k-winbtn--close:hover,
+.k-winbar--mac .k-winbtn--min:active, .k-winbar--mac .k-winbtn--max:active, .k-winbar--mac .k-winbtn--close:active { background: none; }
+.k-winbar--mac .k-winbtn:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
+.k-winbar--mac .k-winbtn:not(.k-winbtn--min):not(.k-winbtn--max):not(.k-winbtn--close) { order: 0; }
+
+/* ── Menus and tooltips ─────────────────────────────────────────────────────────────────────────────
+   A little glass: what they cover is blurred enough that the text behind cannot be read. They live in a
+   layer at the root of the page (document.body; kaona-select.js moves the lists' menus there while
+   open, tooltips.js draws the tooltips there): a backdrop-filter under an ancestor that has one only
+   sees that ancestor's paint, and the text behind would stay sharp. */
+/* The open list's box in the root layer: the list's size and place, only its menu takes the pointer. */
+html .kselect.k-sel.k-layer__sel { position: fixed; z-index: 100003; display: block; max-width: none; margin: 0; pointer-events: none; }
+html .kselect.k-sel.k-layer__sel .kselect__menu { pointer-events: auto; }
+
+html:not(.is-tv) .asheet-wrap .asheet.asheet--menu,
+html:not(.is-tv) .k-layer .kselect.k-sel .kselect__menu,
+html:not(.is-tv) .k-devmenu,
+html:not(.is-tv) .kbell-pop,
+html:not(.is-tv) .kshare-pop:not(.kshare-pop--sheet) {
+    border-color: transparent;
+    background: rgba(30, 32, 40, .66);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    backdrop-filter: blur(22px) saturate(1.8);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 40px -10px rgba(0, 0, 0, .6), 0 4px 12px -4px rgba(0, 0, 0, .4);
+}
+html:not(.is-tv) .asheet--menu .asheet__item:hover,
+html:not(.is-tv) .asheet--menu .asheet__item:focus-visible,
+html:not(.is-tv) .k-layer .kselect.k-sel .kselect__opt:hover,
+html:not(.is-tv) .k-layer .kselect.k-sel .kselect__opt.is-focused { background: rgba(255, 255, 255, .08); }
+
+/* The tooltip (tooltips.js): one line, under or beside what it names. */
+.k-tip {
+    position: fixed; left: 0; top: 0; z-index: 100004;
+    display: flex; align-items: center; gap: 8px; height: 28px; max-width: min(360px, calc(100vw - 16px)); padding: 0 10px;
+    border-radius: 8px; color: var(--k-fg); font: 500 12.5px/16px var(--k-font); white-space: nowrap;
+    background: rgba(34, 36, 44, .62);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8);
+    backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 10px 24px -8px rgba(0, 0, 0, .5);
+    pointer-events: none; opacity: 0; transition: opacity .12s ease;
+}
+.k-tip.is-on { opacity: 1; }
+.k-tip__t { overflow: hidden; text-overflow: ellipsis; }
+.k-tip__k { flex: none; display: inline-flex; gap: 3px; }
+/* The tooltips the pages draw themselves take the same glass. */
+.fpanel-tip, .pf-caltip {
+    border-color: transparent;
+    background: rgba(34, 36, 44, .62);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8);
+    backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 10px 24px -8px rgba(0, 0, 0, .5);
+}
+
+/* ── Light theme (themes.js 'light', a computer only) ──────────────────────────────────────────────
+   Soft pearl grey, panels of slightly white glass, never a pure white surface; Sombre stays the default.
+   The variables do most of it; the rest are the surfaces and texts written for a dark room. */
+html[data-theme="light"] {
+    color-scheme: light;
+    --k-bg: #dfe2e8;
+    --k-bg-2: #e6e8ed;
+    --k-panel: rgba(255, 255, 255, .26);
+    --k-panel-2: rgba(255, 255, 255, .42);
+    --k-line: rgba(28, 32, 42, .085);
+    --k-fg: #1c1e24;
+    --k-muted: rgba(28, 30, 36, .68);
+    --k-dim: rgba(28, 30, 36, .48);
+    --mp-bg: #e6e8ed;
+    --mp-panel: rgba(255, 255, 255, .42);
+    --mp-faint: rgba(28, 30, 36, .22);
+    --mp-hover: rgba(20, 24, 34, .06);
+    --mp-play-bg: #1c1e24;
+    --mp-play-fg: #f4f5f8;
+}
+/* the player's bar (packages/music-player reads these on it); its full screen keeps its dark room */
+html[data-theme="light"] .kaona__bar {
+    --mu-fg: #1c1e24;
+    --mu-dim: rgba(28, 30, 36, .62);
+    --mu-faint: rgba(28, 30, 36, .4);
+    --mu-line: rgba(28, 32, 42, .1);
+    --mu-panel: rgba(255, 255, 255, .3);
+    --mu-hover: rgba(20, 24, 34, .06);
+}
+/* the top bar's round buttons: theme.css writes them for a dark room (white at 72 %) */
+html[data-theme="light"][data-desk-layout] .desk-right :is(.desk-icon, .nav__item) { color: rgba(28, 30, 36, .62); }
+html[data-theme="light"][data-desk-layout] .desk-right :is(.desk-icon, .nav__item):is(:hover, :focus-visible, [aria-expanded="true"], .is-active) { background: rgba(20, 24, 34, .06); color: #1c1e24; }
+html[data-theme="light"][data-desk-layout] .desk-right .desk-icon.is-on { color: var(--k-accent); }
+/* the islands: the ribbon, the rail, the side panels, as slightly white glass */
+@media (min-width: 1001px) {
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"])[data-theme="light"]:not(.is-tv) .kaona__bar.mu-bar {
+        background: rgba(255, 255, 255, .26);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 1px 2px rgba(20, 24, 34, .04), 0 18px 40px -24px rgba(30, 35, 55, .25);
+    }
+}
+html[data-theme="light"] body,
+html[data-theme="light"] .kaona {
+    background: #e3e5ea;
+}
+html[data-theme="light"] .kaona__bar :is(.mu-np__t, .mu-np__t.mu-link) { color: var(--k-fg); }
+html[data-theme="light"] .kaona__bar .mu-play { background: #1c1e24; color: #f4f5f8; box-shadow: 0 6px 14px -6px rgba(28, 30, 36, .45); }
+/* tiles and cards: a slightly white glass, a thin light edge */
+html[data-theme="light"] .tiles .tile,
+html[data-theme="light"] .card { background: rgba(255, 255, 255, .32); border-color: rgba(255, 255, 255, .5); }
+html[data-theme="light"] .tiles .tile:hover,
+html[data-theme="light"] .card:hover { background: rgba(255, 255, 255, .5); }
+/* the glass pills (mobile.css .chip): white glass, dark text; the one on, clearer */
+html[data-theme="light"] .chip {
+    background: rgba(255, 255, 255, .3); border-color: rgba(255, 255, 255, .55); color: var(--k-muted);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 1px 2px rgba(20, 24, 34, .05);
+}
+html[data-theme="light"] .chip:hover { color: var(--k-fg); background: rgba(255, 255, 255, .45); }
+html[data-theme="light"] .chip.is-on {
+    background: rgba(255, 255, 255, .78); border-color: rgba(255, 255, 255, .9); color: var(--k-fg);
+    box-shadow: inset 0 1px 0 #fff, 0 2px 8px -2px rgba(30, 35, 55, .18);
+}
+/* fields */
+html[data-theme="light"] .form input,
+html[data-theme="light"] .source__pass { background: rgba(255, 255, 255, .42); }
+/* the full-screen player keeps the cover's dark room, and the dark theme's texts */
+html[data-theme="light"] .mp-npfs {
+    color-scheme: dark;
+    --k-panel: rgba(255, 255, 255, .04); --k-panel-2: rgba(255, 255, 255, .07); --k-line: rgba(255, 255, 255, .08);
+    --k-fg: #f3f4f8; --k-muted: rgba(243, 244, 248, .72); --k-dim: rgba(243, 244, 248, .56);
+}
+/* menus, tooltips and the window's buttons in the light theme */
+html[data-theme="light"]:not(.is-tv) .asheet-wrap .asheet.asheet--menu,
+html[data-theme="light"]:not(.is-tv) .k-layer .kselect.k-sel .kselect__menu,
+html[data-theme="light"]:not(.is-tv) .k-devmenu,
+html[data-theme="light"]:not(.is-tv) .kbell-pop,
+html[data-theme="light"]:not(.is-tv) .kshare-pop:not(.kshare-pop--sheet) {
+    background: rgba(240, 241, 245, .7);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 18px 40px -12px rgba(30, 35, 55, .3), 0 0 0 .5px rgba(0, 0, 0, .1);
+}
+html[data-theme="light"]:not(.is-tv) .asheet--menu .asheet__item:hover,
+html[data-theme="light"]:not(.is-tv) .asheet--menu .asheet__item:focus-visible,
+html[data-theme="light"]:not(.is-tv) .k-layer .kselect.k-sel .kselect__opt:hover,
+html[data-theme="light"]:not(.is-tv) .k-layer .kselect.k-sel .kselect__opt.is-focused { background: rgba(20, 24, 34, .06); }
+html[data-theme="light"] .asheet--menu .asheet__head { border-bottom-color: rgba(20, 24, 34, .08); }
+html[data-theme="light"] .k-tip,
+html[data-theme="light"] .fpanel-tip,
+html[data-theme="light"] .pf-caltip {
+    background: rgba(240, 241, 245, .66);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 10px 24px -8px rgba(30, 35, 55, .3);
+}
+html[data-theme="light"] .k-winbtn:hover { background: rgba(20, 24, 34, .06); }
+html[data-theme="light"] .k-winbtn:active { background: rgba(20, 24, 34, .1); }
+html[data-theme="light"] .k-winbtn--close:hover { background: rgba(255, 93, 108, .16); color: #e5484d; }
+html[data-theme="light"] .k-winbtn--close .k-windot { background: color-mix(in srgb, #ff5f57 58%, #d9dbe1); }
+html[data-theme="light"] .k-winbtn--min .k-windot { background: color-mix(in srgb, #febc2e 58%, #d9dbe1); }
+html[data-theme="light"] .k-winbtn--max .k-windot { background: color-mix(in srgb, #28c840 58%, #d9dbe1); }
+/* the Uppwind look's islands (look-uppwind.css): the sidebar or rail, the playlists panel, the pill,
+   « Up next »; the active row a whiter glass */
+@media (min-width: 861px) {
+    html[data-look="uppwind"]:not([data-look-off~="glass"])[data-theme="light"]:not([data-desk-layout]):not(.is-tv) .kaona__side,
+    html[data-look="uppwind"]:not([data-look-off~="glass"])[data-theme="light"]:not(.is-tv) .plpanel,
+    html[data-look="uppwind"]:not([data-look-off~="rail"])[data-theme="light"].lk-rail-panel:not(.has-plpanel):not(.is-tv) .lk-rail {
+        background: rgba(255, 255, 255, .26);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 1px 2px rgba(20, 24, 34, .04), 0 18px 40px -24px rgba(30, 35, 55, .25);
+    }
+    html[data-look="uppwind"]:not([data-look-off~="glass"])[data-theme="light"]:not(.is-tv) .kaona__side .nav__item.is-active {
+        background: rgba(255, 255, 255, .58);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 1px 3px rgba(20, 24, 34, .06);
+    }
+    html[data-look="uppwind"]:not([data-look-off~="rail"])[data-theme="light"].lk-siderail.lk-folded:not(.is-tv) .lk-fold::after { background: rgba(20, 24, 34, .1); }
+}
+@media (min-width: 1001px) {
+    html[data-look="uppwind"]:not([data-look-off~="next"])[data-theme="light"]:not(.is-tv) .lk-next {
+        background: rgba(240, 241, 245, .7);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 14px 30px -14px rgba(30, 35, 55, .35);
+    }
+}
+
+/* Shortcuts: each key in its own small key, in the app's font (never monospace), a very quiet fill and no
+   thick edge (the tooltip, « ? » list and the sidebar's hint). */
+kbd {
+    display: inline-block; min-width: 18px; padding: 1px 6px; border: 0; border-radius: 5px; text-align: center;
+    background: rgba(255, 255, 255, .08); color: var(--k-muted);
+    font: 500 11.5px/16px var(--k-font); white-space: nowrap;
+}
+.keys kbd { padding: 2px 7px; border: 0; background: rgba(255, 255, 255, .08); color: var(--k-fg); font: 500 12px/18px var(--k-font); }
+.keys__list dt { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.keys__sep { color: var(--k-dim); font-size: 12px; }
+html[data-theme="light"] kbd, html[data-theme="light"] .keys kbd { background: rgba(20, 24, 34, .06); }
+
+/* Scroll bars: only while the box scrolls (scroll-reveal.js sets .k-scrolling and --k-sb; theme.css draws the
+   thumb), dark on the light theme. */
+html[data-theme="light"]:not(.os-android) ::-webkit-scrollbar-thumb { background-color: rgba(28, 30, 36, calc(.3 * var(--k-sb, 0))); }
+html[data-theme="light"]:not(.os-android) .k-scrolling::-webkit-scrollbar-thumb,
+html[data-theme="light"].k-scrolling:not(.os-android)::-webkit-scrollbar-thumb { background-color: rgba(28, 30, 36, .3); }
+html[data-theme="light"]:not(.os-android) ::-webkit-scrollbar-thumb:hover,
+html[data-theme="light"]:not(.os-android) ::-webkit-scrollbar-thumb:active { background-color: rgba(28, 30, 36, .4); }
+
+/* Selection and focus outlines are never cut: inside a box that scrolls or clips (the rows, the chips, the
+   sidebar, the lists) the ring is drawn inside the element instead of around it. */
+.d2-rail__row > :focus-visible, .d2-seeds > :focus-visible, .d2-people > :focus-visible,
+.nav :focus-visible, .side :focus-visible, .sheet__list :focus-visible, .kshare-list :focus-visible,
+.plpanel :focus-visible, .rail :focus-visible {
+    outline-offset: -2px;
+}
+.d2-rail__row { padding: 6px 4px 14px; }
+
+/* The sidebar's edge, dragged to set its width (side-resize.js): the east-west arrows, and the handle on
+   the other side in Arabic. */
+.side-resize { cursor: ew-resize; }
+html[dir="rtl"] .side-resize { left: auto; right: calc(var(--side-w, 256px) - 3px); }
+html[dir="rtl"][data-look="uppwind"]:not([data-look-off~="glass"]):not([data-desk-layout]):not(.is-tv) .side-resize { left: auto; right: calc(var(--side-w, 256px) + 4px); }
+
+/* The right panel (friends-panel.js): one island with three tabs (queue, history, friends' activity). The
+   head holds the tabs and the close button; each pane scrolls on its own, its bar seen only while it scrolls. */
+.fpanel__head { padding: 0 8px 0 10px; gap: 4px; }
+.fpanel__body[hidden] { display: none; }
+/* The pages' rows inside the panel: no page heading, no page padding. */
+.fpanel .page { padding: 0; }
+.fpanel .page__head, .fpanel .hist-src { display: none; }
+.fpanel .np-q { padding: 0; }
+/* The panel takes the page's room, and in Arabic (the page mirrors) it sits on the left. */
+html[dir="rtl"] .fpanel { right: auto; left: 12px; }
+html[dir="rtl"] .fpanel__grip { left: auto; right: -3px; }
+html[dir="rtl"] .fpanel__grip::after { left: auto; right: 3px; }
+@media (min-width: 861px) { html[dir="rtl"].has-fpanel .kaona__main { margin-right: 0; margin-left: calc(var(--fpanel-w, 300px) + 24px); } }
+/* Light theme. */
+html[data-theme="light"] .fpanel { background: rgba(255, 255, 255, .26); border-color: rgba(28, 30, 36, .08); box-shadow: 0 24px 60px rgba(60, 66, 84, .18), inset 0 1px 0 rgba(255, 255, 255, .5); }
+/* Track rows inside the panel: number, title with its cover, time, heart; the album and the row's tools stay out. */
+.fpanel__pane--history .row { grid-template-columns: 22px minmax(0, 1fr) auto 28px; gap: 8px; padding: 6px 6px; }
+.fpanel__pane--history .row > .row__sub, .fpanel__pane--history .row > .row__acts, .fpanel__pane--history .row > .row__more { display: none; }
+.fpanel__pane--history .row__time { font-size: 11.5px; color: var(--k-dim); }
+/* Queue rows: the page's wide grid gives the title no room here; the grip (when shown), the title, the
+   playing bars or the remove button. */
+.fpanel__pane--queue .row--q { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 6px 6px; }
+.fpanel__pane--queue .row--q > .row__grip[style*="none"], .fpanel__pane--queue .row--q > .row__gap { display: none; }
+.fpanel__pane--queue .qlabel { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

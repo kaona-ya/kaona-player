@@ -1,5 +1,5 @@
 // La télé du salon dans la Télécommande (Lucas, 23 nov., sur l'iPhone) : « Allumer la box », allumer et
-// éteindre la télé LG, le volume et l'entrée HDMI. Le NAS fait le travail (kaona-api tv.js) : il réveille la
+// éteindre la télé LG, le volume et l'entrée HDMI. Le lecteur réseau fait le travail (kaona-api tv.js) : il réveille la
 // télé par le réseau, ce qu'un iPhone ne peut pas faire, et lui parle (webOS). La box Xiaomi suit la télé par
 // HDMI-CEC : « Allumer la box », c'est la télé réveillée puis son entrée.
 //
@@ -35,7 +35,7 @@ function button(cls, icon, label, onClick) {
 
 /**
  * La section « TV du salon » : null si rien à montrer (pas connecté au Kaona ID, ou client sans ces appels).
- * `getToken()` : le jeton Jellyfin du profil (kaona-api vérifie à chaque fois qu'il administre le NAS).
+ * `getToken()` : le jeton Jellyfin du profil (kaona-api vérifie à chaque fois qu'il administre le lecteur réseau).
  * `defaults()` : l'adresse et l'entrée de la box que connaît l'ordinateur (réglages tv:lgIp, tv:lgInput), pour
  * préremplir le réglage.
  */
@@ -62,7 +62,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
             paint();
         } catch (e) {
             const msg = String((e && e.message) || e);
-            // Les routes pas encore sur le NAS : la section reste discrète.
+            // Les routes pas encore sur le lecteur réseau : la section reste discrète.
             if (/404|introuvable|not found/i.test(msg) && !st) { section.hidden = true; return; }
             if (!quiet) toast('TV : ' + msg);
         } finally {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kaona",
-  "version": "0.3.8",
+  "version": "0.3.10",
   "identifier": "fr.lucasmoreau.kaona",
   "build": {
     "frontendDist": "../dist",
@@ -33,7 +33,7 @@
         "media-src": "'self' blob: asset: http://asset.localhost kaonaproxy: https: http:",
         "connect-src": "'self' ipc: http://ipc.localhost asset: kaonaproxy: https: http:",
         "font-src": "'self'",
-        "frame-src": "https://www.youtube-nocookie.com https://lucasmoreau.fr",
+        "frame-src": "https://www.youtube-nocookie.com",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'"
@@ -46,7 +46,7 @@
         "media-src": "'self' blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost kaonaproxy: https: http:",
         "connect-src": "'self' ipc: http://ipc.localhost asset: kaonaproxy: ws: wss: https: http:",
         "font-src": "'self'",
-        "frame-src": "https://www.youtube-nocookie.com https://lucasmoreau.fr http://127.0.0.1:1430",
+        "frame-src": "https://www.youtube-nocookie.com http://127.0.0.1:1430",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'"
@@ -88,7 +88,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZBRTBFNUNDOEE2NjVDMDkKUldRSlhHYUt6T1hnYWcyNE9kS2pnYlpLazdPSVBEdHRHVHM1ZHlVS0FaMFlnNHJyRE9aWno5akcK",
       "endpoints": [
-        "https://kaona-api.lucasmoreau.fr/v1/updates/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
+        "https://updates.example.com/v1/updates/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}"
       ],
       "requireSignedVersion": true,
       "windows": {

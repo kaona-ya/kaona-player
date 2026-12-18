@@ -414,7 +414,7 @@ class ScreensaverScene(base: Context, private val show: (View) -> Unit, private 
         }
     }
 
-    // Les fonds Unsplash préparés par l'appli (home.json, par kaona-api : la clé reste sur le NAS).
+    // Les fonds Unsplash préparés par l'appli (home.json, par kaona-api : la clé reste sur le lecteur réseau).
     private fun kaonaUnsplash(theme: String): List<Entry> {
         val obj = try { JSONObject(File(filesDir, KaonaHome.HOME_FILE).readText()) } catch (_: Exception) { return emptyList() }
         val arr = obj.optJSONObject("wallpapers")?.optJSONArray(theme) ?: return emptyList()

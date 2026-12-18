@@ -1,4 +1,4 @@
-// Réglages › « Interface sounds » (Kaona Kit 1.3.0, kaona-studio HANDOFFS/35) : l'interrupteur général, puis un
+// Réglages › « Interface sounds » (Kaona Kit 1.3.0, kaona-studio fiche de passation 35) : l'interrupteur général, puis un
 // interrupteur par type de son (Hover, Clicks, Switches, Notifications, Done/copy/cancel/error, Windows). Le bloc est
 // celui du kit (vendor/kaona-kit/1.3.0/kaona-sons-reglages.js, KaonaSons.reglages) ; ici seulement les libellés (i18n,
 // 15 langues, l'anglais en repli), les types montrés et la place dans la page.

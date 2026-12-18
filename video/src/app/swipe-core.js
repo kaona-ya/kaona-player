@@ -3,6 +3,7 @@
 // et les mots des cartes. Le DOM est dans swipe-video.js ; essais dans scripts/check-swipe.mjs.
 
 import { parseTrailerUrl } from '../sources/jellyfin.js';
+import { L } from './i18n.js';
 
 const TMDB = 'https://image.tmdb.org/t/p/';
 const TMDB_PATH = /^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i;
@@ -86,7 +87,7 @@ export function normalizeVideoDeck(res) {
 /** La ligne sous le titre d'une carte : « Film · 2023 · 2 h 04 », « Série · 2 saisons ». */
 export function cardMetaLine(c) {
     if (!c) return '';
-    const parts = [c.kind === 'tv' ? 'Série' : 'Film'];
+    const parts = [c.kind === 'tv' ? L('Série') : L('Film')];
     if (c.kind === 'tv') {
         if (c.seasons) parts.push(`${c.seasons} saison${c.seasons > 1 ? 's' : ''}`);
         else if (c.year) parts.push(String(c.year));
@@ -225,7 +226,7 @@ export function deckKey(profile, now = new Date()) {
     return `${String(profile || '')}|${day}`;
 }
 
-/** Où mène « Ouvrir la fiche » : la fiche Kaona du NAS quand le titre y est, sinon la fiche TMDB. */
+/** Où mène « Ouvrir la fiche » : la fiche Kaona du lecteur réseau quand le titre y est, sinon la fiche TMDB. */
 export function cardRoute(c, nasServerId = '') {
     if (!c) return '';
     if (c.onNas && c.jellyfinId && nasServerId) return `#/item/${nasServerId}/${c.jellyfinId}`;

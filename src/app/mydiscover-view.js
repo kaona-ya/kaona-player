@@ -1,21 +1,23 @@
-// MyDiscover (https://lucasmoreau.fr/mydiscover) in Kaona, shown as Digging:
+// The configured MyDiscover page in Kaona, shown as Digging:
 // its grid of playlists, its Spotify session. Its saved albums and playlists
 // are in Kaona's side bar (digging.js), each pick opened in the page; asked
 // with ?embed=kaona, the site leaves out its own side bar and footer. Not
 // drawn here: the page is a webview of its own laid over the content area
 // (embed.rs), a top-level page, so its Spotify sign-in works and stays (the
-// site's cookies, in Kaona's profile). For Lucas's Kaona ID only, on the
-// desktop (Windows, macOS, Linux).
+// site's cookies, in Kaona's profile). For the administrator's Kaona ID only,
+// on the desktop (Windows, macOS, Linux), and only when the build has the page's address.
 
 import { h } from './dom.js';
+import { serviceUrl } from '../config/services.js';
 
-export const MYDISCOVER_URL = 'https://lucasmoreau.fr/mydiscover';
+/// The page's address from the build's configuration ('' when none is set up).
+export const mydiscoverUrl = () => serviceUrl('mydiscover');
 
 /// The administrator's account (isAdmin of kaona-api's GET /v1/auth/me, kaona-client), on a desktop that can lay
 /// a webview over the page. Not said yet (null), or another account: no.
 export function canMyDiscover(platform, kaona) {
     const admin = !!kaona && typeof kaona.isAdmin === 'function' && kaona.isAdmin() === true;
-    return admin && !!platform && typeof platform.embedShow === 'function';
+    return admin && !!mydiscoverUrl() && !!platform && typeof platform.embedShow === 'function';
 }
 
 let shown = false;
@@ -124,7 +126,7 @@ export function viewMyDiscover({ platform, main, select = null, lists = null }) 
         const t = tiles;
         const pick = sel.kind !== 'home' && !pending(sel);
         const hash = pick ? fragmentOf(sel) + (t ? '&lists=' + t.data : '') : t ? 'lists=' + t.data : '';
-        const url = MYDISCOVER_URL + '?embed=kaona' + living + (hash ? '#' + hash + '&n=0' : '');
+        const url = mydiscoverUrl() + '?embed=kaona' + living + (hash ? '#' + hash + '&n=0' : '');
         platform.embedShow({ url, ...place() })
             .then((created) => { if (created === true) { if (pick) lastKey = keyOf(sel); if (t) tilesSent = t.sig; } return send(); })
             .catch((e) => console.warn('[mydiscover]', e));

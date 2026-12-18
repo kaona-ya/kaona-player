@@ -5,7 +5,7 @@
 // Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
-import { createMusicBrainz, MB_CLIENT, mbPhrase } from '../src/sources/musicbrainz.js';
+import { createMusicBrainz, mbClient, mbPhrase } from '../src/sources/musicbrainz.js';
 import { createCoverFinder } from '../src/sources/coverart.js';
 import { createSpotify, resetSpotifyPause } from '../src/sources/spotify.js';
 import { createSoundCloud, resetSoundcloudUsage } from '../src/sources/soundcloud.js';
@@ -79,8 +79,8 @@ export async function creditsTests(test) {
         await Promise.all([a, b, c]);
         assert.deepEqual(seen.map((x) => x.q), ['a', 'c', 'b'], 'the album opened goes before the background look');
         assert.deepEqual(seen.map((x) => x.at), [0, 1100, 2200]);
-        assert.ok(seen.every((x) => x.ua === MB_CLIENT && x.fmt === 'json'));
-        assert.ok(!/@/.test(MB_CLIENT), 'no e-mail in the User-Agent');
+        assert.ok(seen.every((x) => x.ua === mbClient() && x.fmt === 'json'));
+        assert.ok(!/@/.test(mbClient()), 'no e-mail in the User-Agent');
         await mb.search('release', 'a', { priority: 'low' });
         assert.equal(seen.length, 3, 'the same question minutes later: the same answer, not asked again');
         assert.equal(mbPhrase('Discovery "Live" \\ x'), '"Discovery Live x"');

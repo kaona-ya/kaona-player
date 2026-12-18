@@ -1,5 +1,5 @@
 // L'Atelier (Lucas, 24 nov.) : des outils pour ses propres fichiers, sur son ordinateur, ouverts à tout
-// utilisateur de Kaona Player. Rien n'y touche le NAS ni le compte des autres (cela reste dans
+// utilisateur de Kaona Player. Rien n'y touche le lecteur réseau ni le compte des autres (cela reste dans
 // l'Administration et l'Espace VIP) ; un fichier d'origine n'est jamais modifié.
 //   - Infos techniques : MediaInfo (livré avec l'app dans lib/, scripts/setup-tools.mjs ; scan.rs) ;
 //   - Assembler un film (mkvmerge, atelier.rs) : sa page est atelier-merge.js (#/atelier/assembler) ;
@@ -18,7 +18,7 @@ export function mediaInfoStatusLabel(status) {
     return mi.bundled ? `MediaInfo${v}, livré avec Kaona Player.` : `MediaInfo${v}, installé sur cet ordinateur.`;
 }
 
-/** La carte du NAS ne se montre que si kaona-api est prêt (`nas` : true, ou une fonction qui le vérifie). */
+/** La carte du lecteur réseau ne se montre que si kaona-api est prêt (`nas` : true, ou une fonction qui le vérifie). */
 function nasCard(card, nas) {
     if (typeof nas !== 'function') return card;
     card.style.display = 'none';
@@ -37,7 +37,7 @@ export function staffView({ adminReal = { ok: false, error: '' }, vipReal = fals
     };
 }
 
-/** L'Atelier du NAS : l'administrateur et les VIP seulement ; pour les autres, rien ne le montre. */
+/** L'Atelier du lecteur réseau : l'administrateur et les VIP seulement ; pour les autres, rien ne le montre. */
 export const canUseNasAtelier = (view) => !!(view.admin.ok || view.vip.ok);
 
 /** Ce que dit l'Atelier du mkvmerge de l'appareil (atelier.rs, atelier_status). */
@@ -136,7 +136,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                 'Prendre l’image d’un fichier et le son ou les sous-titres d’un autre, sans ré-encoder : par exemple la piste Atmos d’une autre version. Un nouveau fichier est écrit, l’original ne bouge pas.',
                 h('div', { class: 'atelier__actions' }, h('button', { class: 'btn btn--primary', type: 'button', onClick: () => go('#/atelier/assembler') }, icon('filmStack', { size: 16 }), ' Assembler…'), mergeStatus)
             ),
-            // Lot 3 : l'administrateur et les VIP, sur les films du NAS (kaona-api fait le travail).
+            // Lot 3 : l'administrateur et les VIP, sur les films du lecteur réseau (kaona-api fait le travail).
             nas
                 ? nasCard(
                   tool(

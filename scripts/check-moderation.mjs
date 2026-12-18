@@ -10,11 +10,14 @@ import fs from 'node:fs';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
 import { spotifyAllowed } from '../src/app/spotify-allowed.js';
-import { MOD_LANGS, MOD_LANGS_LIST, LEGAL_URLS } from '../src/app/strings/moderation.js';
+import { MOD_LANGS, MOD_LANGS_LIST, legalUrls } from '../src/app/strings/moderation.js';
 import moderationStrings from '../src/app/strings/moderation.js';
 import { REPORT_REASONS } from '../src/app/report.js';
+import { setServices } from '../src/config/services.js';
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+// A page of the terms, as kaona-api gives it: the tests' own address.
+const TERMS_URL = 'https://www.example.com/kaona-player/terms';
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
 async function signedIn(fetchImpl, key) {
@@ -32,14 +35,14 @@ export async function moderationTests(test) {
         const fetchImpl = async (url, init) => {
             const path = url.replace('https://api.test', '');
             sent.push(`${init.method} ${path}`);
-            if (path === '/v1/auth/me') return reply(200, { user: {}, features: { spotify: false }, terms: { version: 1, accepted, url: LEGAL_URLS.terms } });
+            if (path === '/v1/auth/me') return reply(200, { user: {}, features: { spotify: false }, terms: { version: 1, accepted, url: TERMS_URL } });
             if (path === '/v1/me/terms') { accepted = true; return reply(200, { version: 1, accepted: true }); }
-            if (path.startsWith('/v1/messages/')) return accepted ? reply(200, { message: { id: 1 }, conversation: { state: 'open' } }) : reply(403, { error: 'accepte…', code: 'terms_required', termsVersion: 1, termsUrl: LEGAL_URLS.terms });
+            if (path.startsWith('/v1/messages/')) return accepted ? reply(200, { message: { id: 1 }, conversation: { state: 'open' } }) : reply(403, { error: 'accepte…', code: 'terms_required', termsVersion: 1, termsUrl: TERMS_URL });
             return reply(200, {});
         };
         const { kaona } = await signedIn(fetchImpl, 'terms');
         let shown = 0;
-        kaona.setTermsHook(async ({ version, url }) => { shown++; assert.equal(version, 1); assert.equal(url, LEGAL_URLS.terms); return true; });
+        kaona.setTermsHook(async ({ version, url }) => { shown++; assert.equal(version, 1); assert.equal(url, TERMS_URL); return true; });
         const r = await kaona.sendMessage('@bob', { text: 'salut' });
         assert.equal(r.message.id, 1);
         assert.equal(shown, 1);
@@ -52,7 +55,7 @@ export async function moderationTests(test) {
         const fetchImpl = async (url, init) => {
             const path = url.replace('https://api.test', '');
             sent.push(`${init.method} ${path}`);
-            if (path === '/v1/auth/me') return reply(200, { user: {}, features: { spotify: false }, terms: { version: 1, accepted, url: LEGAL_URLS.terms } });
+            if (path === '/v1/auth/me') return reply(200, { user: {}, features: { spotify: false }, terms: { version: 1, accepted, url: TERMS_URL } });
             if (path === '/v1/me/terms') { accepted = true; return reply(200, { version: 1, accepted: true }); }
             // The server does not demand them: every message goes.
             if (path.startsWith('/v1/messages/') || path === '/v1/duo' || path === '/v1/shared-playlists') return reply(200, { message: { id: 2 }, conversation: { state: 'open' } });
@@ -185,12 +188,15 @@ export async function moderationTests(test) {
         assert.equal(kaona.features().spotify, true, 'kaona-api without features: as before');
     });
 
-    await test('moderation: the texts in the 15 languages; the legal pages on lucasmoreau.fr', () => {
+    await test('moderation: the texts in the 15 languages; the legal pages of the configured site', () => {
         assert.deepEqual(MOD_LANGS_LIST.length, 13);
         for (const lang of MOD_LANGS_LIST) for (const k of Object.keys(moderationStrings)) assert.ok(MOD_LANGS[lang][k], `${lang} ${k}`);
         for (const [k, [fr, en]] of Object.entries(moderationStrings)) assert.ok(fr && en && fr !== en || k === 'legal.support', k);
         for (const r of REPORT_REASONS) assert.ok(moderationStrings['mod.reason.' + r], r);
-        assert.deepEqual(Object.values(LEGAL_URLS).map((u) => new URL(u).pathname), ['/kaona-player/terms', '/kaona-player/privacy', '/kaona-player/support']);
+        setServices({ legalBase: 'https://www.example.com/kaona-player' });
+        assert.deepEqual(Object.values(legalUrls()).map((u) => new URL(u).pathname), ['/kaona-player/terms', '/kaona-player/privacy', '/kaona-player/support']);
+        setServices({ legalBase: '' });
+        assert.deepEqual(Object.values(legalUrls()), ['', '', ''], 'no site configured: no page');
         // The menus offer « Signaler » where « Bloquer » is (inbox.js).
         const inbox = fs.readFileSync(new URL('../src/app/inbox.js', import.meta.url), 'utf8');
         assert.ok(inbox.includes("t('mod.reportMessage')") && inbox.includes("t('mod.reportProfile')") && inbox.includes("t('mod.report')"));

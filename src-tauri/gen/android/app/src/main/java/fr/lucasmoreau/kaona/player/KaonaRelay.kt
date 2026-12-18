@@ -21,7 +21,7 @@ import kotlin.concurrent.thread
 
 /**
  * The phone as a relay for a Cast device (KaonaCast.kt): a Chromecast cannot
- * reach Lucas's Jellyfin (an address of his Tailscale network) nor a title
+ * reach a Jellyfin server (an address of a mesh VPN network) nor a title
  * downloaded on the phone. Such a source gets a link on the phone's Wi-Fi
  * address, http://<phone>:<port>/r/<token>/<name>, and the phone fetches it
  * for the Cast device, ranges included (a seek asks for one).
@@ -60,7 +60,7 @@ object KaonaRelay {
     return "http://$ip:$port/r/$token/$name"
   }
 
-  // A file of the phone, or a host the Cast device cannot reach: the tailnet
+  // A file of the phone, or a host the Cast device cannot reach: the mesh VPN
   // (*.ts.net, 100.64.0.0/10) or the phone itself.
   private fun needsRelay(url: String): Boolean {
     if (url.startsWith("file:") || url.contains("asset.localhost") || url.startsWith("asset:")) return true
@@ -70,7 +70,7 @@ object KaonaRelay {
     return m.groupValues[1].toInt() in 64..127
   }
 
-  // The phone's address on the Wi-Fi (or a wire), under a VPN such as Tailscale.
+  // The phone's address on the Wi-Fi (or a wire), under a VPN such as mesh VPN.
   @Suppress("DEPRECATION")
   private fun wifiAddress(context: Context): String? {
     val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

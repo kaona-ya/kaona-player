@@ -17,7 +17,8 @@ export const DEMO_SERVER = {
     id: DEMO_SERVER_ID,
     name: 'Open Movies · Kaona Player demo',
     kind: 'jellyfin',
-    url: 'https://os.lucasmoreau.fr',
+    // The demo catalogue's Jellyfin, from the build (VITE_DEMO_URL); none configured: the demo server has no address.
+    url: String((import.meta.env && import.meta.env.VITE_DEMO_URL) || ''),
     user_id: 'demo-user',
     userId: 'demo-user',
     username: 'Kaona visitor',
@@ -128,7 +129,7 @@ export function licenseUrlOf(license) {
     return m ? `https://creativecommons.org/licenses/${m[1].toLowerCase()}/${m[2]}/` : '';
 }
 
-function createDemoItem(spec) {
+export function createDemoItem(spec) {
     const { audioTracks, subtitleTracks } = buildDemoTracks(spec);
     const durationSec = spec.durationSec || 600;
     const positionSec = spec.positionSec || 0;
@@ -188,10 +189,10 @@ function createDemoItem(spec) {
         backdropUrl: spec.backdropUrl || spec.posterUrl,
         episodeThumbUrl: spec.episodeThumbUrl || spec.backdropUrl || spec.posterUrl,
         mediaSourceId: `ms-${spec.rawId}`,
-        container: 'WEBM',
+        container: spec.container || 'WEBM',
         size: Math.round((bitrate / 8) * durationSec),
         bitrate,
-        videoCodec: 'VP9',
+        videoCodec: spec.videoCodec || 'VP9',
         width: 1920,
         height: spec.height || 1080,
         bitDepth: 8,
@@ -456,10 +457,12 @@ export const DEMO_JOURNAL_FILMS = [
     journalOf('demo-elephants-dream', { rating: 4, liked: false, watchedOn: '2026-10-29' }),
 ];
 
-export function createDemoClient() {
+export function createDemoClient({ clips = [] } = {}) {
     const allEpisodes = Object.values(DEMO_EPISODES_BY_SERIES).flat();
+    // The clips of the configured demonstration source (demo-clips.js) come after the open films.
+    const catalogue = [...DEMO_ITEMS, ...clips];
     const byRawId = new Map();
-    for (const item of [...DEMO_ITEMS, ...allEpisodes]) {
+    for (const item of [...catalogue, ...allEpisodes]) {
         byRawId.set(item.rawId, item);
     }
 
@@ -492,17 +495,17 @@ export function createDemoClient() {
 
         async getLatestItems({ includeItemTypes = 'Movie' } = {}) {
             if (includeItemTypes === 'Series') {
-                return DEMO_ITEMS.filter((x) => x.type === 'Series');
+                return catalogue.filter((x) => x.type === 'Series');
             }
             if (includeItemTypes === 'Movie') {
-                return DEMO_ITEMS.filter((x) => x.type === 'Movie');
+                return catalogue.filter((x) => x.type === 'Movie');
             }
-            return DEMO_ITEMS;
+            return catalogue;
         },
 
         async getItems({ includeItemTypes = 'Movie,Series', favoritesOnly = false, filters = '', genres = '', searchTerm = '' } = {}) {
             const types = String(includeItemTypes).split(',').map((s) => s.trim());
-            let list = DEMO_ITEMS.filter((x) => types.includes(x.type));
+            let list = catalogue.filter((x) => types.includes(x.type));
             if (favoritesOnly || String(filters).includes('IsFavorite')) {
                 list = list.filter((x) => x.favorite || x.isFavorite);
             }

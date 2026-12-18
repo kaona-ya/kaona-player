@@ -13,7 +13,7 @@
 //   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
 //   KAONA_UPDATES_TOKEN_VIDEO           Kaona Video's channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr)
+//   KAONA_API (the public address of kaona-api, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (optional, else the last commits' subjects)
@@ -73,7 +73,7 @@ if (!args.has('--no-build')) {
     // NSIS only: the updater runs it in passive mode; an .msi would only add WiX and minutes.
     const r = spawnSync(
         process.execPath,
-        [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', '--bundles', 'nsis', '--config', path.join(root, 'src-tauri/tauri.release.conf.json')],
+        [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', '--bundles', 'nsis', '--config', path.join(root, 'src-tauri/tauri.release.conf.json'), ...(fs.existsSync(path.join(root, 'src-tauri/tauri.local.conf.json')) ? ['--config', path.join(root, 'src-tauri/tauri.local.conf.json')] : [])],
         { cwd: root, env, stdio: 'inherit' }
     );
     if (r.status !== 0) fail('le build a échoué');

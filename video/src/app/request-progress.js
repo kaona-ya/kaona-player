@@ -1,4 +1,4 @@
-// L'avancement d'un film ou d'une série demandé au NAS (Lucas, 23 nov.) : le pourcentage, les Go qui restent, le
+// L'avancement d'un film ou d'une série demandé au lecteur réseau (Lucas, 23 nov.) : le pourcentage, les Go qui restent, le
 // temps qui reste, la vitesse, puis « Rangement » et « Disponible ». Sur la fiche (sous ses boutons) et en tête de
 // « Mes demandes » (« En cours »), relu toutes les 15 s tant que c'est à l'écran et la fenêtre visible.
 // Les données viennent de kaona-api (GET /v1/video/demandes/progression et /v1/video/demandes/en-cours) ; tant que
@@ -163,7 +163,7 @@ const notThere = (err) => err && (err.status === 404 || err.status === 405 || er
 /**
  * La fiche d'un film ou d'une série : le bloc d'avancement, placé juste après `after` (les boutons de la fiche).
  * Rien tant que la demande est inconnue ; « Disponible » et « Lire » quand elle arrive pendant que la fiche est
- * ouverte (`onAvailable` refait la fiche, qui trouve alors le film sur le NAS). Rend { refresh } : relire tout de
+ * ouverte (`onAvailable` refait la fiche, qui trouve alors le film sur le lecteur réseau). Rend { refresh } : relire tout de
  * suite (après « Demander »).
  */
 export function mountSheetProgress({ getKaona, getToken = () => '', tmdbId, type, after, onAvailable }) {

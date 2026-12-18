@@ -66,7 +66,7 @@ export KAONA_WEBKIT_CONSOLE=1 KAONA_TEST_JS_DIR="$HOME/cmd" NO_AT_BRIDGE=1
 export KAONA_FILM_DEBUG="${KAONA_FILM_DEBUG:-}"
 APP=${APP:-/t/debug/kaona-player}
 log "app: $APP"
-# An AppImage runs here without FUSE, as Lucas runs it (no libfuse2 on his NAS): extracted, then run.
+# An AppImage runs here without FUSE, as Lucas runs it (no libfuse2 on his network drive): extracted, then run.
 case "$APP" in *.AppImage) export APPIMAGE_EXTRACT_AND_RUN=1 ;; esac
 if [ -f /w/before.sh ]; then
     log "before.sh"

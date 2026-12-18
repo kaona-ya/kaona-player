@@ -47,9 +47,5 @@ export const MOD_LANGS = Object.fromEntries(MOD_LANGS_LIST.map((lang) => [lang, 
     return [k, v[lang]];
 }))]));
 
-/** The legal pages, on lucasmoreau.fr (the portfolio's /kaona-player/terms, /privacy, /support). */
-export const LEGAL_URLS = {
-    terms: 'https://lucasmoreau.fr/kaona-player/terms',
-    privacy: 'https://lucasmoreau.fr/kaona-player/privacy',
-    support: 'https://lucasmoreau.fr/kaona-player/support',
-};
+/** The legal pages (terms, privacy, support) of the configured site: '' each when the build has none. */
+export { legalUrls } from '../../config/services.js';

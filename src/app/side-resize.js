@@ -31,25 +31,41 @@ export function setupSideResize(root) {
     root.append(handle);
 
     const save = (w) => { try { localStorage.setItem(KEY, String(clamp(w))); } catch { /* private mode */ } };
+    bindEdgeResize(handle, {
+        root,
+        // Arabic mirrors the page: the sidebar is on the right and its width is measured from that edge.
+        widthAt: (ev, box) => (document.documentElement.dir === 'rtl' ? box.right - ev.clientX : ev.clientX - box.left),
+        clamp,
+        apply: set,
+        keep: save,
+        reset: () => { saved = DEFAULT; set(DEFAULT); save(DEFAULT); },
+        current: () => saved,
+        remember: (w) => { saved = w; },
+    });
+}
+
+// The drag shared by both side bars (this one's right edge, the right panel's left edge): a pointer drag sets the
+// width, it is kept on release, a double click puts the default back.
+export function bindEdgeResize(handle, { root, widthAt, clamp: fit, apply, keep, reset, current, remember, activeClass = 'is-resizing', host = root }) {
     handle.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
         handle.setPointerCapture(e.pointerId);
-        const left = root.getBoundingClientRect().left;
-        root.classList.add('is-resizing');
-        let w = saved;
-        const move = (ev) => { w = clamp(ev.clientX - left); set(w); };
+        const box = root.getBoundingClientRect();
+        host.classList.add(activeClass);
+        let w = current();
+        const move = (ev) => { w = fit(widthAt(ev, box)); apply(w); };
         const up = () => {
             handle.removeEventListener('pointermove', move);
             handle.removeEventListener('pointerup', up);
             handle.removeEventListener('pointercancel', up);
-            root.classList.remove('is-resizing');
-            saved = w;
-            save(w);
+            host.classList.remove(activeClass);
+            remember(w);
+            keep(w);
         };
         handle.addEventListener('pointermove', move);
         handle.addEventListener('pointerup', up);
         handle.addEventListener('pointercancel', up);
     });
-    handle.addEventListener('dblclick', () => { saved = DEFAULT; set(DEFAULT); save(DEFAULT); });
+    handle.addEventListener('dblclick', reset);
 }

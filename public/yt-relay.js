@@ -1,11 +1,11 @@
 // The relay of Kaona's desktop and iPhone apps to YouTube's official player,
-// served at https://lucasmoreau.fr/kaona-player/yt-relay.html.
+// served by the web version, at /kaona-player/yt-relay.html.
 //
 // YouTube refuses to play a video embedded in a page that has no http(s)
 // address (error 153), and the apps run from tauri://localhost (iPhone, Mac)
 // or http://tauri.localhost (Windows). So the app frames this page, which has
 // a real address, and this page frames youtube-nocookie.com: YouTube sees
-// lucasmoreau.fr as the embedding page.
+// this page's host as the embedding page.
 //
 // Nothing else changes: the app speaks the IFrame Player API's postMessage
 // protocol (src/app/youtube-dock.js) and this page passes each message along,

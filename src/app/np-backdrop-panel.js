@@ -1,4 +1,4 @@
-// The animated background's picker, as on lucasmoreau.fr/nowplaying: the
+// The animated background's picker, as on the web now-playing page: the
 // base, the motions (each on or off, all at one intensity), then Kaona's own
 // (speed, brightness, opacity, the cover's tint, the visualizer, the music).
 // The same picker sits in the now playing screen's panel (« Fond animé »,

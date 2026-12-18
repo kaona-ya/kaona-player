@@ -180,7 +180,7 @@ export function notifCore() {
                 out.push({ key: 'episodes', service: 'jellyfin', path: `/Users/${uid}/Items?IncludeItemTypes=Episode&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=${EPISODES}&IsMissing=false&Fields=DateCreated&EnableTotalRecordCount=false&EnableImages=false` });
             }
             if (settings.requests && config.kaona) out.push({ key: 'requests', service: 'kaona', path: '/v1/video/demandes' });
-            // `jellyfinToken` : kaona-api redemande au NAS qui est le profil (en-tête X-Jellyfin-Token).
+            // `jellyfinToken` : kaona-api redemande au lecteur réseau qui est le profil (en-tête X-Jellyfin-Token).
             if (settings.follow && config.kaona) out.push({ key: 'progress', service: 'kaona', path: '/v1/video/demandes/en-cours', jellyfinToken: true });
             return out;
         }
@@ -308,7 +308,7 @@ export function notifCore() {
             }
         }
 
-        // ---- Le suivi des demandes : les activités en direct, et « prêt » dès que le NAS l'a (avant Seerr, et pour
+        // ---- Le suivi des demandes : les activités en direct, et « prêt » dès que le lecteur réseau l'a (avant Seerr, et pour
         // une version choisie directement, que Seerr ne voit pas). Seulement ce que cet appareil a vu avancer.
         const seerrList = good(responses.requests) ? arr(responses.requests.body.results) : [];
         const seerrTold = (p) => seerrList.some((r) => r && Number(r.tmdbId) === int(p.tmdbId) && (r.mediaType === 'tv') === (p.type === 'tv') && !!(prev.req && prev.req.ready && prev.req.ready[r.id]));
@@ -372,7 +372,7 @@ export function notifCore() {
                 let news = 0;
                 for (const r of done) {
                     if (told[r.id]) continue;
-                    // Déjà annoncée par le suivi (le NAS l'a eue avant que Seerr ne la dise prête).
+                    // Déjà annoncée par le suivi (le lecteur réseau l'a eue avant que Seerr ne la dise prête).
                     if (next.prog && next.prog.told && next.prog.told[followKey({ type: r.mediaType === 'tv' ? 'tv' : 'movie', tmdbId: r.tmdbId })]) {
                         told[r.id] = now;
                         continue;

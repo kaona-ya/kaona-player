@@ -1,9 +1,9 @@
 // Les jaquettes (testé dans scripts/check.mjs).
 //
-// 1. La langue du titre écrit sur l'affiche (Lucas, 20 nov.) : celles du NAS telles quelles (par défaut), ou
+// 1. La langue du titre écrit sur l'affiche (Lucas, 20 nov.) : celles du lecteur réseau telles quelles (par défaut), ou
 //    celles de TMDB en français ou en anglais. Jellyfin donne la liste des affiches de TMDB avec leur langue
 //    (RemoteImages, comme pour les logos) ; l'image elle-même reste chez TMDB.
-// 2. Un titre sans affiche sur le NAS (Jellyfin ne l'a pas reconnu : « How I Met You Mother », une faute dans le
+// 2. Un titre sans affiche sur le lecteur réseau (Jellyfin ne l'a pas reconnu : « How I Met You Mother », une faute dans le
 //    nom du dossier, 20 nov.) : celle du titre de TMDB qui lui ressemble, trouvé par la recherche de kaona-api.
 
 import { plainTitle } from './title-logo.js';
@@ -55,7 +55,7 @@ export function sameTitle(a, b) {
 
 /**
  * Le résultat de la recherche de TMDB (kaona-api : [{ mediaType, title, originalTitle?, year?, posterPath }])
- * qui est ce titre du NAS (`{ title, originalTitle, year, type }`) : même genre (série ou film), titre semblable,
+ * qui est ce titre du lecteur réseau (`{ title, originalTitle, year, type }`) : même genre (série ou film), titre semblable,
  * année proche quand les deux la donnent. null s'il n'y en a pas.
  */
 export function matchSearchResult(results, item) {

@@ -19,7 +19,7 @@
 //   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
 //   KAONA_UPDATES_TOKEN_PLAYER          Kaona Player's channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr)
+//   KAONA_API (the public address of kaona-api, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (optional, else the last commits' subjects)
@@ -35,6 +35,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { localConfigArgs, localEnv } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +55,7 @@ const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8
 if (process.platform !== 'win32' || process.arch !== 'x64') fail(`Kaona Player ne se publie que depuis Windows x64 (ici ${process.platform}/${process.arch})`);
 const platformKey = 'windows-x86_64';
 
-const env = { ...process.env };
+const env = localEnv(root);
 updaterKeyOrExit(env);
 // A stray quote in the system PATH keeps cmd.exe from finding node (CLAUDE.md, « État connu »).
 for (const k of Object.keys(env)) if (k.toUpperCase() === 'PATH') env[k] = env[k].replace(/"/g, '');
@@ -147,7 +148,7 @@ if (build) {
     const r = spawnSync(process.execPath, [tauri, 'build', '--bundles', 'nsis',
         '--config', path.join(root, 'src-tauri/tauri.player.conf.json'),
         '--config', path.join(root, 'src-tauri/tauri.player.windows.conf.json'),
-        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: true } })], { cwd: root, env, stdio: 'inherit' });
+        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: true } }), ...localConfigArgs(root, 'player')], { cwd: root, env, stdio: 'inherit' });
     if (r.status !== 0) fail('le build a échoué');
     for (const f of [exe, sig]) if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < started - 2000) fail(`${path.basename(f)} ne sort pas de ce build`);
 }

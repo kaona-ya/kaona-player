@@ -1,5 +1,5 @@
 // Jam Kaona's QR code (docs/JAM-KAONA.md): the link of the guests' page,
-// https://kaona-api.lucasmoreau.fr/jam#<key>, read by a phone's camera from
+// <kaona-api address>/jam#<key>, read by a phone's camera from
 // the sofa. The fewer its squares, the bigger each one on the TV: the link is
 // written in capitals before its # (QR « alphanumeric » mode, 5.5 bits a
 // character instead of 8; the address and kaona-api's /JAM route take any

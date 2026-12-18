@@ -1,5 +1,5 @@
 // A web page shown in the main window's content area, in a webview of its
-// own: MyDiscover (https://lucasmoreau.fr/mydiscover) as it is on the site.
+// own: the MyDiscover page of the configured site (KAONA_EMBED_HOSTS), as it is on the site.
 // It is a top-level page there, so its Spotify sign-in (accounts.spotify.com,
 // then the site's own cookies) works and is remembered in Kaona's profile:
 // signed in once, signed in at every start. A remote page has no access to
@@ -24,7 +24,21 @@ const LABEL: &str = "embed";
 // Where it may go inside Kaona: the site, and Spotify's sign-in. Anything
 // else (a link to open.spotify.com, an artist page) opens in the browser.
 #[cfg(desktop)]
-const HOSTS: &[&str] = &["lucasmoreau.fr", "www.lucasmoreau.fr", "accounts.spotify.com", "challenge.spotify.com"];
+const THIRD_HOSTS: &[&str] = &["accounts.spotify.com", "challenge.spotify.com"];
+// The site's own hosts, from the build's configuration: KAONA_EMBED_HOSTS, comma separated, the first one being the
+// page's host. Left empty, no address is accepted: the page cannot be shown.
+#[cfg(desktop)]
+const SITE_HOSTS_RAW: Option<&str> = option_env!("KAONA_EMBED_HOSTS");
+
+#[cfg(desktop)]
+fn site_hosts() -> Vec<&'static str> {
+    hosts_of(SITE_HOSTS_RAW.unwrap_or(""))
+}
+
+#[cfg(desktop)]
+fn hosts_of(raw: &'static str) -> Vec<&'static str> {
+    raw.split(',').map(str::trim).filter(|h| !h.is_empty()).collect()
+}
 // Frames those pages load. On macOS a frame's address goes through the same
 // check as the page's (Windows asks for the page only): refused, the sign-in's
 // reCAPTCHA never answered (« captcha » error) and opened in the browser. Host
@@ -36,11 +50,16 @@ const FRAMES: &[(&str, &str)] = &[("www.google.com", "/recaptcha/"), ("www.recap
 /// Where the page may go, or what it may load in a frame, inside Kaona.
 #[cfg(desktop)]
 fn inside(u: &Url) -> bool {
+    inside_with(u, &site_hosts())
+}
+
+#[cfg(desktop)]
+fn inside_with(u: &Url, site: &[&str]) -> bool {
     if u.scheme() == "about" {
         return true;
     }
     let Some(host) = u.host_str() else { return false };
-    u.scheme() == "https" && (HOSTS.contains(&host) || FRAMES.iter().any(|(h, path)| *h == host && u.path().starts_with(path)))
+    u.scheme() == "https" && (site.contains(&host) || THIRD_HOSTS.contains(&host) || FRAMES.iter().any(|(h, path)| *h == host && u.path().starts_with(path)))
 }
 
 #[cfg(desktop)]
@@ -94,7 +113,7 @@ pub async fn embed_show(app: tauri::AppHandle, url: String, x: f64, y: f64, widt
     #[cfg(desktop)]
     {
         let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
-        if parsed.scheme() != "https" || parsed.host_str() != Some("lucasmoreau.fr") {
+        if !is_page_address(&parsed, &site_hosts()) {
             return Err("adresse refusée".into());
         }
         let (pos, size) = place(x, y, width, height);
@@ -180,7 +199,12 @@ enum KaonaOpen {
 /// (a Kaona playlist's id: letters, digits, `_ . : -`, 128 at most).
 #[cfg(desktop)]
 fn kaona_open(u: &Url) -> Option<KaonaOpen> {
-    if u.scheme() != "https" || !matches!(u.host_str(), Some("lucasmoreau.fr") | Some("www.lucasmoreau.fr")) {
+    kaona_open_with(u, &site_hosts())
+}
+
+#[cfg(desktop)]
+fn kaona_open_with(u: &Url, site: &[&str]) -> Option<KaonaOpen> {
+    if !on_site(u, site) {
         return None;
     }
     let rest = u.path().strip_prefix("/mydiscover/kaona-open/")?;
@@ -195,8 +219,24 @@ fn kaona_open(u: &Url) -> Option<KaonaOpen> {
 /// The site's MyDiscover itself (not its Spotify sign-in, nor another page).
 #[cfg(desktop)]
 fn on_mydiscover(u: &Url) -> bool {
-    u.scheme() == "https"
-        && matches!(u.host_str(), Some("lucasmoreau.fr") | Some("www.lucasmoreau.fr"))
+    on_mydiscover_with(u, &site_hosts())
+}
+
+/// Over https, on one of the site's hosts: nothing when none is configured.
+#[cfg(desktop)]
+fn on_site(u: &Url, site: &[&str]) -> bool {
+    u.scheme() == "https" && u.host_str().is_some_and(|h| site.contains(&h))
+}
+
+/// The address the page may be opened at: the site's first host, over https.
+#[cfg(desktop)]
+fn is_page_address(u: &Url, site: &[&str]) -> bool {
+    u.scheme() == "https" && site.first().is_some_and(|first| u.host_str() == Some(*first))
+}
+
+#[cfg(desktop)]
+fn on_mydiscover_with(u: &Url, site: &[&str]) -> bool {
+    on_site(u, site)
         && (u.path() == "/mydiscover" || u.path().starts_with("/mydiscover/"))
 }
 
@@ -253,6 +293,26 @@ pub fn embed_hide(app: tauri::AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    // Test hosts: the real ones come from the build's KAONA_EMBED_HOSTS.
+    #[cfg(desktop)]
+    const SITE: &[&str] = &["example.com", "www.example.com"];
+
+    #[cfg(desktop)]
+    #[test]
+    fn nothing_without_configuration() {
+        let none: &[&str] = &[];
+        let u = |s: &str| Url::parse(s).unwrap();
+        assert!(!is_page_address(&u("https://example.com/mydiscover"), none));
+        assert!(!on_mydiscover_with(&u("https://example.com/mydiscover"), none));
+        assert_eq!(kaona_open_with(&u("https://example.com/mydiscover/kaona-open/liked"), none), None);
+        assert!(!inside_with(&u("https://example.com/"), none));
+        assert!(inside_with(&u("https://accounts.spotify.com/x"), none));
+        assert!(is_page_address(&u("https://example.com/mydiscover"), SITE));
+        assert!(!is_page_address(&u("https://www.example.com/mydiscover"), SITE));
+        assert_eq!(hosts_of(" example.com, ,www.example.com "), SITE);
+        assert!(hosts_of("").is_empty());
+    }
+
     #[test]
     fn fragments() {
         let f = |kind: &str, id: &str, n: u32| fragment(kind, id, "", n);
@@ -286,36 +346,36 @@ mod tests {
     #[cfg(desktop)]
     #[test]
     fn tiles() {
-        let open = |s: &str| kaona_open(&Url::parse(s).unwrap());
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/liked"), Some(KaonaOpen::Liked));
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/sp_0vvXsWCC9xrXsKd4FyS8kM"), Some(KaonaOpen::Playlist("sp_0vvXsWCC9xrXsKd4FyS8kM".into())));
-        assert_eq!(open("https://www.lucasmoreau.fr/mydiscover/kaona-open/p/ytc_UC.x:y-z"), Some(KaonaOpen::Playlist("ytc_UC.x:y-z".into())));
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/a%27b"), None);
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/a/b"), None);
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/p/"), None);
-        assert_eq!(open(&format!("https://lucasmoreau.fr/mydiscover/kaona-open/p/{}", "a".repeat(129))), None);
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover/kaona-open/likedX"), None);
-        assert_eq!(open("https://lucasmoreau.fr/mydiscover"), None);
-        assert_eq!(open("http://lucasmoreau.fr/mydiscover/kaona-open/liked"), None);
+        let open = |s: &str| kaona_open_with(&Url::parse(s).unwrap(), SITE);
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/liked"), Some(KaonaOpen::Liked));
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/p/sp_0vvXsWCC9xrXsKd4FyS8kM"), Some(KaonaOpen::Playlist("sp_0vvXsWCC9xrXsKd4FyS8kM".into())));
+        assert_eq!(open("https://www.example.com/mydiscover/kaona-open/p/ytc_UC.x:y-z"), Some(KaonaOpen::Playlist("ytc_UC.x:y-z".into())));
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/p/a%27b"), None);
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/p/a/b"), None);
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/p/"), None);
+        assert_eq!(open(&format!("https://example.com/mydiscover/kaona-open/p/{}", "a".repeat(129))), None);
+        assert_eq!(open("https://example.com/mydiscover/kaona-open/likedX"), None);
+        assert_eq!(open("https://example.com/mydiscover"), None);
+        assert_eq!(open("http://example.com/mydiscover/kaona-open/liked"), None);
         assert_eq!(open("https://evil.example/mydiscover/kaona-open/liked"), None);
     }
 
     #[cfg(desktop)]
     #[test]
     fn page() {
-        let ok = |s: &str| on_mydiscover(&Url::parse(s).unwrap());
-        assert!(ok("https://lucasmoreau.fr/mydiscover?embed=kaona#album=x&n=1"));
-        assert!(ok("https://www.lucasmoreau.fr/mydiscover"));
+        let ok = |s: &str| on_mydiscover_with(&Url::parse(s).unwrap(), SITE);
+        assert!(ok("https://example.com/mydiscover?embed=kaona#album=x&n=1"));
+        assert!(ok("https://www.example.com/mydiscover"));
         assert!(!ok("https://accounts.spotify.com/authorize"));
-        assert!(!ok("http://lucasmoreau.fr/mydiscover"));
-        assert!(!ok("https://lucasmoreau.fr/discover"));
-        assert!(!ok("https://lucasmoreau.fr/mydiscoverX"));
+        assert!(!ok("http://example.com/mydiscover"));
+        assert!(!ok("https://example.com/discover"));
+        assert!(!ok("https://example.com/mydiscoverX"));
     }
 
     #[cfg(desktop)]
     #[test]
     fn allowed() {
-        let ok = |s: &str| inside(&Url::parse(s).unwrap());
+        let ok = |s: &str| inside_with(&Url::parse(s).unwrap(), SITE);
         assert!(ok("https://accounts.spotify.com/en/login?continue=x"));
         assert!(ok("https://www.google.com/recaptcha/enterprise/anchor?ar=1&k=x"));
         assert!(ok("https://www.recaptcha.net/recaptcha/api2/bframe?k=x"));

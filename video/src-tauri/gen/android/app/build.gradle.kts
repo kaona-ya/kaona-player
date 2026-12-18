@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -50,6 +51,9 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "200").toInt()
+        // Where the app may fetch its updates from: the public address of kaona-api given at build time
+        // (-PkaonaUpdatePrefix=https://…/v1/updates/, or the KAONA_API variable). Empty: no update is accepted.
+        buildConfigField("String", "KAONA_UPDATE_PREFIX", "\"" + ((project.findProperty("kaonaUpdatePrefix") as String?) ?: System.getenv("KAONA_API")?.trimEnd('/')?.let { "$it/v1/updates/" } ?: "") + "\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "0.2.0")
     }
     buildTypes {
@@ -88,6 +92,39 @@ android {
     }
     // Les licences de l'extension FFmpeg dans l'APK (assets/licenses/media3-ffmpeg : LGPL-2.1, Apache-2.0, SOURCE.txt).
     sourceSets.getByName("main").assets.srcDir("../../../../../vendor/media3-ffmpeg/assets")
+}
+
+// The repository's THIRD-PARTY-NOTICES.md, NOTICE and licenses/ go into the APK (assets/notices/), as in
+// the desktop builds. A missing file stops the build (scripts/check-notices.mjs checks it too).
+abstract class KaonaNotices : DefaultTask() {
+    @get:InputFile abstract val thirdPartyNotices: RegularFileProperty
+    @get:InputFile abstract val notice: RegularFileProperty
+    @get:InputDirectory abstract val licenses: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(thirdPartyNotices) { into("notices") }
+            from(notice) { into("notices") }
+            from(licenses) { into("notices/licenses") }
+            into(outputDir)
+        }
+    }
+}
+
+val kaonaNotices = tasks.register<KaonaNotices>("kaonaNotices") {
+    thirdPartyNotices.set(file("../../../../../THIRD-PARTY-NOTICES.md"))
+    notice.set(file("../../../../../NOTICE"))
+    licenses.set(file("../../../../../licenses"))
+    outputDir.set(layout.buildDirectory.dir("generated/kaona-notices"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(kaonaNotices, KaonaNotices::outputDir)
+    }
 }
 
 kotlin {

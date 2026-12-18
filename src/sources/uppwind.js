@@ -7,12 +7,12 @@
 // scrobbles never leave the app.
 
 import { t } from '../app/i18n.js';
+import { services } from '../config/services.js';
 
 export const UPPWIND_DEFAULT_URL = 'https://beta.uppwind.com';
-// (13 Nov 2026) The label's site left uppwind.lucasmoreau.fr for beta.uppwind.com, and the old name is being
-// closed. A source saved with the old name keeps it in storage: it is read through normalizeUppwindUrl, which
-// moves it to the new one, so nothing has to be re-entered.
-const UPPWIND_OLD_HOSTS = new Set(['uppwind.lucasmoreau.fr', 'uppwind-v.lucasmoreau.fr']);
+// A source saved with a former address of the catalogue (the hosts of VITE_UPPWIND_OLD_HOSTS) keeps it in storage:
+// it is read through normalizeUppwindUrl, which moves it to the current one, so nothing has to be re-entered.
+const oldHosts = () => new Set(services().uppwindOldHosts);
 export const UPPWIND_DEFAULT_ARTISTS = ['Uppermost', 'Avvem'];
 
 /// "Uppermost, Avvem" → ['Uppermost', 'Avvem']; an array passes through.
@@ -26,7 +26,7 @@ export function normalizeUppwindUrl(url) {
     const clean = (/^https?:\/\//i.test(u) ? u : 'https://' + u).replace(/\/+$/, '');
     try {
         const parsed = new URL(clean);
-        if (UPPWIND_OLD_HOSTS.has(parsed.hostname.toLowerCase())) return UPPWIND_DEFAULT_URL + parsed.pathname.replace(/\/+$/, '');
+        if (oldHosts().has(parsed.hostname.toLowerCase())) return UPPWIND_DEFAULT_URL + parsed.pathname.replace(/\/+$/, '');
     } catch { /* not a URL: kept as typed, the fetch will say so */ }
     return clean;
 }

@@ -41,7 +41,7 @@ import com.google.android.gms.cast.framework.SessionProvider
 import org.json.JSONObject
 
 // Le cast direct (Lucas, 9 nov.) : le téléphone envoie le film au récepteur Chromecast de Jellyfin (son
-// appli « F007D354 », celle des applis Jellyfin), qui le lit depuis le NAS au nom du profil et y garde sa
+// appli « F007D354 », celle des applis Jellyfin), qui le lit depuis le lecteur réseau au nom du profil et y garde sa
 // reprise. Kaona Video sert alors de télécommande (src/app/app.js, castMessage). Pas sur une TV Android
 // (elle lit elle-même), ni sans les services Google : la page ne voit alors pas « KaonaCast ».
 object KaonaCast {

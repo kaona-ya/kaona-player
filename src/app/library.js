@@ -603,7 +603,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
     // Emby and Plex rows stay on this device: kaona-api knows no such kind (a route changes in both repositories or not at all).
     const DEVICE_ONLY = new Set(['emby', 'plex']);
-    const deviceOnly = (s) => !!s && DEVICE_ONLY.has(s.kind);
+    // The demonstration catalogue (ensureDemoCatalogue) is read-only and kept on this device too.
+    let demoId = '';
+    const deviceOnly = (s) => !!s && (DEVICE_ONLY.has(s.kind) || (!!demoId && s.id === demoId));
     // « Musique de ce serveur » (Réglages › Sources): a server whose music is
     // off keeps its row (Kaona Video's, the account's: the same server is
     // known, never added again) but has no client: its albums, songs,
@@ -1395,13 +1397,37 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             addedAt: Date.now(),
         };
         // Its id on the account: the account's source it comes from, kept even when its address was written
-        // otherwise there (13 Nov 2026: the old uppwind.lucasmoreau.fr, now read as beta.uppwind.com).
+        // otherwise there (a former address of the catalogue, read as the current one).
         if (account && account.id) { srcState.ids[server.id] = account.id; saveSourceState(); }
         await db.servers.add(server);
         servers = named(await db.servers.list());
         clients.set(server.id, probe); // the catalogue is already loaded
         emit('servers');
         pushSource(server, account);
+        await loadServerAlbums(server.id);
+        return server;
+    }
+
+    // The demonstration catalogue: once, when the app has no music at all and an address was given by the
+    // configuration, a read-only source named « Catalogue Upwind ». Switched off like any server (Réglages ›
+    // Sources › « Musique de ce serveur »); removed, it does not come back.
+    const DEMO_MUSIC_KEY = 'demo:music';
+    async function ensureDemoCatalogue(url) {
+        const base = String(url || '').trim();
+        if (!base) return null;
+        const done = await db.settings.get(DEMO_MUSIC_KEY, null).catch(() => null);
+        if (done) return null;
+        if (servers.some((x) => x.kind === 'uppwind')) { await db.settings.set(DEMO_MUSIC_KEY, { id: '' }); return null; }
+        const clean = normalizeUppwindUrl(base);
+        const probe = createUppwindCatalog({ url: clean, artists: [], fetchImpl: platform.fetchImpl });
+        await probe.ping();
+        const server = { id: 'u' + hash(clean + '|demo'), kind: 'uppwind', name: 'Catalogue Upwind', url: clean, username: '', token: '', salt: '', addedAt: Date.now() };
+        demoId = server.id;
+        await db.settings.set(DEMO_MUSIC_KEY, { id: server.id });
+        await db.servers.add(server);
+        servers = named(await db.servers.list());
+        clients.set(server.id, probe);
+        emit('servers');
         await loadServerAlbums(server.id);
         return server;
     }
@@ -1423,6 +1449,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const SOURCE_STATE = 'sources:state';
     let srcState = { ids: {}, keys: {}, applied: {}, seen: null, accountAddr: {} };
     async function loadSourceState() {
+        demoId = String((await db.settings.get(DEMO_MUSIC_KEY, null).catch(() => null))?.id || '');
         srcState = { ids: {}, keys: {}, applied: {}, seen: null, accountAddr: {}, ...((await db.settings.get(SOURCE_STATE, null).catch(() => null)) || {}) };
         if (!srcState.accountAddr || typeof srcState.accountAddr !== 'object') srcState.accountAddr = {};
         let pinned = false;
@@ -5482,7 +5509,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     return {
-        load, onChange, exportData, addUppwind,
+        load, onChange, exportData, addUppwind, ensureDemoCatalogue,
         albumEdit, editAlbum, reloadAlbumEdits,
         // How long each step of load() took: [name, ms] (main.js tells the slow ones).
         get loadTimes() { return loadTimes.slice(); },

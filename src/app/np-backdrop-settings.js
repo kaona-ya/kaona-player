@@ -1,6 +1,6 @@
 // The now playing screen's animated background, as chosen (np-backdrop.js
 // draws it, np-backdrop-panel.js picks it): one base, any of the motions over
-// it, one intensity for them all, as on lucasmoreau.fr/nowplaying, plus
+// it, one intensity for them all, as on the web now-playing page, plus
 // Kaona's own: the speed, the brightness, the cover's tint on the screen's
 // buttons and the music driving it all.
 //

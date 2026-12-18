@@ -17,6 +17,23 @@ const typingIn = (e) => {
 // On a Mac, Spotify's Ctrl is ⌘ (Ctrl + arrows switch desktops there).
 export const isMac = (platform) => !!platform && platform.os === 'macos';
 
+/** A shortcut as its keys: « Ctrl + ↑ / ↓ » → ['Ctrl', '↑', '/', '↓'] (the « / » and « – » between keys are
+ *  text, not keys); « + » only joins them. A phrase without those separators is one piece. */
+export function keyParts(text) {
+    const out = [];
+    for (const piece of String(text || '').split(/\s\+\s|(\s[/–]\s)/)) {
+        if (piece === undefined || piece === '') continue;
+        const sep = piece.trim();
+        out.push(sep === '/' || sep === '–' ? { text: sep } : { key: piece.trim() });
+    }
+    return out;
+}
+
+/** The keys as small separate keys (<kbd>), the separators between them as plain text. */
+export function keyElements(text) {
+    return keyParts(text).map((p) => (p.key ? h('kbd', null, p.key) : h('span', { class: 'keys__sep' }, p.text)));
+}
+
 export function shortcutList({ desktop, mac = false }) {
     const mod = mac ? '⌘' : 'Ctrl';
     return [
@@ -33,8 +50,6 @@ export function shortcutList({ desktop, mac = false }) {
         ['?', t('shortcutsHelp.thisList')],
         ...(desktop ? [
             [mac ? '⌘ + ⇧ + M' : t('shortcutsHelp.miniKeys'), t('shortcutsHelp.mini')],
-            [mac ? '⌃ + ⌥ + P' : 'Ctrl + Alt + P', t('shortcutsHelp.globalPlay')],
-            [mac ? '⌃ + ⌥ + → / ←' : 'Ctrl + Alt + → / ←', t('shortcutsHelp.globalSkip')],
             [mac ? t('shortcutsHelp.macMediaKeys') : t('shortcutsHelp.mediaKeys'), mac ? t('shortcutsHelp.macMedia') : t('shortcutsHelp.media')],
         ] : []),
         [t('shortcutsHelp.nowPlaying'), t('shortcutsHelp.nowPlayingKeys')],
@@ -104,7 +119,7 @@ export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
         veil = h('div', { class: 'keys-veil', onclick: (e) => { if (e.target === veil) close(); } },
             h('div', { class: 'keys', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('shortcutsHelp.title') },
                 h('div', { class: 'keys__head' }, h('strong', null, t('shortcutsHelp.title')), closeBtn),
-                h('dl', { class: 'keys__list' }, shortcutList({ desktop: !!platform.desktop, mac: isMac(platform) }).flatMap(([k, what]) => [h('dt', null, h('kbd', null, k)), h('dd', null, what)]))));
+                h('dl', { class: 'keys__list' }, shortcutList({ desktop: !!platform.desktop, mac: isMac(platform) }).flatMap(([k, what]) => [h('dt', null, ...keyElements(k)), h('dd', null, what)]))));
         document.body.append(veil);
         closeBtn.focus();
     }

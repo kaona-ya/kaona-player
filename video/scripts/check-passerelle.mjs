@@ -19,7 +19,7 @@ assert.equal((main.match(/passerelle/g) || []).length >= 1 && !/^import .*passer
 // passerelle.js : deuxième garde, et les seules adresses qu'elle ouvre.
 const pass = read('src/app/passerelle.js');
 assert.match(pass, /if \(document\.documentElement\.dataset\.inPlayer === '1'\) return null;/, 'passerelle.js : rien dans Kaona Player');
-assert.match(pass, /PLAYER_PAGE = 'https:\/\/kaona\.lucasmoreau\.fr\/product\/kaona-player'/);
+assert.match(pass, /PLAYER_PAGE = String\(\(import\.meta\.env && import\.meta\.env\.VITE_PLAYER_PAGE_URL\) \|\| ''\)/);
 assert.match(pass, /WINDOWS_APPS = 'ms-settings:appsfeatures'/);
 for (const cmd of ['kaona_player_installed', 'kaona_player_open']) assert.ok(pass.includes(`'${cmd}'`), `passerelle.js appelle ${cmd}`);
 

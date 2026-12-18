@@ -2,7 +2,8 @@
 // while the app stays open.
 
 import assert from 'node:assert/strict';
-import { createUpdates, AUTO_UPDATE_DELAY_MS } from '../src/app/updates.js';
+import { createUpdates } from '../src/app/updates.js';
+import { afterStartup, STARTUP_SETTLE_MAX_MS, UPDATE_CHECK_AFTER_MS } from '../src/app/after-startup.js';
 
 function fakeDb(values = {}) {
     const m = new Map(Object.entries(values));
@@ -36,18 +37,36 @@ export async function updatesTests(test) {
         assert.equal(phoneTick, null);
     });
 
-    await test('updates: no automatic check in the first 5 minutes after a launch (HANDOFFS/25)', async () => {
-        assert.equal(AUTO_UPDATE_DELAY_MS, 5 * 60 * 1000);
+    await test('updates: the automatic check starts shortly after the launch, never at once, never later than 60 s', async () => {
+        assert.ok(STARTUP_SETTLE_MAX_MS <= 60 * 1000);
+        assert.ok(UPDATE_CHECK_AFTER_MS > 0 && UPDATE_CHECK_AFTER_MS <= STARTUP_SETTLE_MAX_MS);
         const realSetTimeout = globalThis.setTimeout;
-        const delays = [];
-        let checks = 0;
-        globalThis.setTimeout = (f, ms) => { delays.push(ms); return 0; };
-        try {
-            const platform = { canUpdate: true, desktop: true, checkUpdate: async () => { checks++; return null; } };
-            const u = createUpdates({ platform, db: fakeDb({ 'updates:lastCheck': 0 }), toast() {}, every: (f, ms) => { delays.push(ms); } });
-            await u.startup();
-        } finally { globalThis.setTimeout = realSetTimeout; }
-        assert.equal(checks, 0, 'nothing at once');
-        assert.ok(delays.length && delays.every((ms) => ms >= 5 * 60 * 1000), `every automatic check waits 5 minutes or more: ${delays}`);
+        const run = async (values) => {
+            const delays = [];
+            let checks = 0;
+            globalThis.setTimeout = (f, ms) => { delays.push(ms); return 0; };
+            try {
+                const platform = { canUpdate: true, desktop: true, checkUpdate: async () => { checks++; return null; } };
+                const u = createUpdates({ platform, db: fakeDb(values), toast() {}, every: () => {} });
+                await u.startup();
+            } finally { globalThis.setTimeout = realSetTimeout; }
+            return { delays, checks };
+        };
+        const due = await run({ 'updates:lastCheck': 0 });
+        assert.equal(due.checks, 0, 'nothing at once');
+        assert.deepEqual(due.delays, [UPDATE_CHECK_AFTER_MS], 'one check, scheduled shortly after the launch');
+        assert.equal((await run({ 'updates:lastCheck': 0, 'updates:auto': false })).delays.length, 0, 'automatic updates off: nothing scheduled');
+        assert.equal((await run({ 'updates:lastCheck': Date.now() })).delays.length, 0, 'checked less than a day ago: nothing scheduled');
+    });
+
+    await test('afterStartup: the delay is capped and the task can be cancelled', () => {
+        let delay = -1;
+        let ran = 0;
+        afterStartup(() => ran++, 10 * 60 * 1000, (_f, ms) => { delay = ms; return 1; });
+        assert.equal(delay, STARTUP_SETTLE_MAX_MS);
+        assert.equal(ran, 0, 'no immediate call');
+        let cleared = null;
+        afterStartup(() => {}, 1000, () => 42, (id) => { cleared = id; })();
+        assert.equal(cleared, 42);
     });
 }

@@ -1,5 +1,5 @@
-// L'Atelier sur le NAS (lot 3) : la même page « Assembler un film » (atelier-merge.js), mais les fichiers sont des
-// films du NAS (« nas:<id Jellyfin> ») et c'est kaona-api qui lit et assemble (atelier-nas.js du serveur), dans le
+// L'Atelier sur le lecteur réseau (lot 3) : la même page « Assembler un film » (atelier-merge.js), mais les fichiers sont des
+// films du lecteur réseau (« nas:<id Jellyfin> ») et c'est kaona-api qui lit et assemble (atelier-nas.js du serveur), dans le
 // seul dossier « Atelier ». Pour l'administrateur et les VIP ; kaona-api revérifie le rôle à chaque appel.
 // Ici, un « hôte » pour la page, aux mêmes noms que celui de l'ordinateur (host-tauri.js) : la page ne voit pas
 // la différence, sauf `nas: true`. L'avancement se lit toutes les 4 s tant que l'assemblage tourne.
@@ -92,7 +92,7 @@ export function createNasAtelier({ call, search, every = 4000, setTimer = setTim
             if (!r) return '';
             return `${r.title || r.name.replace(/\.[^.]+$/, '')}${r.year ? ` (${r.year})` : ''} - Atelier`;
         },
-        /** Les films du NAS pour « Ajouter un film du NAS » : { path, title, year }. */
+        /** Les films du lecteur réseau pour « Ajouter un film du lecteur réseau » : { path, title, year }. */
         async findFilms(q) {
             const items = await search(q);
             return (items || []).filter((it) => it && it.rawId && (it.type || 'Movie') === 'Movie').slice(0, 12).map((it) => ({ path: nasPath(it.rawId), title: it.title, year: it.year || null }));

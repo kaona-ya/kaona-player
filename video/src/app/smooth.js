@@ -1,4 +1,4 @@
-// Le « Mode Smooth 60 i/s » (étude a-lire/mode-smooth-60fps-etude.md, §2.2, 2.3 et 3) : le NAS interpole le film
+// Le « Mode Smooth 60 i/s » (étude a-lire/mode-smooth-60fps-etude.md, §2.2, 2.3 et 3) : le lecteur réseau interpole le film
 // en 60 images par seconde (service kaona-smooth derrière kaona-api) et le sert en HLS ; l'app le lit par son
 // lecteur habituel (mpv sur PC, ExoPlayer sur Android et la box, la vidéo de la page sur iPhone).
 //
@@ -20,7 +20,7 @@
 // Le temps : la timeline HLS repart à 0 au `startPosition` rendu par kaona-api (le début du flux dans le film,
 // `base` ici). Tout le reste de l'app parle en temps du film ; toFilm / toStream font le passage. Les vieux
 // segments sont effacés : tout saut passe par la route seek (nouveau startPosition, nouvelle generation).
-// Une pause de plus de 30 s fait tomber la séance sur le NAS : à la reprise, elle est recréée sans message.
+// Une pause de plus de 30 s fait tomber la séance sur le lecteur réseau : à la reprise, elle est recréée sans message.
 //
 // Les sous-titres restent ceux du film d'origine, dessinés par l'app : demandés à Jellyfin à part (WebVTT),
 // décalés de `base` pour mpv et ExoPlayer, gardés en temps du film pour la vidéo de la page (elle compare au
@@ -36,7 +36,7 @@ import { DEFAULT_JELLYFIN_URL } from '../sources/jellyfin.js';
 export const SMOOTH_HOST = hostOf(DEFAULT_JELLYFIN_URL);
 export const SMOOTH_PREFS_KEY = 'kv:smooth';
 export const DEFAULT_SMOOTH_PREFS = Object.freeze({ on: false, source: 'auto', preload: false, level: 'moyen' });
-// Le préchargement, en secondes d'avance (§3) : le tampon du NAS est compressé, il va jusqu'à 60 s.
+// Le préchargement, en secondes d'avance (§3) : le tampon du lecteur réseau est compressé, il va jusqu'à 60 s.
 export const PRELOAD_LEVELS = [
     ['court', 'Court'],
     ['moyen', 'Moyen'],
@@ -109,7 +109,7 @@ export function prepText(ahead, need) {
 }
 
 /**
- * La jauge : la vitesse du NAS (×1,0 = juste temps réel), sa couleur et ce qu'elle veut dire. `paused` : l'encodeur
+ * La jauge : la vitesse du lecteur réseau (×1,0 = juste temps réel), sa couleur et ce qu'elle veut dire. `paused` : l'encodeur
  * s'est arrêté de lui-même à 120 s d'avance (normal) ; sa vitesse ne dit alors rien, jamais « lent ».
  */
 export function gaugeOf(speed, { paused = false } = {}) {
@@ -133,7 +133,7 @@ export function hostOf(url) {
 /**
  * Le film vient-il du Jellyfin relié ? `linked` : le profil Kaona ID ouvert par un serveur Jellyfin
  * (kaona.jellyfin() : `serverId` = son ServerId, `localServerId` = son nom dans l'app). L'adresse du serveur
- * (le Jellyfin par défaut, SMOOTH_HOST ; `nasHost` pour un autre) n'est qu'un second signe : le NAS se joint aussi
+ * (le Jellyfin par défaut, SMOOTH_HOST ; `nasHost` pour un autre) n'est qu'un second signe : le lecteur réseau se joint aussi
  * par d'autres adresses. Sans nom d'hôte connu, ce second signe ne compte pas.
  */
 export function nasEligible(session, { linkedLocalServerId = '', linkedJellyfinServerId = '', serverUrl = '', nasHost = SMOOTH_HOST } = {}) {
@@ -174,8 +174,8 @@ const LOCAL_OPTION = Object.freeze({
 });
 
 /**
- * Les sources proposées : Auto et Serveur Kaona (le NAS ; Lucas, 26 nov. : « Kaona », pas « NAS ») pour un film du NAS ; Local sur le PC (son état : localStateOf),
- * « bientôt » sur le Mac (`localSoon`). Auto existe dès qu'une source sait se choisir seule : le NAS, ou le
+ * Les sources proposées : Auto et Serveur Kaona (le lecteur réseau ; Lucas, 26 nov. : « Kaona », pas « lecteur réseau ») pour un film du lecteur réseau ; Local sur le PC (son état : localStateOf),
+ * « bientôt » sur le Mac (`localSoon`). Auto existe dès qu'une source sait se choisir seule : le lecteur réseau, ou le
  * local avec RIFE. Rien sur iPhone, Android ou la box pour un film d'ailleurs.
  */
 export function smoothOptions({ nas = false, local = '', localSoon = false } = {}) {
@@ -190,7 +190,7 @@ export function smoothOptions({ nas = false, local = '', localSoon = false } = {
 
 /**
  * La source réellement prise : le choix s'il est possible ; sinon (ou « Auto ») le local prêt (RIFE sur la
- * carte Nvidia), puis le NAS ; null : rien.
+ * carte Nvidia), puis le lecteur réseau ; null : rien.
  */
 export function resolveSource(choice, options) {
     const list = options || [];
@@ -273,10 +273,10 @@ const VERDICTS = [
 
 /**
  * Le verdict de la fenêtre « 60 » : la cadence sur les seuils de la jauge (98 % / 90 % de la cadence visée ;
- * ×1,15 / ×1,0 pour le NAS), les images perdues comptées telles quelles sur la fenêtre (une image égarée passe,
+ * ×1,15 / ×1,0 pour le lecteur réseau), les images perdues comptées telles quelles sur la fenêtre (une image égarée passe,
  * jusqu'à 5 « Limite », au-delà « Saccadé »), jamais sur moins de 3 s de relevés (après un saut ou au départ,
  * une seule perte ne doit pas valoir 60 par minute). Le pire des signes connus l'emporte.
- * `fps` : la cadence réelle (estimated-vf-fps), `drops` sur `seconds`, `speed` : la vitesse du NAS (facultative).
+ * `fps` : la cadence réelle (estimated-vf-fps), `drops` sur `seconds`, `speed` : la vitesse du lecteur réseau (facultative).
  */
 export const VERDICT_MIN_SECONDS = 3;
 export function fluidityVerdict({ fps = 0, target = 60000 / 1001, drops = 0, seconds = 0, speed = null, paused = false } = {}) {
@@ -444,11 +444,11 @@ export function smoothBase(r, fallback) {
     return r && r.startPosition != null && Number.isFinite(n) && n >= 0 ? n : Math.max(0, Number(fallback) || 0);
 }
 
-// Le son est copié tel quel par le NAS : ce que la vidéo de l'iPhone et des ExoPlayer savent lire.
+// Le son est copié tel quel par le lecteur réseau : ce que la vidéo de l'iPhone et des ExoPlayer savent lire.
 const EASY_AUDIO = /^(AC3|EAC3|E-AC-3|AC-3|AAC|MP3|OPUS|FLAC)$/i;
 
 /**
- * La piste de son à demander au NAS. `limited` : la vidéo de l'iPhone ('ios') ou ExoPlayer ('android') ; là,
+ * La piste de son à demander au lecteur réseau. `limited` : la vidéo de l'iPhone ('ios') ou ExoPlayer ('android') ; là,
  * TrueHD et DTS ne passent pas toujours : une piste AC-3, E-AC-3 ou AAC (de la même langue d'abord) est prise
  * à la place. Rend { index, changed, ok } ; ok faux : aucune piste lisible, il faut prévenir.
  */
@@ -478,7 +478,7 @@ export function shiftSubtitleUrl(url, sec) {
 export const isImageSub = (codec) => IMAGE_SUBS.test(String(codec || ''));
 
 /**
- * Les pistes en cours, dans la numérotation de Jellyfin (son index de flux), à demander au NAS : le son par
+ * Les pistes en cours, dans la numérotation de Jellyfin (son index de flux), à demander au lecteur réseau : le son par
  * son index, le sous-titre par son index (ou null : aucun). Avec mpv / ExoPlayer, ce que le lecteur a vraiment
  * choisi (ses pistes cochées) passe avant ce que la session a retenu.
  */
@@ -833,7 +833,7 @@ export function createSmooth(deps) {
     }
 
     // ── Le témoin en direct (fenêtre « 60 », panneau « Signal et diagnostic ») ──
-    // Les images perdues relevées chaque seconde, pour le local comme pour le NAS, tant que le mode tourne ou
+    // Les images perdues relevées chaque seconde, pour le local comme pour le lecteur réseau, tant que le mode tourne ou
     // que la fenêtre est ouverte ; le minuteur s'arrête de lui-même ensuite.
     let live = { s: null, samples: [], timer: null };
     const liveWanted = () => {
@@ -1154,7 +1154,7 @@ export function createSmooth(deps) {
                 .mpvPlay(c.playlist, {
                     ...deps.playOptions(s),
                     startSec: startAt,
-                    // Le flux fluide n'a qu'une piste de son : celle demandée au NAS.
+                    // Le flux fluide n'a qu'une piste de son : celle demandée au lecteur réseau.
                     aid: 'auto',
                     sid: subs.length ? 'auto' : 'no',
                     externalSubs: subs,
@@ -1187,7 +1187,7 @@ export function createSmooth(deps) {
         deps.updateDom();
     }
 
-    // ── Le NAS ──
+    // ── Le lecteur réseau ──
     async function fetchState(c) {
         if (!c.stateUrl) return null;
         try {
@@ -1267,14 +1267,14 @@ export function createSmooth(deps) {
         const srv = deps.serverOf(s.serverId);
         const isNative = native();
         // Juste après l'ouverture, mpv / ExoPlayer n'ont pas encore dit leurs pistes : on attend leur liste
-        // (4 s au plus), pour demander au NAS le son et le sous-titre que le lecteur a vraiment pris.
+        // (4 s au plus), pour demander au lecteur réseau le son et le sous-titre que le lecteur a vraiment pris.
         if (isNative && !manual) {
             for (let i = 0; i < 16 && deps.getSession() === s && !(s.telemetry && (s.telemetry.tracks || []).length); i++) await sleep(250);
             if (deps.getSession() !== s || cur) return;
         }
         const tracks = smoothTracksOf(s, { native: isNative });
         // Un sous-titre en image (PGS…) ne peut pas suivre : le film part sans, on le dit.
-        // Le son : sur l'iPhone et Android, une piste que le lecteur sait lire (le NAS copie le son tel quel).
+        // Le son : sur l'iPhone et Android, une piste que le lecteur sait lire (le lecteur réseau copie le son tel quel).
         const limited = platform.os === 'ios' ? 'ios' : platform.android ? 'android' : '';
         const audioPick = pickSmoothAudio(s.audioTracksMeta, tracks.audioIndex, { limited });
         if (!audioPick.ok && limited === 'ios') {
@@ -1347,7 +1347,7 @@ export function createSmooth(deps) {
             return;
         }
         adopt(c, r, position);
-        // Un saut demandé pendant la demande : le NAS repart de là.
+        // Un saut demandé pendant la demande : le lecteur réseau repart de là.
         if (c.pendingPos != null && Math.abs(c.pendingPos - c.base) > 1) {
             await serverSeek(c, c.pendingPos);
             return;
@@ -1459,7 +1459,7 @@ export function createSmooth(deps) {
         await leave(c, quiet ? '' : SMOOTH_ERROR_TEXT[kind] || SMOOTH_ERROR_TEXT.autre);
     }
 
-    // Le NAS repart d'une autre position (saut dans le film), puis le lecteur recharge le flux.
+    // Le lecteur réseau repart d'une autre position (saut dans le film), puis le lecteur recharge le flux.
     async function serverSeek(c, film) {
         if (cur !== c) return;
         c.seekTimer = null;
@@ -1488,8 +1488,8 @@ export function createSmooth(deps) {
         await prepare(c, film);
     }
 
-    // Une autre piste de son : le NAS refait le flux avec elle (pas de route pour changer en route).
-    // Aussi après une pause de plus de 30 s : la séance est tombée sur le NAS, elle est recréée sans message.
+    // Une autre piste de son : le lecteur réseau refait le flux avec elle (pas de route pour changer en route).
+    // Aussi après une pause de plus de 30 s : la séance est tombée sur le lecteur réseau, elle est recréée sans message.
     async function restartWithAudio(c, audioIndex, { quiet = false } = {}) {
         if (cur !== c) return;
         const s = c.s;
@@ -1539,7 +1539,7 @@ export function createSmooth(deps) {
         c.poll = setInterval(() => {
             if (cur !== c) return clearInterval(c.poll);
             if (c.waiting) return;
-            // En pause : le NAS lâche la séance après 30 s. Rien n'est relevé ; à la reprise après une longue
+            // En pause : le lecteur réseau lâche la séance après 30 s. Rien n'est relevé ; à la reprise après une longue
             // pause, la séance est recréée à la position du film, sans message.
             if (c.s.paused) {
                 if (!c.pausedSince) c.pausedSince = Date.now();
@@ -1556,7 +1556,7 @@ export function createSmooth(deps) {
             }
             fetchState(c).then((st) => {
                 if (cur !== c) return;
-                // Le NAS ne répond plus pour cette séance (arrêtée, oubliée après une longue pause) : avec mpv
+                // Le lecteur réseau ne répond plus pour cette séance (arrêtée, oubliée après une longue pause) : avec mpv
                 // ou ExoPlayer, aucune erreur ne remonterait du lecteur ; on revient à la lecture normale.
                 if (!st) {
                     if ((c.stateFails || 0) >= 4) fail(c, { kind: 'arret' }, true);
@@ -1982,7 +1982,7 @@ export function createSmooth(deps) {
         },
         // Le flux fluide grandit en route : la durée reste celle du film.
         keepsDuration: (s) => streamOn(s),
-        // La fin du flux n'est la fin du film qu'aux dix dernières secondes (sinon : le NAS a du retard). Appelé
+        // La fin du flux n'est la fin du film qu'aux dix dernières secondes (sinon : le lecteur réseau a du retard). Appelé
         // quand le lecteur dit « fini » : une fausse fin qui dure (8 s) veut dire un flux mort, retour au normal.
         endIsReal(s) {
             if (!streamOn(s)) return true;
@@ -2010,7 +2010,7 @@ export function createSmooth(deps) {
                 return false; // le lecteur normal (en pause) suit aussi, pour un retour sans surprise
             }
             s.timePos = film;
-            // Toujours par le NAS (les vieux segments sont effacés). Plusieurs appuis d'affilée (saut accéléré, curseur) : une seule demande au NAS, à la fin.
+            // Toujours par le lecteur réseau (les vieux segments sont effacés). Plusieurs appuis d'affilée (saut accéléré, curseur) : une seule demande au lecteur réseau, à la fin.
             c.pendingPos = film;
             if (!c.seekTimer) pausePlayer(true);
             clearTimeout(c.seekTimer);
@@ -2031,7 +2031,7 @@ export function createSmooth(deps) {
             if (!s || s.duoHold || !getPrefs().on) return;
             enter(s, { manual: false }).catch(() => {});
         },
-        // Le lecteur se ferme : arrêt sur le NAS, et l'adresse d'origine pour l'historique.
+        // Le lecteur se ferme : arrêt sur le lecteur réseau, et l'adresse d'origine pour l'historique.
         closed(s) {
             if (mine(s)) detach();
             if (localOn(s)) leaveLocal();

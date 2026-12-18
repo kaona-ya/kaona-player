@@ -1,0 +1,228 @@
+/* The app's buttons, dressed with aura-g.css by aura-bind.js: the app's own sizes and colours give way to the shared ones. */
+:root { --kg-tint: #e0609c; --kg-font: var(--k-font, inherit); }
+
+/* The font is not Helvetica Neue: the label sits on the line without the offset. */
+.k-aura > .k-lab, .k-aura-lab { transform: none; }
+
+.btn.k-aura { min-height: 0; font-weight: 500; text-decoration: none; }
+.btn.k-aura:not(.k-aura--accent):not(.k-aura--ghost) { background: var(--kg-aura-bg, rgba(255, 255, 255, 0.06)); }
+.btn.k-aura:not(.k-aura--accent):not(.k-aura--ghost):hover { background: var(--kg-aura-bg-hover, rgba(255, 255, 255, 0.1)); }
+.btn.k-aura--accent { color: var(--kg-tint-ink); font-weight: 500; }
+.btn.k-aura--ghost { background: transparent; box-shadow: none; color: var(--kg-muted); }
+.btn.k-aura--ghost:hover { background: var(--kg-hover); color: var(--kg-fg); }
+.btn.k-aura--danger, .btn--danger.k-aura { color: #ff8a95; }
+.btn.k-aura > .icon { opacity: 1; }
+.btn.k-aura.k-aura--sm { padding: 0 12px; }
+.btn.k-aura.k-aura--icon { padding: 0; }
+/* A phone: the same heights, a little closer. */
+@media (max-width: 860px) { .btn.k-aura { padding: 0 16px; } .btn.k-aura.k-aura--sm { padding: 0 12px; } .btn.k-aura.k-aura--icon { padding: 0; } }
+
+/* Action buttons: drop glass (aura-g.css .k-liquid), in the app's font. */
+.btn.k-liquid { min-height: 0; font-family: var(--kg-font, inherit); font-size: 13px; font-weight: 500; text-decoration: none; }
+.btn.k-liquid.k-liquid--sm { font-size: 12.5px; padding: 2px 14px 0; }
+.btn.k-liquid--accent { color: var(--kg-tint-ink, var(--kg-fg)); font-weight: 500; }
+.btn.k-liquid--danger, .btn--danger.k-liquid { color: #ff8a95; }
+.btn.k-liquid > .icon, .btn.k-liquid > svg { opacity: 1; }
+.btn.k-liquid.k-liquid { padding-top: 1px; }
+.btn.k-liquid.k-liquid > svg, .btn.k-liquid.k-liquid > .icon { margin-top: -1px; }
+.fpanel .btn.k-liquid.k-liquid { height: 32px; padding: 2px 12px 0; font-size: 12.5px; border-radius: 9px; }
+.fpanel .k-liquid, dialog .k-liquid, .sheet .k-liquid, .asheet .k-liquid { -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (max-width: 860px) { .btn.k-liquid { padding: 0 16px; } .btn.k-liquid.k-liquid--sm { padding: 0 12px; } }
+
+/* A state is a 6 px dot and a word, without a fill; a count is a quiet figure. */
+.pf-badge, .artist-cat__badge, .collab-badge, .sc-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0; border: 0; border-radius: 0; background: none;
+    font-size: 11px; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--k-muted);
+}
+.pf-badge::before, .artist-cat__badge::before, .collab-badge::before, .sc-badge::before {
+    content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--kg-tint);
+}
+.sc-badge--off::before, .badge--off::before { background: var(--kg-dim); }
+.collab-badge, .collab-badge--shared { color: var(--k-muted); }
+.chip__n { font-size: 11px; opacity: .6; }
+
+/* The filter chips, as a segmented selector: a glass pastille under the one chosen (it slides when the row hosts
+   the kit's pastille), with a tinted line under it instead of a frame. */
+.chips .chip { background: transparent; border-color: transparent; color: var(--k-muted); font-weight: 500; }
+.chips .chip:hover { color: var(--k-fg); background: var(--kg-hover); }
+.chips .chip.is-on, .chips .chip[aria-selected="true"] {
+    color: var(--k-fg); font-weight: 500; background: var(--kg-panel-2); border-color: transparent;
+}
+.chips.kpill-host {
+    --kpill-bg: var(--kg-panel-2);
+    --kpill-radius: 9px;
+    --kpill-shadow: none;
+}
+.chips.kpill-host > .chip.is-on, .chips.kpill-host > .chip[aria-selected="true"] { background: transparent; box-shadow: none; }
+
+/* The side panel's tools: small buttons, free to wrap. */
+.fpanel .btn.k-aura { --ka-h: 32px; --ka-r: 10px; padding: 0 12px; font-size: 12.5px; }
+.fpanel .page__actions { flex-wrap: wrap; gap: 6px; }
+
+/* Inside a glass panel, a menu or a sheet the button is not glass again. */
+.fpanel .k-aura, dialog .k-aura, .sheet .k-aura, .asheet .k-aura { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* The label's ink centred in the face (font metrics). */
+.btn.k-aura.k-aura { padding-top: 2px; }
+.btn.k-aura.k-aura > svg, .btn.k-aura.k-aura > .icon { margin-top: -2px; }
+.btn.k-aura.k-aura:not(.k-aura--sm) { padding-top: 1px; }
+.btn.k-aura.k-aura:not(.k-aura--sm) > svg, .btn.k-aura.k-aura:not(.k-aura--sm) > .icon { margin-top: -1px; }
+
+/* Switches: tinted glass when on, not a solid fill. */
+.ktoggle { --ktg-on: color-mix(in srgb, var(--kg-tint) 55%, rgba(255, 255, 255, 0.1)); }
+
+/* Exclusive choices: the glass bubble selector (aura-g.css .k-seg), set up by aura-bind.js on these groups. */
+.k-seg.k-seg > button, .k-seg.k-seg > button.is-on { padding: 2px 14px 0; border: 0; border-radius: 9px; background: none; box-shadow: none; font-weight: 500; font-size: 12.5px; color: var(--kg-muted); }
+.k-seg.k-seg > button:hover { color: var(--kg-fg); background: none; }
+.k-seg.k-seg > button[aria-pressed="true"] { color: var(--kg-fg); }
+.k-seg.k-seg > .k-seg__th { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .16); }
+.k-seg.fpanel__tabs { flex: 0 1 auto; min-width: 0; }
+.k-seg.fpanel__tabs > button { padding-left: 11px; padding-right: 11px; }
+.k-seg.lf-chips { flex-wrap: nowrap; }
+
+/* Shortcuts: the right-click entry, the capture sheet, Réglages › Raccourcis. */
+.k-ctx { position: fixed; z-index: 2000; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--kg-menu); -webkit-backdrop-filter: var(--kg-menu-blur); backdrop-filter: var(--kg-menu-blur); box-shadow: var(--kg-menu-edge); }
+.k-ctx > button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--kg-fg); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.k-ctx > button:hover, .k-ctx > button:focus-visible { background: var(--kg-hover); outline: none; }
+.k-sc { padding: 20px 22px 18px; width: min(420px, calc(100vw - 32px)); }
+.k-sc__title { margin: 0 0 4px; font-size: 16px; }
+.k-sc__for { margin: 0 0 14px; font-size: 13px; }
+.k-sc__keys { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; padding: 10px; border-radius: 12px; background: var(--kg-panel); box-shadow: var(--kg-island-edge); font-size: 14px; }
+.k-sc__keys:focus-visible { outline: none; box-shadow: var(--kg-island-edge), 0 0 0 2px var(--kg-tint-line); }
+.k-sc__msg { min-height: 18px; margin: 8px 2px 0; font-size: 12.5px; color: #ff8a95; }
+.k-sc__every { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 10px 0 0; }
+.k-sc__every > small { grid-column: 2; }
+.k-sc__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.sc-list { display: flex; flex-direction: column; margin: 6px 0 14px; max-width: 640px; }
+.sc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--kg-line); }
+.sc-row__what { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
+.sc-row__what > small { font-size: 11.5px; }
+.sc-row__warn { color: #ffb38a; }
+.sc-row__keys { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
+.sc-sub { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--kg-muted); }
+.sc-empty { margin: 4px 0; }
+
+/* The player bar's Play: translucent (the bar is already the glass), not a solid disc. */
+.kaona__bar .mu-play { background: rgba(255, 255, 255, .14); color: var(--kg-fg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.kaona__bar .mu-play:hover { background: rgba(255, 255, 255, .22); }
+html[data-theme="light"] .kaona__bar .mu-play { background: rgba(28, 30, 36, .12); color: #1c1e24;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 1px rgba(28, 30, 36, .1); }
+html[data-theme="light"] .kaona__bar .mu-play:hover { background: rgba(28, 30, 36, .2); }
+
+/* A group too wide for its place scrolls, with a fade at the edge that hides something. */
+.k-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.k-seg::-webkit-scrollbar { display: none; }
+.k-seg.is-scroll { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+
+/* Section titles follow the accent. */
+.section__title { color: var(--kg-tint-ink); }
+.section__title .icon, .section__title svg { color: var(--kg-tint-ink); }
+
+/* Theme tiles: a normal height, the theme's own background in the preview, no short row. */
+.theme-tiles { display: grid; grid-template-columns: repeat(var(--tt-cols, 4), minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+@media (max-width: 860px) { .theme-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.theme-tile { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; min-height: 0; height: auto; border: 0; border-radius: 14px;
+    background: rgba(255, 255, 255, .045); color: var(--kg-fg); font: 500 12.5px/1.2 var(--kg-font, inherit); cursor: pointer;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--kg-island-edge); transition: background .2s; }
+.theme-tile:hover { background: rgba(255, 255, 255, .08); }
+.theme-tile.is-on { background: color-mix(in srgb, var(--kg-tint) 16%, rgba(255, 255, 255, .05)); }
+.theme-tile__demo { display: block; height: 34px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.theme-tile__name { display: block; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme="light"] .theme-tile { background: rgba(255, 255, 255, .5); }
+html[data-theme="light"] .theme-tile:hover { background: rgba(255, 255, 255, .7); }
+html[data-theme="light"] .theme-tile__demo { box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .14); }
+
+/* Menus and pickers: translucent glass. */
+html .kselect.k-sel .kselect__menu { background: var(--kg-menu, rgba(30, 32, 40, .66));
+    -webkit-backdrop-filter: var(--kg-menu-blur, blur(24px) saturate(1.5)); backdrop-filter: var(--kg-menu-blur, blur(24px) saturate(1.5)); box-shadow: var(--kg-menu-edge); border: 0; }
+
+/* Sliders: a thin glass track, a small round thumb, no vivid colour. */
+input[type="range"]:not([class*="mu-"]):not(.eq__range) { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
+input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .25); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range)::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0;
+    background: rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range)::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-runnable-track { background: rgba(20, 24, 34, .16); }
+html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(20, 24, 34, .4); }
+
+/* Tick boxes: glass, tinted glass when ticked. */
+.check input[type="checkbox"] { -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 6px; cursor: pointer;
+    background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), inset 0 1px 0 rgba(255, 255, 255, .12);
+    display: inline-grid; place-items: center; vertical-align: middle; }
+.check input[type="checkbox"]:checked { background: color-mix(in srgb, var(--kg-tint) 45%, rgba(255, 255, 255, .08)); box-shadow: inset 0 0 0 1px var(--kg-tint-line), inset 0 1px 0 rgba(255, 255, 255, .2); }
+.check input[type="checkbox"]:checked::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border-left: 2px solid var(--kg-fg); border-bottom: 2px solid var(--kg-fg); transform: rotate(-45deg); }
+html[data-theme="light"] .check input[type="checkbox"] { background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .2); }
+
+/* Nothing opaque: toasts, menus, modals and sheets are translucent glass with a fine edge. */
+html .toast, html .k-devmenu, html .desk-menu.is-open, html .lyr-card-modal,
+html[data-theme="oled"] .asheet, html[data-theme="warm"] .asheet {
+    background: var(--kg-menu); border: 0; box-shadow: var(--kg-menu-edge);
+    -webkit-backdrop-filter: var(--kg-menu-blur); backdrop-filter: var(--kg-menu-blur);
+}
+html .lyr-card-modal__preview { background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+html .jam-panel { background: rgba(8, 8, 14, .72); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+html[data-theme="light"] .jam-panel { background: rgba(240, 241, 245, .72); }
+
+/* The folder chevron is drawn, not a character: it stays centred whatever the font. */
+.nav__chev { font-size: 0; display: inline-grid; place-items: center; height: 16px; }
+.nav__chev::before { content: ""; width: 5px; height: 5px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: rotate(45deg); }
+
+/* Floating windows, popovers, menus and sheets: frosted glass. What lies behind is blurred past reading yet the
+   window stays translucent. They are mounted under <body> (dialogs in the top layer), so their blur sees the page. */
+:root { --kg-float: rgba(22, 24, 30, .72); --kg-float-blur: blur(24px) saturate(1.4); --kg-menu: var(--kg-float); --kg-menu-blur: var(--kg-float-blur); }
+html[data-theme="light"] { --kg-float: rgba(245, 246, 250, .75); --kg-menu: var(--kg-float); }
+html dialog.sheet, html dialog.collab-modal, html .asheet-wrap .asheet.asheet--menu, html .asheet, html .kshare-pop,
+html .sa-picker, html .rk-alarm, html .k-soundpop, html .kbell-pop, html .k-tip, html .fpanel-tip, html .pf-caltip,
+html .ajournal-prompt, html .k-ctx, html .kselect.k-sel .kselect__menu, html .toast, html .k-devmenu, html .desk-menu.is-open,
+html .lyr-card-modal {
+    background: var(--kg-float) !important;
+    -webkit-backdrop-filter: var(--kg-float-blur) !important; backdrop-filter: var(--kg-float-blur) !important;
+    box-shadow: var(--kg-menu-edge);
+}
+html .fpanel-tip::after, html .fpanel__tip::after { background: var(--kg-float); }
+
+/* No button, tab or selector is cut by the edge of its container, at any width the window allows:
+   a page header and its action row wrap onto a second line; buttons of one row keep at least 6 px between them. */
+html .page__head { flex-wrap: wrap; row-gap: 10px; }
+html .page__actions { flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
+html .row__acts { gap: 8px; }
+html .rk-tile { gap: 6px; }
+html .kaona__bar .mu-np__acts, html .kaona__bar .mu-extra { gap: 6px; }
+html .kaona__bar .mu-ctl__sh { margin-inline-end: 6px; }
+html .mp-bar .np-fmt--bar { margin-inline: 6px; }
+/* A row of choices shrinks its pills instead of scrolling or cutting the last one. */
+html .k-seg > button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .k-seg.k-seg.fpanel__tabs > button { padding-left: 8px; padding-right: 8px; }
+
+/* One geometry (aura-g.css): a button is 38 px tall with 12 px corners, a small one 32 px with 9 px corners; only the
+   round playback and record buttons stay round. Information is quiet text, a state is a 6 px dot and a word,
+   and only a counter keeps a badge. */
+html .lf-chip, html .pf-edit-pill, html .jam-chip { height: 32px; border-radius: 9px; padding-top: 0; padding-bottom: 0; }
+html .row__pill:not(.row__pill--logo), html .np-fmt, html .sw-tag:not(.sw-tag--keep) { border: 0; border-radius: 0; background: none; padding: 0; height: auto; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--k-muted); box-shadow: none; }
+html .row__pill--hi:not(.row__pill--logo) { color: var(--k-accent); }
+html .np-fmt::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+html .np-fmt--mini::before, html .np-fmt--bar::before { margin-inline-end: 5px; }
+html .ytch__beta { padding: 0; border: 0; border-radius: 0; background: none; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--k-muted); }
+/* A row of choice chips: the small button geometry, 32 px and 9 px corners. */
+html .chips .chip { height: 32px; border-radius: 9px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; }
+
+/* The dialogs' main button (« Créer », « Supprimer »…): the app's translucent glass tinted by the accent, the
+   text in the normal ink, never a solid disc nor accent ink on an accent fill. */
+.sheet .btn--primary.k-liquid, .ask .btn--primary.k-liquid, .sheet .btn--primary, .ask .btn--primary {
+    background: color-mix(in srgb, var(--k-accent) 20%, rgba(255, 255, 255, .04));
+    border-color: color-mix(in srgb, var(--k-accent) 38%, rgba(255, 255, 255, .12));
+    color: var(--k-fg);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+}
+.sheet .btn--primary:hover:not(:disabled), .ask .btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-accent) 30%, rgba(255, 255, 255, .06)); }
+
+/* A text « Lire » (a playlist's page, a single's page): as wide as its words, never the round icon's box. */
+.page .hero__actions .hero__play.btn.k-liquid:not(:empty) {
+    width: auto; min-width: 0; height: 38px; padding: 0 18px; border-radius: 12px;
+    font-size: 13px; white-space: nowrap; flex: none; display: inline-flex; gap: 8px;
+}
+.page .hero__actions .hero__play.btn.k-liquid::before { content: none; }

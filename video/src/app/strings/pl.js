@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "Powiadomienia i wiadomości",
     "Terminé, copie, annulation, erreur": "Gotowe, kopiowanie, anulowanie, błąd",
     "Fenêtres, dépôts, capture": "Okna, upuszczanie, przechwytywanie",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "mniej niż minuta",
     "Fin à {time}": "Koniec o {time}",
     "fin à {time}": "koniec o {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "Podgląd zwykłego użytkownika",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "Ukrywa to, co zarezerwowane dla administratora, aby zobaczyć aplikację jak inny profil. Pilot zostaje.",
     "Mise à jour disponible : {version}": "Dostępna aktualizacja: {version}",
+    "Série": "Serial",
+    "Film": "Film",
+    "{time} restantes": "zostało {time}",
+    "à {time}": "od {time}",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "Filmy i seriale",
+    "fiches": "karty",
+    "{n} résultats": "Wyniki: {n}",
+    "Sur cet appareil": "Na tym urządzeniu",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "Wyszukiwanie filmów i seriali jest teraz niedostępne.",
+    "Trop de recherches : réessayez dans un instant.": "Za dużo wyszukiwań: spróbuj za chwilę.",
+    "Plus de genres": "Więcej gatunków",
+    "Moins de genres": "Mniej gatunków",
 };

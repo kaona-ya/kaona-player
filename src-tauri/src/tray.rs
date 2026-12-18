@@ -112,7 +112,7 @@ pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The tooltip of the icon: "Kaona · Titre — Artiste" while something plays.
+/// The tooltip of the icon: the application's name.
 #[tauri::command]
 pub fn tray_set_tooltip<R: Runtime>(app: AppHandle<R>, text: String) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {

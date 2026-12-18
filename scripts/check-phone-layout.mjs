@@ -9,7 +9,8 @@
 // Vite runs in this process on a free port (never 1420, 1421 or 5174), in demo
 // mode (no kaona-api); a headless Chrome, else Edge, is driven through CDP with
 // Node's own WebSocket: no dependency. At 375 × 812 then 1024 × 768, in each
-// theme of themes.js (document.documentElement.dataset.theme):
+// theme of themes.js (document.documentElement.dataset.theme), with each look
+// (LOOKS, document.documentElement.dataset.look; Uppwind also without its rail):
 //   phone    .kaona has one column the width of the screen, .kaona__side is
 //            fixed (and out of sight while closed), .kaona__main is as wide
 //            as the screen;
@@ -25,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { THEMES } from '../src/app/themes.js';
+import { THEMES, LOOKS } from '../src/app/themes.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -82,6 +83,8 @@ const MEASURE = `(() => {
     const k = document.querySelector('.kaona');
     return {
         theme: document.documentElement.dataset.theme,
+        look: document.documentElement.dataset.look,
+        folded: document.documentElement.classList.contains('lk-folded'),
         screen: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
         columns: k ? getComputedStyle(k).gridTemplateColumns.split(' ').filter(Boolean) : [],
@@ -108,7 +111,11 @@ function desktopProblems(m) {
     if (!m.kaona || !m.side || !m.main) return ['.kaona, .kaona__side ou .kaona__main absent'];
     if (m.columns.length !== 2) p.push(`.kaona a ${m.columns.length} colonne(s) (${m.columns.join(' ')}), attendu 2 (barre latérale, contenu)`);
     if (m.side.position === 'fixed') p.push('.kaona__side est en position: fixed (le tiroir du téléphone) sur grand écran');
-    if (!near(m.side.left, 0) || m.side.width < 120) p.push(`la barre latérale va de ${m.side.left} à ${m.side.right}px`);
+    // Kaona's sidebar touches the window's edge; Uppwind's is a card floating 10 px away from it (look-uppwind.css),
+    // folded into a pill of icons (its rail) until it is opened.
+    const sideLeft = m.look === 'uppwind' ? m.side.left >= 0 && m.side.left <= 16 : near(m.side.left, 0);
+    const sideWide = m.folded ? m.side.width >= 44 && m.side.width <= 72 : m.side.width >= 120;
+    if (!sideLeft || !sideWide) p.push(`la barre latérale va de ${m.side.left} à ${m.side.right}px${m.folded ? ' (repliée)' : ''}`);
     if (m.main.left < m.side.right - 1 || !near(m.main.right, m.screen) || m.main.width < m.screen / 2) p.push(`le contenu va de ${m.main.left} à ${m.main.right}px, la barre latérale finit à ${m.side.right}px`);
     if (m.side.top >= m.main.bottom || m.main.top >= m.side.bottom) p.push('la barre latérale et le contenu ne sont pas côte à côte');
     if (m.scrollWidth > m.screen + 1) p.push(`la page défile de côté (${m.scrollWidth}px pour ${m.screen}px)`);
@@ -230,18 +237,26 @@ async function main() {
             }
             await evaluate('document.fonts.ready.then(() => true)');
             await sleep(300);
-            for (const [theme] of THEMES) {
-                await test(`${label} ${size.width} × ${size.height}, thème ${theme}`, async () => {
-                    const m = await evaluate(`(document.documentElement.dataset.theme = ${JSON.stringify(theme)}, new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => ${MEASURE})`);
-                    if (m.theme !== theme) throw new Error(`le thème est resté ${m.theme}`);
-                    if (shots) {
-                        const { data } = await cmd('Page.captureScreenshot', { format: 'png' });
-                        fs.writeFileSync(path.join(shots, `layout-${size.width}x${size.height}-${theme}.png`), Buffer.from(data, 'base64'));
-                    }
-                    const p = problems(m);
-                    if (p.length) throw new Error(p.join('\n'));
-                });
+            // Each look; Uppwind's as it starts (the sidebar folded into its rail), then with its rail switched off.
+            const variants = LOOKS.flatMap((look) => (look === 'uppwind' ? [[look, ''], [look, 'rail']] : [[look, '']]));
+            for (const [look, off] of variants) {
+                // The « Uppwind » theme is the dark palette with the Uppwind look: both are covered by the others.
+                for (const [theme] of THEMES.filter(([id]) => id !== 'uppwind')) {
+                    const named = look === 'kaona' ? `thème ${theme}` : `thème ${theme}, style ${look}${off ? ' sans ' + off : ''}`;
+                    await test(`${label} ${size.width} × ${size.height}, ${named}`, async () => {
+                        const set = `localStorage.removeItem('kaona:lookRail'), document.documentElement.dataset.lookOff = ${JSON.stringify(off)}, document.documentElement.dataset.look = ${JSON.stringify(look)}, document.documentElement.dataset.theme = ${JSON.stringify(theme)}`;
+                        const m = await evaluate(`(${set}, new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => ${MEASURE})`);
+                        if (m.theme !== theme) throw new Error(`le thème est resté ${m.theme}`);
+                        if (shots) {
+                            const { data } = await cmd('Page.captureScreenshot', { format: 'png' });
+                            fs.writeFileSync(path.join(shots, `layout-${size.width}x${size.height}-${theme}${look === 'kaona' ? '' : '-' + look}${off ? '-sans-' + off : ''}.png`), Buffer.from(data, 'base64'));
+                        }
+                        const p = problems(m);
+                        if (p.length) throw new Error(p.join('\n'));
+                    });
+                }
             }
+            await evaluate(`document.documentElement.dataset.look = 'kaona', document.documentElement.dataset.lookOff = ''`);
             await test(`${label} : aucune exception de la page au démarrage`, async () => {
                 if (exceptions.length) throw new Error(exceptions.slice(0, 3).map((e) => String(e).split('\n')[0]).join('\n'));
             });

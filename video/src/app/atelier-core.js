@@ -105,7 +105,7 @@ export function readFile(path, json, { size = 0, mi = null } = {}) {
         });
     const video = tracks.find((t) => t.type === 'video');
     const chapters = ((json && json.chapters) || []).reduce((n, c) => n + (c.num_entries || 0), 0);
-    // Un film du NAS (« nas:<id> ») : le nom de son fichier, que kaona-api donne (jamais son dossier).
+    // Un film du lecteur réseau (« nas:<id> ») : le nom de son fichier, que kaona-api donne (jamais son dossier).
     const name = String(path).startsWith('nas:') && json && json.file_name ? fileName(json.file_name) : fileName(path);
     return { path, name, size, durationSec: props.duration ? props.duration / NS : 0, fps: video ? video.fps : 0, chapters, tracks };
 }

@@ -50,13 +50,24 @@ import { tauriAlias, TAURI_ALIAS_PLATFORMS, TITLEBAR_PLATFORMS, bootTag as makeB
 import { readServersEnv, serverProblems } from '../video/scripts/servers-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The VITE_* lines of .env.local (git-ignored), which a plain file copy cannot read through Vite. */
+function readLocalViteEnv(dir) {
+    const out = {};
+    try {
+        for (const line of fs.readFileSync(path.join(dir, '.env.local'), 'utf8').split(/\r?\n/)) {
+            const m = /^\s*(VITE_[A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+            if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+        }
+    } catch { /* no local file */ }
+    return out;
+}
 const videoDir = path.resolve(process.env.KAONA_VIDEO_DIR || path.join(root, 'video'));
 const out = path.join(root, 'dist-player');
 const argv = process.argv.slice(2);
 const option = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const flag = (name) => argv.includes(name);
 
-const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'shell.css', 'frame-boot.js'];
+const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'shell-config.js', 'round-window.js', 'shell.css', 'frame-boot.js'];
 const SHELL_FONTS = ['inter-latin.woff2', 'inter-latin-ext.woff2', 'OFL.txt'];
 const MODULE_TAG = /<script\b[^>]*\btype\s*=\s*"module"/;
 const APPS = [
@@ -222,6 +233,13 @@ if (videoAfter.commit !== videoBefore.commit || videoAfter.status !== videoBefor
 // (d) the shell, and Inter for its own words on a computer (shell.css): Kaona Music's files, which
 // Kaona Video has too (« Kaona Inter »), in fonts/ (font-src 'self').
 for (const f of SHELL_FILES) fs.copyFileSync(path.join(root, 'player', f), path.join(out, f));
+// The shell's own addresses, from the build's configuration (shell-config.js in player/ holds none).
+{
+    const env = { ...readLocalViteEnv(root), ...process.env };
+    const raw = String(env.VITE_BUG_REPORT_URL || '').trim().replace(/\/+$/, '');
+    const ok = /^https:\/\/[^\s'"\\]+$/.test(raw) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/[^\s'"\\]*)?$/.test(raw);
+    fs.writeFileSync(path.join(out, 'shell-config.js'), `export const BUG_REPORT_URL = ${JSON.stringify(ok ? raw : '')};\n`);
+}
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
 for (const f of SHELL_FONTS) fs.copyFileSync(path.join(root, 'src/assets/fonts', f), path.join(out, 'fonts', f));
 

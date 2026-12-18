@@ -7,6 +7,7 @@
 // The scoring lives in discover-rank.js (pure, tested by scripts/check.mjs).
 
 import { h, art } from './dom.js';
+import { icon } from './icons.js';
 import { openActionSheet } from './mobile.js';
 import { songKey, artistKey, rankDiscoveries } from './discover-rank.js';
 import { t } from './i18n.js';
@@ -115,7 +116,7 @@ export async function viewDiscover({ db, library, player, platform, go, toast, r
         }
     };
     head.append(h('div', { class: 'page__actions' },
-        h('button', { class: 'view-toggle', 'aria-label': t('discover.refresh'), title: t('discover.refresh'), onclick: refresh }, '↻')));
+        h('button', { class: 'view-toggle', 'aria-label': t('discover.refresh'), title: t('discover.refresh'), onclick: refresh }, icon('refresh', { size: 18 }) || '↻')));
 
     function paint() {
         body.replaceChildren();

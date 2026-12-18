@@ -1,6 +1,6 @@
 // Animated backgrounds for the full-screen "now playing" view (aside.mp-npfs,
 // built by uppwind-music-player), ported from the now playing page of
-// lucasmoreau.fr. The player paints its own background on a 2D canvas with
+// the web version's site. The player paints its own background on a 2D canvas with
 // ctx.filter = 'blur(…)', which WebKit ignores: on an iPhone the cover came
 // out huge, sharp and sliding, and every mode of its settings panel drew the
 // same thing anyway. This module hides that canvas and draws its own layers:

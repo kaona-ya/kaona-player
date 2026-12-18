@@ -18,6 +18,13 @@
 .np-credit .sc-mark svg { width: 34px; height: 16px; }
 .np-credit .sc-credit__go { color: #ff8a47; font-weight: 600; }
 
+/* Spotify's attribution (attribution.js spotifyCredit): its logo, at least 70 px wide, and the link that opens the song in Spotify. */
+.sp-credit { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.sp-credit__logo { display: inline-flex; align-items: center; gap: 6px; min-width: 70px; color: #fff; font-weight: 700; letter-spacing: -.01em; }
+.sp-credit__logo .sp-mark svg { width: 21px; height: 21px; }
+.sp-credit__go { color: #1ed760; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.sp-credit a:hover { text-decoration: underline; }
+
 /* The bar: one small line under the artist. */
 .bar-credit { display: flex; margin-top: 1px; font-size: 11px; }
 .bar-credit .sc-mark svg { width: 20px; height: 9px; }

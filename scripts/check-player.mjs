@@ -462,18 +462,18 @@ export async function playerTests(test) {
         // Kaona Player is the main player (Lucas, 13 Nov.): « Écouter ensemble » links and the audio files
         // open it, under a file type of its own (Kaona Music's, KaonaMusic.Audio, comes back if it goes).
         assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaona'], 'kaona:// opens Kaona Player');
-        assert.deepEqual(conf.plugins.updater.endpoints, ['https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates, not Kaona Music’s');
+        assert.deepEqual(conf.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates, not Kaona Music’s');
         assert.ok(conf.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
         const music = JSON.parse(read('src-tauri/tauri.windows.conf.json'));
         assert.equal(conf.bundle.fileAssociations.length, 1);
         assert.equal(conf.bundle.fileAssociations[0].name, 'KaonaPlayer.Audio', 'its own file type, not KaonaMusic.Audio');
         assert.deepEqual(conf.bundle.fileAssociations[0].ext, music.bundle.fileAssociations[0].ext, 'the audio files Kaona Music opens');
-        // kaona-os HANDOFFS/25 §3.10 (27 Nov.): the installer never starts the app on its own. Its own hook
+        // kaona-os hand-over note 25 §3.10 (27 Nov.): the installer never starts the app on its own. Its own hook
         // (not Kaona Music's, which uninstalls an older « Kaona »): the last page's « Run » box not ticked,
         // nothing started by a silent install even with /R. The app's own update is passive (/P /R), not
         // silent: the app comes back after it.
         assert.equal(conf.bundle.windows.nsis.installerHooks, './windows/player-installer-hooks.nsh', 'its own installer hook, not Kaona Music’s');
-        assert.equal(conf.bundle.windows.nsis.displayLanguageSelector, false, 'no language window in the installer (HANDOFFS/25)');
+        assert.equal(conf.bundle.windows.nsis.displayLanguageSelector, false, 'no language window in the installer (hand-over note 25)');
         const hook = read('src-tauri/windows/player-installer-hooks.nsh');
         const hookCode = hook.split(/\r?\n/).filter((l) => !l.trim().startsWith(';')).join('\n');
         assert.match(hookCode, /^!define MUI_FINISHPAGE_RUN_NOTCHECKED$/m, '« Run Kaona Player » is not ticked on the last page');
@@ -486,7 +486,7 @@ export async function playerTests(test) {
         assert.match(musicHook, /!macro NSIS_HOOK_POSTINSTALL\s+\$\{If\} \$\{Silent\}\s+StrCpy \$CMDLINE ""\s+\$\{EndIf\}\s+!macroend/, 'Kaona Music: a silent install never starts the app');
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).plugins.updater.windows.installMode, 'passive', 'the update is passive (/P /R): a quiet one (/S) would not bring the app back');
         assert.equal(conf.mainBinaryName, 'kaona-player');
-        // HANDOFFS/25 §3.11: the phone app starts nothing at boot. WorkManager's RECEIVE_BOOT_COMPLETED is taken
+        // hand-over note 25 §3.11: the phone app starts nothing at boot. WorkManager's RECEIVE_BOOT_COMPLETED is taken
         // out of the merged manifest, and the app's own manifest never asks for it.
         const manifest = read('src-tauri/gen/android/app/src/main/AndroidManifest.xml');
         const boot = manifest.match(/<uses-permission[^>]*RECEIVE_BOOT_COMPLETED[^>]*>/g) || [];
@@ -692,8 +692,14 @@ export async function playerTests(test) {
         assert.deepEqual(pickFolds({ widths, gap: 4, room: 10, plus: 70, keep: [0, 1] }), [2, 3, 4, 5, 6], 'all it may, when nothing is enough');
         assert.deepEqual(pickFolds({}), [], 'no tabs');
         // The bar keeps the pill's room and tells the shell to place it again; « Plus » is always made.
+        // The Uppwind search pill, centered on the bar: where it fits it stays; else it moves and narrows between the tabs and the pill's room.
+        const { searchSpot } = await import('../src/app/desk-layout.js');
+        assert.equal(searchSpot({ lo: 300, hi: 900, from: 517, w: 326, mid: 680 }), null, 'room: it stays in the middle');
+        assert.deepEqual(searchSpot({ lo: 600, hi: 892, from: 517, w: 326, mid: 680 }), { left: 600, width: 292, compact: false }, 'tabs too far right: pushed right, narrowed');
+        assert.deepEqual(searchSpot({ lo: 600, hi: 700, from: 517, w: 326, mid: 680 }), { left: 660, width: 40, compact: true }, 'almost no room: the icon alone, as near the middle as it can');
+        assert.deepEqual(searchSpot({ lo: 300, hi: 760, from: 517, w: 326, mid: 680 }), { left: 434, width: 326, compact: false }, 'the pill\'s room reaches it: moved left')
         const desk = read('src/app/desk-layout.js');
-        assert.match(desk, /const room = rr\.left - PILL_RESERVE - nr\.left;/, 'the room before the round buttons, less the pill');
+        assert.match(desk, /let room = rr\.left - PILL_RESERVE - nr\.left;/, 'the room before the round buttons, less the pill');
         assert.match(desk, /window\.parent\.kaonaPlayer\.placePill\(\)/, 'the shell places the pill at once');
         assert.match(desk, /moreBtn\.hidden = !more\.children\.length;/, '« Plus » shows only with something in it');
         assert.match(desk, /document\.fonts\.ready\.then\(\(\) => scheduleFit\(\)\)/, 'measured again once the fonts are in (4 déc. : premier calcul avec la police de secours, pilule hors de la barre à 1400 px)');
@@ -783,11 +789,11 @@ export async function playerTests(test) {
         assert.equal(pillDock({ bar: null }), null);
         // shell.js measures the pill as it is on the bar, then keeps it there or sends it back.
         const js = read('player/shell.js');
-        assert.match(js, /if \(bar\) root\.setAttribute\('data-pill-docked', ''\);\s*const r = pill\.getBoundingClientRect\(\);\s*let place = bar \? pillDock\(\{ bar, items, pillWidth: r\.width, viewWidth: window\.innerWidth \}\) : null;/);
+        assert.match(js, /if \(bar\) root\.setAttribute\('data-pill-docked', ''\);\s*const r = pill\.getBoundingClientRect\(\);\s*const rtl = root\.dir === 'rtl';\s*let place = bar \? pillDock\(\{ bar, items, pillWidth: r\.width, viewWidth: window\.innerWidth, rtl \}\) : null;/);
         assert.match(js, /root\.toggleAttribute\('data-pill-docked', !!place\);/);
         // 4 déc. (Lucas : la pilule « toute petite et plaquée en haut de la fenêtre » un instant quand la fenêtre
         // rétrécit) : pendant un redimensionnement elle reste sur la barre, la vraie réponse une fois la fenêtre immobile.
-        assert.match(js, /if \(!place && bar && wasDocked && Date\.now\(\) - pillResizedAt < PILL_SETTLE_MS\) \{\s*place = pillDock\(\{[^}]*keep: true \}\);\s*pillSettleLater\(\);/);
+        assert.match(js, /if \(!place && bar && wasDocked && Date\.now\(\) - pillResizedAt < PILL_SETTLE_MS\) \{\s*place = pillDock\(\{[^}]*keep: true, rtl \}\);\s*pillSettleLater\(\);/);
         assert.match(js, /window\.addEventListener\('resize', \(\) => \{ pillResizedAt = Date\.now\(\); dockPill\(\); \}\);/);
         {
             const tight = [rect(0, 200, 30, 60), rect(560, 760, 30, 60), rect(800, 840, 30, 60), rect(850, 890, 30, 60)];
@@ -795,6 +801,18 @@ export async function playerTests(test) {
             assert.equal(pillDock({ bar, items: tight, pillWidth: 182, viewWidth: 900 }), null, 'no room: off the bar');
             const kept = pillDock({ bar, items: tight, pillWidth: 182, viewWidth: 900, keep: true });
             assert.ok(kept && kept.left === 800 - PILL_GAP - 182, 'resizing: kept on the bar, left of the round buttons');
+        }
+        // Arabic: the round buttons are at the left end of the bar, the pill goes just right of them, never over them.
+        {
+            const mirror = (r) => rect(1280 - r.right, 1280 - r.left, r.top, r.bottom);
+            const rround = round(1156).map(mirror);
+            const rtabs = tabs.map(mirror);
+            const edge = Math.max(...rround.map((r) => r.right));
+            const ar = pillDock({ bar: barOf(1280), items: [...rtabs, ...rround], pillWidth: PILL, viewWidth: 1280, rtl: true });
+            assert.deepEqual(ar, { left: edge + PILL_GAP, mid: 62 }, 'rtl: right of the round buttons');
+            assert.equal(pillDock({ bar: barOf(1280), items: rtabs, pillWidth: PILL, viewWidth: 1280, rtl: true }), null, 'rtl: no round buttons');
+            assert.equal(pillDock({ bar: barOf(900), items: [...tabs, ...round(786)].map((r) => rect(900 - r.right, 900 - r.left, r.top, r.bottom)), pillWidth: PILL, viewWidth: 900, rtl: true }), null, 'rtl: never over the tabs');
+            assert.match(read('player/shell.css'), /@media not all and \(hover: hover\) and \(pointer: fine\) \{\s*html\[dir="rtl"\] \.p-switch \{/, 'rtl: the mirrored corner is for phones only');
         }
         assert.match(js, /side\.querySelectorAll\('button, a, \[class\*="brand"\]'\)/, 'the name counts as what stands on the bar');
 
@@ -864,7 +882,7 @@ export async function playerTests(test) {
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).app.macOSPrivateApi, true, 'a transparent window on the Mac needs it, in the base config (tauri-build checks it against Cargo.toml)');
         assert.match(read('src-tauri/Cargo.toml'), /^tauri = \{[^\n]*"macos-private-api"/m, 'and its feature');
         assert.equal(conf.mainBinaryName, 'kaona-player', 'not Kaona Music’s kaona-app');
-        assert.deepEqual(conf.plugins.updater.endpoints, ['https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
+        assert.deepEqual(conf.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
         assert.ok(conf.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
         assert.ok(conf.bundle.icon.includes('icons-player/icon.icns'));
         // libmpv and its libraries where mpv.rs looks (Contents/Resources/lib); the third-party notices and the
@@ -979,7 +997,7 @@ export async function playerTests(test) {
         assert.match(linuxRs, /if takes\(current\.as_deref\(\)\) && !\(scheme && mine\) \{/, 'an audio type written even when the desktop picks Kaona Player by itself');
         assert.match(read('src-tauri/src/lib.rs'), /if linux::is_player\(\) \{[\s\S]{0,400}linux::take_kaona_types\(dir\);/);
         assert.ok(linux.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
-        assert.deepEqual(linux.plugins.updater.endpoints, ['https://kaona-api.lucasmoreau.fr/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
+        assert.deepEqual(linux.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
 
         // A frame of the player on a computer, as WebKitGTK leaves it: the shell's bridge only.
         const frame = (mode, { titlebar = true } = {}) => {
@@ -1142,7 +1160,7 @@ export async function playerTests(test) {
         assert.deepEqual(MODES, ['music', 'video']);
         assert.equal(MODE_KEY, 'kaona:player:mode');
         assert.equal(SELFTEST_KEY, 'kaona:player:selftest');
-        assert.deepEqual(MUSIC_NAMES, ['kaona', '__kaonaAudio', '__kaonaDownloaded', '__kaonaNet', '__kaonaVideoThere', '__kaonaAppLang', '__kaonaData', '__kaonaLocale', '__kaonaLevel', '__kaonaOutputChanged', '__kaonaNetStats', 'kaonaBack', '__kaonaFx', '__kaonaFxWantsFile', '__kaonaShuffleBy', '__kaonaOutputInfo', '__kaonaFolders', '__kaonaStretch', '__kaonaStride', '__kaonaNativeNext']);
+        assert.deepEqual(MUSIC_NAMES, ['kaona', '__kaonaAudio', '__kaonaDownloaded', '__kaonaNet', '__kaonaVideoThere', '__kaonaAppLang', '__kaonaData', '__kaonaLocale', '__kaonaLevel', '__kaonaOutputChanged', '__kaonaNetStats', 'kaonaBack', '__kaonaFx', '__kaonaFxWantsFile', '__kaonaShuffleBy', '__kaonaOutputInfo', '__kaonaFolders', '__kaonaStretch', '__kaonaStride', '__kaonaNativeNext', '__kaonaSpotify']);
         assert.deepEqual(VIDEO_NAMES, ['kaonaVideo', '__kaonaRemoteMessage', '__kaonaPlaybackError', '__kaonaTvPicture', '__kaonaVideoFallback', '__kaonaVideoFolders']);
         assert.deepEqual(BOTH_NAMES, ['__kaonaCast']);
         const all = [...MUSIC_NAMES, ...VIDEO_NAMES, ...BOTH_NAMES];
@@ -1295,7 +1313,7 @@ export async function playerTests(test) {
         assert.ok(!/documentElement\.(lang|dir)\s*=/.test(shellJs), 'no frame’s lang or dir is written');
         // Arabic, Music's one right-to-left language (24 Nov.): the shell's own controls follow it (shell.css
         // html[dir="rtl"]), and that is the only direction it writes.
-        assert.deepEqual(shellJs.match(/\.dir\s*=.*/g), [".dir = shellLang === 'ar' ? 'rtl' : 'ltr';"], 'right to left for Arabic only');
+        assert.deepEqual(shellJs.match(/\.dir\s*=(?!=).*/g), [".dir = shellLang === 'ar' ? 'rtl' : 'ltr';"], 'right to left for Arabic only');
         assert.ok(!/setItem\('kaona:locale'/.test(shellJs) && !/'ui:lang'/.test(shellJs), 'no language setting written by the shell');
         assert.ok(!/OLD_KEYS = \[[^\]]*'kaona:locale'/.test(shellJs), 'the shell keeps the kaona:locale of Music');
         const appJs = read('src/app/app.js');
@@ -2096,7 +2114,8 @@ export async function playerTests(test) {
         assert.match(shellJs, /setTimeout\(\(\) => ctrl\.abort\(\), BUG_REPORT_TIMEOUT_MS\)/);
         assert.ok(!/userAgent: navigator\.userAgent,\r?\n\s+build: buildCache,\r?\n\s+\},\r?\n\s+\};\r?\n\s+const res/.test(shellJs));
         // Bug report relay safety: central endpoint only, zero Discord webhook URL anywhere in player/.
-        assert.ok(shellJs.includes('https://os.lucasmoreau.fr/api/kaona-os/bug-report'), 'central bug-report relay');
+        assert.ok(shellJs.includes("from './shell-config.js'"), 'the relay comes from the configuration');
+        assert.doesNotMatch(shellJs, /https?:\/\/[^\s'"`]*\/bug-report/, 'and no address of it is written in the shell');
         for (const f of ['player/index.html', 'player/shell.js', 'player/shell-lib.js', 'player/frame-boot.js']) {
             assert.ok(!/discord(?:app)?\.com\/api\/webhooks/i.test(read(f)), `no Discord webhook in ${f}`);
         }

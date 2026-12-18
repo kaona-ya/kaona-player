@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "الإشعارات والرسائل",
     "Terminé, copie, annulation, erreur": "تم، نسخ، إلغاء، خطأ",
     "Fenêtres, dépôts, capture": "النوافذ والإفلات والالتقاط",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "أقل من دقيقة",
     "Fin à {time}": "ينتهي عند {time}",
     "fin à {time}": "ينتهي عند {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "معاينة المستخدم العادي",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "يُخفي ما هو مخصّص للمسؤول فقط، لرؤية التطبيق كما يراه ملف شخصي آخر. يبقى جهاز التحكم.",
     "Mise à jour disponible : {version}": "تحديث متاح: {version}",
+    "Série": "مسلسل",
+    "Film": "فيلم",
+    "{time} restantes": "متبقي {time}",
+    "à {time}": "عند {time}",
+    "Go": "غ.ب",
+    "Mo": "م.ب",
+    "Ko": "ك.ب",
+    "Films et séries": "أفلام ومسلسلات",
+    "fiches": "بطاقات",
+    "{n} résultats": "{n} نتيجة",
+    "Sur cet appareil": "على هذا الجهاز",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "بحث الأفلام والمسلسلات غير متاح حاليًا.",
+    "Trop de recherches : réessayez dans un instant.": "عمليات بحث كثيرة: أعد المحاولة بعد قليل.",
+    "Plus de genres": "المزيد من الأنواع",
+    "Moins de genres": "أنواع أقل",
 };

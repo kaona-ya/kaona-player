@@ -1,4 +1,4 @@
-// Kaona Video profile (a Kaona ID = a Jellyfin account of the NAS, kaona-api
+// Kaona Video profile (a Kaona ID = a Jellyfin account of the network drive, kaona-api
 // /v1/me/profile-prefs): its preferences, applied when a playback starts and
 // nobody chose a track by hand.
 

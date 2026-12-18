@@ -73,7 +73,7 @@ html .detail-hero.is-phone .detail-hero__selectors .kselect.k-sel .kselect__btn 
     padding-left: 0;
 }
 
-/* ── 1.2.0 (kaona-os HANDOFFS/27, 27 nov. 2026) ─────────────────────────────────────────────────────────────────
+/* ── 1.2.0 (kaona-os hand-over note 27, 27 nov. 2026) ─────────────────────────────────────────────────────────────────
    Les couleurs de l'appli pour toutes les briques : le cœur, l'interrupteur, la pastille et le surligneur prennent
    l'accent (--kaona-like vaut l'accent, décision de Lucas). Le module est sombre dans tous ses thèmes : le carré du
    volume, la barre « Annuler » et la pastille le restent même sur un système clair. Aucun flou derrière (la règle de

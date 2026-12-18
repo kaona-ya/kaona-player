@@ -16,7 +16,7 @@
         "media-src": "'self' blob: asset: http://asset.localhost kaonafilm: http://kaonafilm.localhost kaonaproxy: https: http:",
         "connect-src": "'self' ipc: http://ipc.localhost asset: kaonaproxy: https: http: wss:",
         "font-src": "'self'",
-        "frame-src": "'self' https://www.youtube-nocookie.com https://www.youtube.com https://lucasmoreau.fr",
+        "frame-src": "'self' https://www.youtube-nocookie.com https://www.youtube.com",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'"

@@ -17,7 +17,8 @@ export function createHost({ library, listenRule, app, bus = null }) {
         resolveTrack: async (id) => roomTrack(id) || library.playerTrack(id),
         getDefaultTracks: () => library.defaultContext(),
 
-        onTrackPlayed: (id, ctxKey) => { if (!roomTrack(id)) listenRule.started(id, ctxKey); },
+        // A song the iPhone's Spotify app plays for Kaona (spotify-app.js plays()) is not a listen of Kaona's.
+        onTrackPlayed: (id, ctxKey) => { if (!roomTrack(id) && !(app && typeof app.spotifyPlays === 'function' && app.spotifyPlays(id))) listenRule.started(id, ctxKey); },
         onDurationLoaded: (id, seconds) => library.rememberDuration(id, seconds),
 
         // A live radio's heart and « + »: the song it plays now (radio-keep.js), never the radio itself.
@@ -46,6 +47,12 @@ export function createHost({ library, listenRule, app, bus = null }) {
             if (radioTrack(id) && app && app.radioKeep) { app.radioKeep.addHeard(id); return; }
             if (app && typeof app.choosePlaylist === 'function' && id) app.choosePlaylist([id]);
         },
+        // Another clock than the player's <audio>: the iPhone's Spotify app playing the song on screen
+        // (spotify-app.js transport()), or null. The player's state, play, pause and bar then go through it.
+        transport: () => (app && typeof app.spotifyTransport === 'function' ? app.spotifyTransport() : null),
+        // A song Kaona's player moves to after Spotify waits for its source until Spotify stops (spotify-app.js
+        // loadSource()): it never sounds over Spotify. false for any other song: the player sets it as always.
+        loadSource: (audio, t, src) => (app && typeof app.spotifyLoadSource === 'function' ? app.spotifyLoadSource(audio, t, src) : false),
         // The bar's full-screen button: true when the app shows something
         // else (another device's song), and the player keeps its own closed.
         openFullscreen: () => !!(app && typeof app.openFullscreen === 'function' && app.openFullscreen()),

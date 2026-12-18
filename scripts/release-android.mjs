@@ -17,7 +17,7 @@
 //                     and KAONA_ANDROID_KEY_ALIAS (read by gen/android/app/build.gradle.kts)
 //   KAONA_UPDATES_TOKEN_ROOT the phones' channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN      (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
-//   KAONA_API (default https://kaona-api.lucasmoreau.fr)
+//   KAONA_API (the public address of kaona-api, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (optional, else the last commit's subject)
@@ -28,18 +28,20 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { localEnv } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { targetOrExit, preflight, missingTokenMessage, envValueOrExit } from './publish-target.mjs';
-import { checkAndroidFfmpeg } from './check-android-ffmpeg.mjs';
+import { checkAndroidFfmpeg, zipEntries } from './check-android-ffmpeg.mjs';
+import { checkNotices, missingInApk } from './check-notices.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
 
 // Where the uploads go and with which token (scripts/publish-target.mjs): the admin address when
 // KAONA_API_ADMIN_URL (or KAONA_API_ADMIN_URL_FILE) says so, else the public address.
-const target = targetOrExit('root', process.env);
+const target = targetOrExit('root', localEnv(root));
 const token = target.token;
 const api = target.readBase; // reads and links: the address the installed apps use
 const version = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version;
@@ -59,6 +61,11 @@ function stopGradle() {
 {
     const errors = checkAndroidFfmpeg();
     if (errors.length) fail('extension FFmpeg : ' + errors.join(' ; '));
+}
+// The notices and licence texts joined to every app (scripts/check-notices.mjs).
+{
+    const errors = checkNotices();
+    if (errors.length) fail('notices : ' + errors.join(' ; '));
 }
 {
     // The release key, as build.gradle.kts reads it: without it the APK would come out unsigned.
@@ -84,6 +91,12 @@ if (!args.has('--no-build')) {
 const dir = path.join(root, 'src-tauri/gen/android/app/build/outputs/apk/universal/release');
 const apk = path.join(dir, 'app-universal-release.apk');
 if (!fs.existsSync(apk)) fail(fs.existsSync(path.join(dir, 'app-universal-release-unsigned.apk')) ? 'APK non signé : la clé n\'a pas été trouvée par Gradle' : `APK introuvable dans ${dir}`);
+
+// Never an APK without the notices and licence texts (assets/notices/, build.gradle.kts).
+{
+    const missing = missingInApk([...zipEntries(fs.readFileSync(apk)).keys()]);
+    if (missing.length) fail(`notices absentes de l'APK, rien n'est publié : ${missing.join(', ')}`);
+}
 
 // Tried first in an emulator: it must start (R8 strips what debug builds keep).
 if (!args.has('--no-smoke')) {

@@ -19,7 +19,7 @@ export const AUDIO_PROBES = [
 ];
 
 const yesNo = (v) => (v ? 'oui' : 'non');
-// Le son que l'appareil ne décode pas lui-même (DTS, TrueHD, Dolby) : par l'extension FFmpeg de Media3, sinon le NAS.
+// Le son que l'appareil ne décode pas lui-même (DTS, TrueHD, Dolby) : par l'extension FFmpeg de Media3, sinon le lecteur réseau.
 const ffmpegLine = (caps) =>
     caps && caps.ffmpegExt ? 'oui, par FFmpeg (si la chaîne ne les prend pas tels quels)' : 'non : convertis par le NAS (film du serveur seulement)';
 

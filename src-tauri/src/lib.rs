@@ -300,7 +300,7 @@ mod shortcuts {
         Ok(Vec::new())
     }
     #[tauri::command]
-    pub fn set_global_shortcuts(_enabled: bool) -> Result<Vec<String>, String> {
+    pub fn set_global_shortcuts(_bindings: Vec<serde_json::Value>) -> Result<Vec<serde_json::Value>, String> {
         Ok(Vec::new())
     }
 }

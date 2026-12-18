@@ -8,7 +8,7 @@
 ; (fr.lucasmoreau.kaona, in %APPDATA% and %LOCALAPPDATA%), not the name, and a
 ; silent uninstall never ticks « delete the app's data ».
 
-; kaona-os HANDOFFS/25 §3.10 (27 Nov. 2026), as for Kaona Player
+; As for Kaona Player
 ; (player-installer-hooks.nsh): the installer never starts the app on its own.
 ; The last page's « Run » box is there, not ticked (this file is included
 ; before Tauri's pages), and a silent install (/S) starts nothing even with /R

@@ -36,6 +36,7 @@ export async function createWebPlatform() {
         async setHideDock() {},
         async setMediaKeys() { return []; },
         async setGlobalShortcuts() { return []; },
+        async onShortcutFire() { return () => {}; },
         async appVersion() { return ''; },
         async setDiscordPresence() { return false; },
         async checkUpdate() { return null; },

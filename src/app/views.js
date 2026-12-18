@@ -27,6 +27,7 @@ import { parseShared, describeShared } from './share.js';
 import { backdropPanel } from './np-backdrop-panel.js';
 import { sleepOptions, sleepLabel } from './sleep-timer.js';
 import { playUiSound } from './kaona-kit.js';
+import { probeSpotifySdk, sdkProbeAllowed } from './spotify-sdk-probe.js';
 import { soundsSettings } from './sounds-settings.js';
 import { queueGesture, likeGesture, searchGesture, unqueueGesture } from './kit-gestures.js';
 import { fmtHours, statsPeriods, weekdayLabels } from './stats.js';
@@ -37,7 +38,7 @@ import { appearanceSection } from './themes.js';
 import { ytChannelsSection } from './yt-channels-view.js';
 import { UPPWIND_DEFAULT_URL, UPPWIND_DEFAULT_ARTISTS } from '../sources/uppwind.js';
 import { soundcloudCredit, openExternal, spotifyMark, soundcloudMark, jellyfinMark } from './attribution.js';
-import { LEGAL_URLS } from './strings/moderation.js';
+import { legalUrls } from './strings/moderation.js';
 import { icon, hasIcon, iconPath, iconHtml } from './icons.js';
 import { playlistArt, playlistDescription, setPlaylistDescription } from './playlist-art.js';
 import { readGaps, gapsNow, restoreMissing } from './spotify-mirror.js';
@@ -81,6 +82,7 @@ import { exportPlaylist, openImportSheet, canShareFile } from './playlist-io.js'
 import { exportMyData } from './data-export.js';
 import { appIconSettings } from './app-icon.js';
 import { homeShortcutItem } from './home-shortcut.js';
+import { shortcutsSettings } from './shortcuts-settings.js';
 import { formatBytes } from './data-usage.js';
 import { findDuplicates } from './duplicates.js';
 import { dedupePill, openDedupe, cleanAllPlaylists, spotifyExtra } from './dedupe-view.js';
@@ -1750,7 +1752,7 @@ function withTracksTabs(el, which, { go, library }) {
     if (!el) return el;
     const dupes = localFilesPage();
     if (!dupes && !(library && library.canDownload)) return el;
-    const tab = (key, label, route) => h('button', { type: 'button', role: 'tab', class: 'chip' + (which === key ? ' is-on' : ''), 'aria-selected': which === key ? 'true' : 'false', onclick: () => { if (which !== key) go(route); } }, label);
+    const tab = (key, label, route) => h('button', { type: 'button', role: 'tab', class: 'btn' + (which === key ? ' btn--accent is-on' : ''), 'aria-selected': which === key ? 'true' : 'false', onclick: () => { if (which !== key) go(route); } }, label);
     const bar = h('div', { class: 'chips tracks-tabs', role: 'tablist' },
         tab('files', t('views.tracks.tabFiles'), '/tracks'),
         library && library.canDownload ? tab('offline', t('common.downloaded'), '/offline') : null,
@@ -2873,7 +2875,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     const srcChip = (f) => h('button', { class: 'chip chip--src' + (src === f.key ? ' is-on' : ''), onclick: () => go(src === f.key ? '/library?f=playlists' : '/library?f=playlists&src=' + encodeURIComponent(f.key)) }, f.kind === 'kaona' ? kaonaMark() : sourceIcon(f.kind), f.name);
     const showsPlaylists = !filter || filter === 'playlists';
     return pageWith(t('common.library'), null, toggle,
-        h('div', { class: 'chips' }, chip('playlists', t('common.playlists')), chip('albums', t('common.albums')), chip('artists', t('common.artists')),
+        h('div', { class: platform && platform.mobile ? 'chips' : 'chips lf-chips' }, chip('playlists', t('common.playlists')), chip('albums', t('common.albums')), chip('artists', t('common.artists')),
             // A phone: Radio and the Hub, as on the top bar (app.js libraryPlaces).
             ...(platform && platform.mobile ? [['/live', t('live.title')], ['/hub', t('hub.title')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => go(to) }, label)) : [])),
         filter === 'playlists' ? h('div', { class: 'chips chips--src' }, kaonaCount ? srcChip({ key: 'kaona', kind: 'kaona', name: 'Kaona' }) : null, folders(pls.entries).map(srcChip)) : null,
@@ -4315,7 +4317,7 @@ async function updatesSection({ platform, db, toast, updates, rerender }) {
     const auto = await db.settings.get('updates:auto', true);
     const last = await db.settings.get('updates:lastCheck', 0);
     const waiting = updates.available;
-    // HANDOFFS/24 §2.3 (27 Nov.): up to date, a clear « À jour · vX.Y.Z » and nothing that looks like an update
+    // fiche de passation 24 §2.3 (27 Nov.): up to date, a clear « À jour · vX.Y.Z » and nothing that looks like an update
     // (only a quiet « Vérifier à nouveau »); one waiting, its button and 3 or 4 short bullets of its notes.
     // « À jour » only after a check that answered with nothing newer (this session, or the last daily one).
     const fresh = updates.upToDate;
@@ -4447,6 +4449,21 @@ function dataUsageSettings(dataUsage, toast) {
         h('p', { class: 'muted', style: { fontSize: '12px', marginTop: 0 } }, t('dataUsage.pinchNote')));
 }
 
+// iPhone, administrator account only (kaona-api's isAdmin === true): one try of Spotify's Web Playback SDK in
+// this web view, which says `ready` or the SDK's error (spotify-sdk-probe.js).
+function spotifySdkProbeSection({ platform, kaona }) {
+    if (!(platform.mobile && platform.os === 'ios') || !sdkProbeAllowed(kaona)) return null;
+    const out = h('p', { class: 'muted', style: { fontSize: '12px' } }, '');
+    const btn = h('button', { class: 'btn', onclick: async () => {
+        btn.disabled = true;
+        out.textContent = t('views.spSdk.running');
+        const r = await probeSpotifySdk({ kaona });
+        out.textContent = r.ok ? 'ready' : `${r.state}${r.message ? ': ' + r.message : ''}`; // the SDK's own words, not translated
+        btn.disabled = false;
+    } }, t('views.spSdk.button'));
+    return h('div', { class: 'section' }, h('h2', { class: 'section__title' }, t('views.spSdk.title')), btn, out);
+}
+
 function nativeAudioSettings({ platform, toast }) {
     if (!(platform.mobile && platform.os === 'ios')) return null;
     let on = true;
@@ -4575,7 +4592,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     };
     const accentOn = await db.settings.get('accent:cover', true);
     const desktopOn = platform.desktop
-        ? Object.fromEntries(await Promise.all([['desktop:mediaKeys', true], ['desktop:shortcuts', true], ['desktop:closeToTray', true], ['desktop:startHidden', false], ['desktop:hideDock', true], ['call:pause', true]].map(async ([k, d]) => [k, await db.settings.get(k, d)])))
+        ? Object.fromEntries(await Promise.all([['desktop:mediaKeys', true], ['desktop:closeToTray', true], ['desktop:startHidden', false], ['desktop:hideDock', true], ['call:pause', true]].map(async ([k, d]) => [k, await db.settings.get(k, d)])))
         : null;
     const updatesBlock = platform.canUpdate ? await updatesSection(arguments[0]) : platform.distribution === 'msix' ? await storeUpdatesSection(arguments[0]) : null;
     // The version, everywhere (the iPhone has no update button: a new build comes from the Mac).
@@ -4701,10 +4718,12 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
 
     // Informations légales (App Store, Lucas, 30 Nov.): the terms of use, the privacy policy, the support page.
     const legalLink = (key, url) => h('a', { class: 'btn', href: url, onclick: (e) => { e.preventDefault(); openExternal(platform, url); } }, t(key));
-    const legalSection = h('div', { class: 'section' },
+    const legal = legalUrls();
+    // Without a legal site in the build there is nothing to link: the section is left out.
+    const legalSection = !legal.terms && !legal.privacy && !legal.support ? null : h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('legal.title')),
         h('p', { class: 'muted section__sub' }, t('legal.note')),
-        h('div', { class: 'klegal' }, legalLink('legal.terms', LEGAL_URLS.terms), legalLink('legal.privacy', LEGAL_URLS.privacy), legalLink('legal.support', LEGAL_URLS.support)));
+        h('div', { class: 'klegal' }, legal.terms ? legalLink('legal.terms', legal.terms) : null, legal.privacy ? legalLink('legal.privacy', legal.privacy) : null, legal.support ? legalLink('legal.support', legal.support) : null));
 
     const aboutSection = h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('views.settings.about')),
@@ -4738,7 +4757,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         h('span', null, 'Langue / Language'),
         headSelect(getLangSetting(), [['auto', t('settings.lang.auto')], ...LANGS.map((c) => [c, LANG_LABELS[c]])], 'Langue / Language', async (v) => { await db.settings.set('ui:lang', v); setLangSetting(v); }));
 
-    // Kaona Kit 1.3.0: « Interface sounds » and one switch per sound type (sounds-settings.js, HANDOFFS/35).
+    // Kaona Kit 1.3.0: « Interface sounds » and one switch per sound type (sounds-settings.js, hand-over note 35).
     const soundsRow = () => soundsSettings({ platform });
 
     // Kaona Kit 1.0.0: interactive sleep ring (s1·b5) when KaonaMotion.ring is available.
@@ -4880,25 +4899,9 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             go ? h('button', { class: 'btn', title: tx('playlistIo.formats'), onclick: () => openImportSheet({ library, go, toast, platform }) }, tx('playlistIo.title')) : null),
         await hiddenOnHomeRow(db, rerender));
 
-    const desktopSection = desktopOn ? h('div', { class: 'section' },
-        h('h2', { class: 'section__title' }, t('views.settings.desktop')),
-        shortcutsTaken.length ? h('p', { class: 'muted', style: { fontSize: '12px', color: '#ffb38a' } }, t('views.settings.shortcutsTaken', { list: shortcutsTaken.join(', ') })) : null,
-        // A Mac's media keys and Control Center always reach the app playing (Now Playing).
-        mac ? null : desktopCheck('desktop:mediaKeys', t('views.settings.mediaKeys'), t('views.settings.mediaKeysSub')),
-        // A call on the PC pauses what plays (call-pause.js, call_watch.rs: Windows, the Mac, Linux).
-        platform.os === 'windows' || platform.os === 'macos' || linux ? desktopCheck('call:pause', t('views.settings.callPause'), t(platform.os === 'macos' ? 'views.settings.callPauseSubMac' : linux ? 'views.settings.callPauseSubLinux' : 'views.settings.callPauseSub')) : null,
-        mac
-            ? desktopCheck('desktop:shortcuts', t('views.settings.shortcutsMac'), t('views.settings.shortcutsMacSub'))
-            : desktopCheck('desktop:shortcuts', t('views.settings.shortcutsWin'), t('views.settings.shortcutsWinSub')),
-        h('div', { class: 'form__row', style: { margin: '6px 0 10px' } },
-            h('button', { class: 'btn', onclick: () => openMiniFn && openMiniFn() }, '◱ ' + t('views.settings.openMini')),
-            h('span', { class: 'muted', style: { fontSize: '12px', alignSelf: 'center' } }, mac ? t('views.settings.miniMac') : t('views.settings.miniWin'))),
-        mac
-            ? desktopCheck('desktop:closeToTray', t('views.settings.trayMac'), t('views.settings.trayMacSub'))
-            // Linux (AppIndicator): a click on the icon opens its menu, never the window.
-            : desktopCheck('desktop:closeToTray', t('views.settings.trayWin'), platform.os === 'linux'
-                ? t('views.settings.trayLinuxSub', { show: t('desktop.tray.show'), quit: t('desktop.tray.quit') })
-                : t('views.settings.trayWinSub')),
+    // One group for how the app starts and what closing it does.
+    const startupSection = desktopOn ? h('div', { class: 'section' },
+        h('h2', { class: 'section__title' }, t('startup.title')),
         // « Démarrer réduit » (8 Dec.): every start, not only the session's; « Masquer du Dock quand réduit »: the Mac.
         desktopCheck('desktop:startHidden', t('views.settings.startHidden'), t(mac ? 'views.settings.startHiddenSubMac' : 'views.settings.startHiddenSub')),
         mac ? desktopCheck('desktop:hideDock', t('views.settings.hideDock'), t('views.settings.hideDockSub')) : null,
@@ -4909,6 +4912,24 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
                 ? h('span', null, t('views.settings.openAtLogin'), h('small', { class: 'muted', style: { display: 'block' } }, t('views.settings.openAtLoginSub')))
                 // Linux: « Ouvrir à la connexion », waiting in the tray as on Windows.
                 : h('span', null, t(linux ? 'views.settings.openAtLogin' : 'views.settings.startWithWindows'), h('small', { class: 'muted', style: { display: 'block' } }, t('views.settings.startWithWindowsSub')))),
+        mac
+            ? desktopCheck('desktop:closeToTray', t('views.settings.trayMac'), t('views.settings.trayMacSub'))
+            // Linux (AppIndicator): a click on the icon opens its menu, never the window.
+            : desktopCheck('desktop:closeToTray', t('views.settings.trayWin'), platform.os === 'linux'
+                ? t('views.settings.trayLinuxSub', { show: t('desktop.tray.show'), quit: t('desktop.tray.quit') })
+                : t('views.settings.trayWinSub')),
+        ) : null;
+
+    const desktopSection = desktopOn ? h('div', { class: 'section' },
+        h('h2', { class: 'section__title' }, t('views.settings.desktop')),
+        shortcutsTaken.length ? h('p', { class: 'muted', style: { fontSize: '12px', color: '#ffb38a' } }, t('views.settings.shortcutsTaken', { list: shortcutsTaken.join(', ') })) : null,
+        // A Mac's media keys and Control Center always reach the app playing (Now Playing).
+        mac ? null : desktopCheck('desktop:mediaKeys', t('views.settings.mediaKeys'), t('views.settings.mediaKeysSub')),
+        // A call on the PC pauses what plays (call-pause.js, call_watch.rs: Windows, the Mac, Linux).
+        platform.os === 'windows' || platform.os === 'macos' || linux ? desktopCheck('call:pause', t('views.settings.callPause'), t(platform.os === 'macos' ? 'views.settings.callPauseSubMac' : linux ? 'views.settings.callPauseSubLinux' : 'views.settings.callPauseSub')) : null,
+        h('div', { class: 'form__row', style: { margin: '6px 0 10px' } },
+            h('button', { class: 'btn', onclick: () => openMiniFn && openMiniFn() }, t('views.settings.openMini')),
+            h('span', { class: 'muted', style: { fontSize: '12px', alignSelf: 'center' } }, mac ? t('views.settings.miniMac') : t('views.settings.miniWin'))),
         discordBlock,
         // In Kaona Player they are in Général, beside the version.
         playerRubric ? null : updatesBlock) : null;
@@ -4937,8 +4958,12 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             await reportSection({ library }),
             dataUsageSettings(dataUsage, toast),
             nativeAudioSettings({ platform, toast }),
+        spotifySdkProbeSection({ platform, kaona }),
+            spotifySdkProbeSection({ platform, kaona }),
             npScreenSettings({ platform, toast }),
             dataSection,
+            shortcutsSettings({ platform, userShortcuts: arguments[0].userShortcuts }),
+            startupSection,
             desktopSection);
     }
 
@@ -4960,10 +4985,13 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         await reportSection({ library }),
         dataUsageSettings(dataUsage, toast),
         nativeAudioSettings({ platform, toast }),
+        spotifySdkProbeSection({ platform, kaona }),
         npScreenSettings({ platform, toast }),
         // The iPhone's icon: an orb, or the cover's colour (app-icon.js).
         appIconSettings(platform),
         dataSection,
+        shortcutsSettings({ platform, userShortcuts: arguments[0].userShortcuts }),
+        startupSection,
         desktopSection,
         !desktopOn && updatesBlock ? h('div', { class: 'section' },
             h('h2', { class: 'section__title' }, t('views.settings.updates')),

@@ -79,4 +79,4 @@ const publish = (file, target) => {
 };
 publish(path.join(out, `Kaona_${version}_amd64.AppImage`), 'linux-x86_64');
 publish(path.join(out, `Kaona_${version}_amd64.deb`), 'linux-x86_64-deb');
-console.log(`✓ Linux ${version} : https://kaona-api.lucasmoreau.fr/v1/updates/files/Kaona_${version}_linux-x86_64-deb.deb`);
+console.log(`✓ Linux ${version} : /v1/updates/files/Kaona_${version}_linux-x86_64-deb.deb`);

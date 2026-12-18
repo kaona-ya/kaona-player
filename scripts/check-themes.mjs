@@ -13,11 +13,13 @@ import {
     resolveEffectiveTheme,
     resolveAccentColors,
     createThemeManager,
+    NEW_INSTALL_KEY,
+    NEW_INSTALL_MODE,
 } from '../src/app/themes.js';
 
 export async function themesTests(test) {
     await test('themes & living cover: palette extraction, colour lifting and theme manager persistence', async () => {
-        assert.deepEqual(THEMES.map(([id]) => id), ['dark', 'oled', 'warm', 'violet', 'glass', 'dynamic']);
+        assert.deepEqual(THEMES.map(([id]) => id), ['dark', 'light', 'oled', 'warm', 'violet', 'glass', 'dynamic', 'uppwind']);
         assert.equal(ACCENT_PALETTE.length, 9);
         assert.deepEqual(hexToRgb('#0a84ff'), [10, 132, 255]);
         assert.equal(rgbToHex([10, 132, 255]), '#0a84ff');
@@ -48,10 +50,13 @@ export async function themesTests(test) {
         assert.equal(resolveEffectiveTheme('violet'), 'violet');
         assert.equal(resolveEffectiveTheme('glass'), 'glass');
         assert.equal(resolveEffectiveTheme('dynamic'), 'dynamic');
+        assert.equal(resolveEffectiveTheme('uppwind'), 'uppwind');
         const dyn = deriveDynamicSurfaces([[200, 100, 250], [100, 220, 255]]);
         assert.match(dyn.bgHex, /^#[0-9a-f]{6}$/);
         assert.match(dyn.accentHex, /^#[0-9a-f]{6}$/);
-        assert.equal(resolveEffectiveTheme('light'), 'dark', 'a theme this build does not have falls back to dark');
+        assert.equal(resolveEffectiveTheme('sepia'), 'dark', 'a theme this build does not have falls back to dark');
+        assert.equal(resolveEffectiveTheme('light'), 'light', 'the light theme is one of this build\'s');
+        assert.equal(createThemeManager({ db: null, light: false }).state().lightOk, false, 'a phone or a TV does not offer the light theme');
         assert.equal(resolveAccentColors('pink').hex, '#ff2d55');
         assert.equal(resolveAccentColors('#123456').id, 'custom');
 
@@ -78,5 +83,51 @@ export async function themesTests(test) {
         assert.equal(tm.state().livingOpacity, 0.8);
         assert.equal(map.get('theme:mode'), 'warm');
         assert.equal(map.get('theme:accent'), 'blue');
+        // The Uppwind theme: its own mode, the dark palette underneath, the Uppwind look; no setting of its own for the look.
+        await tm.setMode('uppwind');
+        assert.equal(tm.state().mode, 'uppwind');
+        assert.equal(tm.state().look, 'uppwind');
+        assert.equal(map.get('theme:mode'), 'uppwind');
+        assert.ok(!map.has('theme:look'));
+        await tm.setMode('violet');
+        assert.equal(tm.state().look, 'kaona');
+    });
+    await test('The Uppwind theme is the default of a device with nothing in it, and only of that one', async () => {
+        const dbOf = (map) => ({ settings: { get: async (k, d) => (map.has(k) ? map.get(k) : d), set: async (k, v) => { map.set(k, v); } } });
+        // New: Uppwind; the answer is kept, so a library that fills later does not change the theme.
+        const fresh = new Map();
+        let nothing = true;
+        const a = createThemeManager({ db: dbOf(fresh), isNewInstall: async () => nothing });
+        await a.load();
+        assert.equal(a.state().mode, NEW_INSTALL_MODE);
+        assert.equal(fresh.get(NEW_INSTALL_KEY), 'yes');
+        assert.ok(!fresh.has('theme:mode'), 'nothing is written as a choice');
+        nothing = false;
+        const a2 = createThemeManager({ db: dbOf(fresh), isNewInstall: async () => nothing });
+        await a2.load();
+        assert.equal(a2.state().mode, NEW_INSTALL_MODE);
+        // Choosing another theme wins.
+        await a2.setMode('warm');
+        const a3 = createThemeManager({ db: dbOf(fresh), isNewInstall: async () => true });
+        await a3.load();
+        assert.equal(a3.state().mode, 'warm');
+        // An existing device: dark, and it stays so whatever it holds later.
+        const old = new Map();
+        const b = createThemeManager({ db: dbOf(old), isNewInstall: async () => false });
+        await b.load();
+        assert.equal(b.state().mode, 'dark');
+        assert.equal(old.get(NEW_INSTALL_KEY), 'no');
+        const b2 = createThemeManager({ db: dbOf(old), isNewInstall: async () => true });
+        await b2.load();
+        assert.equal(b2.state().mode, 'dark');
+        // A theme already chosen, even dark: untouched, nothing asked.
+        const chosen = new Map([['theme:mode', 'dark']]);
+        const c = createThemeManager({ db: dbOf(chosen), isNewInstall: async () => { throw new Error('not asked'); } });
+        await c.load();
+        assert.equal(c.state().mode, 'dark');
+        // A failing check is an existing device.
+        const d = createThemeManager({ db: dbOf(new Map()), isNewInstall: async () => { throw new Error('db'); } });
+        await d.load();
+        assert.equal(d.state().mode, 'dark');
     });
 }

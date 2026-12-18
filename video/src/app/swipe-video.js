@@ -29,6 +29,7 @@ import {
     tmdbImage,
 } from './swipe-core.js';
 import { notifyToWatchChanged, toWatchToastAction, TOWATCH_HASH } from './towatch-video.js';
+import { L } from './i18n.js';
 
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -181,7 +182,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         }
         const body = el('div', 'kvswipe-detail__body');
         if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', 'Disponible sur Kaona'));
-        else body.append(el('div', 'kvswipe-detail__kind', c.kind === 'tv' ? 'Série' : 'Film'));
+        else body.append(el('div', 'kvswipe-detail__kind', c.kind === 'tv' ? L('Série') : L('Film')));
         body.append(el('h3', 'kvswipe-detail__title', c.title));
         const meta = peekMetaLine(c);
         if (meta) body.append(el('div', 'kvswipe-detail__meta', meta));
@@ -457,7 +458,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         if (src) { const img = el('img'); img.src = src; img.alt = ''; img.referrerPolicy = 'no-referrer'; art.append(img); }
         else art.innerHTML = svg('film', 40);
         const body = el('div', 'kvswipe-peek__body');
-        body.append(el('div', 'kvswipe-peek__kicker', c.why && c.why.text ? c.why.text : c.kind === 'tv' ? 'Série' : 'Film'));
+        body.append(el('div', 'kvswipe-peek__kicker', c.why && c.why.text ? c.why.text : c.kind === 'tv' ? L('Série') : L('Film')));
         body.append(el('h2', 'kvswipe-peek__title', c.title));
         const meta = peekMetaLine(c);
         if (meta) body.append(el('div', 'kvswipe-peek__meta', meta));

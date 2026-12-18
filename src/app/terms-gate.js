@@ -1,14 +1,14 @@
 // The terms of use, accepted before the first message (App Store rule 1.2, Lucas, 30 Nov. 2026): kaona-api refuses a
 // message, an invitation or a shared playlist until they are (code `terms_required`); the client (kaona-client
-// withTerms) then calls this, and sends again once accepted. Three rules in short, the full text on lucasmoreau.fr.
+// withTerms) then calls this, and sends again once accepted. Three rules in short, the full text on the configured legal pages.
 
 import { h } from './dom.js';
 import { t } from './i18n.js';
 import { openExternal } from './attribution.js';
-import { LEGAL_URLS } from './strings/moderation.js';
+import { legalUrls } from './strings/moderation.js';
 
 /** The dialog; resolves true when accepted, false when cancelled. `doc`: the page it is drawn on. */
-export function showTermsGate({ url = LEGAL_URLS.terms, platform = null, doc = document, parent = null } = {}) {
+export function showTermsGate({ url = legalUrls().terms, platform = null, doc = document, parent = null } = {}) {
     return new Promise((resolve) => {
         (parent || doc).querySelectorAll('dialog.kterms').forEach((d) => d.remove());
         const prev = doc.activeElement;

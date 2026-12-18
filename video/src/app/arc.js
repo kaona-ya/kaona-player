@@ -8,16 +8,16 @@
 //   1. parmi les pistes de la langue retenue, celle en Dolby Digital Plus (Atmos d'abord), puis en Dolby
 //      Digital, plutôt que le TrueHD ou le DTS (pickArcAudio) ;
 //   2. une piste que l'ARC ne prend pas (TrueHD, DTS, multicanal décodé) : Jellyfin convertit le son en
-//      E-AC-3 5.1 et garde l'image telle quelle (needsArcConversion, puis l'adresse HLS du NAS) ;
+//      E-AC-3 5.1 et garde l'image telle quelle (needsArcConversion, puis l'adresse HLS du lecteur réseau) ;
 //   3. sur le PC, mpv envoie le Dolby Digital et le Dolby Digital Plus tels quels (arcAudioOutput).
 
 import { sameLang as sameLangOf } from './profile.js';
 
 // Les sons que l'ARC transporte tels quels.
 export const ARC_PASSTHROUGH = ['ac3', 'eac3'];
-// Ce que le flux du NAS garde tel quel en mode ARC ; tout autre son y est converti en E-AC-3 (le premier).
+// Ce que le flux du lecteur réseau garde tel quel en mode ARC ; tout autre son y est converti en E-AC-3 (le premier).
 export const ARC_AUDIO_CODECS = 'eac3,ac3';
-// Les images que le NAS copie telles quelles dans un flux HLS (VideoCodec=hevc,h264) ; une autre serait réencodée.
+// Les images que le lecteur réseau copie telles quelles dans un flux HLS (VideoCodec=hevc,h264) ; une autre serait réencodée.
 const COPYABLE_VIDEO = /^(hevc|h265|h264|avc|avc1)$/i;
 
 const codecOf = (t) => String(t?.codec || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -69,7 +69,7 @@ export function arcAudioOutput({ night = false } = {}) {
 // fichier (aid, sid : numéros de mpv, 'auto', 'no' ou ext:<n>) :
 //   { convert: false, aid, sid } : le fichier tel quel ;
 //   { convert: true, audioStreamIndex, subtitleStreamIndex, aid: 'auto', sid, source: { aid, sid } } : le son
-//     converti par le NAS (HLS), `source` gardant la piste et le sous-titre du fichier pour revenir en arrière ;
+//     converti par le lecteur réseau (HLS), `source` gardant la piste et le sous-titre du fichier pour revenir en arrière ;
 //   { convert: false, reason: 'image-subs', … } : il faudrait convertir, mais un sous-titre en image (PGS,
 //     VobSub) ne suivrait pas : on garde les sous-titres, le son est décodé ici (stéréo par l'ARC).
 export function arcPlan({ audioTracks = [], subtitleTracks = [], aid = 'auto', sid = 'no', videoCodec = '' } = {}) {
@@ -80,7 +80,7 @@ export function arcPlan({ audioTracks = [], subtitleTracks = [], aid = 'auto', s
         null;
     const keep = { convert: false, aid: String(aid ?? 'auto'), sid: String(sid ?? 'no') };
     if (!track || !needsArcConversion(track)) return keep;
-    // Une image que le NAS ne copie pas (VC-1, AV1, MPEG-2…) serait réencodée : on n'y touche pas.
+    // Une image que le lecteur réseau ne copie pas (VC-1, AV1, MPEG-2…) serait réencodée : on n'y touche pas.
     if (videoCodec && !COPYABLE_VIDEO.test(String(videoCodec))) return { ...keep, reason: 'video' };
     const sub = hlsSubtitlePick(subtitleTracks, sid);
     const wanted = String(sid ?? 'no');
@@ -95,7 +95,7 @@ export function arcPlan({ audioTracks = [], subtitleTracks = [], aid = 'auto', s
     };
 }
 
-// Les sous-titres image (PGS, VobSub…) ne suivent pas une lecture HLS du NAS ; un sous-titre texte intégré y
+// Les sous-titres image (PGS, VobSub…) ne suivent pas une lecture HLS du lecteur réseau ; un sous-titre texte intégré y
 // devient une piste du flux, numérotée par son rang parmi les sous-titres texte de la source. Rend le
 // sous-titre à joindre (son index Jellyfin) et le numéro à donner au lecteur.
 const IMAGE_SUBS = /^(PGS|PGSSUB|DVDSUB|DVBSUB|DVB_SUBTITLE|VOBSUB|XSUB)$/i;
@@ -110,7 +110,7 @@ export function hlsSubtitlePick(subtitleTracks = [], sid = 'no') {
     return rank > 0 ? { subtitleStreamIndex: chosen.index, sid: String(rank) } : { subtitleStreamIndex: null, sid: 'no' };
 }
 
-// L'inverse : le sous-titre choisi dans une lecture HLS du NAS (son rang parmi les sous-titres texte), tel que
+// L'inverse : le sous-titre choisi dans une lecture HLS du lecteur réseau (son rang parmi les sous-titres texte), tel que
 // le fichier le numérote (numéro de mpv), pour le retrouver quand le son repasse tel quel.
 export function sourceSidFromHls(subtitleTracks = [], hlsSid = 'no') {
     const sid = String(hlsSid ?? 'no');
@@ -124,13 +124,13 @@ export function sourceSidFromHls(subtitleTracks = [], hlsSid = 'no') {
     return t.mpvSid != null ? String(t.mpvSid) : 'no';
 }
 
-// L'identifiant de lecture (PlaySessionId) d'une adresse HLS du NAS, pour arrêter sa conversion ensuite.
+// L'identifiant de lecture (PlaySessionId) d'une adresse HLS du lecteur réseau, pour arrêter sa conversion ensuite.
 export function playSessionOf(url) {
     const m = /[?&]PlaySessionId=([^&]+)/.exec(String(url || ''));
     return m ? decodeURIComponent(m[1]) : '';
 }
 
-// La piste qui joue quand le NAS convertit le son (arc.js) : celle du fichier, devenue un Dolby Digital Plus 5.1
+// La piste qui joue quand le lecteur réseau convertit le son (arc.js) : celle du fichier, devenue un Dolby Digital Plus 5.1
 // sans Atmos, pour les badges du lecteur.
 export function arcAudioMeta(audioTracks = [], source = null) {
     const tracks = Array.isArray(audioTracks) ? audioTracks : [];

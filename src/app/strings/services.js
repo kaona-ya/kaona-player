@@ -277,6 +277,8 @@ export default {
     'spotifyApp.playingHere': ['Spotify : {msg}. Lecture ici.', 'Spotify: {msg}. Playing here.'],
     'spotifyApp.error': ['Spotify : {msg}', 'Spotify: {msg}'],
     'spotifyApp.linkFirst': ['relie Spotify dans Sources pour autoriser la lecture', 'link Spotify in Sources to allow playback'],
+    'spotifyApp.deviceGone': ["« {name} » ne répond pas : choisis un autre appareil", "“{name}” isn’t responding: choose another device"],
+    'spotifyApp.deviceRestricted': ["« {name} » ne se pilote pas à distance", "“{name}” can’t be controlled remotely"],
 
     // Spotify playback engine (spotify-engine.js)
     'spotifyEngine.sdkLoad': ['le lecteur Spotify ne se charge pas', 'the Spotify player won’t load'],
@@ -298,6 +300,8 @@ export default {
     'attribution.blockedTitle': ['SoundCloud ne permet pas de lire ce titre ici (droits, région ou SoundCloud Go+)', 'SoundCloud doesn’t allow playing this song here (rights, region or SoundCloud Go+)'],
     'attribution.blocked': ['Indisponible sur SoundCloud', 'Unavailable on SoundCloud'],
     'attribution.listenOn': ['Écouter sur SoundCloud ↗', 'Listen on SoundCloud ↗'],
+    // Spotify credit (attribution.js spotifyCredit)
+    'attribution.openSpotify': ['Ouvrir dans Spotify ↗', 'Open in Spotify ↗'],
 
     // Offline downloads (offline-keep.js)
     'offlineKeep.whileAway': [

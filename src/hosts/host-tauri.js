@@ -12,6 +12,7 @@ import Database from '@tauri-apps/plugin-sql';
 import { createSqlDb } from '../db/sql-db.js';
 import { t } from '../app/i18n.js';
 import { iosAppSwitch } from './ios-app-switch.js';
+import { createSpotifyRemote, spotifyRemoteWanted } from './spotify-remote.js';
 import { secureSessionStore, SESSION_SECRET } from '../../player/shell-lib.js';
 
 // Where the built app sits: at the root (Kaona Music), or under /music/ in
@@ -148,6 +149,9 @@ export async function createTauriPlatform() {
         kind: 'tauri',
         mobile: !!info.mobile,
         os: info.os || 'unknown',
+        // The iPhone's Spotify app by the SDK's App Remote (spotify-remote.js, SpotifyBridge.swift), when turned on.
+        spotifyRemote: info.os === 'ios' && info.mobile && spotifyRemoteWanted()
+            ? createSpotifyRemote({ send: (m) => invoke('widget_update', { json: JSON.stringify(m) }) }) : null,
         desktop: !info.mobile,
         // What the app calls this device: « ce MacBook » on a Mac (Rust tells
         // a laptop from a desktop Mac), « cet ordinateur » elsewhere.
@@ -404,7 +408,7 @@ export async function createTauriPlatform() {
             return invoke('save_text_file', { suggestedName, contents });
         },
 
-        // Desktop: media keys, Ctrl+Alt chords and the tray menu all arrive as
+        // Desktop: media keys and the tray menu arrive as
         // actions ("toggle", "prev", "next", "stop", "mini"); the tooltip of
         // the tray icon names what plays; the close button may hide the window.
         // The mini-player: a small always-on-top window (mini.html) that
@@ -573,9 +577,15 @@ export async function createTauriPlatform() {
             if (info.mobile) return;
             return invoke('set_media_keys', { enabled: !!enabled });
         },
-        async setGlobalShortcuts(enabled) {
-            if (info.mobile) return;
-            return invoke('set_global_shortcuts', { enabled: !!enabled });
+        // The shortcuts the user made global ([{ id, accel }]); resolves with the ones that could not be registered.
+        async setGlobalShortcuts(bindings) {
+            if (info.mobile) return [];
+            return invoke('set_global_shortcuts', { bindings: Array.isArray(bindings) ? bindings : [] });
+        },
+        // A global shortcut of the user was pressed: its id.
+        async onShortcutFire(cb) {
+            if (info.mobile) return () => {};
+            return listen('shortcut:fire', (e) => cb(String(e.payload || '')));
         },
         // Discord Rich Presence (src-tauri/src/discord.rs); presence null clears it.
         async setDiscordPresence(clientId, presence) {

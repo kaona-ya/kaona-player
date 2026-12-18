@@ -7,6 +7,7 @@
 //   { type: "catalog", suggested: [...], all: [...] } names Siri may hear
 //   { type: "pinned", items: [...] }                 the « Épinglées » widget
 //   { type: "spotify-wake", clientId, uri }          wakes the Spotify app (SpotifyBridge.swift)
+//   { type: "spotify-remote", id, op, … }            the App Remote's link (SpotifyBridge.swift)
 //
 // Everything goes into the App Group (Library/Kaona, KaonaShared.swift).
 // Covers are downloaded there, made small (a widget cannot load the network
@@ -115,6 +116,9 @@ private func handle(_ data: Data) {
         let uri = msg["uri"] as? String ?? ""
         guard !clientId.isEmpty, uri.hasPrefix("spotify:") else { return }
         KaonaSpotify.shared.wake(clientId: clientId, uri: uri)
+    case "spotify-remote":
+        // The App Remote's link (SpotifyBridge.swift); the message carries a token: never logged.
+        KaonaSpotify.shared.remoteMessage(msg)
     case "recent", "pinned":
         let kind = msg["type"] as? String ?? "recent"
         let items = (msg["items"] as? [[String: Any]]) ?? []

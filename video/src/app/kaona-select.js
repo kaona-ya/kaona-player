@@ -1,5 +1,5 @@
 // Les listes (<select>) de Kaona Video habillées par le menu en verre de Kaona Kit 1.1.0
-// (KaonaMotion.select.enhance ; kaona-os HANDOFFS/24 §2.4, 27 nov. 2026), comme dans Kaona Player.
+// (KaonaMotion.select.enhance ; kaona-os fiche de passation 24 §2.4, 27 nov. 2026), comme dans Kaona Player.
 // Le <select> natif reste dans la page, caché : sa valeur, ses écouteurs `change` et le code qui le lit
 // ne changent pas.
 //

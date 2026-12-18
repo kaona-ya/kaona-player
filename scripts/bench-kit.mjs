@@ -1,4 +1,4 @@
-// Banc d'essai des gestes Kaona Kit 1.3.0 de Kaona Player (kit-gestures.js), d'après kit/verifier-motion.mjs de kaona-os :
+// Banc d'essai des gestes Kaona Kit 1.3.0 de Kaona Player (kit-gestures.js) :
 // Vite sert une page sous CSP qui monte les vraies fonctions de l'appli (kit-gestures.js, kaona-kit.js, le kit 1.2.0, ses
 // feuilles) sur une barre qui imite celle du lecteur (packages/music-player : ses data-mu, et son bouton Lecture réécrit à
 // chaque dessin, comme paint() le fait), une liste de titres, une barre latérale, une recherche, des réglages, un plein

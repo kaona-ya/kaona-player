@@ -90,6 +90,8 @@ const PATHS = {
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     // The playlists' side bar, to open (playlists-sidebar.js): a panel on the left, an arrow coming out of it.
     sidebarOpen: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m13.5 9.5 2.5 2.5-2.5 2.5"/>',
+    // The side bar, to fold (look-uppwind.js): the same panel, the arrow going back into it.
+    sidebarClose: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m16 9.5-2.5 2.5 2.5 2.5"/>',
 };
 
 /// An icon as an element (null for an unknown name, so a text symbol shows instead).

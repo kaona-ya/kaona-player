@@ -1,0 +1,22 @@
+/* The app's buttons, dressed with aura-g.css by aura-bind.js: one geometry (38 px, 12 px corners; 32 px, 9 px in a small one). */
+:root { --kg-tint: #c4a8ff; --kg-font: var(--k-font, inherit); }
+.k-aura > .k-lab, .k-aura-lab { transform: none; }
+html .btn.k-liquid { min-height: 0; font-family: var(--kg-font, inherit); font-size: 13px; font-weight: 500; text-decoration: none; border: 0; }
+html .btn.k-liquid.k-liquid--sm { font-size: 12.5px; padding: 0 14px; }
+html .btn.k-liquid--accent { color: var(--kg-tint-ink); }
+html .btn--dv.k-liquid { color: #ffd479; background: color-mix(in srgb, #ffd479 14%, rgba(255, 255, 255, 0.05)); }
+html .btn.k-liquid > .icon, html .btn.k-liquid > svg { opacity: 1; }
+html .btn.k-aura { min-height: 0; font-weight: 500; text-decoration: none; border: 0; }
+html .btn.k-aura--ghost { background: transparent; box-shadow: none; color: var(--kg-muted); }
+html .btn.k-aura--ghost:hover { background: var(--kg-hover); color: var(--kg-fg); }
+html .btn.k-aura.k-aura--icon { padding: 0; }
+html .btn.k-aura--danger, html .btn--danger.k-aura, html .btn--danger.k-liquid { color: #ff8a95; }
+/* A state is a 6 px dot and a word, without a fill; a count is a quiet figure. */
+html .badge { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 11px; font-weight: 500; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--k-muted); }
+html .badge::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+html .badge--dv { color: #ffd479; }
+html .badge--hdr, html .badge--4k { color: #7ce8ff; }
+html .badge--nas-ok { color: #7ee8a4; }
+html .badge--warn, html .badge--nas-dl { color: #ffc46b; }
+/* The top bar's tabs: at least 6 px between two of them. */
+html .kaona[data-nav='barre'] .nav-tabs { gap: 6px; }

@@ -109,7 +109,7 @@ export function newPlaySessionId() {
 /**
  * Generates a Jellyfin HLS / fMP4 stream URL (`/Videos/{id}/master.m3u8?VideoCodec=hevc,h264&VideoStreamIndex=...&SegmentContainer=mp4&MinSegments=1&BreakOnNonKeyFrames=true`).
  * When `quality === 'original'`, Jellyfin remuxes the HEVC Dolby Vision (Profiles 5 & 8) or HDR10 stream
- * from a `.mkv` container into fragmented MP4 (`fMP4`) on the fly (`0 %` quality loss, `0 %` video transcoding on NAS)
+ * from a `.mkv` container into fragmented MP4 (`fMP4`) on the fly (`0 %` quality loss, `0 %` video transcoding on network drive)
  * so Apple's native iOS hardware player (`AVPlayer` / `<video>`) decodes Dolby Vision natively on Super Retina XDR.
  */
 export function buildDirectStreamHlsUrl({
@@ -157,7 +157,7 @@ export function buildDirectStreamHlsUrl({
     ];
 
     if (!isBitrateLimited) {
-        // Direct Stream remux: 0% video re-encoding on the NAS, preserving HEVC Dolby Vision / HDR10 in fMP4
+        // Direct Stream remux: 0% video re-encoding on the network drive, preserving HEVC Dolby Vision / HDR10 in fMP4
         queryParts.push('AllowVideoStreamCopy=true', 'AllowAudioStreamCopy=true');
         // Un plafond très haut (200 Mb/s) : la copie reste permise pour tout fichier, mais une vidéo que Jellyfin
         // doit convertir (XviD, MPEG-2…) garde sa définition. Sans débit, il réduisait l'image à 416 px de large
@@ -1684,7 +1684,7 @@ export function createJellyfinClient({
         },
 
         /**
-         * Le débit jusqu'au serveur (Réglages, « Débit jusqu'au NAS », Lucas, 9 nov.) : le temps de réponse (le
+         * Le débit jusqu'au serveur (Réglages, « Débit jusqu'au lecteur réseau », Lucas, 9 nov.) : le temps de réponse (le
          * meilleur de 3 allers-retours) puis des données aléatoires de Jellyfin (/Playback/BitrateTest, 64 Mo au
          * plus), lues pendant 8 s au plus. Par le fetch de la page : celui du greffon HTTP de Tauri passe par l'IPC,
          * plus lent que le réseau. Le débit compte à partir du premier paquet. `onProgress(part, mbps)`.

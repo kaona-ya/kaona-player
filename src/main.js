@@ -11,7 +11,7 @@ import 'uppwind-music-player/music-player.css';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.css';
 import '../vendor/kaona-kit/1.3.0/kaona-sons.js';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
-// Kaona Kit 1.3.0: the « Interface sounds » block (one switch per sound type), after the two others (HANDOFFS/35).
+// Kaona Kit 1.3.0: the « Interface sounds » block (one switch per sound type), after the two others.
 import '../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js';
 import './theme.css';
 import './mobile.css';
@@ -20,6 +20,16 @@ import './app/kaona-kit.css';
 // The pages' round buttons, one look chosen in Réglages › Apparence (themes.js): after the others.
 import './app/buttons.css';
 import './app/glass-polish.css';
+// The Uppwind look, chosen in Réglages › Apparence (themes.js, html[data-look]): after the others.
+import './app/look-uppwind.css';
+// The window's buttons, the menus and tooltips, the light theme (suite-look.css): after the two looks.
+import './app/suite-look.css';
+// The shared « Aura » buttons (theme-g.css, aura-g.css, aura-g.js), then the app's own touches.
+import './app/theme-g.css';
+import './app/aura-g.css';
+import './app/aura-g.js';
+import './app/aura-app.css';
+import { setupAura } from './app/aura-bind.js';
 // Scroll bars seen only while a box scrolls (theme.css draws them).
 import './app/scroll-reveal.js';
 import { createPlayer } from 'uppwind-music-player';
@@ -58,14 +68,14 @@ import { createAndroidLocale } from './app/android-locale.js';
 import { followPlayerLang, playerStrings } from './app/player-lang.js';
 import { initKaonaKit, attachPlayerMotion } from './app/kaona-kit.js';
 import { installSelects } from './app/kaona-select.js';
+import { services } from './config/services.js';
 
 // Warnings, errors and Kaona's own lines kept for « Copier le journal » (journal.js).
 installJournal();
 
-// The address of kaona-api: the real one unless VITE_KAONA_API says otherwise
-// (a local server for development, or an empty value for the demo client that
-// needs no server at all).
-const KAONA_API = import.meta.env.VITE_KAONA_API ?? 'https://kaona-api.lucasmoreau.fr';
+// The address of kaona-api, from the build's configuration (VITE_KAONA_API). Left out or empty, the demo client
+// runs and needs no server at all.
+const KAONA_API = services().api;
 
 // The phases of the start that took long (over SLOW_MS), told in the journal once the app is up as
 // « lent : <phase> N ms »: what a slow start was busy with, seen on the phone itself (15 Nov.).
@@ -86,6 +96,7 @@ async function boot() {
     if (import.meta.env.DEV) (await import('./dev-bridge.js')).startDevBridge();
     // A Google TV (MainActivity.kt says so): a page 1920 px wide, before any
     // screen is drawn, and the remote once the app is up (tv.js).
+    setupAura();
     const tv = isAndroidTv();
     if (tv) {
         document.documentElement.classList.add('is-tv');

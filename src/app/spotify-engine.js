@@ -31,7 +31,7 @@
 // another device of the account that happens to be active (a Linux
 // WebKitGTK has no DRM, and its fallback would start another device).
 
-import { createRelayPlayer } from './spotify-relay.js';
+import { createRelayPlayer, spotifyRelayUrl } from './spotify-relay.js';
 import { t as tr } from './i18n.js';
 
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js';
@@ -137,6 +137,8 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
 
     async function startSdk(c) {
         const relay = platform.kind === 'tauri';
+        // The app plays through the relay page: without one in this build there is no player of its own.
+        if (relay && !spotifyRelayUrl()) { setMode(null); return; }
         const name = relay ? 'Kaona (Windows)' : 'Kaona (web)';
         const volume = audio ? audio.volume : 0.8;
         if (sdk && typeof sdk.disconnect === 'function') { try { sdk.disconnect(); } catch { /* gone */ } }

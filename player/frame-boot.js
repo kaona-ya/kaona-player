@@ -235,14 +235,25 @@
             'html[data-in-player="1"][data-settings-open="1"] .vfp.is-open { transform: translateX(calc(100% + 24px)); visibility: hidden; pointer-events: none; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s; }',
             'html[data-in-player="1"][data-settings-open="1"].has-vfpanel .kaona__main { margin-right: 0; }',
             // A computer: the rubrics and « Signaler un bug » under the page's title (section 4).
+            // Kaona Music's look without a bar at the top: the mode switch (38 px) sits over the page's first 44 px, so the page starts below it.
+            'html[data-look="kaona"][data-kp-desk="1"] .kaona__main { padding-top: 48px; }',
+            // The update banner (Tauri only) under the shell's mode switch and the frame's bar, as Music's
+            // (theme.css, data-desk-layout a/b): at 42 px the switch covered its text and its button.
+            'html[data-kp-desk="1"] .update-banner { top: 104px; }',
             '.kp-set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 20px; }',
-            '.kp-set-rubrics { display: inline-grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.15); background: rgba(22,23,32,0.62); }',
-            '.kp-set-rubrics button { margin: 0; padding: 7px 18px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,0.7); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.45; white-space: nowrap; cursor: pointer; transition: background .15s ease, color .15s ease; }',
+            '.kp-set-rubrics { display: inline-grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }',
+            '.kp-set-rubrics button { margin: 0; height: 32px; padding: 0 18px; border: 0; border-radius: 9px; background: none; color: rgba(255,255,255,0.62); font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .15s ease, color .15s ease; }',
             '.kp-set-rubrics button:hover { color: #fff; }',
-            '.kp-set-rubrics button.is-on { background: rgba(196,168,255,0.24); color: #fff; cursor: default; }',
-            '.kp-set-bug { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(22,23,32,0.62); color: rgba(255,255,255,0.82); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s ease, color .15s ease; }',
+            '.kp-set-rubrics button.is-on { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); color: #fff; cursor: default; }',
+            '.kp-set-bug { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 18px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 0 rgba(255,255,255,0.12); color: rgba(255,255,255,0.88); font: inherit; font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }',
             '.kp-set-bug:hover { background: rgba(255,255,255,0.1); color: #fff; }',
             '.kp-set-bug svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }',
+            'html[data-theme="light"] .kp-set-rubrics { background: rgba(255,255,255,0.35); box-shadow: inset 0 0 0 1px rgba(20,24,34,0.08); }',
+            'html[data-theme="light"] .kp-set-rubrics button { color: rgba(28,30,36,0.62); }',
+            'html[data-theme="light"] .kp-set-rubrics button:hover { color: #1c1e24; }',
+            'html[data-theme="light"] .kp-set-rubrics button.is-on { background: rgba(255,255,255,0.85); box-shadow: inset 0 0 0 1px rgba(20,24,34,0.08); color: #1c1e24; }',
+            'html[data-theme="light"] .kp-set-bug { background: rgba(255,255,255,0.55); box-shadow: inset 0 0 0 1px rgba(20,24,34,0.07); color: #1c1e24; }',
+            'html[data-theme="light"] .kp-set-bug:hover { background: rgba(255,255,255,0.72); color: #1c1e24; }',
             // Kaona Video's bar on a computer, as Music's (Lucas, 13 Nov.): « Player » light, the cog as
             // Music's (its muted colour, 18 px), the profile's letter where Music has it.
             '.kp-brand-light { font-weight: 300; }',
@@ -921,7 +932,7 @@
                 var edgeOf = function (e) {
                     if (maxed || full || document.fullscreenElement) return '';
                     if (e.target && typeof e.target.closest === 'function' && e.target.closest('.k-winbtns')) return '';
-                    var w = window.innerWidth, h = window.innerHeight, x = e.clientX, y = e.clientY, border = 5;
+                    var w = window.innerWidth, h = window.innerHeight, x = e.clientX, y = e.clientY, border = 8;
                     var ns = y < border ? 'North' : y >= h - border ? 'South' : '';
                     var we = x < border ? 'West' : x >= w - border ? 'East' : '';
                     return ns + we;
@@ -943,6 +954,46 @@
                 }, true);
             }
         }
+    } else if (desk && window.__TAURI_INTERNALS__ && /Windows/.test(String(navigator.userAgent || ''))) {
+        // Windows: the window is frameless and transparent, and its frames cover all of it; Tauri's own
+        // script moves it, but the edges are not always grabbable. A press within 8 px of an edge starts
+        // the resize here (same rules as above; never over the window's buttons, nor maximized).
+        (function () {
+            var invoke = function (cmd, args) {
+                try { return Promise.resolve(window.__TAURI_INTERNALS__.invoke('plugin:window|' + cmd, args || {})); } catch (e) { return Promise.reject(e); }
+            };
+            var locked = false;
+            var syncLock = function () {
+                Promise.all([invoke('is_maximized').catch(function () { return false; }), invoke('is_fullscreen').catch(function () { return false; })])
+                    .then(function (r) { locked = !!r[0] || !!r[1]; });
+            };
+            syncLock();
+            window.addEventListener('resize', syncLock, { passive: true });
+            var CURSORS = { North: 'n-resize', South: 's-resize', East: 'e-resize', West: 'w-resize', NorthEast: 'ne-resize', NorthWest: 'nw-resize', SouthEast: 'se-resize', SouthWest: 'sw-resize' };
+            var edgeOf = function (e) {
+                if (locked || document.fullscreenElement) return '';
+                if (e.target && typeof e.target.closest === 'function' && e.target.closest('.k-winbtns')) return '';
+                var w = window.innerWidth, h = window.innerHeight, x = e.clientX, y = e.clientY, border = 8;
+                var ns = y < border ? 'North' : y >= h - border ? 'South' : '';
+                var we = x < border ? 'West' : x >= w - border ? 'East' : '';
+                return ns + we;
+            };
+            var shown = '';
+            window.addEventListener('mousemove', function (e) {
+                var dir = edgeOf(e);
+                if (dir === shown) return;
+                shown = dir;
+                if (docEl) docEl.style.cursor = dir ? CURSORS[dir] : '';
+            }, { passive: true });
+            window.addEventListener('mousedown', function (e) {
+                if (e.button !== 0) return;
+                var dir = edgeOf(e);
+                if (!dir) return;
+                e.preventDefault();
+                e.stopPropagation();
+                invoke('start_resize_dragging', { value: dir }).catch(function () { /* ignore */ });
+            }, true);
+        })();
     }
     // 7. The same computers (data-kp-titlebar): what Kaona Video's and Kaona Music's pages expect of a
     //    Windows PC and do not find there.
@@ -1002,4 +1053,14 @@
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTheater, { once: true });
         else watchTheater();
     }
+    // 9. The shell follows the page's theme (its mode switch and rubrics are drawn in the shell's own document).
+    try {
+        var syncTheme = function () {
+            window.parent.document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+        };
+        if (window.parent !== window && typeof MutationObserver === 'function') {
+            new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            syncTheme();
+        }
+    } catch (e) { /* ignore */ }
 })();

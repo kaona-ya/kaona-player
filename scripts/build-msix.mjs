@@ -24,6 +24,7 @@
 // Le paquet n'est jamais signé ici : le Store le signe (--pfx seulement pour un essai local).
 import fs from 'node:fs';
 import path from 'node:path';
+import { localConfigArgs, localEnv } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -198,7 +199,8 @@ async function main() {
             '--config', path.join(root, 'src-tauri/tauri.player.conf.json'),
             '--config', path.join(root, 'src-tauri/tauri.player.windows.conf.json'),
             '--config', JSON.stringify({ version: semver }),
-        ], 'tauri build');
+            ...localConfigArgs(root, 'player'),
+        ], 'tauri build', localEnv(root));
     }
     if (!fs.existsSync(exePath)) fail(`exécutable absent : ${exePath} (lancer sans --skip-build)`);
 

@@ -206,7 +206,7 @@ export async function togetherTests(test) {
         assert.equal(await invitation({ inPlayer: () => false }), `Écoute avec moi sur Kaona Player : ${page}`);
         // Not told: asked of the page itself.
         assert.equal(await invitation({}), `Écoute avec moi sur Kaona Player : ${page}`);
-        // Even with legacy schemes, the user-facing app name is always Kaona Player (HANDOFFS/22).
+        // Even with legacy schemes, the user-facing app name is always Kaona Player (hand-over note 22).
         assert.equal(await invitation({ inPlayer: () => true }, null), `Écoute avec moi sur Kaona Player : ${page}`);
         assert.equal(await invitation({ inPlayer: () => true }, ['kaona']), `Écoute avec moi sur Kaona Player : ${page}`);
         assert.equal(await invitation({ inPlayer: () => true }, 'kaonaplayer'), `Écoute avec moi sur Kaona Player : ${page}`, 'a list, nothing else');

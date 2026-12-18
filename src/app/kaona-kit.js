@@ -1,6 +1,6 @@
 // Kaona Kit 1.2.0 integration for Kaona Player (Desktop, iPhone WKWebView, Android, Google TV).
 //
-// Strict rules arbitrated by Lucas (HANDOFFS/21 + ordres-s23/kaona-player.md):
+// Strict rules arbitrated by Lucas (hand-over note 21 + ordres-s23/kaona-player.md):
 //   1. Interface sound volume capped at 0.5 max (important on Google TV / living-room TV).
 //   2. NEVER play a sound on play/pause or volume controls.
 //   3. Automatically silence ALL UI sounds while music or video is actively playing.

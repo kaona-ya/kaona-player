@@ -1,4 +1,4 @@
-// Le repli par le NAS du lecteur Android (src/app/codec-fallback.js) : le son converti dans un format que
+// Le repli par le lecteur réseau du lecteur Android (src/app/codec-fallback.js) : le son converti dans un format que
 // l'appareil lit vraiment, la piste choisie à la main gardée, l'image réencodée quand rien ne la décode.
 
 import assert from 'node:assert/strict';
@@ -52,14 +52,14 @@ const q = (u) => new URL(u).searchParams;
         { index: 1, mpvAid: 1, codec: 'eac3' },
         { index: 2, mpvAid: 2, codec: 'dts' },
     ];
-    // DTS-HD choisie à la main à côté d'une E-AC-3 lisible (cas de l'étape 0) : c'est elle qui part au NAS.
+    // DTS-HD choisie à la main à côté d'une E-AC-3 lisible (cas de l'étape 0) : c'est elle qui part au lecteur réseau.
     assert.equal(fallbackAudioTrack(meta, '1', { aid: '2' }).index, 2);
     assert.equal(fallbackAudioTrack(meta, '1', null).index, 1);
     assert.equal(fallbackAudioTrack(meta, '', {}), null);
     assert.equal(fallbackAudioTrack(null, '1', null), null);
 }
 
-// ----- L'adresse du NAS : l'image réencodée en H.264 (le H.264 10 bits n'est plus copié tel quel) -----
+// ----- L'adresse du lecteur réseau : l'image réencodée en H.264 (le H.264 10 bits n'est plus copié tel quel) -----
 {
     const plan = fallbackPlan(FALLBACK_VIDEO, { ffmpegExt: true });
     const url = buildDirectStreamHlsUrl({ baseUrl: 'https://jellyfin.example', rawId: 'hi10p-mkv', audioStreamIndex: 2, ...plan.hls });

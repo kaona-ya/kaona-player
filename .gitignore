@@ -25,3 +25,8 @@ docs/PASSATION-*.md
 docs/MESSAGES-*.md
 docs/PROFIL-KAONA.md
 video/docs/
+
+# Addresses of the services this build talks to (see .env.example)
+.env.local
+**/tauri.local.conf.json
+**/tauri.player.local.conf.json

@@ -1,7 +1,7 @@
 // The settings that follow the Kaona ID (kaona-api /v1/me/settings). Only the
 // keys listed here travel; the device keeps its id, its session, its update
-// settings and its caches. Since 13 Nov. (Lucas: set once, « souvenue avec mon
-// Kaona ID »), Discord's application and the personal YouTube key travel: the
+// settings and its caches. Discord's application and the personal YouTube key
+// travel too, set once for the account: the
 // key is the one secret kaona-api keeps (settings.js, KEPT_SECRETS); no other
 // key, token nor session ever does (check-spotify.mjs).
 //
@@ -44,26 +44,26 @@ export const SHARED_SETTINGS = [
     'discover:nope',
     // The look (themes.js), the crossfade, the smart playlists, the library's
     // view and the last searches: signed in on a new device, all there.
-    'theme:mode', 'theme:accent', 'theme:livingCover', 'theme:livingOpacity',
+    'theme:mode', 'theme:accent', 'theme:livingCover', 'theme:livingOpacity', 'theme:lookOff',
     'audio:crossfade', 'autoplay:on', 'library:view', 'library:order', 'search:recent',
     // « Plus comme ça » / « moins comme ça » (feedback.js): voted once, everywhere.
     'radio:feedback',
     // « Radio fraîche » (living-radio.js): which radios renew each week, from what, the week last renewed.
     'radios:living',
-    // Plain choices that had stayed on the device (13 Nov. 2026, Lucas: installed
-    // again and signed in, « il retrouve tous ses paramètres »): the crossfade's
+    // Plain choices that had stayed on the device (installed again and signed
+    // in, every setting comes back): the crossfade's
     // « jamais dans un album », the cards' tint, lossless or lossy for a song's
     // twin, the order of Home's lists.
     'audio:crossfade-smart', 'theme:cardTint', 'fallback:format',
     'home:sort:playlists', 'home:sort:albums', 'home:sort:artists',
-    // Set once for the account (Lucas, 13 Nov.): Discord's Rich Presence (its application, discord.js)
+    // Set once for the account: Discord's Rich Presence (its application, discord.js)
     // and the optional personal YouTube Data key of the official fallback (library.js).
     'discord:on', 'discord:clientId', 'youtube:key',
-    // Lucas's Spotify playlists copied into Kaona (spotify-mirror.js): what came in already, per playlist.
+    // The user's Spotify playlists copied into Kaona (spotify-mirror.js): what came in already, per playlist.
     'spotify:mirrors',
     // The album journal's card at an album's end, on or off (album-journal-view.js).
     'journal:prompt',
-    // Concerts (concerts.js, Lucas, 13 Nov.): his city and how far he would go, set once for every device.
+    // Concerts (concerts.js): the user's city and how far they would go, set once for every device.
     'concerts:place', 'concerts:radius',
     // What lived in localStorage or under this device's song ids, copied here
     // by account-prefs.js (the list and the rules are there): the « En cours »
@@ -153,7 +153,7 @@ export function createSettingsSync({ db, kaona, keys = SHARED_SETTINGS, merges =
         if (!usable()) return { taken: [], sent: [] };
         await loadStamps();
         const remote = ((await kaona.getSettings()) || {}).values || {};
-        // The avatar chosen on Kaona OS (os.lucasmoreau.fr writes profile:avatar to the account): the
+        // The avatar chosen on Kaona OS (the Kaona OS site writes profile:avatar to the account): the
         // profile button of Kaona Player's bar wears it, in both modes (desk-layout.js, frame-boot.js).
         try { keepProfileAvatar(remote['profile:avatar']); } catch { /* no storage */ }
         const taken = [];

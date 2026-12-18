@@ -13,8 +13,11 @@
 // The same answer asked twice within minutes (a page drawn again) is the
 // first one.
 
+import { userAgent as userAgentOf } from '../config/services.js';
+
 export const MB_API = 'https://musicbrainz.org/ws/2';
-export const MB_CLIENT = 'Kaona/0.1.0 (https://lucasmoreau.fr/kaona-player)';
+// The User-Agent MusicBrainz asks for (the configured contact page, when there is one).
+export const mbClient = () => userAgentOf();
 export const MB_SPACING_MS = 1100;
 
 const RANK = { high: 0, normal: 1, low: 2 };
@@ -27,7 +30,7 @@ export const mbPhrase = (s) => `"${String(s ?? '').replace(/[\\"]/g, ' ').replac
 export function createMusicBrainz({
     fetchImpl,
     spacingMs = MB_SPACING_MS,
-    userAgent = MB_CLIENT,
+    userAgent = mbClient(),
     timeoutMs = 20000,
     retries = 2,
     now = () => Date.now(),

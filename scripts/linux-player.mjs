@@ -52,7 +52,9 @@ const lf = (s) => String(s).replace(/\r\n/g, '\n');
 const quote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 // Kaona Music's .deb as its own channel offers it now: { url, version }.
 async function musicDeb() {
-    const offer = await fetch('https://kaona-api.lucasmoreau.fr/v1/updates/linux/x86_64/0.0.0?bundle=deb').then((res) => (res.ok ? res.json() : null)).catch(() => null);
+    const api = String(process.env.KAONA_API || '').replace(/\/+$/, '');
+    if (!api) fail('KAONA_API absent : l’adresse publique de kaona-api');
+    const offer = await fetch(`${api}/v1/updates/linux/x86_64/0.0.0?bundle=deb`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
     if (!offer || !offer.url) fail('le canal de Kaona Music ne propose pas de .deb');
     return offer;
 }

@@ -1,5 +1,5 @@
 // Barres noires (étape 6) : où est l'image dans le cadre du fichier, d'après kaona-api (ffmpeg
-// sur le NAS, /v1/video/recadrage), et ce que mpv en recadre (video-crop) selon le mode du profil.
+// sur le lecteur réseau, /v1/video/recadrage), et ce que mpv en recadre (video-crop) selon le mode du profil.
 // « auto » suit les changements de format du film (scènes IMAX…), « crop » garde tout le film
 // au format le plus large, « original » laisse le cadre tel quel.
 

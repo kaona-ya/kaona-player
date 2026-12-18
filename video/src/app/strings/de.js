@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "Benachrichtigungen und Nachrichten",
     "Terminé, copie, annulation, erreur": "Fertig, Kopieren, Abbrechen, Fehler",
     "Fenêtres, dépôts, capture": "Fenster, Ablegen, Aufnahme",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "weniger als eine Minute",
     "Fin à {time}": "Endet um {time}",
     "fin à {time}": "endet um {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "Vorschau als Standardbenutzer",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "Blendet aus, was nur dem Administrator vorbehalten ist, um die App wie ein anderes Profil zu sehen. Die Fernbedienung bleibt.",
     "Mise à jour disponible : {version}": "Update verfügbar: {version}",
+    "Série": "Serie",
+    "Film": "Film",
+    "{time} restantes": "{time} übrig",
+    "à {time}": "bei {time}",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "Filme und Serien",
+    "fiches": "Seiten",
+    "{n} résultats": "{n} Ergebnisse",
+    "Sur cet appareil": "Auf diesem Gerät",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "Die Suche nach Filmen und Serien ist gerade nicht verfügbar.",
+    "Trop de recherches : réessayez dans un instant.": "Zu viele Suchen: gleich noch einmal versuchen.",
+    "Plus de genres": "Mehr Genres",
+    "Moins de genres": "Weniger Genres",
 };

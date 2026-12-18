@@ -50,6 +50,15 @@ targets:
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
+      # The repository's notices and licence texts, in the app as in the desktop builds
+      # (checked by scripts/check-notices.mjs).
+      - path: ../../../THIRD-PARTY-NOTICES.md
+        buildPhase: resources
+      - path: ../../../NOTICE
+        buildPhase: resources
+      - path: ../../../licenses
+        buildPhase: resources
+        type: folder
     info:
       path: kaona-app_iOS/Info.plist
       properties:
@@ -102,7 +111,7 @@ targets:
         # « Suivre ma foulée » (KaonaStride, CMPedometer): asked when the mode is first turned on.
         NSMotionUsageDescription: "Kaona Player reads your running cadence to match the music’s tempo to your stride."
         # Personal music servers often speak plain http on the LAN or over
-        # Tailscale: the webview must be allowed to stream from them.
+        # mesh VPN: the webview must be allowed to stream from them.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         # The Spotify SDK opens the Spotify app, which comes back by

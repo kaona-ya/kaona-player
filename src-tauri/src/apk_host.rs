@@ -1,27 +1,35 @@
 //! Android updates outside any store (android.rs): the APK is downloaded and
 //! handed to Android's installer only from an official host, in HTTPS
-//! (HANDOFFS/17 of kaona-studio, 3 Dec. 2026). Before, any http(s) address of
+//! (hand-over note 17 of kaona-studio, 3 Dec. 2026). Before, any http(s) address of
 //! the manifest was taken.
 //!
-//! - `kaona-api.lucasmoreau.fr` serves the APK today
-//!   (`/v1/updates/files/<name>.apk`, scripts/release-android.mjs).
-//! - `kaona.lucasmoreau.fr` and `os.lucasmoreau.fr`: the suite's other official
-//!   hosts, allowed by Lucas's request of 3 Dec.
+//! The official hosts come from the build's configuration (`KAONA_APK_HOSTS`, comma separated). Left empty, no
+//! address is accepted and no APK is downloaded.
 //!
 //! The host is compared exactly on the parsed address: HTTPS only, no user
 //! name or password, the default port. A redirect is checked the same way
 //! (android.rs). Pure, so that it is tested on the desktop (`cargo test`).
 
-/// The hosts an APK may come from.
-pub const OFFICIAL_APK_HOSTS: [&str; 3] = ["kaona-api.lucasmoreau.fr", "kaona.lucasmoreau.fr", "os.lucasmoreau.fr"];
+/// The hosts an APK may come from, as the build was configured.
+pub fn official_hosts() -> Vec<&'static str> {
+    split_hosts(option_env!("KAONA_APK_HOSTS").unwrap_or(""))
+}
+
+fn split_hosts(raw: &'static str) -> Vec<&'static str> {
+    raw.split(',').map(str::trim).filter(|h| !h.is_empty()).collect()
+}
 
 /// Whether an already parsed address is an official one.
 pub fn is_official(url: &tauri::Url) -> bool {
+    is_official_with(url, &official_hosts())
+}
+
+fn is_official_with(url: &tauri::Url, hosts: &[&str]) -> bool {
     url.scheme() == "https"
         && url.username().is_empty()
         && url.password().is_none()
         && url.port().is_none()
-        && url.host_str().is_some_and(|h| OFFICIAL_APK_HOSTS.contains(&h))
+        && url.host_str().is_some_and(|h| hosts.contains(&h))
 }
 
 /// Whether the APK's address, as the manifest gives it, may be downloaded.
@@ -61,8 +69,14 @@ pub fn is_newer(remote: &str, current: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_official_apk_url as ok;
-    use super::{is_newer, safe_version};
+    use super::{is_newer, is_official_with, safe_version, split_hosts};
+
+    // Test hosts: the real ones come from the build's KAONA_APK_HOSTS.
+    const HOSTS: &[&str] = &["api.example.com", "www.example.com", "files.example.com"];
+
+    fn ok(raw: &str) -> bool {
+        tauri::Url::parse(raw.trim()).is_ok_and(|u| is_official_with(&u, HOSTS))
+    }
 
     #[test]
     fn versions_compared_by_their_numbers() {
@@ -89,27 +103,35 @@ mod tests {
 
     #[test]
     fn official_hosts_in_https() {
-        assert!(ok("https://kaona-api.lucasmoreau.fr/v1/updates/files/Kaona.Player_0.3.0_android-aarch64.apk"));
-        assert!(ok("https://kaona.lucasmoreau.fr/files/a.apk"));
-        assert!(ok("https://os.lucasmoreau.fr/files/a.apk"));
-        assert!(ok("https://KAONA-API.lucasmoreau.fr/a.apk"), "a host is not case-sensitive");
-        assert!(ok("https://kaona-api.lucasmoreau.fr:443/a.apk"), "the default port, written");
+        assert!(ok("https://api.example.com/v1/updates/files/Kaona.Player_0.3.0_android-aarch64.apk"));
+        assert!(ok("https://www.example.com/files/a.apk"));
+        assert!(ok("https://files.example.com/files/a.apk"));
+        assert!(ok("https://API.example.com/a.apk"), "a host is not case-sensitive");
+        assert!(ok("https://api.example.com:443/a.apk"), "the default port, written");
     }
 
     #[test]
     fn anything_else_refused() {
-        assert!(!ok("http://kaona-api.lucasmoreau.fr/a.apk"), "plain http");
+        assert!(!ok("http://api.example.com/a.apk"), "plain http");
         assert!(!ok("https://evil.example/a.apk"));
-        assert!(!ok("https://lucasmoreau.fr/a.apk"));
-        assert!(!ok("https://kaona-api.lucasmoreau.fr.evil.example/a.apk"));
-        assert!(!ok("https://evil-kaona-api.lucasmoreau.fr/a.apk"));
-        assert!(!ok("https://x.kaona-api.lucasmoreau.fr/a.apk"), "no sub-domain");
-        assert!(!ok("https://kaona-api.lucasmoreau.fr@evil.example/a.apk"), "user info trick");
-        assert!(!ok("https://user:pw@kaona-api.lucasmoreau.fr/a.apk"));
-        assert!(!ok("https://kaona-api.lucasmoreau.fr:8443/a.apk"), "another port");
+        assert!(!ok("https://example.com/a.apk"));
+        assert!(!ok("https://api.example.com.evil.example/a.apk"));
+        assert!(!ok("https://evil-api.example.com/a.apk"));
+        assert!(!ok("https://x.api.example.com/a.apk"), "no sub-domain");
+        assert!(!ok("https://api.example.com@evil.example/a.apk"), "user info trick");
+        assert!(!ok("https://user:pw@api.example.com/a.apk"));
+        assert!(!ok("https://api.example.com:8443/a.apk"), "another port");
         assert!(!ok("file:///sdcard/a.apk"));
         assert!(!ok("content://downloads/a.apk"));
-        assert!(!ok("//kaona-api.lucasmoreau.fr/a.apk"));
+        assert!(!ok("//api.example.com/a.apk"));
         assert!(!ok(""));
+    }
+
+    #[test]
+    fn nothing_without_configuration() {
+        let u = tauri::Url::parse("https://api.example.com/a.apk").unwrap();
+        assert!(!is_official_with(&u, &[]));
+        assert!(split_hosts("").is_empty());
+        assert_eq!(split_hosts(" api.example.com , ,www.example.com "), ["api.example.com", "www.example.com"]);
     }
 }

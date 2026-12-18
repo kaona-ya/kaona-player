@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "Aviseringar och meddelanden",
     "Terminé, copie, annulation, erreur": "Klart, kopiera, avbryt, fel",
     "Fenêtres, dépôts, capture": "Fönster, släpp, fångst",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "mindre än en minut",
     "Fin à {time}": "Slutar {time}",
     "fin à {time}": "slutar {time}",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "Förhandsvisning som standardanvändare",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "Döljer det som bara är för administratören, så att du ser appen som en annan profil. Fjärrkontrollen finns kvar.",
     "Mise à jour disponible : {version}": "Uppdatering tillgänglig: {version}",
+    "Série": "Serie",
+    "Film": "Film",
+    "{time} restantes": "{time} kvar",
+    "à {time}": "vid {time}",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "Filmer och serier",
+    "fiches": "sidor",
+    "{n} résultats": "{n} resultat",
+    "Sur cet appareil": "På den här enheten",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "Sökningen efter filmer och serier är inte tillgänglig just nu.",
+    "Trop de recherches : réessayez dans un instant.": "För många sökningar: försök igen om en stund.",
+    "Plus de genres": "Fler genrer",
+    "Moins de genres": "Färre genrer",
 };

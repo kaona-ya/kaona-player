@@ -64,9 +64,9 @@ export function fmtRuntime(seconds) {
 export function fmtBytes(bytes) {
     const b = Number(bytes) || 0;
     if (b <= 0) return '';
-    if (b >= 1073741824) return `${(b / 1073741824).toFixed(1)} Go`;
-    if (b >= 1048576) return `${Math.round(b / 1048576)} Mo`;
-    return `${Math.round(b / 1024)} Ko`;
+    if (b >= 1073741824) return `${(b / 1073741824).toFixed(1)} ${L('Go')}`;
+    if (b >= 1048576) return `${Math.round(b / 1048576)} ${L('Mo')}`;
+    return `${Math.round(b / 1024)} ${L('Ko')}`;
 }
 
 export function hash(str, seed = 0) {

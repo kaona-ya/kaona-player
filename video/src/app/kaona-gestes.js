@@ -1,4 +1,4 @@
-// Kaona Kit 1.2.0 dans le module Vidéo de Kaona Player (kaona-os HANDOFFS/27, 27 nov. 2026) : les sons discrets et
+// Kaona Kit 1.2.0 dans le module Vidéo de Kaona Player (kaona-os fiche de passation 27, 27 nov. 2026) : les sons discrets et
 // les gestes de la vague 2, en un seul endroit. Le kit reste tel quel dans vendor/kaona-kit/1.3.0/ ; ce fichier ne
 // fait que l'appeler avec les règles de Lucas pour le lecteur :
 //   - des sons d'interface discrets : volume 0,5 au plus, seulement `drop` (le j'aime, l'ajout à « À voir »),
@@ -126,7 +126,7 @@ export function installSounds() {
     return gated;
 }
 
-// Réglages › Sons (Kaona Kit 1.3.0, kaona-studio HANDOFFS/35) : « Interface sounds » et un interrupteur par type de son,
+// Réglages › Sons (Kaona Kit 1.3.0, kaona-studio fiche de passation 35) : « Interface sounds » et un interrupteur par type de son,
 // le bloc du kit (KaonaSons.reglages, chargé par main.js APRÈS installSounds : il tient la garde, donc ses sons d'essai
 // suivent les règles du module). Les clés sont celles de la suite (`kaona:sons`, `kaona:sons:off`) : la partie Musique
 // montre et suit le même réglage. Pas de ligne « Hover » sur un téléphone ni sur la TV ; sur la TV, de vraies cases.

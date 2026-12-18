@@ -2,10 +2,7 @@
 ; bundle.windows.nsis.installerHooks). Not Kaona Music's hook (installer-hooks.nsh):
 ; nothing here uninstalls an older copy.
 ;
-; kaona-os HANDOFFS/25 §3.10 (27 Nov. 2026): a sandbox that runs the installer
-; follows its last page, where « Run Kaona Player » was ticked, and the whole
-; tree of the app (WebView2 and its helpers) was counted against the installer.
-; The installer never starts the app on its own any more:
+; The installer never starts the app on its own:
 ;
 ; 1. The last page's « Run » box is there, not ticked. This file is included
 ;    before Tauri's pages, so the define reaches MUI_PAGE_FINISH.

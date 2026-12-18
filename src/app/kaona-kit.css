@@ -87,7 +87,7 @@ label.check.km-switch { display: flex; align-items: center; gap: 10px; }
 /* À gauche, contre son texte (Lucas, 29 nov. soir : « alignés sur la droite » : l'ancienne marge automatique les plaquait au bord). */
 label.check.km-switch > .ktoggle { margin-inline-start: 0; flex: none; }
 
-/* The four guards (HANDOFFS/27 §3.4, §5): the app's and the player's own transitions stop too, not only the kit's
+/* The four guards (hand-over note 27 §3.4, §5): the app's and the player's own transitions stop too, not only the kit's
    (the play button's press, the buttons' colours, the theme's background...): the result at once. No code waits for
    a transitionend (checked 27 Nov.). Google TV is data-perf="low" (kaona-kit.js initKaonaKit): its focus moves at once. */
 html.kaona-calm *, html.kaona-calm *::before, html.kaona-calm *::after,

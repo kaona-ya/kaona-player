@@ -4,5 +4,5 @@ export const GLYPH_ICONS = {
     '⦸': 'nope', '✨': 'sparkle', '✦': 'sparkle', '✧': 'discover', '✕': 'trash', '−': 'minus', '⤴': 'share', '⇪': 'share',
     '⤓': 'download', '⊘': 'trash', '⌂': 'home', '📻': 'radio', '◼': 'albums', '◉': 'artists', 'ℹ': 'info', '⛏': 'dig',
     '☾': 'moon', '◐': 'backdrop', '♥': 'liked', '♡': 'liked', '♥︎': 'liked', '⇄': 'replace', '↻': 'refresh', '✎': 'pencil',
-    '☁': 'globe', '♪': 'lyrics', '»': 'stride', '⏏': 'output', '🔔': 'bell',
+    '☁': 'globe', '▶': 'play', '⏯': 'play', '⚙': 'settings', '◎': 'artists', '♪': 'lyrics', '»': 'stride', '⏏': 'output', '🔔': 'bell',
 };

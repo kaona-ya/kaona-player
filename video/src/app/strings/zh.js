@@ -463,7 +463,7 @@ export default {
     "Notifications et messages": "通知和消息",
     "Terminé, copie, annulation, erreur": "完成、复制、取消、错误",
     "Fenêtres, dépôts, capture": "窗口、拖放、截取",
-    // Le lecteur : l'heure de fin et le temps restant (HANDOFFS/34).
+    // Le lecteur : l'heure de fin et le temps restant (fiche de passation 34).
     "moins d’une minute": "不到一分钟",
     "Fin à {time}": "{time} 结束",
     "fin à {time}": "{time} 结束",
@@ -472,4 +472,19 @@ export default {
     "Aperçu utilisateur standard": "普通用户预览",
     "Cache ce qui est réservé à l’administrateur, pour voir l’appli comme un autre profil. La Télécommande reste.": "隐藏仅限管理员的内容，以其他资料的视角查看应用。遥控器保留。",
     "Mise à jour disponible : {version}": "有可用更新：{version}",
+    "Série": "剧集",
+    "Film": "电影",
+    "{time} restantes": "剩余{time}",
+    "à {time}": "从{time}",
+    "Go": "GB",
+    "Mo": "MB",
+    "Ko": "KB",
+    "Films et séries": "电影和剧集",
+    "fiches": "详情页",
+    "{n} résultats": "{n} 个结果",
+    "Sur cet appareil": "在此设备上",
+    "La recherche de films et de séries n’est pas disponible pour le moment.": "电影和剧集搜索暂时不可用。",
+    "Trop de recherches : réessayez dans un instant.": "搜索过多，请稍后再试。",
+    "Plus de genres": "更多类型",
+    "Moins de genres": "更少类型",
 };
