@@ -4,6 +4,7 @@
 // edge, pull to refresh, drag the queue by its grip). Nothing here is native:
 // the same code runs in a phone browser and in the iOS app.
 
+import { downloadSaid } from './sheet-words.js';
 import { h, art, thumb, cssUrl } from './dom.js';
 import { queueModel, queueSig, canDragClose } from './queue-rows.js';
 import { artistRoute } from './sc-artist-view.js';
@@ -17,18 +18,19 @@ import { attachBackdrop } from './np-backdrop.js';
 import { readBackdrop, NPBG_EVENT } from './np-backdrop-settings.js';
 import { backdropPanel } from './np-backdrop-panel.js';
 import { t as tr, onLangChange } from './i18n.js';
-import { spotifyMark, soundcloudMark, jellyfinMark } from './attribution.js';
+import { spotifyMark, spotifyName, soundcloudMark, jellyfinMark } from './attribution.js';
 import { digDeeperUrl, openDig } from './dig.js';
 import { explainLines, whySheetItems } from './reco-why.js';
 import { attachTilt } from './cover-tilt.js';
 import { HYSTERESIS, FLICK, rubberBand, project, sample, velocityOf, motion, animateTo, isAnimating, translate } from './gesture.js';
-import { iconPath, iconHtml } from './icons.js';
+import { icon, iconPath, iconHtml } from './icons.js';
 import { groupItems, isGrouped } from './sheet-groups.js';
 import { canShare, openShare } from './share-hook.js';
 import { trackCard } from './share-card.js';
 import { GLYPH_ICONS } from './sheet-glyphs.js';
 import { playingFromRoute } from './np-route.js';
 import { queueGesture } from './kit-gestures.js';
+import { strictTrack } from './spotify-strict.js';
 
 export const phone = window.matchMedia('(max-width: 860px)');
 const coarse = window.matchMedia('(pointer: coarse)');
@@ -187,6 +189,8 @@ export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, re
     const { library, go, toast } = ctx;
     const player = ctx.player();
     const liked = library.isLiked(t.id);
+    // Strict Spotify: its song is no seed for a radio nor Discover, and nothing stands for it.
+    const strict = strictTrack(t);
     const a = sheetAction(!at);
     openActionSheet({
         cover: t.cover || '',
@@ -198,15 +202,15 @@ export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, re
         items: [
             player && a('play', 'playNext', '↳', { label: tr('mobile.sheet.playNext'), onclick: () => { player.playNext([t.id]); toast(tr('mobile.sheet.playNextToast', { title: t.title })); } }),
             player && a('play', 'queueAdd', '≡', { label: tr('mobile.sheet.addToQueue'), onclick: () => { player.addToQueue([t.id]); queueGesture(); toast(tr('mobile.sheet.addedToQueue')); } }),
-            ctx.radio && player && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t) : ctx.radio.track(t)) }),
-            a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => go('/discover?seed=' + encodeURIComponent(t.id)) }),
-            digDeeperUrl(t) && a('play', 'dig', '⛏', { label: tr('dig.title'), sub: tr('dig.sub'), onclick: () => openDig(t) }),
-            ctx.radio && ctx.radio.nope && a('more', 'nope', '⊘', { label: tr('mobile.sheet.nope'), sub: tr('mobile.sheet.nopeSub'), onclick: () => setTimeout(() => nopeSheet(t), 0) }),
+            !strict && ctx.radio && player && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t) : ctx.radio.track(t)) }),
+            !strict && a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => go('/discover?seed=' + encodeURIComponent(t.id)) }),
+            !strict && digDeeperUrl(t) && a('play', 'dig', '⛏', { label: tr('dig.title'), sub: tr('dig.sub'), onclick: () => openDig(t) }),
+            !strict && ctx.radio && ctx.radio.nope && a('more', 'nope', '⊘', { label: tr('mobile.sheet.nope'), sub: tr('mobile.sheet.nopeSub'), onclick: () => setTimeout(() => nopeSheet(t), 0) }),
             removeFromQueue && a('more', 'minus', '−', { label: tr('mobile.sheet.removeFromQueue'), onclick: removeFromQueue }, { danger: true }),
-            addToPlaylist && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => addToPlaylist([t.id]) }),
+            addToPlaylist && !strictTrack(t) && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => addToPlaylist([t.id]) }),
             removeFromPlaylist && a('more', 'trash', '−', { label: tr('mobile.sheet.removeFromPlaylist'), danger: true, onclick: removeFromPlaylist }),
             likeItem(a, liked, () => toggleLike(t.id)),
-            ctx.replace && !t.unavailable && a('more', 'replace', '⇄', { label: tr('mobile.sheet.replace'), onclick: () => ctx.replace(t.id) }),
+            !strict && ctx.replace && !t.unavailable && a('more', 'replace', '⇄', { label: tr('mobile.sheet.replace'), onclick: () => ctx.replace(t.id) }),
             whyItem(t, a),
             ...offlineItems(t, a),
             library.canOpenAlbum && library.canOpenAlbum(t) && a('go', 'albums', '◼', { label: tr('mobile.sheet.goToAlbum'), onclick: () => go('/album/' + encodeURIComponent(t.albumKey)) }),
@@ -230,14 +234,14 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
     const n = tracks.length;
     const allLiked = playable.length > 0 && playable.every((x) => library.isLiked(x.id));
     const artists = [...new Set(tracks.map((x) => x.artist).filter(Boolean))];
-    const downloadable = library.canDownload ? playable.filter((x) => x.source === 'sub' && !x.service && !library.isOffline(x.id)) : [];
+    const downloadable = library.canDownload ? playable.filter((x) => x.source === 'sub' && !x.service && !library.isOffline(x.id) && library.mayDownload(x.id)) : [];
     const setLikes = (want) => {
         for (const x of playable) {
             if (library.isLiked(x.id) === want) continue;
             const liked = library.toggleLike(x.id);
             document.querySelectorAll(`.row[data-track-id="${CSS.escape(x.id)}"] .row__like`).forEach((b) => b.classList.toggle('is-on', liked));
         }
-        if (player && typeof player.paintBar === 'function') player.paintBar(true);
+        if (player && typeof player.paintBar === 'function') player.paintBar();
         toast(want ? tr('mobile.like.added') : tr('mobile.like.removed'));
     };
     const a = sheetAction(!at);
@@ -251,7 +255,7 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
             player && ids.length && a('play', 'play', '▶', { label: tr('mobile.multi.play'), onclick: () => player.playTracks(ids, 0, 'selection', title) }),
             player && ids.length && a('play', 'playNext', '↳', { label: tr('mobile.sheet.playNext'), onclick: () => { player.playNext(ids); toast(tr('mobile.multi.playNextToast', { n: ids.length })); } }),
             player && ids.length && a('play', 'queueAdd', '≡', { label: tr('mobile.sheet.addToQueue'), onclick: () => { player.addToQueue(ids); queueGesture(); toast(tr('mobile.sheet.addedToQueue')); } }),
-            addToPlaylist && ids.length && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => addToPlaylist(ids) }),
+            addToPlaylist && playable.some((x) => !strictTrack(x)) && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => addToPlaylist(ids) }),
             removeFromPlaylist && a('more', 'trash', '−', { label: tr('mobile.sheet.removeFromPlaylist'), danger: true, onclick: removeFromPlaylist }),
             playable.length && (allLiked
                 ? a('library', 'liked', '♥', { label: tr('mobile.multi.unlikeAll'), onclick: () => setLikes(false) })
@@ -259,7 +263,7 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
             downloadable.length && a('library', 'offline', '⤓', {
                 label: tr('mobile.offline.download'), onclick: async () => {
                     toast(tr('mobile.offline.downloading'));
-                    try { const r = await library.downloadTracks(downloadable.map((x) => x.id)); toast(r.failed ? tr('mobile.offline.failed') : tr('mobile.offline.ready')); } catch (e) { toast(tr('mobile.offline.error', { msg: e.message || e })); }
+                    try { const r = await library.downloadTracks(downloadable.map((x) => x.id)); toast(downloadSaid(r, { ready: tr('mobile.offline.ready'), failed: tr('mobile.offline.failed') })); } catch (e) { toast(tr('mobile.offline.error', { msg: e.message || e })); }
                 },
             }),
         ].filter(Boolean),
@@ -376,11 +380,11 @@ function offlineItems(t, a = sheetAction(false)) {
         return remove.group ? [{ group: 'library', iconHtml: sheetIcon('downloaded'), label: tr('common.downloaded'), readonly: true }, remove] : [remove];
     }
     // Streaming services (SoundCloud, Spotify) are never copied.
-    if (t.source !== 'sub' || t.service || t.unavailable) return [];
+    if (t.source !== 'sub' || t.service || t.unavailable || !library.mayDownload(t.id)) return [];
     return [a('library', 'offline', '⤓', {
         label: tr('mobile.offline.download'), onclick: async () => {
             toast(tr('mobile.offline.downloading'));
-            try { const r = await library.downloadTracks([t.id]); toast(r.failed ? tr('mobile.offline.failed') : tr('mobile.offline.ready')); } catch (e) { toast(tr('mobile.offline.error', { msg: e.message || e })); }
+            try { const r = await library.downloadTracks([t.id]); toast(downloadSaid(r, { ready: tr('mobile.offline.ready'), failed: tr('mobile.offline.failed') })); } catch (e) { toast(tr('mobile.offline.error', { msg: e.message || e })); }
         },
     })];
 }
@@ -389,7 +393,7 @@ function toggleLike(id) {
     const liked = ctx.library.toggleLike(id);
     document.querySelectorAll(`.row[data-track-id="${CSS.escape(id)}"] .row__like`).forEach((b) => b.classList.toggle('is-on', liked));
     const player = ctx.player();
-    if (player && typeof player.paintBar === 'function') player.paintBar(true);
+    if (player && typeof player.paintBar === 'function') player.paintBar();
     ctx.toast(liked ? tr('mobile.like.added') : tr('mobile.like.removed'));
     return liked;
 }
@@ -771,7 +775,7 @@ function deskNowPlaying(root) {
     const down = ctx.feedback ? feedbackButton('down', 'npd-btn npd-thumb') : null;
     const moon = ctx.sleep ? btn('npd-sleep', tr('mobile.npSheet.sleep'), ICON.moon, () => sleepSheet()) : null;
     const queue = btn('npd-queue', tr('common.queue'), ICON.queue, () => leaveTo('/queue'));
-    const more = h('button', { type: 'button', class: 'npd-btn npd-more', 'aria-label': tr('mobile.np.more'), title: tr('mobile.np.more'), onclick: (e) => { e.stopPropagation(); nowPlayingSheet(root); } }, '⋯');
+    const more = h('button', { type: 'button', class: 'npd-btn npd-more', 'aria-label': tr('mobile.np.more'), title: tr('mobile.np.more'), onclick: (e) => { e.stopPropagation(); nowPlayingSheet(root); } }, icon('dots', { size: 20 }));
     ctl.after(h('div', { class: 'npd-row' }, ...[like, up, down, moon, queue, more].filter(Boolean)));
     np = { root, ctxBox, ctxK, ctxT, like, via, fmt, up, down, moon, desk: true };
     // The cover leans toward the pointer (cover-tilt.js), as the playlist's opened one, and flies on by itself
@@ -787,7 +791,7 @@ function phoneNowPlaying(root) {
     if (close) close.innerHTML = ICON.chevron;
     const ctxK = h('span', { class: 'np-ctx__k' });
     const ctxT = h('span', { class: 'np-ctx__t' });
-    const more = h('button', { type: 'button', class: 'np-more', 'aria-label': tr('mobile.np.more'), onclick: (e) => { e.stopPropagation(); nowPlayingSheet(root); } }, '⋯');
+    const more = h('button', { type: 'button', class: 'np-more', 'aria-label': tr('mobile.np.more'), onclick: (e) => { e.stopPropagation(); nowPlayingSheet(root); } }, icon('dots', { size: 20 }));
     // « Suggéré par … »: a tap says why (the computer's card, as a sheet). « Lecture depuis la playlist X »: a tap
     // goes to that playlist (or album, mix, Titres likés; Lucas, 21 nov.).
     const ctxBox = h('div', {
@@ -1160,7 +1164,7 @@ function paintVia(el, v, cur = null) {
     if (mark) mark.remove();
     const name = v ? tr('mobile.np.via', { name: v.label }) : (typeof lib.sourceLabel === 'function' ? lib.sourceLabel(cur) : '') || kind;
     mark = h('span', { class: 'np-fmt__src', 'data-kind': kind, title: name },
-        kind === 'jellyfin' ? jellyfinMark('np-fmt__mark') : kind === 'soundcloud' ? soundcloudMark('np-fmt__mark') : kind === 'spotify' ? spotifyMark('np-fmt__mark') : kind === 'youtube' ? '▶' : kind === 'local' ? null : '☁');
+        kind === 'jellyfin' ? jellyfinMark('np-fmt__mark') : kind === 'soundcloud' ? soundcloudMark('np-fmt__mark') : kind === 'spotify' ? spotifyName('np-fmt__mark') : kind === 'youtube' ? '▶' : kind === 'local' ? null : '☁');
     if (kind === 'local') mark.innerHTML = FOLDER_MARK;
     el.append(mark);
 }
@@ -1339,6 +1343,9 @@ export function syncNowPlaying() {
     const fb = cur && ctx.feedback ? ctx.feedback.of(cur.id) : null;
     if (np.up) np.up.classList.toggle('is-on', fb === 'up');
     if (np.down) np.down.classList.toggle('is-on', fb === 'down');
+    // Strict Spotify: nothing about its songs feeds the mixes, so nothing to press.
+    const noVote = !!(cur && ctx.feedback && !ctx.feedback.can(cur.id));
+    for (const b of [np.up, np.down]) if (b) b.hidden = noVote;
     if (np.moon && ctx.sleep) np.moon.classList.toggle('is-on', ctx.sleep.status().active);
     if (!np.upnext) return;
     paintQueueTab();
@@ -1394,15 +1401,15 @@ function nowPlayingSheet(root) {
         cover: t.cover || '', title: t.title, sub: [t.artist, t.album].filter(Boolean).join(' · '),
         items: [
             lyrics && a('play', 'lyrics', '♪', { label: tr('mobile.npSheet.lyrics'), onclick: () => lyrics.click() }),
-            ctx.radio && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t, { navigate: leaveTo }) : ctx.radio.track(t)) }),
-            a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => leaveTo('/discover?seed=' + encodeURIComponent(t.id)) }),
+            !strictTrack(t) && ctx.radio && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t, { navigate: leaveTo }) : ctx.radio.track(t)) }),
+            !strictTrack(t) && a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => leaveTo('/discover?seed=' + encodeURIComponent(t.id)) }),
             digDeeperUrl(t) && a('play', 'dig', '⛏', { label: tr('dig.title'), sub: tr('dig.sub'), onclick: () => openDig(t) }),
             whyItem(t, a),
             ...togetherItems(a),
             shareItem(t, a),
             ...offlineItems(t, a),
             likeItem(a, liked, () => { toggleLike(t.id); syncNowPlaying(); }),
-            ctx.addToPlaylist && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => ctx.addToPlaylist([t.id]) }),
+            ctx.addToPlaylist && !strictTrack(t) && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => ctx.addToPlaylist([t.id]) }),
             // As a song's sheet (trackSheet): a Spotify or SoundCloud song's album and artist too, not only the library's.
             (ctx.library.canOpenAlbum ? ctx.library.canOpenAlbum(t) : (t.albumKey && ctx.library.albumById(t.albumKey))) && a('go', 'albums', '◼', { label: tr('mobile.sheet.goToAlbum'), onclick: () => leaveTo('/album/' + encodeURIComponent(t.albumKey)) }),
             artistRoute(t, ctx.library) && a('go', 'artists', '◉', { label: tr('mobile.sheet.goToArtist'), onclick: () => leaveTo(artistRoute(t, ctx.library)) }, { lead: true }),
@@ -1454,7 +1461,9 @@ function setupTogetherBanner(tg) {
     const draw = (st) => {
         lastSt = st;
         const guest = st && st.role === 'guest';
-        if (!guest) { if (el) { el.remove(); el = null; } return; }
+        // The notices keep over the band (mobile.css, --k-together-room).
+        const room = (px) => document.documentElement.style.setProperty('--k-together-room', px + 'px');
+        if (!guest) { if (el) { el.remove(); el = null; room(0); } return; }
         if (!el) {
             el = h('div', { class: 'k-together', role: 'status' });
             document.body.append(el);
@@ -1465,6 +1474,7 @@ function setupTogetherBanner(tg) {
                 h('div', { class: 'k-together__kind' }, st.shareable ? (st.playing ? tr('mobile.together.active') : tr('mobile.together.paused')) : tr('mobile.together.unshared')),
                 h('div', { class: 'k-together__title' }, st.title ? `${st.title}${st.artist ? ' · ' + st.artist : ''}` : tr('mobile.together.waiting'))),
             h('button', { class: 'btn btn--mini', onclick: () => tg.leave() }, tr('mobile.together.leaveBtn')));
+        room(Math.ceil(el.getBoundingClientRect().height));
     };
     tg.onChange(draw);
     onLangChange(() => { if (lastSt) draw(lastSt); });
@@ -2237,7 +2247,8 @@ export function setupSpotifyRemote(sp) {
         if (spotifyFollowed()) {
             if (devices.screen && devices.screen.classList.contains('is-on')) closeRemoteScreen();
             const p = ctx && ctx.player();
-            if (p && typeof p.paintBar === 'function') p.paintBar(true);
+            // Not forced: painted anew, the cover would slide in at each report of the same song.
+            if (p && typeof p.paintBar === 'function') p.paintBar();
             syncNowPlaying();
             return;
         }
@@ -2565,6 +2576,30 @@ function noZoom() {
     for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
 
+// The mini-player's height for what floats above it (mobile.css --k-mini-h): it grows with a Spotify song's logo.
+function measureMini(bar) {
+    if (!bar || typeof ResizeObserver !== 'function') return;
+    let last = 0;
+    new ResizeObserver(() => {
+        const height = Math.ceil(bar.getBoundingClientRect().height);
+        if (!height || height === last) return; // 0: hidden, nothing is loaded
+        last = height;
+        document.documentElement.style.setProperty('--k-mini-h', height + 'px');
+    }).observe(bar);
+}
+
+// What the right panel ends above on a phone (profile.css --k-foot-h): the player bar, the tabs under it, or the tabs
+// alone while nothing is loaded. Taken from their own places, whatever the browser's address bar hides.
+function measureFoot(bar) {
+    const tabs = document.getElementById('tabbar');
+    if (!bar || !tabs || typeof ResizeObserver !== 'function') return;
+    const seen = new ResizeObserver(() => {
+        const on = [bar, tabs].map((el) => el.getBoundingClientRect()).filter((r) => r.height);
+        if (on.length) document.documentElement.style.setProperty('--k-foot-h', Math.ceil(on[on.length - 1].bottom - on[0].top) + 'px');
+    });
+    for (const el of [bar, tabs]) seen.observe(el);
+}
+
 export function setupMobile({ main, bar, library, getPlayer, go, toast, back, peekBack = null, canBack = null, systemBack: screenBack = null, refresh, addToPlaylist, queueBody = null, replace = null, sleep = null, outputs = null, routePicker = null, radio = null, together = null, feedback = null, meter = null, book = null, why = null, recoScores = null, similar = null, restart = null, dataUsage = null, audioOut = null, barQuality = true, stride = null, openJam = null }) {
     ctx = { openJam, stride, library, player: getPlayer, go, toast, back, peekBack, canBack, systemBack: screenBack, refresh, addToPlaylist, queueBody, replace, restart, sleep, outputs, routePicker, radio, together, feedback, meter, book, why, recoScores, similar, dataUsage, audioOut, barQuality };
     if (typeof window !== 'undefined') {
@@ -2572,6 +2607,8 @@ export function setupMobile({ main, bar, library, getPlayer, go, toast, back, pe
         window.__kaonaNetStats = (s) => { netStats = s && typeof s === 'object' ? s : null; try { paintNet(); } catch { /* not open */ } };
     }
     if (together) setupTogetherBanner(together);
+    measureMini(bar);
+    measureFoot(bar);
     // A picture that cannot load (offline, a server away): its place stays,
     // empty, rather than the broken-image sign.
     // The first ones go to the phone's journal, without their query (a key).

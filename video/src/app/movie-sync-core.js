@@ -9,6 +9,8 @@
 //   - l'invitation : le jour et l'heure choisis, leur libellé, le lien #/film/<id>?duo=<id>.
 // Ni DOM ni CSS : movie-sync.js fait tourner la session, movie-night.js dessine.
 
+import { L, getLang, dateLocale } from './i18n.js';
+
 /** Plus loin que ça de la position partagée, on se recale (ms). */
 export const DRIFT_MS = 3000;
 /** D'un relevé du lecteur au suivant, un écart plus grand que ça est un saut fait à la main (ms). */
@@ -181,22 +183,22 @@ export function partnerLine(view) {
     const o = otherOf(view);
     const n = firstName(o);
     if (!view) return '';
-    if (view.state === 'declined') return `${n} ne peut pas cette fois`;
-    if (view.state === 'ended') return 'Soirée terminée';
-    if (o && o.hasFilm === false) return `${n} n’a pas ce film sur son Jellyfin`;
-    if (view.state === 'invited') return view.me === 'b' ? `${n} t’invite` : `En attente de la réponse de ${n}…`;
-    if (o && o.ready) return `${n} est prêt`;
-    return `En attente de ${n}…`;
+    if (view.state === 'declined') return L('{nom} ne peut pas cette fois', { nom: n });
+    if (view.state === 'ended') return L('Soirée terminée');
+    if (o && o.hasFilm === false) return L('{nom} n’a pas ce film sur son Jellyfin', { nom: n });
+    if (view.state === 'invited') return L(view.me === 'b' ? '{nom} t’invite' : 'En attente de la réponse de {nom}…', { nom: n });
+    if (o && o.ready) return L('{nom} est prêt', { nom: n });
+    return L('En attente de {nom}…', { nom: n });
 }
 
 /** Le petit texte du lecteur : 'wait' (en attente), 'start' (départ commun à venir), 'sync' (ensemble), 'catch'. */
 export function overlayText(phase, view, startInMs = 0) {
     const n = firstName(otherOf(view));
-    if (phase === 'catch') return 'Rattrapage…';
-    if (phase === 'start') return `Avec ${n} · départ dans ${Math.max(1, Math.ceil(ms(startInMs) / 1000))} s`;
+    if (phase === 'catch') return L('Rattrapage…');
+    if (phase === 'start') return L('Avec {nom} · départ dans {s} s', { nom: n, s: Math.max(1, Math.ceil(ms(startInMs) / 1000)) });
     if (phase === 'wait') return partnerLine(view);
-    if (phase === 'alone') return `${n} est parti`;
-    return `Avec ${n}`;
+    if (phase === 'alone') return L('{nom} est parti', { nom: n });
+    return L('Avec {nom}', { nom: n });
 }
 
 // ----- l'invitation ---------------------------------------------------------------------------------------------
@@ -234,9 +236,9 @@ export function startAtFrom({ day = 'tonight', time = '21:00' } = {}, nowMs = Da
 
 /** Ce qui ne va pas avec cette heure ('' si elle va) : les bornes du serveur. */
 export function startAtProblem(startAt, nowMs = Date.now()) {
-    if (!startAt) return 'Choisis un jour et une heure';
-    if (startAt < nowMs - START_PAST_MS) return 'Cette heure est déjà passée';
-    if (startAt > nowMs + START_FUTURE_MS) return 'Au plus dans 30 jours';
+    if (!startAt) return L('Choisis un jour et une heure');
+    if (startAt < nowMs - START_PAST_MS) return L('Cette heure est déjà passée');
+    if (startAt > nowMs + START_FUTURE_MS) return L('Au plus dans 30 jours');
     return '';
 }
 
@@ -249,19 +251,20 @@ export function whenLabel(startAt, nowMs = Date.now()) {
     const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const today = dayKey(n);
     const tomorrow = dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
-    if (dayKey(d) === today) return `${d.getHours() >= 17 ? 'ce soir' : 'aujourd’hui'} à ${time}`;
-    if (dayKey(d) === tomorrow) return `demain à ${time}`;
-    return `${DAYS[d.getDay()]} ${d.getDate() === 1 ? '1er' : d.getDate()} ${MONTHS[d.getMonth()]} à ${time}`;
+    if (dayKey(d) === today) return L(d.getHours() >= 17 ? 'ce soir à {heure}' : 'aujourd’hui à {heure}', { heure: time });
+    if (dayKey(d) === tomorrow) return L('demain à {heure}', { heure: time });
+    const date = getLang() === 'fr' ? `${DAYS[d.getDay()]} ${d.getDate() === 1 ? '1er' : d.getDate()} ${MONTHS[d.getMonth()]}` : new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+    return L('{date} à {heure}', { date, heure: time });
 }
 
 /** « dans 2 h 05 », « dans 12 min », « maintenant ». */
 export function countdownLabel(leftMs) {
     const m = Math.ceil(num(leftMs) / 60000);
-    if (m <= 0) return 'maintenant';
-    if (m < 60) return `dans ${m} min`;
+    if (m <= 0) return L('maintenant');
+    if (m < 60) return L('dans {n} min', { n: m });
     const hh = Math.floor(m / 60);
-    if (hh >= 48) return `dans ${Math.round(hh / 24)} jours`;
-    return `dans ${hh} h ${pad(m % 60)}`;
+    if (hh >= 48) return L('dans {n} jours', { n: Math.round(hh / 24) });
+    return L('dans {h} h {m}', { h: hh, m: pad(m % 60) });
 }
 
 /** Les personnes suivies (GET /v1/me/follows, acceptées), filtrées par la recherche. */

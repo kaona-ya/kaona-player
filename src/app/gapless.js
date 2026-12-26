@@ -37,6 +37,8 @@
 // heard song's `ended`, loads the next one as usual: the engine adopts that
 // load (it plays the song already).
 
+import { strictTrack } from './spotify-strict.js';
+
 const direct = (u) => /^(https?:|asset:)/i.test(String(u || ''));
 const PREPARE_S = 12;   // the next song loads this long before the end
 const FINE_S = 1.5;     // the end is watched closely from there
@@ -70,7 +72,7 @@ export function createGapless({
 
     const off = () => { try { return storage && storage.getItem('kaona:gapless') === 'off'; } catch { return false; } };
     const srcOf = (t) => (t ? String(t.streamUrl || (typeof t.audio === 'string' ? t.audio : '') || '') : '');
-    const playable = (t) => !!t && !t.preview && direct(srcOf(t)) && !srcOf(t).startsWith('kaona-stream:');
+    const playable = (t) => !!t && !strictTrack(t) && !t.preview && direct(srcOf(t)) && !srcOf(t).startsWith('kaona-stream:');
 
     function allowed() {
         if (!player || !main || !AudioClass || off() || crossfadeSeconds() > 0) return false;

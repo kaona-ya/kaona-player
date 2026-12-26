@@ -51,6 +51,35 @@ export function createSpotifyAdmin({ kaona, store = defaultStore() } = {}) {
 export const PREVIEW_NON_ADMIN_KEY = 'kaona:previewNonAdmin';
 
 /**
+ * Strict Spotify: a Spotify song is played by Spotify (its SDK, Connect or its app) or not at all, never by another
+ * source standing for it. `isAdmin`, `kept`, `account`: as spotifyAdminDecision. Strict only for an account known not
+ * to be the administrator (kaona-api says false, or said false last time for this same account); an account not said
+ * yet is not strict, so the administrator's device never turns strict while kaona-api is out of reach. No account:
+ * not strict (no Spotify). The standard user's preview (PREVIEW_NON_ADMIN_KEY) does not count: what the library
+ * remembers for the administrator's songs must not depend on a preview. Read only: never deletes nor rewrites.
+ */
+export function spotifyStrictDecision({ isAdmin = null, kept = null, account = '' } = {}) {
+    const who = String(account || '');
+    if (!who) return false;
+    if (isAdmin === true) return false;
+    if (isAdmin === false) return true;
+    return kept === `${who}:0`;
+}
+
+/** `() => boolean`: whether Spotify is strict for the account signed in now (spotifyStrictDecision). */
+export function createSpotifyStrict({ kaona, store = defaultStore() } = {}) {
+    return function spotifyStrict() {
+        if (!kaona) return false;
+        const me = typeof kaona.me === 'function' ? kaona.me() : null;
+        const account = me && (me.id || me.handle || me.email) ? String(me.id || me.handle || me.email) : '';
+        const isAdmin = typeof kaona.isAdmin === 'function' ? kaona.isAdmin() : null;
+        let kept = null;
+        try { kept = store ? store.getItem(SPOTIFY_ADMIN_KEY) : null; } catch { kept = null; }
+        return spotifyStrictDecision({ isAdmin, kept, account });
+    };
+}
+
+/**
  * `() => boolean`: whether the account signed in now gets what the app keeps for Kaona's administrator (the YouTube
  * channels' default list…). The same rule as Spotify's (`allowed`, createSpotifyAdmin: kaona-api's isAdmin, else the
  * value kept for this same account, else no), and no while the standard user's preview is on. Never a music server's

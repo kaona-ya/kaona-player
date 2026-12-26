@@ -12,6 +12,9 @@
 // when Video's page loads again, and a sheet is its document's only).
 const sheets = new WeakMap();
 
+// From inside a shadow root, `html[…]` matches nothing: the light theme's rules ask the holder instead (sameTheme).
+const LIGHT = /html\[data-theme="light"\](?::not\(\.is-tv\))?(?=[\s>+~,{])/g;
+
 /** All of this page's CSS as text (the rules each sheet lets us read; @import is not allowed in a constructed sheet). */
 function cssText() {
     const out = [];
@@ -19,7 +22,7 @@ function cssText() {
         let rules = null;
         try { rules = s.cssRules; } catch { rules = null; }
         if (!rules) continue;
-        for (const r of Array.from(rules)) if (!/^@import/i.test(r.cssText)) out.push(r.cssText);
+        for (const r of Array.from(rules)) if (!/^@import/i.test(r.cssText)) out.push(r.cssText.replace(LIGHT, ':host([data-theme="light"])'));
     }
     return out.join('\n');
 }
@@ -47,6 +50,14 @@ function sheetFor(win) {
 /** Video's sheet made again if this page has CSS it lacks (the Hub's, loaded when first asked). */
 export function refreshLook(win) { try { sheetFor(win); } catch { /* as it was */ } }
 
+/** The holder says its page's theme, now and when it changes. */
+function sameTheme(win, holder) {
+    const page = win.document.documentElement;
+    const say = () => { const v = page.dataset.theme || 'dark'; if (holder.dataset.theme !== v) holder.dataset.theme = v; };
+    say();
+    try { new win.MutationObserver(say).observe(page, { attributes: true, attributeFilter: ['data-theme'] }); } catch { /* the theme of now */ }
+}
+
 /** `holder` (an element of Video's page) with its shadow root, this page's look in it; the root. */
 export function shadowOf(win, holder) {
     const root = holder.shadowRoot || holder.attachShadow({ mode: 'open' });
@@ -61,6 +72,7 @@ export function shadowOf(win, holder) {
         }
     }
     root.__kaonaStyled = true;
+    sameTheme(win, holder);
     // Typing in a field in there: Video's shortcuts (on its window: « / », « ? », the space, the arrows) see the
     // holder as the target, not the field, and would take the keys. Stopped at the root's edge; capture-phase
     // listeners (the panel's Échap) still hear them.

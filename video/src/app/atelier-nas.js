@@ -4,6 +4,8 @@
 // Ici, un « hôte » pour la page, aux mêmes noms que celui de l'ordinateur (host-tauri.js) : la page ne voit pas
 // la différence, sauf `nas: true`. L'avancement se lit toutes les 4 s tant que l'assemblage tourne.
 
+import { L } from './i18n.js';
+
 const GB = 1073741824;
 export const nasPath = (itemId) => `nas:${String(itemId || '').toLowerCase()}`;
 const idOf = (p) => String(p || '').replace(/^nas:/, '');
@@ -33,7 +35,7 @@ export function createNasAtelier({ call, search, every = 4000, setTimer = setTim
             if (!j && st) {
                 // Plus dans la liste (le serveur a redémarré) : fini sans savoir.
                 watching.delete(job);
-                for (const fn of done) fn({ job, ok: false, cancelled: false, output: '', warnings: [], errors: ['kaona-api ne connaît plus cet assemblage (redémarré ?)'] });
+                for (const fn of done) fn({ job, ok: false, cancelled: false, output: '', warnings: [], errors: [L('kaona-api ne connaît plus cet assemblage (redémarré ?)')] });
                 return;
             }
             if (!j) { setTimer(tick, every * 2); return; }

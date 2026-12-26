@@ -3,6 +3,7 @@
 // protocol defines: the app keeps token + salt and never the password.
 
 import { md5 } from './md5.js';
+import { answering, ANSWER_MS, presence } from './answering.js';
 
 export const SUBSONIC_API_VERSION = '1.16.1';
 export const CLIENT_NAME = 'kaona';
@@ -29,7 +30,6 @@ export function normalizeUrl(url) {
 
 export function createSubsonic({ url, username, token, salt, fetchImpl }) {
     const base = normalizeUrl(url);
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
 
     function query(extra = {}) {
         const p = new URLSearchParams({ u: username, t: token, s: salt, v: SUBSONIC_API_VERSION, c: CLIENT_NAME, f: 'json' });
@@ -37,14 +37,21 @@ export function createSubsonic({ url, username, token, salt, fetchImpl }) {
         return p.toString();
     }
     const urlFor = (method, params) => `${base}/rest/${method}?${query(params)}`;
+    const present = presence(fetchImpl, () => [urlFor('ping')], { headers: { Accept: 'application/json' } });
+    const doFetch = answering(fetchImpl, ANSWER_MS, { present });
 
     async function call(method, params) {
         const res = await doFetch(urlFor(method, params), { headers: { Accept: 'application/json' } });
-        if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
+        if (!res.ok) throw Object.assign(new Error(`${method}: HTTP ${res.status}`), { status: res.status });
         const body = await res.json();
         const r = body['subsonic-response'];
         if (!r) throw new Error(`${method}: not a Subsonic server`);
-        if (r.status !== 'ok') throw new Error(r.error ? `${r.error.message} (${r.error.code})` : `${method}: ${r.status}`);
+        if (r.status !== 'ok') {
+            const e = new Error(r.error ? `${r.error.message} (${r.error.code})` : `${method}: ${r.status}`);
+            // The protocol answers 200 and says it inside: 40 to 44, the account is not accepted; 50, not allowed.
+            const code = Number(r.error && r.error.code);
+            throw code >= 40 && code <= 44 ? Object.assign(e, { status: 401 }) : code === 50 ? Object.assign(e, { status: 403 }) : e;
+        }
         return r;
     }
 
@@ -52,6 +59,7 @@ export function createSubsonic({ url, username, token, salt, fetchImpl }) {
         base,
         urlFor,
         ping: () => call('ping'),
+        present,
         async artists() {
             const r = await call('getArtists');
             return (r.artists && r.artists.index ? r.artists.index : []).flatMap((i) => i.artist || []);

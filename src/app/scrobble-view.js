@@ -11,6 +11,7 @@ import { openExternal } from './attribution.js';
 import { t } from './i18n.js';
 
 import { cleanForScrobble } from './scrobble-clean.js';
+import { strictTrack } from './spotify-strict.js';
 
 export function createNowPlayingAnnouncer({ getPlayer, kaona, library }) {
     let last = '';
@@ -25,6 +26,8 @@ export function createNowPlayingAnnouncer({ getPlayer, kaona, library }) {
         if (linked === false) return;
         const td = st.trackData;
         const meta = library.getTrackSync(st.track) || {};
+        // Strict Spotify: what Spotify plays is not announced to Last.fm nor ListenBrainz.
+        if (strictTrack(meta) || strictTrack(td)) return;
         const clean = cleanForScrobble({ artist: meta.artist || td.artist, title: meta.title || td.title, album: meta.album || td.album || '', service: meta.service || td.service, uploader: meta.uploader || td.uploader });
         if (!clean.artist || !clean.title) return;
         kaona.scrobbleNow({ ...clean, durationMs: Math.round((st.duration || 0) * 1000) }).catch(() => {});

@@ -5,6 +5,8 @@
 //   - checkPlan : les garde-fous (durées, cadences, place) ; une erreur bloque l'assemblage ;
 //   - mergeArgs : les options de mkvmerge (sans -o, qu'atelier.rs ajoute avec --gui-mode).
 
+import { L } from './i18n.js';
+
 const NS = 1e9;
 
 /** Ce qu'on peut ajouter à un assemblage : des vidéos, mais aussi du son ou des sous-titres seuls (.mka, .srt…). */
@@ -218,7 +220,7 @@ export function checkPlan(files, plan, { free = null } = {}) {
         if (refFps && f.fps && Math.abs(f.fps - refFps) > 0.01) {
             out.push({
                 level: 'error',
-                text: `« ${f.name} » est à ${fmtFps(f.fps)} i/s, la vidéo à ${fmtFps(refFps)} i/s : ses pistes ne se recalent pas sans ré-encoder le son, ce qui perdrait l’Atmos. Prenez une version à la même cadence.`,
+                text: L('« {nom} » est à {a} i/s, la vidéo à {b} i/s : ses pistes ne se recalent pas sans ré-encoder le son, ce qui perdrait l’Atmos. Prenez une version à la même cadence.', { nom: f.name, a: fmtFps(f.fps), b: fmtFps(refFps) }),
             });
             continue;
         }
@@ -227,7 +229,7 @@ export function checkPlan(files, plan, { free = null } = {}) {
         if (ref.durationSec > 0 && f.durationSec > 0 && subsOnly) {
             const diff = f.durationSec - ref.durationSec;
             if (Math.abs(diff) > 2 && Math.abs(diff) / ref.durationSec > 0.03) {
-                out.push({ level: 'warn', text: `Les sous-titres de « ${f.name} » s’arrêtent ${fmtDuration(Math.abs(diff))} ${diff > 0 ? 'après' : 'avant'} la fin de la vidéo : vérifiez qu’ils sont bien de la même version.` });
+                out.push({ level: 'warn', text: L(diff > 0 ? 'Les sous-titres de « {nom} » s’arrêtent {t} après la fin de la vidéo : vérifiez qu’ils sont bien de la même version.' : 'Les sous-titres de « {nom} » s’arrêtent {t} avant la fin de la vidéo : vérifiez qu’ils sont bien de la même version.', { nom: f.name, t: fmtDuration(Math.abs(diff)) }) });
             }
         } else if (ref.durationSec > 0 && f.durationSec > 0) {
             const diff = f.durationSec - ref.durationSec;
@@ -235,25 +237,25 @@ export function checkPlan(files, plan, { free = null } = {}) {
             if (Math.abs(ratio - 1) > 0.03) {
                 out.push({
                     level: 'error',
-                    text: `« ${f.name} » dure ${fmtDuration(f.durationSec)}, la vidéo ${fmtDuration(ref.durationSec)} (${Math.round(Math.abs(ratio - 1) * 1000) / 10} % d’écart) : c’est sans doute une autre cadence (25 contre 24 i/s), qui ne se recale pas sans ré-encoder. Prenez une version à la même cadence.`,
+                    text: L('« {nom} » dure {a}, la vidéo {b} ({pct} % d’écart) : c’est sans doute une autre cadence (25 contre 24 i/s), qui ne se recale pas sans ré-encoder. Prenez une version à la même cadence.', { nom: f.name, a: fmtDuration(f.durationSec), b: fmtDuration(ref.durationSec), pct: Math.round(Math.abs(ratio - 1) * 1000) / 10 }),
                 });
             } else if (Math.abs(diff) > 2) {
                 out.push({
                     level: 'warn',
-                    text: `« ${f.name} » dure ${Math.round(Math.abs(diff))} s de ${diff > 0 ? 'plus' : 'moins'} que la vidéo (autre montage, générique, logo ?) : vérifiez la synchro en lisant le nouveau fichier, et réglez un décalage au besoin.`,
+                    text: L(diff > 0 ? '« {nom} » dure {n} s de plus que la vidéo (autre montage, générique, logo ?) : vérifiez la synchro en lisant le nouveau fichier, et réglez un décalage au besoin.' : '« {nom} » dure {n} s de moins que la vidéo (autre montage, générique, logo ?) : vérifiez la synchro en lisant le nouveau fichier, et réglez un décalage au besoin.', { nom: f.name, n: Math.round(Math.abs(diff)) }),
                 });
             }
         }
     }
     for (const type of ['audio', 'subtitles']) {
-        if (kept.filter((e) => e.type === type && e.default).length > 1) out.push({ level: 'warn', text: `Plusieurs pistes ${type === 'audio' ? 'audio' : 'de sous-titres'} « par défaut » : les lecteurs prendront la première. Gardez-en une seule.` });
+        if (kept.filter((e) => e.type === type && e.default).length > 1) out.push({ level: 'warn', text: L(type === 'audio' ? 'Plusieurs pistes audio « par défaut » : les lecteurs prendront la première. Gardez-en une seule.' : 'Plusieurs pistes de sous-titres « par défaut » : les lecteurs prendront la première. Gardez-en une seule.') });
     }
     for (const e of kept) {
         if (Math.abs(e.delayMs || 0) > 60000) out.push({ level: 'warn', text: 'Un décalage de plus d’une minute : est-ce bien voulu ?' });
     }
     if (free != null) {
         const need = estimateBytes(files, plan);
-        if (free < need) out.push({ level: 'error', text: `Pas assez de place sur le disque : il faut environ ${Math.ceil(need / 1e9)} Go, ${Math.floor(free / 1e9)} Go sont libres.` });
+        if (free < need) out.push({ level: 'error', text: L('Pas assez de place sur le disque : il faut environ {a} Go, {b} Go sont libres.', { a: Math.ceil(need / 1e9), b: Math.floor(free / 1e9) }) });
     }
     return out;
 }
@@ -297,7 +299,7 @@ export function outputPathFor(basePath) {
     const cut = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
     const dir = p.slice(0, cut + 1);
     const stem = p.slice(cut + 1).replace(/\.[^.]+$/, '');
-    return `${dir}${stem} (assemblé).mkv`;
+    return `${dir}${L('{nom} (assemblé)', { nom: stem })}.mkv`;
 }
 
 export function dirOf(path) {

@@ -5,6 +5,7 @@
 // main.js (app.js et ce module sont aussi lus par les tests de node, qui ne chargent pas de CSS).
 // Les icônes sont à elles (trait de 1,35) : celles de icons.js servent aussi au lecteur et aux menus.
 
+import { L } from './i18n.js';
 import { h } from './dom.js';
 
 const THIN = {
@@ -35,7 +36,7 @@ export function fichePlayButton({ label, sub = '', progress = 0, onClick, attrs 
     const pct = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
     return h(
         'button',
-        { ...attrs, class: 'btn kv-play', type: 'button', title: sub ? `${label} · ${sub}` : label, onClick },
+        { ...attrs, class: 'btn kv-play', type: 'button', title: sub ? `${L(label)} · ${L(sub)}` : label, onClick },
         h('span', { class: 'kv-play__disc' }, ficheIcon('play', 18)),
         h(
             'span',

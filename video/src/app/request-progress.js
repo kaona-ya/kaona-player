@@ -5,6 +5,7 @@
 // ces routes manquent (404), rien ne s'affiche. `progress` va de 0 à 1, comme `downloads[].progress` des demandes.
 // Le CSS est dans request-progress.css (importé par main.js : app.js est aussi lu par les tests de node).
 
+import { L } from './i18n.js';
 import { h, clear } from './dom.js';
 import { posterOf } from './recos.js';
 
@@ -36,33 +37,35 @@ export function progressPercent(p) {
 export function fmtGo(gb) {
     const v = num(gb);
     if (v === null || v < 0) return '';
-    if (v < 1) return `${Math.max(1, Math.round(v * 1000))} Mo`;
-    return v >= 100 ? `${Math.round(v)} Go` : `${dec1(v)} Go`;
+    if (v < 1) return `${Math.max(1, Math.round(v * 1000))} ${L('Mo')}`;
+    return v >= 100 ? `${Math.round(v)} ${L('Go')}` : `${dec1(v)} ${L('Go')}`;
 }
 
 /** « 23 Mo/s », « 4,2 Mo/s », « 1,2 Go/s » ; '' à l'arrêt ou sans valeur. */
 export function fmtSpeed(mbs) {
     const v = num(mbs);
     if (v === null || v <= 0) return '';
-    if (v >= 1000) return `${dec1(v / 1000)} Go/s`;
-    return v < 10 ? `${dec1(v)} Mo/s` : `${Math.round(v)} Mo/s`;
+    if (v >= 1000) return `${dec1(v / 1000)} ${L('Go')}/s`;
+    return v < 10 ? `${dec1(v)} ${L('Mo')}/s` : `${Math.round(v)} ${L('Mo')}/s`;
 }
 
 /** « encore 1 h 12 », « encore 2 h 05 », « encore 2 h », « encore 12 min », « encore 1 j 3 h » ; '' sans valeur. */
-export function fmtEta(sec) {
+export function fmtEta(sec, { bare = false } = {}) {
     const v = num(sec);
+    // bare : la durée seule, sans « encore » (la place est courte sur une carte).
+    const say = (long, short, vars) => L(bare ? short : long, vars);
     if (v === null || v <= 0) return '';
-    if (v < 60) return 'encore moins d’une minute';
+    if (v < 60) return say('encore moins d’une minute', 'moins d’une minute');
     const min = Math.round(v / 60);
-    if (min < 60) return `encore ${min} min`;
+    if (min < 60) return say('encore {n} min', '{n} min', { n: min });
     if (min < 24 * 60) {
         const hh = Math.floor(min / 60);
         const mm = min % 60;
-        return mm ? `encore ${hh} h ${String(mm).padStart(2, '0')}` : `encore ${hh} h`;
+        return mm ? say('encore {h} h {m}', '{h} h {m}', { h: hh, m: String(mm).padStart(2, '0') }) : say('encore {h} h', '{h} h', { h: hh });
     }
     const days = Math.floor(min / 1440);
     const hh = Math.round((min % 1440) / 60);
-    return hh && hh < 24 ? `encore ${days} j ${hh} h` : `encore ${hh >= 24 ? days + 1 : days} j`;
+    return hh && hh < 24 ? say('encore {n} j {h} h', '{n} j {h} h', { n: days, h: hh }) : say('encore {n} j', '{n} j', { n: hh >= 24 ? days + 1 : days });
 }
 
 /** Les Go qui restent : ceux du serveur, sinon la taille moins ce qui est arrivé. */
@@ -83,19 +86,19 @@ export function progressView(p) {
     const pct = progressPercent(p);
     const e = p && p.episodes;
     const total = e ? num(e.total) : null;
-    const episodes = total ? `${num(e.done) || 0} épisode${(num(e.done) || 0) > 1 ? 's' : ''} sur ${total}` : '';
+    const episodes = total ? L((num(e.done) || 0) > 1 ? '{a} épisodes sur {b}' : '{a} épisode sur {b}', { a: num(e.done) || 0, b: total }) : '';
     if (stage === 'telechargement') {
         const left = fmtGo(leftGbOf(p));
-        const parts = [pct !== null ? `${pct} %` : '', left ? `${left} restant${left.startsWith('1 ') ? '' : 's'}` : '', fmtEta(p.etaSec), fmtSpeed(p.speedMBs)].filter(Boolean);
-        return { stage, tone: 'accent', pct, bar: pct !== null ? 'fill' : 'busy', text: parts.length ? parts.join(' · ') : 'Téléchargement…', episodes };
+        const parts = [pct !== null ? `${pct} %` : '', left ? L(left.startsWith('1 ') ? '{taille} restant' : '{taille} restants', { taille: left }) : '', fmtEta(p.etaSec), fmtSpeed(p.speedMBs)].filter(Boolean);
+        return { stage, tone: 'accent', pct, bar: pct !== null ? 'fill' : 'busy', text: parts.length ? parts.join(' · ') : L('Téléchargement…'), episodes };
     }
-    if (stage === 'attente') return { stage, tone: 'dim', pct, bar: pct ? 'fill' : 'none', text: 'En attente…', episodes };
-    if (stage === 'rangement') return { stage, tone: 'accent', pct: 100, bar: 'busy', text: 'Arrivée sur Kaona…', episodes };
+    if (stage === 'attente') return { stage, tone: 'dim', pct, bar: pct ? 'fill' : 'none', text: L('En attente…'), episodes };
+    if (stage === 'rangement') return { stage, tone: 'accent', pct: 100, bar: 'busy', text: L('Arrivée sur Kaona…'), episodes };
     if (stage === 'probleme') {
         const why = String((p && p.problem) || '').trim();
-        return { stage, tone: 'red', pct, bar: pct !== null ? 'fill' : 'none', text: why ? `Problème : ${why}` : 'Problème : le téléchargement est bloqué', episodes };
+        return { stage, tone: 'red', pct, bar: pct !== null ? 'fill' : 'none', text: why ? L('Problème : {e}', { e: why }) : L('Problème : le téléchargement est bloqué'), episodes };
     }
-    if (stage === 'disponible') return { stage, tone: 'ok', pct: 100, bar: 'fill', text: 'Disponible', episodes };
+    if (stage === 'disponible') return { stage, tone: 'ok', pct: 100, bar: 'fill', text: L('Disponible'), episodes };
     return { stage, tone: 'dim', pct: null, bar: 'none', text: '', episodes };
 }
 
@@ -239,7 +242,7 @@ export function requestsInProgressSection({ getKaona, getToken = () => '', go, p
         const row = h(
             'article',
             { class: 'rqp rqp-row' },
-            h('button', { class: 'rqp-row__art', type: 'button', 'aria-label': `Fiche de « ${p.title || ''} »`, 'data-tv-key': `rqp:${kind}:${p.tmdbId}`, onClick: open }, path ? h('img', { src: posterOf(path), alt: '', loading: 'lazy' }) : h('span', { class: 'rqp-row__noart' })),
+            h('button', { class: 'rqp-row__art', type: 'button', 'aria-label': L('Fiche de « {titre} »', { titre: p.title || '' }), 'data-tv-key': `rqp:${kind}:${p.tmdbId}`, onClick: open }, path ? h('img', { src: posterOf(path), alt: '', loading: 'lazy' }) : h('span', { class: 'rqp-row__noart' })),
             h('div', { class: 'rqp-row__body' }, title, ...body.nodes)
         );
         return { row, title, body };

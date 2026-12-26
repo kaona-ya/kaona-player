@@ -51,6 +51,39 @@ export async function recommendTests(test) {
         assert.equal(library.calls.related, 1);
     });
 
+    await test('SoundCloud match of a name: a failed search is no « none », and an old « none » is asked again', async () => {
+        const db = memoryDb();
+        const kept = () => db.settings.get('reco:soundcloud', {});
+        const library = fakeLibrary();
+        const answers = library.searchCatalogs;
+        const r = createRecommender({ library, db, fetchImpl: null });
+        const seed = { artist: 'Seed', title: 'Song' };
+        // SoundCloud silent: searchCatalogs says it in its group, without throwing.
+        library.searchCatalogs = async () => [{ kind: 'soundcloud', tracks: [], error: 'timeout' }];
+        await assert.rejects(r.soundcloudOf(seed), /timeout/);
+        library.searchCatalogs = async () => { throw new Error('network'); };
+        await assert.rejects(r.soundcloudOf(seed), /network/);
+        library.searchCatalogs = async () => [];
+        library.offlineNow = true;
+        await assert.rejects(r.soundcloudOf(seed), /offline/);
+        library.offlineNow = false;
+        assert.deepEqual(await kept(), {}, 'nothing kept');
+        assert.deepEqual(await r.soundcloudRelated({ id: 'x', ...seed, artist: 'Other' }), [], 'the suite goes on without it');
+        library.searchCatalogs = answers;
+        assert.equal(await r.soundcloudOf(seed), 'sub:sc:seed', 'found once it answers');
+        // Its own « none »: kept, not asked twice.
+        assert.equal(await r.soundcloudOf({ artist: 'Nobody', title: 'Nothing' }), '');
+        const asked = library.calls.search;
+        assert.equal(await r.soundcloudOf({ artist: 'Nobody', title: 'Nothing' }), '');
+        assert.equal(library.calls.search, asked);
+        // Kept by an earlier version: a « none » is asked again, a match stays.
+        const old = memoryDb();
+        await old.settings.set('reco:soundcloud', { 'seed|song': { id: '', at: Date.now() }, 'bonobo|kong': { id: 'sub:sc:kong', at: Date.now() } });
+        const again = createRecommender({ library, db: old, fetchImpl: null });
+        assert.equal(await again.soundcloudOf(seed), 'sub:sc:seed');
+        assert.equal(await again.soundcloudOf({ artist: 'Bonobo', title: 'Kong' }, false), 'sub:sc:kong');
+    });
+
     await test('suite automatique: 👎 and an artist set aside are left out', async () => {
         const library = fakeLibrary();
         const kaona = { isSignedIn: () => true, lastfmTrackSimilar: async () => ({ similar: [{ name: 'Kerala', artist: 'Bonobo' }, { name: 'Awake', artist: 'Tycho' }] }) };

@@ -2,7 +2,10 @@
 // une recherche discrète au lancement (au plus une fois par jour), puis chaque heure tant que l'appli
 // reste ouverte, un bandeau quand une version attend, et la même recherche dans Réglages. Le travail
 // est fait en Rust (src-tauri/src/update.rs) ; ici, seulement ce que voit l'utilisateur.
+// `platform.updatesOnDemand` (Kaona Player sur un téléphone Android) : seulement le bouton des Réglages. Rien ne se
+// cherche ni ne s'installe seul, et pas de bandeau : la recherche du jour est celle de Musique.
 
+import { L } from './i18n.js';
 import { h } from './dom.js';
 
 const DAY = 86400000;
@@ -30,7 +33,7 @@ export function createUpdates({
         banner = h(
             'div',
             { class: 'update-banner', role: 'status' },
-            h('span', null, `Kaona Player ${available.version} est disponible.`),
+            h('span', null, L('Kaona Player {v} est disponible.', { v: available.version })),
             h('button', { class: 'btn btn--primary', type: 'button', onClick: () => install() }, platform.android ? 'Installer' : 'Installer et relancer'),
             h('button', { class: 'btn', type: 'button', onClick: () => hideBanner() }, 'Plus tard')
         );
@@ -48,13 +51,15 @@ export function createUpdates({
         try {
             available = await platform.checkUpdate();
             await db.settings.set(LAST_CHECK, Date.now());
-            if (available && isAuto() && !isBusy()) {
+            if (platform.updatesOnDemand) {
+                if (!available && !quiet) toast('Kaona Player est à jour');
+            } else if (available && isAuto() && !isBusy()) {
                 later(() => install(), 1500);
             } else if (available) showBanner();
             else if (!quiet) toast('Kaona Player est à jour');
             return available;
         } catch (e) {
-            if (!quiet) toast(`Vérification impossible : ${e.message || e}`);
+            if (!quiet) toast(L('Vérification impossible : {e}', { e: e.message || e }));
             return null;
         } finally {
             onChange();
@@ -70,14 +75,18 @@ export function createUpdates({
         let off = null;
         try {
             off = await platform.onUpdateProgress(({ received, total }) => {
-                if (total) toast(`Mise à jour : ${Math.round((received / total) * 100)} %`);
+                if (total) toast(L('Mise à jour : {pct} %', { pct: Math.round((received / total) * 100) }));
             });
             // L'appli se ferme, l'installeur montre sa barre puis la relance.
             await platform.installUpdate();
             // Android : l'installeur du système s'ouvre, c'est lui qui demande la dernière confirmation.
             if (platform.android) toast('Confirme l’installation dans la fenêtre d’Android : tes réglages sont gardés');
         } catch (e) {
-            toast(`Mise à jour impossible : ${e.message || e}`);
+            const msg = String(e.message || e);
+            // Android : l'accord pour installer des applis n'est pas donné (KaonaPlugin.kt, code « permission »).
+            const why = msg.startsWith('[permission]') ? 'autorise Kaona Player à installer des applis, puis relance la mise à jour' : msg;
+            // L(why) : les phrases de l'appli native qui ont leur traduction (update.rs, STALLED).
+            toast(L('Mise à jour impossible : {e}', { e: L(why) }));
         } finally {
             installing = false;
             if (off) off();
@@ -87,7 +96,7 @@ export function createUpdates({
 
     // Une recherche discrète si la dernière date d'un jour.
     async function due() {
-        if (installing) return false;
+        if (installing || platform.updatesOnDemand) return false;
         // Une version qui attend, en automatique : installée dès que rien ne joue plus.
         if (available) {
             if (isAuto() && !isBusy()) install();
@@ -103,7 +112,7 @@ export function createUpdates({
     // Peu après le lancement, puis chaque heure : l'appli peut rester ouverte des jours, et l'heure
     // rattrape aussi la sortie de veille de l'ordinateur.
     function startup() {
-        if (!platform.canUpdate) return;
+        if (!platform.canUpdate || platform.updatesOnDemand) return;
         every(() => due().catch(() => {}), HOUR);
         later(() => due().catch(() => {}), 8000);
     }

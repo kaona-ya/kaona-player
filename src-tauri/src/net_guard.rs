@@ -16,11 +16,21 @@
 
 use std::net::{IpAddr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::Arc;
+use std::time::Duration;
 
 use tauri_plugin_http::reqwest;
 
 /// Redirections followed at most (reqwest's default was 10, none of them checked).
 pub(crate) const MAX_REDIRECTS: usize = 5;
+
+/// A server that does not take the connection in that time is given up.
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Nothing received for that long, headers or body: the request fails and lets its thread go. Each read
+/// starts the count again, so a radio or a long film plays on; never a total timeout, which would cut them.
+#[cfg(not(test))]
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(30);
+#[cfg(test)]
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// AWS's metadata service over IPv6 (in fc00::/7, a private range kept otherwise).
 const AWS_V6_METADATA: Ipv6Addr = Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254);
@@ -90,9 +100,15 @@ pub(crate) fn redirect_policy() -> reqwest::redirect::Policy {
     })
 }
 
-/// A client builder with the resolver and the redirection policy: what every relay's client starts from.
+/// A client builder with the resolver and the redirection policy: what every relay's client starts from. The address
+/// left is not told to the one a redirection goes to (`Referer`): it can hold a session's key.
 pub(crate) fn builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder().dns_resolver(Arc::new(Guarded)).redirect(redirect_policy())
+    reqwest::Client::builder()
+        .dns_resolver(Arc::new(Guarded))
+        .redirect(redirect_policy())
+        .referer(false)
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT)
 }
 
 #[cfg(test)]
@@ -186,6 +202,31 @@ mod tests {
             assert!(e.is_redirect(), "{e}");
             let r = client.get(format!("http://127.0.0.1:{short}/0")).send().await.unwrap();
             assert_eq!(r.text().await.unwrap(), "song");
+        });
+    }
+
+    #[test]
+    fn a_redirection_does_not_tell_where_it_comes_from() {
+        // The second page answers with the head of the request it was sent.
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0u8; 4096];
+                let n = c.read(&mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                let _ = c.write_all(if head.starts_with("GET /song") {
+                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:{port}/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                } else {
+                    format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{head}", head.len())
+                }.as_bytes());
+            }
+        });
+        let client = builder().build().unwrap();
+        tauri::async_runtime::block_on(async {
+            let head = client.get(format!("http://127.0.0.1:{port}/song?api_key=made-up")).send().await.unwrap().text().await.unwrap();
+            assert!(head.starts_with("GET /elsewhere"), "{head}");
+            assert!(!head.to_lowercase().contains("referer") && !head.contains("made-up"), "{head}");
         });
     }
 }

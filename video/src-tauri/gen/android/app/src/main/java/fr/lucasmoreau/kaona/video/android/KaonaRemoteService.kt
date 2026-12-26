@@ -21,8 +21,6 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -44,6 +42,9 @@ class KaonaRemoteService : Service() {
     private val http = OkHttpClient.Builder()
         .pingInterval(30, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        // Son adresse porte le jeton : elle est faite de celle qui a répondu (connect), et ne mène nulle part ailleurs.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
     private var socket: WebSocket? = null
     private var attempt = 0
@@ -135,32 +136,18 @@ class KaonaRemoteService : Service() {
         val auth = authHeader(cfg)
         io.execute {
             // 1. Les capacités : la box sait lire des vidéos et accepte les ordres de la télécommande.
-            val ok = try {
-                val conn = (URL("$base/Sessions/Capabilities/Full").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", auth)
-                }
-                val body = JSONObject()
-                    .put("PlayableMediaTypes", JSONArray().put("Video"))
-                    .put("SupportedCommands", JSONArray().put("DisplayMessage").put("SetAudioStreamIndex").put("SetSubtitleStreamIndex"))
-                    .put("SupportsMediaControl", true)
-                    .put("SupportsPersistentIdentifier", true)
-                conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                val code = conn.responseCode
-                conn.disconnect()
-                code in 200..299
-            } catch (_: Exception) {
-                false
-            }
+            val body = JSONObject()
+                .put("PlayableMediaTypes", JSONArray().put("Video"))
+                .put("SupportedCommands", JSONArray().put("DisplayMessage").put("SetAudioStreamIndex").put("SetSubtitleStreamIndex"))
+                .put("SupportsMediaControl", true)
+                .put("SupportsPersistentIdentifier", true)
+            val answer = OwnHost.ask(base + CAPABILITIES, mapOf("Authorization" to auth), body.toString(), 8000)
             main.post {
                 if (stopped) return@post
-                if (!ok) return@post retryLater()
-                // 2. Le canal des ordres.
-                val wsUrl = base.replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws") +
+                if (answer == null || !answer.ok) return@post retryLater()
+                // 2. Le canal des ordres, à l'adresse qui a répondu.
+                val here = OwnHost.baseOf(answer.url, CAPABILITIES) ?: base
+                val wsUrl = here.replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws") +
                     "/socket?ApiKey=" + URLEncoder.encode(token, "UTF-8") +
                     "&deviceId=" + URLEncoder.encode(deviceId, "UTF-8")
                 socket = http.newWebSocket(Request.Builder().url(wsUrl).build(), Listener())
@@ -288,6 +275,7 @@ class KaonaRemoteService : Service() {
 
     companion object {
         private const val CHANNEL = "kaona_ready"
+        private const val CAPABILITIES = "/Sessions/Capabilities/Full"
         private const val NOTIF_ID = 4107
         private const val PREFS = "kaona_remote"
         @Volatile var running: KaonaRemoteService? = null
@@ -301,6 +289,17 @@ class KaonaRemoteService : Service() {
 
         fun saveConfig(ctx: Context, json: String) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("config", json).apply()
+        }
+
+        /** Plus de serveur, compte déconnecté ou changé sur cette box : plus de connexion au serveur du précédent, ni ses titres à l'accueil et en veille. */
+        fun forget(ctx: Context) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+            try {
+                ctx.stopService(Intent(ctx, KaonaRemoteService::class.java))
+            } catch (_: Exception) {}
+            for (name in listOf(KaonaHome.HOME_FILE, KaonaDream.SCREENSAVER_FILE)) java.io.File(ctx.filesDir, name).delete()
+            // Une liste encore en attente d'écriture : effacée à son tour, après elle.
+            KaonaVideoPlayer.dropBoxFiles(ctx.filesDir)
         }
 
         fun start(ctx: Context) {

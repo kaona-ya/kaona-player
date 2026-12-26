@@ -12,6 +12,8 @@
 //!   Video's folders (`folders` of kaona-video.db), read here at start, before
 //!   the page asks for anything, then again whenever the page scans or watches
 //!   them (a network folder that was not there at start);
+//! - for the films, mpv follows the same list (Kaona Video's mpv.rs), with the ones already opened before
+//!   (`watch_history`) and the ones the app writes;
 //! - a song opened from the system (Explorer, the Finder, a second launch:
 //!   open_url.rs).
 //!
@@ -103,6 +105,15 @@ fn saved_folders<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
     })
 }
 
+/// The films opened before from outside the folders (picked in the dialog, dropped): Kaona Video's « Reprendre »
+/// opens them again. Their names only: nothing is looked for on the disk here.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+fn films_seen<R: Runtime>(app: &AppHandle<R>) -> Vec<PathBuf> {
+    let Ok(dir) = app.path().app_config_dir() else { return Vec::new() };
+    let seen = column_of(dir.join("kaona-video.db"), "select local_path from watch_history where source_kind = 'local' and local_path <> ''");
+    tauri::async_runtime::block_on(seen).into_iter().map(PathBuf::from).collect()
+}
+
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     #[cfg(target_os = "ios")]
     {
@@ -121,6 +132,8 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
             allow_dir(app, &root);
         }
         allow_dirs(app, &saved_folders(app));
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+        crate::video::propose_films(films_seen(app));
     }
 }
 

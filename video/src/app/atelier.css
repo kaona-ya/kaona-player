@@ -8,7 +8,7 @@
 .atelier__tool.is-soon { opacity: 0.62; }
 .atelier__tool-icon {
     flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-    color: var(--k-accent); background: color-mix(in srgb, var(--k-accent) 14%, transparent);
+    color: var(--k-accent-ink, var(--k-accent)); background: color-mix(in srgb, var(--k-accent) 14%, transparent);
 }
 .atelier__tool-main { min-width: 0; flex: 1; }
 .atelier__tool-title { margin: 2px 0 6px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
@@ -42,15 +42,15 @@
     flex: none; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.16); color: var(--k-dim);
 }
-.atelier-merge__tag.is-base { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 50%, transparent); }
+.atelier-merge__tag.is-base { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 50%, transparent); }
 .atelier-merge__tracks { display: grid; gap: 6px; margin-bottom: 14px; }
 .atelier-merge__track { flex-wrap: wrap; }
 .atelier-merge__track.is-off { opacity: 0.55; }
-.atelier-merge__keep input { width: 18px; height: 18px; accent-color: var(--k-accent); }
+.atelier-merge__keep input { width: 18px; height: 18px; accent-color: var(--k-accent-fill, var(--k-accent)); }
 .atelier-merge__order { display: flex; flex-direction: column; gap: 2px; }
 .atelier-merge__order .btn { padding: 0 7px; line-height: 18px; font-size: 13px; }
 .atelier-merge__track-title { font-size: 14px; }
-.atelier-merge__type { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--k-accent); text-transform: uppercase; }
+.atelier-merge__type { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--k-accent-ink, var(--k-accent)); text-transform: uppercase; }
 .atelier-merge__fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--k-dim); }
 .atelier-merge__fields label { display: flex; align-items: center; gap: 6px; }
 .atelier-merge__flag input { accent-color: var(--k-accent); }
@@ -60,7 +60,8 @@
 }
 .atelier-merge__input.is-short { width: 76px; }
 .atelier-merge__checks { display: grid; gap: 6px; margin: 4px 0 16px; }
-.atelier-merge__check { margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.atelier-merge__check { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.atelier-merge__check .icon { flex: none; margin-top: 2px; }
 .atelier-merge__check.is-error { background: rgba(255, 120, 90, 0.10); border: 1px solid rgba(255, 120, 90, 0.35); }
 .atelier-merge__check.is-warn { border: 1px solid rgba(255, 255, 255, 0.10); }
 .atelier-merge__output { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -69,7 +70,7 @@
 .atelier-merge__run { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 30px; }
 .atelier-merge__go:disabled { opacity: 0.45; cursor: not-allowed; }
 .atelier-merge__bar { flex: 1; min-width: 200px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.atelier-merge__bar > span { display: block; height: 100%; background: var(--k-accent); transition: width 0.3s ease; }
+.atelier-merge__bar > span { display: block; height: 100%; background: var(--k-accent-fill, var(--k-accent)); transition: width 0.3s ease; }
 .atelier-merge__percent { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 44px; }
 .atelier-merge__done { margin-bottom: 30px; }
 .atelier-merge__done p { margin: 0 0 10px; }

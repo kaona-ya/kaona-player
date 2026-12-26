@@ -5,6 +5,8 @@
 // - Pinch-to-zoom (2 fingers) = toggle between 16:9 original ('contain') and OLED fullscreen fill ('cover')
 // - Automatic Landscape orientation lock on playback start & Portrait restoration on close
 
+import { L } from './i18n.js';
+
 export const DOUBLE_TAP_WINDOW_MS = 300;
 export const LONG_PRESS_DELAY_MS = 400;
 export const SWIPE_THRESHOLD_PX = 12;
@@ -177,7 +179,7 @@ export function createPlayerGestureController({
                 brightness,
                 percent,
                 deltaPercent: deltaPct,
-                label: `Luminosité · ${percent} %`,
+                label: L('Luminosité · {n} %', { n: percent }),
             };
             onBrightnessChange(payload);
             return payload;
@@ -190,7 +192,7 @@ export function createPlayerGestureController({
                 volume,
                 percent: Math.min(100, volume),
                 deltaPercent: deltaPct,
-                label: `Volume · ${volume} %`,
+                label: L('Volume · {n} %', { n: volume }),
             };
             onVolumeChange(payload);
             return payload;
@@ -211,7 +213,7 @@ export function createPlayerGestureController({
         const wasLongPress = gestureMode === 'long-press';
         if (wasLongPress) {
             gestureMode = null;
-            const payload = { active: false, speed: 1.0, label: 'Vitesse normale 1×' };
+            const payload = { active: false, speed: 1.0, label: L('Vitesse normale 1×') };
             onLongPressSpeed(payload);
             return payload;
         }

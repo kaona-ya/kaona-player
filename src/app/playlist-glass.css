@@ -36,7 +36,7 @@ dialog.sheet:has(.sheet__list) .sheet__item { gap: 12px; padding: 8px 10px; }
 .pl-gaps::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #f5b54a; opacity: .85; }
 .pl-gaps:hover, .pl-gaps:focus-visible { color: var(--k-fg); background: rgba(255, 255, 255, .09); }
 /* Its duplicates (dedupe-view.js): the same pill, a blue dot; side by side with « titres manquants ». */
-.pl-dupes { margin-right: 6px; }
+.pl-dupes { margin-inline-end: 6px; }
 .pl-dupes::before { background: #7fb2ff; }
 
 /* ----- « Sources : 142 / 297 · 38 remplacés » (views.js prepPill, source-prep.js): the same light glass, no blur,
@@ -190,7 +190,7 @@ dialog.collab-modal::backdrop { background: transparent; -webkit-backdrop-filter
 .collab__switchtxt small { font-size: 12px; color: var(--k-muted); }
 .collab__toggle { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, .18); cursor: pointer; transition: background .15s ease; }
 .collab__toggle::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
-.collab__toggle:checked { background: color-mix(in srgb, var(--k-accent) 80%, transparent); }
+.collab__toggle:checked { background: color-mix(in srgb, var(--k-accent-fill, var(--k-accent)) 80%, transparent); }
 .collab__toggle:checked::before { transform: translateX(16px); }
 .collab__toggle:focus-visible { outline: 2px solid rgba(255, 255, 255, .45); outline-offset: 2px; }
 .collab__parts { display: flex; flex-direction: column; gap: 18px; }
@@ -209,7 +209,7 @@ dialog.collab-modal::backdrop { background: transparent; -webkit-backdrop-filter
 
 /* ----- « Supprimer la playlist » inside « Modifier » (Lucas, 20 Nov.: off the page): quiet red text at the left,
    asked first (askConfirm, above this card). ----- */
-.pl-edit__delete { margin-right: auto; padding: 7px 4px; border: 0; background: none; color: #ff6b6b; font: inherit; font-size: 13px; opacity: .8; cursor: pointer; border-radius: 6px; }
+.pl-edit__delete { margin-inline-end: auto; padding: 7px 4px; border: 0; background: none; color: #ff6b6b; font: inherit; font-size: 13px; opacity: .8; cursor: pointer; border-radius: 6px; }
 .pl-edit__delete:hover, .pl-edit__delete:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .ask-veil.ask-veil--light { z-index: 2600; }
 
@@ -238,15 +238,17 @@ dialog.collab-modal::backdrop { background: transparent; -webkit-backdrop-filter
    his name. ----- */
 .page--artist.artist-a .artist-banner__txt .artist-acts--under { margin: 18px 0 0; flex-wrap: wrap; }
 
-/* ----- The artist's « Tout lire » (Lucas, 21 Nov.: the filled triangle too heavy, the button too big): as the
-   playlist page's, smaller, a thin line triangle, the accent translucent with a thin border. ----- */
-.page--artist .artist-acts .hero__play.artist-acts__play {
-    width: 46px; height: 46px; min-width: 46px;
-    background: color-mix(in srgb, var(--k-accent) 55%, transparent);
-    color: #fff;
-    border: 1px solid color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .28));
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .2);
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+/* ----- An artist's « Tout lire »: the disc of the player bar's Play (its fill and its edge are set with it, in
+   aura-app.css, suite-look.css and look-uppwind.css), larger. The triangle sits 1.5 px to the right, where the eye
+   sees it centred. ----- */
+.artist-acts .artist-acts__play {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+    width: 46px; height: 46px; min-width: 46px; padding: 0; border: 0; border-radius: 50%;
+    transition: transform .12s ease, background .12s ease;
 }
-.page--artist .artist-acts .hero__play.artist-acts__play .pl-line svg { width: 18px; height: 18px; stroke-width: 1.6; margin: 0 0 0 2px; }
-.page--artist .artist-acts .hero__play.artist-acts__play:hover:not([disabled]) { background: color-mix(in srgb, var(--k-accent) 70%, transparent); transform: scale(1.04); filter: none; }
+.artist-acts .artist-acts__play::before { content: none; }
+.artist-acts .artist-acts__play .pl-line { display: grid; place-items: center; }
+.artist-acts .artist-acts__play .pl-line svg { display: block; width: 20px; height: 20px; transform: translateX(1.5px); fill: currentColor; stroke-width: 1.3; }
+.artist-acts .artist-acts__play:hover:not([disabled]) { transform: scale(1.06); filter: none; }
+.artist-acts .artist-acts__play:active:not([disabled]) { transform: scale(.96); }
+.artist-acts .artist-acts__play[disabled] { opacity: .45; cursor: default; }

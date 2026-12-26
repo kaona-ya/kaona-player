@@ -75,7 +75,7 @@ function equipHead(st, head, title, row) {
     if (st.opts.tv) return; // la télécommande : pas de bouton de plus dans le parcours des flèches
     const btn = el('button', 'hrh-hide');
     btn.type = 'button';
-    btn.title = 'Masquer';
+    btn.title = L('Masquer');
     btn.setAttribute('aria-label', L('Masquer la rubrique « {name} »', { name: L(row.dataset.hrhLabel) }));
     btn.innerHTML = EYE_OFF;
     btn.addEventListener('click', (e) => {

@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { planMirror, mergeMirrors, mirrorId, isOwner, mirroredIds, planName, placeMissing, pushPosition, planMove, explainCount, explainLine, interleave, twinQueries, pickTwin, createSpotifyMirror, MIRROR_KEY, missingSongs, gapsNow, readGaps, restoreMissing, GAPS_KEY } from '../src/app/spotify-mirror.js';
-import { createSpotify, resetSpotifyPause, planLikedHead, playlistsDiffer } from '../src/sources/spotify.js';
+import { createSpotify, resetSpotifyPause, pauseSpotify, spotifyBlocked, spotifyPausedUntil, spotifyGroupOf, planLikedHead, playlistsDiffer } from '../src/sources/spotify.js';
 import { createSpotifyWatch } from '../src/app/spotify-watch.js';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createLibrary } from '../src/app/library.js';
@@ -597,7 +597,7 @@ export async function spotifyMirrorTests(test) {
             refreshSpotifyPlaylists: async ({ deep }) => { asked.push(deep ? 'lists-deep' : 'lists'); return listsChanged; },
         };
         let passes = 0;
-        const w = createSpotifyWatch({ library, now: () => clock, visible: () => shown, onPlaylists: () => { passes++; } });
+        const w = createSpotifyWatch({ library, now: () => clock, visible: () => shown, onPlaylists: () => { passes++; }, idleAfter: Infinity });
         await w.check();
         assert.deepEqual(asked, [], 'just started: the start read them');
         clock += 60000;
@@ -645,6 +645,109 @@ export async function spotifyMirrorTests(test) {
         await w.check({ front: true });
         assert.equal(asked.length, hour + 18, 'paused: nothing asked');
         resetSpotifyPause();
+    });
+
+    await test('Spotify watch: nobody at the window for ten minutes, one look an hour; back, a look at once; one list closed, the other still read', async () => {
+        resetSpotifyPause();
+        let clock = 1000;
+        const asked = [];
+        const library = {
+            spotifyServer: { id: 'c1' },
+            refreshSpotifyLikes: async () => { asked.push('likes'); return { added: 0, removed: 0 }; },
+            refreshSpotifyPlaylists: async ({ deep }) => { asked.push(deep ? 'lists-deep' : 'lists'); return false; },
+        };
+        let use = null;
+        const w = createSpotifyWatch({ library, now: () => clock, visible: () => true, fast: () => true, listen: () => () => {}, listenUse: (f) => { use = f; return () => { use = null; }; } });
+        w.start();
+        for (let i = 0; i < 10 * 12; i++) { clock += 5000; await w.check(); }
+        const night = asked.length;
+        for (let i = 0; i < 8 * 60 * 12; i++) { clock += 5000; await w.check(); }
+        const asleep = asked.slice(night);
+        assert.ok(asleep.filter((x) => x === 'likes').length <= 8, '« Titres likés » open or not: once an hour');
+        assert.ok(asleep.filter((x) => x !== 'likes').length <= 8);
+        assert.ok(!asleep.includes('lists-deep'), 'never the whole list with nobody there');
+        const back = asked.length;
+        clock += 10 * 60000;
+        use();
+        await w.check();
+        assert.ok(asked.slice(back).includes('likes'), 'a click after a while: read at once');
+        const there = asked.length;
+        clock += 30000;
+        use();
+        await w.check();
+        assert.equal(asked.length, there, 'the next clicks ask nothing more');
+        // The playlists' quota used up: his likes still read.
+        pauseSpotify(3600000, 'playlists');
+        clock += 11 * 60000;
+        use();
+        await w.check();
+        assert.deepEqual(asked.slice(there), ['likes']);
+        pauseSpotify(3600000, 'library');
+        clock += 11 * 60000;
+        use();
+        await w.check();
+        assert.equal(asked.length, there + 1, 'both closed: nothing');
+        w.stop();
+        assert.equal(use, null, 'stopped: not listening any more');
+        resetSpotifyPause();
+    });
+
+    await test('Spotify quota: only the group refused is closed, everything on a rate limit; written in the journal without ids; kept, an older pause read', async () => {
+        const ID = 'A1b2C3d4E5f6G7h8I9j0K1';
+        const lines = [];
+        const hadWindow = globalThis.window;
+        const hadStorage = globalThis.localStorage;
+        let answer = null;
+        const asked = [];
+        const client = createSpotify({ getToken: async () => ({ accessToken: 'a', apiBase: 'https://spotify.test/v1' }), fetchImpl: async (href) => {
+            const path = new URL(href).pathname.replace('/v1', '');
+            asked.push(path);
+            const refused = answer ? answer(path) : null;
+            if (refused !== null) return { ok: false, status: 429, headers: { get: (k) => (k === 'Retry-After' ? '7200' : null) }, text: async () => refused };
+            return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ items: [], total: 0, id: 'me-id', devices: [], tracks: { items: [] } }) };
+        } });
+        const quota = JSON.stringify({ error: { status: 429, message: 'Quota exceeded', reason: 'QUOTA_EXCEEDED' } });
+        try {
+            globalThis.localStorage = memoryStorage();
+            globalThis.window = { kaona: { log: (m) => lines.push(m) } };
+            assert.deepEqual(['/me/player/play', '/me/playlists', `/playlists/${ID}/items`, '/me/tracks', '/me/library', '/search', `/artists/${ID}/albums`, '/me', 'https://api.spotify.com/v1/me/playlists?offset=50'].map(spotifyGroupOf),
+                ['player', 'playlists', 'playlists', 'library', 'library', 'search', 'catalog', 'account', 'playlists']);
+            answer = (p) => (p.startsWith('/playlists/') ? quota : null);
+            await assert.rejects(client.addToPlaylist(ID, [ID]), (e) => e.quota === true && e.status === 429);
+            assert.equal(spotifyBlocked('playlists'), true);
+            assert.equal(spotifyBlocked('player'), false);
+            assert.equal(spotifyBlocked(), false, 'not everything');
+            assert.equal(lines.length, 1);
+            assert.match(lines[0], /429 sur \/playlists\/\{id\}\/items \(QUOTA_EXCEEDED\), en pause : playlists/);
+            assert.ok(!lines[0].includes(ID), 'no id');
+            const n = asked.length;
+            await assert.rejects(client.addToPlaylist(ID, [ID]), (e) => e.quota === true);
+            assert.equal(asked.length, n, 'the group closed: not asked');
+            await client.play({ deviceId: 'd', uris: [`spotify:track:${ID}`] });
+            assert.equal(asked.at(-1), '/me/player/play', 'a song still starts');
+            // Kept for the next start, each group with its own time.
+            pauseSpotify(3600000, 'search');
+            const kept = JSON.parse(globalThis.localStorage.getItem('kaona:spotify-pause'));
+            assert.deepEqual(Object.keys(kept).sort(), ['playlists', 'search']);
+            assert.ok(spotifyPausedUntil('search') < spotifyPausedUntil('playlists'));
+            // No reason given (too many at once), or no body: everything waits.
+            for (const body of [JSON.stringify({ error: { status: 429, message: 'API rate limit exceeded' } }), '']) {
+                resetSpotifyPause();
+                answer = () => body;
+                await assert.rejects(client.devices(), (e) => e.quota === true);
+                assert.equal(spotifyBlocked(), true);
+                assert.equal(spotifyBlocked('playlists'), true);
+            }
+            // A pause written by an older version (a bare time): everything.
+            globalThis.localStorage.setItem('kaona:spotify-pause', String(Date.now() + 60000));
+            assert.equal(spotifyBlocked('player'), true);
+            globalThis.localStorage.setItem('kaona:spotify-pause', 'illisible');
+            assert.equal(spotifyBlocked('player'), false);
+        } finally {
+            resetSpotifyPause();
+            if (hadWindow === undefined) delete globalThis.window; else globalThis.window = hadWindow;
+            if (hadStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = hadStorage;
+        }
     });
 
     await test('Spotify watch (21 Nov., 11 Dec.): « Titres likés » open, its likes every minute; the shell’s focus heard; a request that hangs does not stop it', async () => {

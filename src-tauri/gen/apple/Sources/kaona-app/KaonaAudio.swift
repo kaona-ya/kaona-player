@@ -146,6 +146,12 @@ final class KaonaAudio: NSObject {
             KaonaDownloads.shared.schedule((msg["items"] as? [[String: Any]]) ?? [], dir: msg["dir"] as? String ?? "", wifiOnly: msg["wifiOnly"] as? Bool ?? true)
             return
         case "downloads-collect": KaonaDownloads.shared.collect(); return
+        // Another account on this device (account-switch.js): what is kept of the last one outside the page.
+        case "account-clear":
+            KaonaDownloads.shared.clear()
+            KaonaNotifications.shared.forget()
+            kaonaWidgetsClear()
+            return
         case "downloads-ack": KaonaDownloads.shared.ack((msg["ids"] as? [String]) ?? []); return
         // The music folders chosen in Files (KaonaFolders, at the end of this file).
         case "folders", "folders-pick", "folders-remove": KaonaFolders.shared.command(cmd, msg); return
@@ -525,6 +531,7 @@ final class KaonaAudio: NSObject {
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         DispatchQueue.main.async {
             if type == .began {
+                kaonaLog("audio natif : session audio prise par une autre app")
                 self.dropFade()
                 KaonaStretch.shared.pause()
                 if !self.pausedByPage { self.emit(["pause"]) }
@@ -1362,9 +1369,12 @@ final class KaonaAudio: NSObject {
 
     private func activateSession() {
         let s = AVAudioSession.sharedInstance()
+        // Taking the session silences the app that sounds (Spotify's, driven from the page): written when there is one.
+        let other = s.isOtherAudioPlaying
         do {
             try s.setCategory(.playback, mode: .default, options: [])
             try s.setActive(true)
+            if other { kaonaLog("audio natif : session audio prise, une autre app jouait") }
         } catch {
             kaonaLog("audio natif : session audio refusée (\(error.localizedDescription))")
         }
@@ -1827,6 +1837,24 @@ final class KaonaDownloads: NSObject, URLSessionDownloadDelegate {
             }
             if n > 0 { kaonaLog("hors ligne : \(n) titre(s) confié(s) à iOS (\(wifiOnly ? "Wi-Fi" : "tout réseau")), \(running.count) déjà en cours") }
         }
+    }
+
+    /// Another account on this device: nothing more is fetched for the last one, and the files made for it go.
+    func clear() {
+        start()
+        dropDone()
+        // Once more after the cancelling: one may have finished meanwhile.
+        session.getAllTasks { tasks in
+            tasks.forEach { $0.cancel() }
+            self.dropDone()
+        }
+    }
+    private func dropDone() {
+        lock.lock()
+        let list = doneList()
+        saveDone([])
+        lock.unlock()
+        for row in list { if let path = row["path"] as? String { try? FileManager.default.removeItem(atPath: path) } }
     }
 
     private func resume(url: URL, job: [String: Any], wifiOnly: Bool) {
@@ -2946,26 +2974,35 @@ extension AVPlayerItem {
 
 // ----- The lock screen's tall moving cover ----------------------------------------------------------------------------
 //
-// Lucas, 26 Nov. 2026, the lock screen: the cover over the whole screen, melting at its top and its bottom.
-// Since iOS 26 an app gives it as a short local video that loops (MPNowPlayingInfoProperty3x4AnimatedArtwork, an
+// The cover over the whole lock screen, melting at its top and its bottom. Since iOS 26 an app gives it as a short local video that loops (MPNowPlayingInfoProperty3x4AnimatedArtwork, an
 // MPMediaItemAnimatedArtwork; Apple's « Providing animated artwork for media items »). Kaona has covers only: the video
 // is made here from the cover, 3:4, a slow zoom and a sideways drift that come back where they started (no jump at
-// the loop), 12 s, once per cover, kept in Caches. The system shows the still preview when it does not animate
+// the loop), 12 s, once per cover, kept in Caches (KaonaLockFilm, below). The system shows the still preview when it does not animate
 // (Reduce Motion, Low Power, heat).
 @available(iOS 26.0, *)
 final class KaonaLockArt {
     static let shared = KaonaLockArt()
     private let queue = DispatchQueue(label: "fr.lucasmoreau.kaona.lockart", qos: .utility)
-    private let width = 750, height = 1000
-    private let fps: Int32 = 30
-    private let seconds = 12.0
     private let keep = 60
     private var told = false
+    // The cover on the lock screen now: the film of another one stops there.
+    private let lock = NSLock()
+    private var wanted = ""
     private lazy var dir: URL = {
         let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("KaonaLockArt", isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        // Films left unfinished when the app was closed.
+        for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] where !f.lastPathComponent.hasPrefix("v1-") {
+            try? FileManager.default.removeItem(at: f)
+        }
         return d
     }()
+
+    private func isWanted(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return wanted == id
+    }
 
     /// The key the lock screen takes, if this system takes one (supportedAnimatedArtworkKeys).
     private var key: String? {
@@ -2988,100 +3025,31 @@ final class KaonaLockArt {
         return String(h, radix: 16)
     }
 
-    /// The animated artwork of this cover, to `done` on the main queue: at once when made before, else after a few
-    /// seconds of work in the background.
+    /// The animated artwork of this cover, to `done` on the main queue: at once when made before, else once
+    /// the film is made, unhurried. Never when another cover is asked for meanwhile.
     func prepare(_ cover: String, image: UIImage, done: @escaping (Any) -> Void) {
         guard key != nil else { return }
         let id = "v1-" + hash(cover)
         let url = dir.appendingPathComponent(id + ".mp4")
+        lock.lock()
+        wanted = id
+        lock.unlock()
         queue.async {
-            guard let cg = image.cgImage else { return }
-            guard let first = self.frame(cg, at: 0) else { return }
+            guard self.isWanted(id), let cg = image.cgImage else { return }
+            guard let film = KaonaLockFilm(cg), let first = film.still() else { return }
             let preview = UIImage(cgImage: first)
             let fm = FileManager.default
             if fm.fileExists(atPath: url.path) {
                 try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
             } else {
                 let t0 = Date()
-                guard self.write(cg, to: url) else { return }
+                guard film.write(to: url, while: { self.isWanted(id) }) else { return }
                 kaonaLog("écran verrouillé : pochette animée faite en \(String(format: "%.1f", Date().timeIntervalSince(t0))) s")
                 self.prune()
             }
             let art = MPMediaItemAnimatedArtwork(artworkID: id, previewImageRequestHandler: { _, give in give(preview) }, videoAssetFileURLRequestHandler: { _, give in give(url) })
             DispatchQueue.main.async { done(art) }
         }
-    }
-
-    // Where the loop is at `t` (0 to 1): the zoom and the drift go and come back, so the last frame is the first.
-    private func frame(_ cg: CGImage, at t: Double, into ctx: CGContext? = nil) -> CGImage? {
-        let w = width, h = height
-        let c: CGContext
-        if let ctx = ctx { c = ctx } else {
-            guard let made = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-            c = made
-        }
-        let iw = Double(cg.width), ih = Double(cg.height)
-        guard iw > 0, ih > 0 else { return nil }
-        let a = 2 * Double.pi * t
-        let zoom = 1.0 + 0.07 * (1 - cos(a)) / 2
-        let base = max(Double(w) / iw, Double(h) / ih)
-        let dw = iw * base * zoom, dh = ih * base * zoom
-        let x = -(dw - Double(w)) * (0.5 + 0.38 * sin(a))
-        let y = -(dh - Double(h)) / 2
-        c.setFillColor(gray: 0, alpha: 1)
-        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        c.interpolationQuality = .high
-        c.draw(cg, in: CGRect(x: x, y: y, width: dw, height: dh))
-        return ctx == nil ? c.makeImage() : nil
-    }
-
-    private func write(_ cg: CGImage, to url: URL) -> Bool {
-        let tmp = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".mp4")
-        guard let writer = try? AVAssetWriter(outputURL: tmp, fileType: .mp4) else { return false }
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 3_000_000, AVVideoMaxKeyFrameIntervalKey: Int(fps)],
-        ])
-        input.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-        ])
-        guard writer.canAdd(input) else { return false }
-        writer.add(input)
-        guard writer.startWriting() else { return false }
-        writer.startSession(atSourceTime: .zero)
-        let frames = Int(seconds * Double(fps))
-        var ok = true
-        for i in 0..<frames {
-            while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.005) }
-            guard let pool = adaptor.pixelBufferPool else { ok = false; break }
-            var pb: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
-            guard let buf = pb else { ok = false; break }
-            CVPixelBufferLockBaseAddress(buf, [])
-            if let ctx = CGContext(data: CVPixelBufferGetBaseAddress(buf), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buf), space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) {
-                _ = frame(cg, at: Double(i) / Double(frames), into: ctx)
-            }
-            CVPixelBufferUnlockBaseAddress(buf, [])
-            if !adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps)) { ok = false; break }
-        }
-        input.markAsFinished()
-        let wait = DispatchSemaphore(value: 0)
-        if ok { writer.finishWriting { wait.signal() } } else { writer.cancelWriting(); wait.signal() }
-        wait.wait()
-        let fm = FileManager.default
-        guard ok, writer.status == .completed else {
-            try? fm.removeItem(at: tmp)
-            kaonaLog("écran verrouillé : pochette animée ratée (\(writer.error?.localizedDescription ?? "?"))")
-            return false
-        }
-        try? fm.removeItem(at: url)
-        do { try fm.moveItem(at: tmp, to: url) } catch { try? fm.removeItem(at: tmp); return false }
-        return true
     }
 
     // The 60 latest covers kept (about 2 MB each).
@@ -3093,3 +3061,117 @@ final class KaonaLockArt {
         for (u, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(keep) { try? fm.removeItem(at: u) }
     }
 }
+
+// lockart:film:begin (compiled alone by scripts/check-lockart-swift.mjs)
+/// The film of a cover. iOS closes an app that keeps the processor busy in the background (80 % over a minute), music
+/// or not: the cover is brought to its size once, not at each frame, and a rest three times as long as the work follows
+/// each frame, so the film takes a quarter of one core at most, whatever the phone's speed.
+struct KaonaLockFilm {
+    static let width = 750, height = 1000
+    static let fps: Int32 = 30
+    static let seconds = 12.0
+    static let zoom = 0.07
+    static let rest = 3.0
+    private let cover: CGImage
+
+    private static func canvas(_ w: Int, _ h: Int, data: UnsafeMutableRawPointer? = nil, bytesPerRow: Int = 0) -> CGContext? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGContext(data: data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    }
+
+    init?(_ cg: CGImage) {
+        let iw = Double(cg.width), ih = Double(cg.height)
+        guard iw > 0, ih > 0 else { return nil }
+        // As large as the closest zoom shows it.
+        let scale = max(Double(Self.width) / iw, Double(Self.height) / ih) * (1 + Self.zoom)
+        let w = Int((iw * scale).rounded()), h = Int((ih * scale).rounded())
+        guard let c = Self.canvas(w, h) else { return nil }
+        c.setFillColor(gray: 0, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        c.interpolationQuality = .high
+        c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let made = c.makeImage() else { return nil }
+        cover = made
+    }
+
+    // Where the loop is at `t` (0 to 1): the zoom and the drift go and come back, so the last frame is the first.
+    private func draw(at t: Double, into c: CGContext) {
+        let w = Double(Self.width), h = Double(Self.height)
+        let a = 2 * Double.pi * t
+        let scale = (1 + Self.zoom * (1 - cos(a)) / 2) / (1 + Self.zoom)
+        let dw = Double(cover.width) * scale, dh = Double(cover.height) * scale
+        c.interpolationQuality = .low
+        c.draw(cover, in: CGRect(x: -(dw - w) * (0.5 + 0.38 * sin(a)), y: -(dh - h) / 2, width: dw, height: dh))
+    }
+
+    /// The first frame, for when the lock screen does not animate.
+    func still() -> CGImage? {
+        guard let c = Self.canvas(Self.width, Self.height) else { return nil }
+        draw(at: 0, into: c)
+        return c.makeImage()
+    }
+
+    /// The film written to `url`; nothing there when it fails or when `wanted` says no on the way.
+    func write(to url: URL, while wanted: () -> Bool) -> Bool {
+        let tmp = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".mp4")
+        guard let writer = try? AVAssetWriter(outputURL: tmp, fileType: .mp4) else { return false }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Self.width,
+            AVVideoHeightKey: Self.height,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 3_000_000, AVVideoMaxKeyFrameIntervalKey: Int(Self.fps)],
+        ])
+        input.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: Self.width,
+            kCVPixelBufferHeightKey as String: Self.height,
+        ])
+        guard writer.canAdd(input) else { return false }
+        writer.add(input)
+        guard writer.startWriting() else { return false }
+        writer.startSession(atSourceTime: .zero)
+        let frames = Int(Self.seconds * Double(Self.fps))
+        var ok = true, left = false
+        for i in 0..<frames {
+            // A writer the system interrupted is never ready again.
+            while !input.isReadyForMoreMediaData, writer.status == .writing { Thread.sleep(forTimeInterval: 0.02) }
+            guard wanted() else { left = true; break }
+            let start = DispatchTime.now().uptimeNanoseconds
+            guard writer.status == .writing, append(i, of: frames, to: adaptor) else { ok = false; break }
+            Thread.sleep(forTimeInterval: Self.rest * Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)
+        }
+        if ok, !left {
+            input.markAsFinished()
+            let wait = DispatchSemaphore(value: 0)
+            writer.finishWriting { wait.signal() }
+            wait.wait()
+        }
+        let fm = FileManager.default
+        guard ok, !left, writer.status == .completed else {
+            if !left { kaonaLog("écran verrouillé : pochette animée ratée (\(writer.error?.localizedDescription ?? "?"))") }
+            if writer.status == .writing { writer.cancelWriting() }
+            try? fm.removeItem(at: tmp)
+            return false
+        }
+        try? fm.removeItem(at: url)
+        do { try fm.moveItem(at: tmp, to: url) } catch { try? fm.removeItem(at: tmp); return false }
+        return true
+    }
+
+    private func append(_ i: Int, of frames: Int, to adaptor: AVAssetWriterInputPixelBufferAdaptor) -> Bool {
+        autoreleasepool {
+            guard let pool = adaptor.pixelBufferPool else { return false }
+            var pb: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
+            guard let buf = pb else { return false }
+            CVPixelBufferLockBaseAddress(buf, [])
+            if let c = Self.canvas(Self.width, Self.height, data: CVPixelBufferGetBaseAddress(buf), bytesPerRow: CVPixelBufferGetBytesPerRow(buf)) {
+                draw(at: Double(i) / Double(frames), into: c)
+            }
+            CVPixelBufferUnlockBaseAddress(buf, [])
+            return adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: Self.fps))
+        }
+    }
+}
+// lockart:film:end

@@ -133,7 +133,7 @@
 /* Les pastilles : verre léger, translucide ; la choisie, un voile d'accent, jamais un aplat. */
 .kv-search .kv-search__chips .btn {
     height: 32px;
-    padding: 0 14px;
+    padding: 1px 14px 0;
     border-radius: 999px;
     background: var(--kv-glass);
     border: 1px solid var(--kv-glass-line);
@@ -167,7 +167,7 @@
 }
 .kv-search .kv-search__chips .kv-seg .kv-seg__b {
     height: 26px;
-    padding: 0 14px;
+    padding: 1px 14px 0;
     background: transparent;
     border-color: transparent;
     -webkit-backdrop-filter: none;

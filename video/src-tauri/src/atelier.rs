@@ -17,7 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 // `super` : la racine dans Kaona Video, le module `video` dans Kaona Player (vendor-video.mjs le prend tel quel).
 use super::scan::bundled_tool;
@@ -320,6 +320,10 @@ pub fn atelier_merge(app: AppHandle, args: Vec<String>, inputs: Vec<String>, out
             }
         }
         jobs().lock().unwrap().remove(&id);
+        if ok {
+            // « Lire » le nouveau film, à côté de ceux de la bibliothèque.
+            let _ = app.asset_protocol_scope().allow_file(&out_path);
+        }
         let _ = app.emit("atelier:done", Done { job: id, ok, cancelled, output: out_path.to_string_lossy().into_owned(), warnings, errors });
     });
     Ok(id)

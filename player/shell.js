@@ -15,13 +15,15 @@ import {
     SETTINGS_RUBRICS, SUITE_LOCALE_KEY,
     shellLocale, shellStrings, startLocale, settingsFrame, settingsDrawn, reloadNow,
     routeTarget, normalMode, tauriAlias, isMusicSettings, isVideoSettings, musicSettingsRubric, videoRoute,
+    VIDEO_TAB_ROUTES, leavesForVideo,
     pillVisible, pillLabels, pillDock, soundtrackOffer,
-    runSharedSync, createYieldMachine, closeFilm, bugReportDetails,
+    runSharedSync, ownerAway, createAccountHold, clearVideoPerson, clearLeftVideoFiles, createHeldNative, createYieldMachine, closeFilm, bugReportDetails,
     wantsSelfTest, buildWantsSelfTest, isAppObject, withTimeout, plain,
     SLEEP_KEY, SLEEP_CHOICES, createSleepClock, CROSS_KEY, createCrossDesk,
-    STALL_TICK_MS, createStallWatch, stallLine,
+    STALL_TICK_MS, createStallWatch, stallLine, mediaToFilm,
     secureSessionStore, SESSION_SECRET,
 } from './shell-lib.js';
+import { createServerRows, serverSecretOf, cleanHistory } from './server-secrets.js';
 import { setupRoundWindow } from './round-window.js';
 import { BUG_REPORT_URL } from './shell-config.js';
 
@@ -56,6 +58,7 @@ let settingsRubric = 'music';  // 'general' | 'music' | 'video'
 let settingsTicket = 0;         // one more at each rubric chosen (openSettings): a rubric still waiting knows it
 let settingsComing = null;      // the rubric chosen, while its frame draws it hidden (revealSettings)
 let borrowedMusicPrevHash = null;
+let borrowedVideoPrevHash = null; // the screen Video was on before Réglages
 let shellLang = 'en';          // Kaona Music's language (setLanguage)
 let buildCache = null;
 const modeListeners = new Set();
@@ -313,6 +316,8 @@ function onFrameStarted(m) {
     });
 }
 
+// One listener per frame: a page wired twice hears it once.
+const routeChanged = { music: () => onFrameRouteChange('music'), video: () => onFrameRouteChange('video') };
 function wireFrame(m) {
     const el = frames[m];
     if (!el) return;
@@ -323,8 +328,8 @@ function wireFrame(m) {
             // wired a second time (its first script, then « load »): what it last said still holds.
             frameCovered[m] = !!(w && w.__kaonaCovered);
             if (w) {
-                w.addEventListener('hashchange', onFrameRouteChange);
-                w.addEventListener('popstate', onFrameRouteChange);
+                w.addEventListener('hashchange', routeChanged[m]);
+                w.addEventListener('popstate', routeChanged[m]);
             }
             wireAudioExclusion(m);
             mirrorTabbarTo(m);
@@ -502,28 +507,20 @@ function offerSoundtrack(film) {
 }
 
 // The media keys, the tray's and the taskbar's buttons reach Kaona Music's page (host-tauri.js,
-// onMediaAction), which asks here first: a film on screen takes them. False: the music's.
+// onMediaAction), which asks here first: what plays on screen takes them. False: the music's.
 function takeMediaAction(action) {
     if (mode !== 'video' || !videoPlaying()) return false;
-    const keys = { toggle: 1, play: 1, pause: 1, next: 1, prev: 1, stop: 1 };
-    if (!keys[action]) return false;
-    if (nativeFilm()) {
-        const call = (cmd, args) => window.__TAURI_INTERNALS__.invoke('plugin:video|' + cmd, args).catch(() => {});
-        if (action === 'toggle') call('mpv_command', { args: ['cycle', 'pause'] });
-        else if (action === 'play') call('mpv_set_property', { name: 'pause', value: 'no' });
-        else if (action === 'pause' || action === 'stop') call('mpv_set_property', { name: 'pause', value: 'yes' });
-        else call('mpv_command', { args: ['seek', action === 'next' ? '10' : '-10', 'relative'] });
-        return true;
-    }
+    const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke('plugin:video|' + cmd, args).catch(() => {});
     try {
         const w = frameWindow('video');
-        const v = w && [...w.document.querySelectorAll('video:not(.pair-scan__video)')].find((el) => el.currentSrc);
-        if (!v) return false;
-        if (action === 'toggle') { if (v.paused) v.play().catch(() => {}); else v.pause(); }
-        else if (action === 'play') v.play().catch(() => {});
-        else if (action === 'pause' || action === 'stop') v.pause();
-        else v.currentTime = Math.max(0, v.currentTime + (action === 'next' ? 10 : -10));
-        return true;
+        return mediaToFilm(action, {
+            step: (side) => {
+                const app = w[APP_GLOBAL.video];
+                return isAppObject(app) && typeof app.stepEpisode === 'function' && !!app.stepEpisode(side);
+            },
+            mpv: nativeFilm() ? invoke : null,
+            video: () => [...w.document.querySelectorAll('video:not(.pair-scan__video)')].find((el) => el.currentSrc),
+        });
     } catch { return false; }
 }
 
@@ -604,32 +601,35 @@ const musicSession = secureSessionStore({
     },
     warn: (m) => console.warn(m),
 });
-async function musicSessionStore() {
+async function keychainThere() {
     if (keychainAvailable === null) {
         try { keychainAvailable = (await invokeTop('secret_available')) === true; } catch { keychainAvailable = false; }
     }
-    return musicSession;
+    return keychainAvailable;
 }
+const musicSessionStore = () => keychainThere().then(() => musicSession);
+// The servers of both databases, their tokens in the keychain (server-secrets.js).
+const serverRows = (dbName, side) => createServerRows({
+    select: (q, v) => sqlSelect(dbName, q, v || []),
+    execute: (q, v) => sqlExec(dbName, q, v || []),
+    side,
+    secret: serverSecretOf({ call: invokeTop, side, available: keychainThere }),
+    warn: (m) => console.warn(m),
+});
+const musicServers = serverRows(DB.music, 'music');
+const videoServers = serverRows(DB.video, 'video');
 
 const musicStore = {
     getSetting: (key) => (key === SESSION_KEY ? musicSessionStore().then((s) => s.get()) : sqlGetSetting(DB.music, key)),
     setSetting: (key, value) => (key === SESSION_KEY ? musicSessionStore().then((s) => s.set(value)) : sqlSetSetting(DB.music, key, value)),
     delSetting: (key) => (key === SESSION_KEY ? musicSessionStore().then((s) => s.set(null)) : sqlDelSetting(DB.music, key)),
-    listServers: () => sqlSelect(DB.music, 'SELECT id, kind, name, url, username, token, salt, added_at FROM servers'),
-    // Offered, not forced: a row of that id stays as it is.
-    insertServer: (r) => sqlExec(
-        DB.music,
-        'INSERT INTO servers (id, kind, name, url, username, token, salt, added_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT(id) DO NOTHING',
-        [r.id, r.kind, r.name, r.url, r.username, r.token, r.salt, r.added_at]
-    ),
+    listServers: musicServers.list,
+    insertServer: musicServers.insert,
     // Music's rows are Music's: no run changes or removes one (the servers' rule 2).
     updateServer: () => Promise.reject(new Error('a Music server is not updated from the shell')),
     deleteServer: () => Promise.reject(new Error('a Music server is not deleted from the shell')),
 };
 
-// The columns a run may change in a Video row: the names of the UPDATE below come from this list
-// only, the values go as parameters.
-const VIDEO_SERVER_COLUMNS = ['url', 'fallback_url', 'token'];
 // Video's Kaona ID token in its own keychain entry (secret_store.rs VIDEO_SESSION, reached through the plugin
 // `video`): the shell reads and writes Video's session as Video's frame does, so that the
 // copy of Music's session (planSharedSync's hand) never lands in clear in kaona-video.db.
@@ -658,23 +658,10 @@ const videoStore = {
     getSetting: (key) => (key === SESSION_KEY ? videoSessionStore().then((s) => s.get()) : sqlGetSetting(DB.video, key)),
     setSetting: (key, value) => (key === SESSION_KEY ? videoSessionStore().then((s) => s.set(value)) : sqlSetSetting(DB.video, key, value)),
     delSetting: (key) => (key === SESSION_KEY ? videoSessionStore().then((s) => s.set(null)) : sqlDelSetting(DB.video, key)),
-    listServers: () => sqlSelect(DB.video, 'SELECT id, name, kind, url, fallback_url, username, token, user_id, added_at FROM servers'),
-    insertServer: (r) => sqlExec(
-        DB.video,
-        'INSERT INTO servers (id, name, kind, url, fallback_url, username, token, user_id, added_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT(id) DO NOTHING',
-        [r.id, r.name, r.kind, r.url, r.fallback_url, r.username, r.token, r.user_id, r.added_at]
-    ),
-    updateServer: (id, fields) => {
-        const cols = VIDEO_SERVER_COLUMNS.filter((c) => typeof fields[c] === 'string');
-        if (!cols.length) return Promise.resolve();
-        const set = cols.map((c, i) => c + ' = $' + (i + 1)).join(', ');
-        return sqlExec(DB.video, 'UPDATE servers SET ' + set + ' WHERE id = $' + (cols.length + 1), [...cols.map((c) => fields[c]), id]);
-    },
-    // As Kaona Video removes a server itself (its host-tauri.js removeServer): its resume points go with it.
-    deleteServer: async (id) => {
-        await sqlExec(DB.video, 'DELETE FROM servers WHERE id = $1', [id]);
-        await sqlExec(DB.video, 'DELETE FROM watch_history WHERE server_id = $1', [id]);
-    },
+    listServers: videoServers.list,
+    insertServer: videoServers.insert,
+    updateServer: videoServers.update,
+    deleteServer: videoServers.remove,
 };
 
 function readMemo() {
@@ -739,11 +726,99 @@ async function autoHzOffOnce() {
     } catch { /* Video's database not made yet: again at the next start */ }
 }
 
+// One account at a time (Kaona Music's account-switch.js): nothing is copied between the two databases until Music
+// has said, at each start of its page, that what they hold is the account's of today. Never said: never copied.
+// Its owner signed out by the server: Music's page asks them to sign in again (account-lock.js), and Video waits.
+const accountHold = createAccountHold({ away: () => withTimeout(ownerAway(musicStore), 5000).catch(() => true) });
+let videoAside = false; // its frame emptied by lockAccount
+let bootSyncAsked = false;
+function openAccount(copies) {
+    const videoWaits = accountHold.settle({ copies });
+    if (videoAside && frames.video) frames.video.src = SRC.video;
+    videoAside = false;
+    refreshChrome();
+    return videoWaits;
+}
+function onAccountSettled() {
+    const videoWaits = openAccount(true);
+    const boot = bootSyncAsked;
+    bootSyncAsked = false;
+    syncSharedState({ boot }).catch(() => {});
+    if (videoWaits) setMode('video');
+    // Video's database from here: its page may never be opened in this run. (Music's page sees to its own.)
+    if ('__TAURI_INTERNALS__' in window) {
+        videoServers.migrate().then(() => cleanHistory({ select: videoOffline.select, execute: videoOffline.exec, warn: (m) => console.warn(m) }));
+        clearLeftVideoFiles(videoOffline).catch((e) => console.warn('[compte] film hors ligne :', (e && e.message) || e));
+    }
+}
+
+const videoOffline = {
+    select: (q, v) => sqlSelect(DB.video, q, v),
+    exec: (q, v) => sqlExec(DB.video, q, v),
+    files: {
+        pending: () => invokeTop('plugin:video|offline_pending'),
+        cancel: (itemId) => invokeTop('plugin:video|offline_cancel_download', { itemId }),
+        ack: (itemId) => invokeTop('plugin:video|offline_ack_download', { itemId }),
+        remove: (path) => invokeTop('plugin:video|offline_remove_video', { path }),
+    },
+    prepared: {
+        list: () => invokeTop('plugin:video|prepare60_list'),
+        control: (id, action) => invokeTop('plugin:video|prepare60_control', { id, action, input: null }),
+    },
+};
+
+// Video's page off, its film closed first; its frame stays, empty.
+async function takeVideoOff() {
+    const el = frames.video;
+    if (!el) return;
+    if (filmShowing()) await closeFilm({ close: () => frameWindow('video')[APP_GLOBAL.video].closePlayback(), showing: filmShowing });
+    await withTimeout(new Promise((resolve) => { el.addEventListener('load', resolve, { once: true }); el.src = 'about:blank'; }), 3000).catch(() => {});
+    frameStarted.video = false;
+    videoUpAt = 0;
+    reloadWanted.video = false;
+}
+
+// Called by Music when the device waits for its owner: only its page shows, and nothing of Video runs.
+async function lockAccount() {
+    accountHold.lock({ shown: mode === 'video' });
+    clearTimeout(syncTimer);
+    if (settingsOrigin) leaveSettings();
+    videoAside = !!frames.video;
+    await takeVideoOff();
+    if (!accountHold.locked) return; // opened meanwhile
+    showFrame('music');
+    refreshChrome();
+}
+
+// Called by Music while it clears its own: what that person left in Video goes too. Rejects when it could not (Music
+// then tries again at its next start). Video's page is taken off first, or it would write back what it holds.
+async function clearAccount() {
+    accountHold.clearing();
+    clearTimeout(syncTimer);
+    if (syncPromise) await syncPromise.catch(() => {});
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    const el = frames.video;
+    await takeVideoOff();
+    droppedVideoHash = '';
+    let storage = null;
+    try { storage = localStorage; } catch { /* private mode */ }
+    try {
+        await videoServers.forget(null, () => clearVideoPerson({ ...videoOffline, clearSession: () => videoStore.delSetting(SESSION_KEY), storage }));
+        // Only now: read against Video's old rows, a memo gone would have offered them to Music.
+        try { localStorage.removeItem(SYNC_MEMO_KEY); } catch { /* private mode */ }
+        crossDesk.forget();
+    } finally {
+        if (el && !accountHold.locked) el.src = SRC.video;
+        else videoAside = !!el;
+    }
+}
+
 let syncPromise = null;
 let syncAsked = false;      // asked again while a run was under way: one more run after it
 // `boot`: the run of the app's start (Video's frame not made yet).
 function syncSharedState({ boot = false } = {}) {
     if (!('__TAURI_INTERNALS__' in window)) return Promise.resolve({ ok: false, reason: 'no-tauri' });
+    if (!accountHold.settled) { bootSyncAsked = bootSyncAsked || boot; return Promise.resolve({ ok: false, reason: 'account' }); }
     if (syncPromise) { syncAsked = true; return syncPromise; }
     const ctx = { boot: !!boot, videoLoaded: !!frames.video, videoSettled: videoSettled(), now: Date.now() };
     syncPromise = autoHzOffOnce()
@@ -782,7 +857,8 @@ function syncNativeBarMode() {
     // kept the bar shown over its controls (Lucas, 16 Nov.).
     const film = videoPlaying();
     const barMode = film ? 'video' : (settingsOrigin || mode);
-    const activeOverride = settingsOrigin && !film ? 'settings' : null;
+    // Réglages' tab, as each app names it in its own bar.
+    const activeOverride = settingsOrigin && !film ? (barMode === 'video' ? 'sources' : 'settings') : null;
     postNative({ type: 'mode', mode: barMode, activeOverride });
 }
 
@@ -799,7 +875,7 @@ function setCovered(m, on) {
 function refreshPill() {
     if (!pill) return;
     const hash = frameHash(mode);
-    const vis = !settingsOrigin && pillVisible({ mode, hash, videoPlaying: videoPlaying(), covered: frameCovered[mode], desktop: FINE_POINTER });
+    const vis = !settingsOrigin && !accountHold.locked && pillVisible({ mode, hash, videoPlaying: videoPlaying(), covered: frameCovered[mode], desktop: FINE_POINTER });
     pill.hidden = !vis;
     dockPill();
     for (const seg of pill.querySelectorAll('.p-switch__seg')) {
@@ -813,8 +889,12 @@ function refreshPill() {
 // a and b), the pill sits on that bar's line, just left of its round buttons (search, Réglages, profile),
 // where it covers nothing (shell-lib.js, pillDock). Elsewhere (Music's side bar, a window too narrow for
 // it beside the tabs) it stays in the middle of the title bar (shell.css).
+// Without a mouse, only over Kaona Video on a wide screen (a tablet lying down), which has its bar at the top from
+// 901 px (its theme.css); elsewhere the pill keeps its corner.
+const WIDE_SCREEN = typeof matchMedia === 'function' ? matchMedia('(min-width: 901px)') : null;
 function dockPill() {
-    if (!pill || !FINE_POINTER) return;
+    if (!pill) return;
+    if (!FINE_POINTER && !(mode === 'video' && WIDE_SCREEN && WIDE_SCREEN.matches)) { root.removeAttribute('data-pill-docked'); return; }
     let bar = null;
     const items = [];
     try {
@@ -954,16 +1034,64 @@ function refreshChrome() {
     syncNativeBarMode();
 }
 
+// Music's frame lent to Réglages opened from Video: hidden again, it goes back to the screen it was on.
+function giveMusicBack() {
+    const before = borrowedMusicPrevHash;
+    borrowedMusicPrevHash = null;
+    if (before === null) return;
+    try {
+        const w = frameWindow('music');
+        if (w && isMusicSettings(w.location.hash)) w.location.hash = before;
+    } catch { /* not started yet */ }
+}
+
+// Video's frame lent to Réglages opened from Music: back to the screen it was on too, or the pill would show it later
+// on its own « Vidéo » rubric, without the row of the others. A frame still starting: asked again by setMode.
+function giveVideoBack() {
+    if (borrowedVideoPrevHash === null || !frameReady('video')) return;
+    try {
+        const w = frameWindow('video');
+        if (isVideoSettings(w.location.hash)) w.location.hash = borrowedVideoPrevHash;
+    } catch { /* gone meanwhile */ }
+    borrowedVideoPrevHash = null;
+}
+
+// Réglages opened from Video and left from « Général » or « Musique »: Video again, on `route`, else on the screen it
+// was on (its Home when that was its own settings, « Vidéo » seen meanwhile).
+function returnToVideo(route = '') {
+    try {
+        const w = frameWindow('video');
+        const to = route || (isVideoSettings(w.location.hash) ? borrowedVideoPrevHash || '#/' : '');
+        if (to && w.location.hash !== to) w.location.hash = to;
+    } catch { /* not started yet */ }
+    borrowedVideoPrevHash = null;
+    giveMusicBack();
+    settingsTicket += 1;
+    settingsComing = null;
+    setMode('video');
+}
+
+// A tab of Music's phone bar touched in Réglages opened from Video: Video's own tab. False: Music goes there.
+function leaveSettingsFor(tab) {
+    if (settingsOrigin !== 'video' || mode !== 'music' || !VIDEO_TAB_ROUTES[tab]) return false;
+    returnToVideo(VIDEO_TAB_ROUTES[tab]);
+    return true;
+}
+
 // Réglages left from inside a frame (one of its tabs): a rubric still waiting to be shown is not shown, and
 // the other frame, woken for it (wakeFrame), is told it is hidden again.
 function leaveSettings() {
     settingsOrigin = null;
+    if (mode === 'video') { giveMusicBack(); borrowedVideoPrevHash = null; } else giveVideoBack();
+    borrowedMusicPrevHash = null;
     settingsTicket += 1;
     settingsComing = null;
     for (const m of MODES) if (m !== mode) tellMode(m);
 }
 
-function onFrameRouteChange() {
+// `from`: the frame whose route changed. The hidden one, sent to Réglages or back to its screen, leaves nothing.
+function onFrameRouteChange(from = mode) {
+    if (from !== mode) { refreshChrome(); return; }
     // The frame on screen between two pages (loaded again): not a screen of its own yet, so not Réglages left.
     if (!frameReady(mode)) { refreshChrome(); return; }
     const hash = frameHash(mode);
@@ -976,6 +1104,7 @@ function onFrameRouteChange() {
             const head = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
             // Keep settingsOrigin while managing #/sources or #/offline from Settings; clear on main tabs.
             if (head !== 'sources' && head !== 'offline' && settingsOrigin) {
+                if (leavesForVideo({ origin: settingsOrigin, hash, before: borrowedMusicPrevHash })) { returnToVideo(); return; }
                 leaveSettings();
             }
         }
@@ -1004,6 +1133,7 @@ function focusShown() {
 
 function showFrame(next) {
     if (!MODES.includes(next)) return mode;
+    if (next === 'video' && accountHold.refuses()) next = 'music';
     modeSeq += 1;
     if (next === 'video') ensureFrame('video');
     // Leaving Video with a film on: it does not go on playing under the music.
@@ -1036,7 +1166,9 @@ function showFrame(next) {
 function whenVideoCanStart(hash, then) {
     if (frames.video) { then(); return; }
     const seq = modeSeq;
-    withTimeout(syncSharedState(), 1500, 'sync').catch(() => {}).then(() => {
+    accountHold.check().then(async (waits) => {
+        if (waits) { if (seq === modeSeq) { leaveSettings(); showFrame('music'); refreshChrome(); } return; }
+        await withTimeout(syncSharedState(), 1500, 'sync').catch(() => {});
         if (seq !== modeSeq) return;
         ensureFrame('video', hash);
         then();
@@ -1046,8 +1178,10 @@ function whenVideoCanStart(hash, then) {
 // `videoHash`: the screen Kaona Video starts on when its frame is made by this call (openVideoRoute).
 function setMode(next, videoHash = '') {
     if (!MODES.includes(next)) return mode;
+    if (next === 'video' && accountHold.refuses()) return mode;
     settingsOrigin = null;
     borrowedMusicPrevHash = null;
+    giveVideoBack();
     const shown = () => {
         try { localStorage.setItem(MODE_KEY, mode); } catch { /* private mode */ }
         refreshChrome();
@@ -1190,11 +1324,20 @@ function revealSettings(rubric, ticket, wait, seq) {
 }
 
 function openSettings(rubric) {
+    if (accountHold.locked) return settingsRubric;
     const r = SETTINGS_RUBRICS.includes(rubric) ? rubric : (mode === 'video' ? 'video' : 'music');
-    if (!settingsOrigin) settingsOrigin = mode;
+    if (!settingsOrigin) {
+        settingsOrigin = mode;
+        const curV = mode === 'video' ? frameHash('video') : '';
+        borrowedVideoPrevHash = mode === 'video' && !isVideoSettings(curV) ? curV || '#/' : null;
+    }
     settingsRubric = r;
     const ticket = ++settingsTicket;
     const m = settingsFrame(r);
+    if (m === 'video' && mode === 'music') {
+        const curV = frameHash('video') || droppedVideoHash;
+        borrowedVideoPrevHash = (isVideoSettings(curV) ? borrowedVideoPrevHash : curV) || '#/';
+    }
 
     if (m === 'music') {
         if (mode === 'video' && borrowedMusicPrevHash === null) {
@@ -1242,6 +1385,7 @@ const crossDesk = createCrossDesk({ read: () => readJson(CROSS_KEY), write: (v) 
 // would (its own history: « back » there stays there). `hash`: a route of that app, « #/… ».
 function openIn(m, hash) {
     if (!MODES.includes(m) || typeof hash !== 'string' || !hash.startsWith('#/')) return false;
+    if (accountHold.locked) return false;
     if (m === 'video' && !frames.video) {
         // Kaona Video not started yet: it starts on that screen, once its database is ready (setMode).
         settingsOrigin = null;
@@ -1278,7 +1422,6 @@ function routeNativeNames() {
     }
 }
 
-const heldNative = { music: new Map(), video: new Map() };
 function dispatchNativeTo(m, detail) {
     try {
         const w = frameWindow(m);
@@ -1287,10 +1430,8 @@ function dispatchNativeTo(m, detail) {
     } catch { /* gone */ }
 }
 
-function sendOrHoldNative(m, detail) {
-    if (appUp(m)) dispatchNativeTo(m, detail);
-    else heldNative[m].set(detail && detail.type != null ? String(detail.type) : '', detail);
-}
+const heldNative = createHeldNative({ up: appUp, dispatch: dispatchNativeTo });
+const sendOrHoldNative = heldNative.send;
 
 function onNative(event) {
     const detail = event && event.detail;
@@ -1303,12 +1444,13 @@ function onNative(event) {
     // hears too, below): is there a screen to open?
     if (detail.type === 'notif-open' || detail.type === 'notif') askPendingNotification();
     if (detail.type === 'notif-open') return;
+    if (detail.type === 'tab' && accountHold.locked) return;
     if (detail.type === 'tab') {
         const targetMode = detail.mode === 'video' ? 'video' : 'music';
         // Leaving unified Settings via the bottom UITabBar restores the originating mode seamlessly.
         if (settingsOrigin) {
-            if (detail.id === 'settings') {
-                openSettings(targetMode === 'video' ? 'video' : 'music');
+            if (detail.id === 'settings' || (targetMode === 'video' && detail.id === 'sources')) {
+                openSettings('general');
                 return;
             }
             if (borrowedMusicPrevHash && targetMode === 'video') {
@@ -1320,6 +1462,7 @@ function onNative(event) {
                 } catch { /* ignore */ }
             }
             settingsOrigin = null;
+            if (targetMode === 'music') giveVideoBack(); else borrowedVideoPrevHash = null;
             if (mode !== targetMode) showFrame(targetMode);
             try { localStorage.setItem(MODE_KEY, targetMode); } catch { /* ignore */ }
         }
@@ -1348,9 +1491,7 @@ function whenFrameUp(m) {
             videoUpAt = Date.now();
             setTimeout(notifySync, VIDEO_SETTLE_MS + 1000);
         }
-        const held = [...heldNative[m].values()];
-        heldNative[m].clear();
-        for (const detail of held) dispatchNativeTo(m, detail);
+        heldNative.flush(m);
     }, 250);
 }
 
@@ -1663,6 +1804,7 @@ const kaonaPlayer = {
     get mode() { return mode; },
     setMode,
     openSettings,
+    leaveSettingsFor,
     // The Music bar folded its tabs to leave the pill its room (desk-layout.js): the pill looks for its place at once.
     placePill() { if (pill && !pill.hidden) dockPill(); },
     openSoundtrack,
@@ -1695,6 +1837,7 @@ const kaonaPlayer = {
         ask: (m, name, arg, options) => crossDesk.ask(m, name, arg, options),
         forget: () => crossDesk.forget(),
     },
+    account: { settled: onAccountSettled, clear: clearAccount, lock: lockAccount, open: () => { if (openAccount(false)) setMode('video'); } },
     openIn,
     frames: {
         get music() { return frameWindow('music'); },

@@ -27,7 +27,7 @@
 .credits-sheet__people { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .credits-sheet .credit-person { padding: 2px 9px; font-size: 12px; }
 .credits-sheet__scope { align-self: center; color: var(--k-dim); font-size: 11px; }
-.credits-sheet__scope:not(:first-child) { margin-left: 4px; }
+.credits-sheet__scope:not(:first-child) { margin-inline-start: 4px; }
 .credits-sheet .muted { margin: 2px 0 4px; font-size: 12px; }
 
 /* A person's page. */

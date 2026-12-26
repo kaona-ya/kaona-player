@@ -6,6 +6,8 @@
 //
 // Construit à la main (createElement) : rien ne dépend du h() de cette app.
 
+import { L } from './i18n.js';
+
 // Its CSS (share-video.css) is loaded by main.js: the Node checks read this module.
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,9 +38,9 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
     if (!card || !kaona || typeof kaona.shareLink !== 'function') return null;
     const btn = el('button', 'btn kvshare-btn');
     btn.type = 'button';
-    btn.title = 'Partager';
+    btn.title = L('Partager');
     btn.setAttribute('aria-haspopup', 'menu');
-    btn.append(svg(SHARE, 17), el('span', null, 'Partager'));
+    btn.append(svg(SHARE, 17), el('span', null, L('Partager')));
     let pop = null;
     const say = (m) => { try { toast(m); } catch { /* rien */ } };
     const close = () => {
@@ -63,10 +65,10 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
     function menu() {
         pop.replaceChildren();
         pop.classList.remove('kvshare-pop--wide');
-        if (!kaona.isSignedIn()) { pop.append(el('p', 'kvshare-note', 'Connectez votre Kaona ID pour partager.')); return; }
+        if (!kaona.isSignedIn()) { pop.append(el('p', 'kvshare-note', L('Connectez votre Kaona ID pour partager.'))); return; }
         const copy = item(svg(LINK, 17), 'Copier le lien', async () => {
             copy.disabled = true;
-            try { const r = await kaona.shareLink(card); say((await copyText(r.url)) ? 'Lien copié' : r.url); close(); } catch (e) { say('Impossible : ' + ((e && e.message) || e)); copy.disabled = false; }
+            try { const r = await kaona.shareLink(card); say((await copyText(r.url)) ? 'Lien copié' : r.url); close(); } catch (e) { say(L('Impossible : ') + ((e && e.message) || e)); copy.disabled = false; }
         });
         pop.append(copy, item(svg(PEOPLE, 17), 'Envoyer à un ami', picker));
     }
@@ -75,23 +77,23 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
         pop.replaceChildren();
         pop.classList.add('kvshare-pop--wide');
         const head = el('div', 'kvshare-head');
-        const back = el('button', 'kvshare-back', '‹'); back.type = 'button'; back.title = 'Retour'; back.addEventListener('click', menu);
-        head.append(back, el('b', null, 'Envoyer à un ami'));
-        const field = el('input', 'kvshare-field'); field.type = 'search'; field.placeholder = 'Chercher parmi vos abonnements';
+        const back = el('button', 'kvshare-back', '‹'); back.type = 'button'; back.title = L('Retour'); back.addEventListener('click', menu);
+        head.append(back, el('b', null, L('Envoyer à un ami')));
+        const field = el('input', 'kvshare-field'); field.type = 'search'; field.placeholder = L('Chercher parmi vos abonnements');
         const list = el('div', 'kvshare-list');
-        const note = el('input', 'kvshare-field'); note.type = 'text'; note.maxLength = 1000; note.placeholder = 'Un petit mot (facultatif)';
-        const send = el('button', 'kvshare-send', 'Envoyer'); send.type = 'button'; send.disabled = true;
+        const note = el('input', 'kvshare-field'); note.type = 'text'; note.maxLength = 1000; note.placeholder = L('Un petit mot (facultatif)');
+        const send = el('button', 'kvshare-send', L('Envoyer')); send.type = 'button'; send.disabled = true;
         pop.append(head, field, list, note, send);
-        list.append(el('p', 'kvshare-note', 'Chargement…'));
+        list.append(el('p', 'kvshare-note', L('Chargement…')));
         place();
         let people = []; let chosen = null;
-        try { people = (((await kaona.follows()) || {}).following || []).filter((p) => p.state === 'accepted'); } catch (e) { say('Impossible : ' + ((e && e.message) || e)); }
+        try { people = (((await kaona.follows()) || {}).following || []).filter((p) => p.state === 'accepted'); } catch (e) { say(L('Impossible : ') + ((e && e.message) || e)); }
         if (!pop) return;
         const paint = () => {
             list.replaceChildren();
             const q = field.value.trim().toLowerCase().replace(/^@/, '');
             const shown = people.filter((p) => !q || String(p.handle).toLowerCase().includes(q) || String(p.name || '').toLowerCase().includes(q));
-            if (!shown.length) { list.append(el('p', 'kvshare-note', people.length ? 'Personne de ce nom' : 'Vous ne suivez encore personne sur Kaona')); return; }
+            if (!shown.length) { list.append(el('p', 'kvshare-note', people.length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaona'))); return; }
             for (const p of shown) {
                 const b = el('button', 'kvshare-person' + (chosen && chosen.handle === p.handle ? ' is-on' : ''));
                 b.type = 'button';
@@ -107,13 +109,13 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
         paint(); place(); field.focus();
         const go = async () => {
             if (!chosen) return;
-            send.disabled = true; send.textContent = 'Envoi…';
+            send.disabled = true; send.textContent = L('Envoi…');
             try {
                 const r = await kaona.sendMessage(chosen.handle, { text: note.value.trim(), card });
                 const name = chosen.name || '@' + chosen.handle;
-                say(r && r.conversation && r.conversation.state === 'pending' ? `Demande envoyée à ${name} : il ou elle doit accepter` : `Envoyé à ${name}`);
+                say(r && r.conversation && r.conversation.state === 'pending' ? L('Demande envoyée à {nom} : il ou elle doit accepter', { nom: name }) : L('Envoyé à {nom}', { nom: name }));
                 close();
-            } catch (e) { say('Impossible : ' + ((e && e.message) || e)); send.disabled = false; send.textContent = 'Envoyer'; }
+            } catch (e) { say(L('Impossible : ') + ((e && e.message) || e)); send.disabled = false; send.textContent = L('Envoyer'); }
         };
         send.addEventListener('click', go);
         note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });

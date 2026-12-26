@@ -54,16 +54,22 @@
         var aliased = false;
         try { aliased = typeof document !== 'undefined' && !!document.currentScript && document.currentScript.hasAttribute('data-tauri-alias'); } catch (e) { aliased = false; }
         var mine = null;
+        // Bytes sent as they are (tauri-plugin-http 2.9: the body of a request) are made in this frame. On
+        // Android the shell's page writes them into a message and knows them by « instanceof Uint8Array »,
+        // false for those of another page: Rust got an object and refused every request, a GET too. They
+        // become the shell's own Uint8Array here, over the same memory.
+        var shellBytes = function (args) {
+            if (args instanceof ArrayBuffer) return new up.Uint8Array(args);
+            return ArrayBuffer.isView(args) ? new up.Uint8Array(args.buffer, args.byteOffset, args.byteLength) : args;
+        };
         if (base) {
             mine = Object.create(base);
-            if (mode === 'video') {
-                // Tauri's own invoke is read-only: a plain « mine.invoke = » would not take.
-                Object.defineProperty(mine, 'invoke', {
-                    configurable: true,
-                    writable: true,
-                    value: function (cmd, args, options) { return base.invoke(videoCommand(cmd), args, options); },
-                });
-            }
+            // Tauri's own invoke is read-only: a plain « mine.invoke = » would not take.
+            Object.defineProperty(mine, 'invoke', {
+                configurable: true,
+                writable: true,
+                value: function (cmd, args, options) { return base.invoke(mode === 'video' ? videoCommand(cmd) : cmd, shellBytes(args), options); },
+            });
         }
         if (aliased) {
             // The names the app asks for are free: the shell's bridge under them. A window of its
@@ -230,6 +236,8 @@
             // The phone: the shell's bar of rubrics takes the top, the frame's own title goes.
             'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona__main { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 56px) !important; }',
             'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .page > .page__head { display: none !important; }',
+            // A tablet: that row stands over Kaona Video's own bar, which goes meanwhile (it ends lower than the row).
+            'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona[data-nav="barre"] > .kaona__side { visibility: hidden; }',
             // Video's settings at full width (Lucas, 25 Nov., as Music's settings-layout.css): the friends' films
             // panel (kaona-video friends-video.js, .vfp) slides away while they show, back as it was after.
             'html[data-in-player="1"][data-settings-open="1"] .vfp.is-open { transform: translateX(calc(100% + 24px)); visibility: hidden; pointer-events: none; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s; }',
@@ -242,7 +250,7 @@
             'html[data-kp-desk="1"] .update-banner { top: 104px; }',
             '.kp-set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 20px; }',
             '.kp-set-rubrics { display: inline-grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }',
-            '.kp-set-rubrics button { margin: 0; height: 32px; padding: 0 18px; border: 0; border-radius: 9px; background: none; color: rgba(255,255,255,0.62); font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .15s ease, color .15s ease; }',
+            '.kp-set-rubrics button { margin: 0; height: 32px; padding: 1px 18px 0; border: 0; border-radius: 9px; background: none; color: rgba(255,255,255,0.62); font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .15s ease, color .15s ease; }',
             '.kp-set-rubrics button:hover { color: #fff; }',
             '.kp-set-rubrics button.is-on { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); color: #fff; cursor: default; }',
             '.kp-set-bug { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 18px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 0 rgba(255,255,255,0.12); color: rgba(255,255,255,0.88); font: inherit; font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }',
@@ -262,9 +270,16 @@
             'html[data-kp-desk="1"] .kaona[data-nav] .nav-avatar__dot { position: relative; overflow: hidden; background: linear-gradient(135deg, #c4a8ff, #6d4cff); color: #0b0c10; }',
             '.nav-avatar__dot img.kp-avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }',
             '.kp-ost-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; }',
-            'html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon { color: rgba(243,244,248,0.72); }',
-            'html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:hover, html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon.is-active { color: rgb(243,244,248); }',
+            'html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon { color: var(--k-muted, rgba(243,244,248,0.72)); }',
+            'html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:hover, html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon.is-active { color: var(--k-fg, rgb(243,244,248)); }',
             'html[data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon svg { width: 18px; height: 18px; stroke-width: 1.7; }',
+            // Under Music's Uppwind look (section 10), its circles too (look-uppwind.css).
+            'html[data-music-look="uppwind"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon { background: rgba(255,255,255,0.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); transition: background-color .15s ease, color .15s ease; }',
+            'html[data-music-look="uppwind"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:is(:hover, :focus-visible) { background: rgba(255,255,255,0.1); }',
+            'html[data-music-look="uppwind"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:is(.is-active, .is-on, [aria-expanded="true"]) { background: rgba(255,255,255,0.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: var(--k-accent, #c4a8ff); }',
+            'html[data-music-look="uppwind"][data-theme="light"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon { background: rgba(255,255,255,0.4); box-shadow: inset 0 0 0 1px rgba(20,24,34,0.08); }',
+            'html[data-music-look="uppwind"][data-theme="light"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:is(:hover, :focus-visible, .is-active, .is-on, [aria-expanded="true"]) { background: rgba(20,24,34,0.07); }',
+            'html[data-music-look="uppwind"][data-theme="light"][data-kp-desk="1"] .kaona[data-nav="barre"] .nav-actions .nav-icon:is(.is-active, .is-on, [aria-expanded="true"]) { color: color-mix(in srgb, var(--k-accent, #c4a8ff) 62%, black); }',
             // A narrow window: Kaona Video closes up its bar from 1120 px down (its name goes, its tabs tighten),
             // Music's does the same from 1160 px (theme.css), where its longer tabs leave the pill no room. Video's
             // from 1160 px too, so that both modes stay the same at every width.
@@ -274,8 +289,10 @@
             // the window (Lucas's Mac, 14 Nov.; the PC the same). The button is laid over the poster instead, top left.
             'html[data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) { position: absolute; top: 112px; left: 26px; z-index: 3; margin: 0 !important; }',
             'html[data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) .btn { background: rgba(11, 12, 16, 0.5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }',
-            '.kp-general-note { margin: 8px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12.5px; color: rgba(243,244,248,0.72); }',
-            '.kp-general-btn { padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }',
+            'html[data-theme="light"][data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) .btn { background: rgba(255,255,255,0.55); color: #1c1e24; }',
+            '.kp-general-note { margin: 8px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12.5px; color: var(--k-muted, rgba(243,244,248,0.72)); }',
+            '.kp-general-btn { display: inline-flex; align-items: center; height: 32px; padding: 1px 13px 0; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }',
+            'html[data-theme="light"] .kp-general-btn { border-color: rgba(20,24,34,0.1); background: rgba(255,255,255,0.55); color: #1c1e24; }',
         ].join('\n');
         // Kaona Video's bar at the top: no dark veil there either (Lucas, 21 Nov.: « j'aime pas le fait qu'il y ait un
         // gradient vers le noir »), as Music's (theme.css). Scrolled, its own solid tint stays.
@@ -722,7 +739,7 @@
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'btn kp-ost-btn';
-            // No icon on a computer (Lucas, 21 Nov.: the film page's buttons are text only); on the phone, a
+            // A note beside the name, as the row's other buttons have theirs; on the phone, a
             // note above the name like the other buttons of the row (Lucas, 23 Nov.; Kaona Video's theme.css shows it).
             var note = document.createElement('span');
             note.className = 'icon kv-ph-ic';
@@ -954,7 +971,7 @@
                 }, true);
             }
         }
-    } else if (desk && window.__TAURI_INTERNALS__ && /Windows/.test(String(navigator.userAgent || ''))) {
+    } else if (desk && window.__TAURI_INTERNALS__ && /Windows/.test(String((window.navigator && window.navigator.userAgent) || ''))) {
         // Windows: the window is frameless and transparent, and its frames cover all of it; Tauri's own
         // script moves it, but the edges are not always grabbable. A press within 8 px of an edge starts
         // the resize here (same rules as above; never over the window's buttons, nor maximized).
@@ -1002,7 +1019,7 @@
     //      (host-tauri.js, onMediaAction) as Windows' do: a film on screen would never hear them, and play
     //      would start the music over it. Each handler asks the shell first (takeMediaAction): with a film on
     //      screen, play and pause are its play/pause (the session is the music's, paused, so the key always
-    //      says « play »), previous and next its 10 s back and on.
+    //      says « play »), previous and next its episodes, or 10 s in a film; 10 s back and on are always that.
     //    - Video: the screen's HDR switch is Windows' (mpv.rs answers fixed values elsewhere): no button
     //      that does nothing.
     if (titlebar && desk && mode === 'music') {
@@ -1010,7 +1027,7 @@
             var session = navigator.mediaSession;
             if (session && typeof session.setActionHandler === 'function') {
                 var setHandler = session.setActionHandler.bind(session);
-                var FOR_FILM = { play: 'toggle', pause: 'toggle', stop: 'stop', previoustrack: 'prev', nexttrack: 'next', seekbackward: 'prev', seekforward: 'next' };
+                var FOR_FILM = { play: 'toggle', pause: 'toggle', stop: 'stop', previoustrack: 'prev', nexttrack: 'next', seekbackward: 'back', seekforward: 'forward' };
                 session.setActionHandler = function (action, handler) {
                     if (typeof handler !== 'function' || !FOR_FILM[action]) return setHandler(action, handler);
                     return setHandler(action, function (details) {
@@ -1056,11 +1073,25 @@
     // 9. The shell follows the page's theme (its mode switch and rubrics are drawn in the shell's own document).
     try {
         var syncTheme = function () {
-            window.parent.document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+            var shell = window.parent.document;
+            if (!shell || !shell.documentElement) return;
+            shell.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
         };
         if (window.parent !== window && typeof MutationObserver === 'function') {
             new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             syncTheme();
+        }
+    } catch (e) { /* ignore */ }
+    // 10. Video's round buttons follow Music's look: Music writes its look on the shell's document, Video reads it there.
+    try {
+        var shellRoot = window.parent !== window && window.parent.document && window.parent.document.documentElement;
+        if (shellRoot && typeof MutationObserver === 'function') {
+            var from = mode === 'video' ? shellRoot : document.documentElement;
+            var to = mode === 'video' ? document.documentElement : shellRoot;
+            var fromAttr = mode === 'video' ? 'data-music-look' : 'data-look';
+            var syncLook = function () { to.setAttribute('data-music-look', from.getAttribute(fromAttr) || ''); };
+            new MutationObserver(syncLook).observe(from, { attributes: true, attributeFilter: [fromAttr] });
+            syncLook();
         }
     } catch (e) { /* ignore */ }
 })();

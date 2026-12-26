@@ -14,11 +14,13 @@ import { t } from './i18n.js';
 import { icon } from './icons.js';
 import { openExternal } from './attribution.js';
 import { artistNameRoute } from './sc-artist-view.js';
-import { cardLine, cardTarget, trackCard } from './share-card.js';
+import { cardLine, cardTarget, publicCover, trackCard } from './share-card.js';
 import { addSongDropTarget } from './drag-to-playlist.js';
 import { idsForItems, copyKey, findCopy, albumSongs } from './shared-playlist.js';
 import { lineSvg, MESSAGE_D, SEND_D, personPic, readyCard } from './share-menu.js';
 import { setInboxHooks } from './share-hook.js';
+import { accessButton } from './email-sign-in.js';
+import { isScopeRefusal } from '../kaona-client/index.js';
 import { fillCover } from './artist-photos.js';
 // « Signaler » (App Store rule 1.2, Lucas, 30 Nov.): a message, a conversation's last word, a profile.
 import { fillReportForm } from './report.js';
@@ -220,6 +222,12 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         typeof title === 'string' ? h('b', { class: 'kinbox__title' }, title) : title,
         extra);
 
+    /** What could not be read; refused for the kind of session, the sign-in that opens it. */
+    const unread = (e, again) => {
+        const btn = accessButton({ kaona, e, say, cls: 'kinbox__new-wide', after: () => { again(); poll(); } });
+        return [h('p', { class: 'kinbox__empty' }, btn ? errMsg(e) : t('kshare.failed', { msg: errMsg(e) })), btn ? h('div', { class: 'kinbox__new-row' }, btn) : null].filter(Boolean);
+    };
+
     async function renderList() {
         view = { name: 'list' };
         clear(body);
@@ -231,7 +239,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         const list = h('div', { class: 'kinbox__list' }, h('p', { class: 'kinbox__empty' }, t('kshare.loading')));
         body.append(list);
         let convs = [];
-        try { convs = ((await kaona.inbox()) || {}).conversations || []; } catch (e) { clear(list); list.append(h('p', { class: 'kinbox__empty' }, t('kshare.failed', { msg: errMsg(e) }))); return; }
+        try { convs = ((await kaona.inbox()) || {}).conversations || []; } catch (e) { clear(list); list.append(...unread(e, renderList)); return; }
         if (view.name !== 'list') return;
         clear(list);
         if (!convs.length) {
@@ -348,12 +356,12 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         const who = h('a', { class: 'kinbox__who', href: '#/u/' + encodeURIComponent(person.handle), onclick: (e) => {
             if (host) { e.preventDefault(); toggle(false); nav('/u/' + encodeURIComponent(person.handle)); } else toggle(false);
         } }, personPic(person, 'kshare-pic kinbox__pic--s'), h('b', null, person.name || '@' + person.handle));
-        const moreBtn = h('button', { type: 'button', class: 'kinbox__back kinbox__more', 'aria-label': t('inbox.more'), title: t('inbox.more'), 'aria-haspopup': 'menu', onclick: () => threadMenu(person, moreBtn) }, '⋯');
+        const moreBtn = h('button', { type: 'button', class: 'kinbox__back kinbox__more', 'aria-label': t('inbox.more'), title: t('inbox.more'), 'aria-haspopup': 'menu', onclick: () => threadMenu(person, moreBtn) }, icon('dots', { size: 20 }));
         body.append(head(who, { back: renderList, extra: h('span', { class: 'kinbox__extra' }, ...(host ? [] : threadButtons(person, { refresh: () => renderThread(person), close: () => toggle(false) })), moreBtn) }));
         const list = h('div', { class: 'kinbox__thread' }, h('p', { class: 'kinbox__empty' }, t('kshare.loading')));
         body.append(list);
         let th;
-        try { th = await kaona.conversation(person.handle); } catch (e) { clear(list); list.append(h('p', { class: 'kinbox__empty' }, t('kshare.failed', { msg: errMsg(e) }))); return; }
+        try { th = await kaona.conversation(person.handle); } catch (e) { clear(list); list.append(...unread(e, () => renderThread(person, { draft }))); return; }
         if (view.name !== 'thread' || view.handle !== person.handle) return;
         clear(list);
         const msgs = th.messages || [];
@@ -476,9 +484,10 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     // ----- blocking, outside the panel (a profile, Réglages) ----------------------------------------------------
 
     let blockedCache = null;
+    let blockedRefusal = null; // the list refused for the kind of session: said in Réglages, never « nobody blocked »
     async function blockedList(fresh = false) {
         if (!signedIn()) return [];
-        if (!blockedCache || fresh) blockedCache = kaona.blocks().then((r) => (r && r.blocked) || []).catch(() => { blockedCache = null; return []; });
+        if (!blockedCache || fresh) blockedCache = kaona.blocks().then((r) => { blockedRefusal = null; return (r && r.blocked) || []; }).catch((e) => { blockedCache = null; blockedRefusal = isScopeRefusal(e) ? e : null; return []; });
         return blockedCache;
     }
     async function setBlocked(person, on) {
@@ -493,7 +502,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     function profileActions(person, { rerender = null } = {}) {
         if (!real() || !person || !person.handle) return [];
         const msg = h('button', { type: 'button', class: 'pf-follow kinbox__pf-msg', onclick: () => openThread(person) }, lineSvg(MESSAGE_D, 16), h('span', { class: 'pf-follow__l' }, t('inbox.message')));
-        const more = h('button', { type: 'button', class: 'pf-follow kinbox__pf-more', 'aria-label': t('inbox.more'), title: t('inbox.more'), 'aria-haspopup': 'menu' }, '⋯');
+        const more = h('button', { type: 'button', class: 'pf-follow kinbox__pf-more', 'aria-label': t('inbox.more'), title: t('inbox.more'), 'aria-haspopup': 'menu' }, icon('dots', { size: 20 }));
         more.addEventListener('click', async (e) => {
             e.stopPropagation();
             const had = document.querySelector('.kinbox-pfmenu');
@@ -543,6 +552,11 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         const paint = async (fresh) => {
             const people = await blockedList(fresh);
             clear(list);
+            if (blockedRefusal) {
+                const btn = accessButton({ kaona, e: blockedRefusal, say, cls: 'btn btn--mini', after: () => paint(true) });
+                list.append(h('div', { class: 'kaccess-note' }, h('p', null, errMsg(blockedRefusal)), btn));
+                return;
+            }
             if (!people.length) { list.append(h('p', { class: 'muted' }, t('inbox.blockedNone'))); return; }
             for (const p of people) {
                 const btn = h('button', { type: 'button', class: 'btn btn--mini', onclick: async () => {
@@ -619,14 +633,16 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     // ----- a card ---------------------------------------------------------------------------------------------
 
     /** A card: its picture, what it is, its name, and Lire / Ouvrir. */
-    function cardEl(card) {
+    function cardEl(received) {
+        // Its picture only from the hosts Kaona takes covers from, here and wherever the card is opened.
+        const card = { ...received, cover: publicCover(received.cover) };
         const round = card.kind === 'artist';
         const tall = card.kind === 'film' || card.kind === 'series';
         const pic = card.cover
             ? h('img', { class: 'kcard__art', src: card.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', decoding: 'async' })
-            : h('span', { class: 'kcard__art kcard__art--none', 'aria-hidden': 'true' }, tall ? '🎬' : '♪');
+            : h('span', { class: 'kcard__art kcard__art--none', 'aria-hidden': 'true' }, icon(tall ? 'film' : 'lyrics', { size: 20 }));
         // A picture that does not load (moved, gone): the sign, not an empty square.
-        if (card.cover) pic.addEventListener('error', () => pic.replaceWith(h('span', { class: 'kcard__art kcard__art--none', 'aria-hidden': 'true' }, tall ? '🎬' : '♪')), { once: true });
+        if (card.cover) pic.addEventListener('error', () => pic.replaceWith(h('span', { class: 'kcard__art kcard__art--none', 'aria-hidden': 'true' }, icon(tall ? 'film' : 'lyrics', { size: 20 }))), { once: true });
         if (!card.cover && card.artist && (card.kind === 'track' || card.kind === 'album')) fillCover(pic, { artist: card.artist, title: card.kind === 'track' ? card.title : '', album: card.kind === 'album' ? card.title : card.album || '' });
         const sub = card.kind === 'playlist' ? t('common.trackCount', { n: card.count || (card.items || []).length }) : [card.kind === 'artist' ? '' : card.artist, card.year].filter(Boolean).join(' · ');
         const target = cardTarget(card) || {};

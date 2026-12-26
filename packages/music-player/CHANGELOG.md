@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.9] - 2026-12-26
+
+### Added
+
+- `host.playsOffline()`: `true` when some of the host's titles play without a network (files on the device). A title that fails while offline is then reported to the host (`'error'`) and passed over, as it is online. Without it, nothing changes: the player stops on that title, as since 1.9.7.
+
+## [1.9.8] - 2026-12-26
+
+### Changed
+
+- The package is now also offered under GPL-3.0-only: FSL-1.1-ALv2 or GPL-3.0-only, at your option (`license` in `package.json`, full texts in `LICENSE-FSL.md`, the former `LICENSE.md` unchanged, and `LICENSE-GPL.txt`). The rest of the Uppwind repository keeps its own licence.
+- In the bar, a title and an artist name are marked as not to be translated by the browser, and a live station's name is kept in `data-i18n-nom`. In the code since 24 December, listed here for those who hold a copy.
+
+## [1.9.7] - 2026-12-26
+
+### Fixed
+
+- A network cut no longer marks titles as unavailable. The player stops on the current title instead of skipping through the whole list, and Play loads it again from where it stopped once the network is back.
+- A title marked unavailable after a playback error is available again as soon as it plays, when the network comes back, or when another title plays after three or more failures.
+
+## [1.9.5] - 2026-12-23
+
+### Fixed
+
+- A title taken out of « up next » (`removeFromNext`) no longer comes back when shuffle is turned on or off, when a shuffled list starts another round, or at the next start. Put back with `insertInNext`, it finds its place in the list again, even when the list holds it twice or when several titles were taken out.
+
+### Added
+
+- `removeFromNext(offset, { skip: true })`: a title only passed over, or moved to the user's queue. It leaves this round and stays in the list, as before.
+- `removedIds()`: the titles taken out of the context since it started.
+
+## [1.9.4] - 2026-12-20
+
+### Fixed
+
+- The player starts when the browser blocks storage. Naming `localStorage` throws there, `typeof` included, and that stopped the engine and the bar. Every access is now guarded; the volume, the queue, the titles heard and the time display are kept in memory until the page closes.
+
+## [1.9.3] - 2026-12-16
+
+### Fixed
+
+- Space plays or pauses in the full-screen view when a slider (seek, volume, a setting) or a button clicked with the mouse still has the focus. A button reached with the keyboard keeps Space as usual; holding Space no longer toggles again and again.
+
+## [1.9.2] - 2026-12-13
+
+### Fixed
+
+- Space in the built-in full-screen view plays or pauses again, as the shortcut list says, instead of closing the view. `open()` puts the focus on the Close button, and Space pressed a focused button. Until that focus moves, Space now goes to play / pause; a button the user reaches with Tab still takes Space as usual. The matching Space key-up is cancelled too, since Firefox presses a focused button on key-up.
+
 ## [1.9.1] - 2026-12-13
 
 ### Changed

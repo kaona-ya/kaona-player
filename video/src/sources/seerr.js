@@ -4,7 +4,9 @@
 // - Cross-references weekly Movie & Series releases with the user's Jellyfin library (genres, directors,
 //   existing items) and live Seerr download status (`downloadStatus`).
 
+import { L } from '../app/i18n.js';
 import { parseTrailerUrl } from './jellyfin.js';
+import { pageFetch } from './answer-within.js';
 
 // L'adresse du Seerr par défaut vient de la construction (VITE_KAONA_SEERR_URL, dans un video/.env.local que git
 // ignore ; modèle : video/.env.example). Sans elle : vide, et le client dit qu'il n'a pas d'adresse.
@@ -223,15 +225,15 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
     const matchedDirector = (hebdoItem.directors || []).find((d) => userDirectors.has(d.toLowerCase()));
     const matchedGenre = (hebdoItem.genres || []).find((g) => userGenres.has(g.toLowerCase()));
     const affinityReason = matchedDirector
-        ? `Réalisateur dans ta médiathèque (${matchedDirector})`
+        ? L('Réalisateur déjà dans votre bibliothèque : {nom}', { nom: matchedDirector })
         : matchedGenre
-        ? `Affinité : ${matchedGenre}`
+        ? L('Dans vos genres : {genre}', { genre: L(matchedGenre) })
         : '';
 
     if (jfMatch) {
         return {
             status: 'available',
-            statusLabel: 'Disponible sur mon NAS',
+            statusLabel: 'Disponible sur mon serveur',
             jellyfinItem: jfMatch,
             downloadPercent: 100,
             downloadTitle: '',
@@ -251,10 +253,10 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
             const dl = dlList[0];
             const size = Number(dl.size) || 0;
             const left = Number(dl.sizeLeft) || 0;
-            const pct = size > 0 ? Math.max(1, Math.min(99, Math.round(((size - left) / size) * 100))) : 50;
+            const pct = size > 0 ? Math.max(1, Math.min(99, Math.round(((size - left) / size) * 100))) : null;
             return {
                 status: 'downloading',
-                statusLabel: `Téléchargement NAS (${pct} %)`,
+                statusLabel: pct === null ? 'Téléchargement en cours' : L('Téléchargement sur le serveur ({pct} %)', { pct }),
                 jellyfinItem: null,
                 downloadPercent: pct,
                 downloadTitle: dl.title || '',
@@ -265,7 +267,7 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
         if (mi.status === 5 || mi.status4k === 5 || mi.status === 4) {
             return {
                 status: 'available',
-                statusLabel: 'Disponible sur le NAS',
+                statusLabel: 'Disponible sur le serveur',
                 jellyfinItem: null,
                 downloadPercent: 100,
                 downloadTitle: '',
@@ -278,7 +280,7 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
                 status: 'requested',
                 statusLabel: 'Demandé sur Seerr · En file',
                 jellyfinItem: null,
-                downloadPercent: 15,
+                downloadPercent: 0,
                 downloadTitle: '',
                 timeLeft: '',
                 affinityReason,
@@ -288,7 +290,7 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
 
     return {
         status: 'missing',
-        statusLabel: 'Non présent sur le NAS',
+        statusLabel: 'Non présent sur le serveur',
         jellyfinItem: null,
         downloadPercent: 0,
         downloadTitle: '',
@@ -322,14 +324,15 @@ function mapSeerrResult(raw, mediaTypeOverride = null) {
         title,
         originalTitle,
         year,
-        releaseDate: dateStr ? `Sortie : ${dateStr} · 4K / Dolby Vision` : 'Sortie de la semaine',
+        date: dateStr,
+        releaseDate: '',
         rating: raw.voteAverage ? Number(raw.voteAverage).toFixed(1) : raw.rating || null,
         genres,
         directors: raw.directors || [],
-        overview: raw.overview || 'Synopsis français disponible sur Seerr.',
+        overview: raw.overview || '',
         posterUrl,
         backdropUrl,
-        dvBadge: mediaType === 'movie' ? '4K UHD · Dolby Vision' : 'Série · Dolby Vision',
+        dvBadge: mediaType === 'movie' ? 'Film' : 'Série',
         mediaInfo: raw.mediaInfo || null,
         trailer: raw.trailer || null,
     };
@@ -337,7 +340,7 @@ function mapSeerrResult(raw, mediaTypeOverride = null) {
 
 export function createSeerrClient({ url = DEFAULT_SEERR_URL, apiKey = '', auto4k = true, fetchImpl } = {}) {
     const base = normalizeSeerrUrl(url);
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
 
     function headers(extra = {}) {
         const h = {
@@ -417,12 +420,12 @@ export function createSeerrClient({ url = DEFAULT_SEERR_URL, apiKey = '', auto4k
                         const first = dl[0];
                         const size = Number(first.size) || 0;
                         const left = Number(first.sizeLeft) || 0;
-                        const pct = size > 0 ? Math.max(1, Math.min(99, Math.round(((size - left) / size) * 100))) : 50;
+                        const pct = size > 0 ? Math.max(1, Math.min(99, Math.round(((size - left) / size) * 100))) : null;
                         activeDownloads.push({
                             id: r.id,
                             tmdbId: m.tmdbId,
                             mediaType: r.type,
-                            title: first.title || `Requête #${r.id}`,
+                            title: first.title || L('Requête #{n}', { n: r.id }),
                             percent: pct,
                             timeLeft: first.timeLeft || '',
                             is4k: !!r.is4k,
@@ -432,13 +435,14 @@ export function createSeerrClient({ url = DEFAULT_SEERR_URL, apiKey = '', auto4k
 
                 return {
                     source: 'seerr',
-                    movies: movies.length ? movies : [...CURATED_WEEKLY_DIGEST.movies],
-                    series: series.length ? series : [...CURATED_WEEKLY_DIGEST.series],
+                    movies,
+                    series,
                     activeDownloads,
                 };
             } catch {
                 return {
                     source: 'curated',
+                    unreachable: true,
                     movies: [...CURATED_WEEKLY_DIGEST.movies],
                     series: [...CURATED_WEEKLY_DIGEST.series],
                     activeDownloads: [],

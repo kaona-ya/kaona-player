@@ -217,7 +217,7 @@ export function createDiggingKaona({ library, onPick = () => {}, cache = createT
     async function search(g, missing) {
         let asked = 0;
         let found = 0;
-        const stop = () => g !== gen || budget <= 0 || spotifyBlocked() || library.offlineNow;
+        const stop = () => g !== gen || budget <= 0 || spotifyBlocked('search') || library.offlineNow;
         outer: for (const t of missing) {
             const key = twinKey(t);
             if (!key || cache.known(key)) continue;

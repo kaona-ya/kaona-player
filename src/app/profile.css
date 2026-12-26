@@ -20,7 +20,7 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-act-btn { height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 1; }
 .pf-act-btn svg { display: block; flex: none; }
 .pf-act-btn--round { width: 36px; padding: 0; justify-content: center; }
-.pf-private { font-size: 12px; color: var(--k-accent); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--k-accent) 14%, transparent); }
+.pf-private { font-size: 12px; color: var(--k-accent-ink, var(--k-accent)); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--k-accent) 14%, transparent); }
 /* The tabs, soft and quiet (Lucas, 18 Nov.: « plus clean, soft minimalist »): text, one line under the one open. */
 .pf-tabs { display: flex; gap: 26px; margin: 2px 0 6px; border-bottom: 1px solid var(--k-line); }
 .pf-tab { position: relative; height: 40px; padding: 0; background: none; border: 0; color: var(--k-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; }
@@ -53,7 +53,8 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-poster__t { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: 12px; color: var(--k-muted); text-align: center; }
 .pf-poster__meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; font-size: 11px; color: #ffd36b; background: linear-gradient(to top, rgba(0, 0, 0, .75), transparent); text-align: left; }
-.pf-heart { color: #ff6b8a; margin-left: 4px; }
+.pf-heart { display: inline-flex; vertical-align: -1px; color: #ff6b8a; margin-inline-start: 4px; }
+.pf-heart svg, .pf-diary__l svg, .pf-diary__like.is-on svg { fill: currentColor; }
 .pf-poster.is-on { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 .pf-square { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: var(--k-fg); cursor: pointer; }
 .pf-square__art { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: var(--k-panel-2); }
@@ -103,7 +104,7 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-act__s { font-size: 12.5px; color: var(--k-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-act__at { font-size: 12px; color: var(--k-dim); white-space: nowrap; }
 .pf-act__at.is-live { color: #4ade80; }
-.pf-act__at.is-live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(74, 222, 128, .2); }
+.pf-act__at.is-live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; margin-inline-end: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(74, 222, 128, .2); }
 .pf-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
 .pf-artist { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: var(--k-fg); cursor: pointer; padding: 0; min-width: 0; }
 .pf-artist__art { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--k-panel-2); }
@@ -165,7 +166,7 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; padding: 8px 14px 12px; }
 
 /* The friends' panel (friends-panel.js): on the right, shown or hidden from the top bar. */
-.fpanel { position: fixed; top: var(--fpanel-top, 116px); right: 12px; bottom: calc(var(--k-bar-h, 88px) + 12px); width: 300px; z-index: 40; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)) , rgba(18, 20, 30, .38); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); transform: translateX(calc(100% + 24px)); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.fpanel { position: fixed; top: var(--fpanel-top, 116px); inset-inline-end: 12px; bottom: calc(var(--k-bar-h, 88px) + 12px); width: 300px; z-index: 40; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)) , rgba(18, 20, 30, .38); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); transform: translateX(calc(var(--k-side, 1) * (100% + 24px))); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
 .fpanel.is-open { transform: none; }
 .fpanel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding: 0 10px 0 16px; }
 .fpanel__head h2 { font-size: 15px; line-height: 1; margin: 0; }
@@ -186,7 +187,7 @@ button.pf-count:hover { color: var(--k-fg); }
 .fpanel__line > svg { flex: none; display: block; opacity: .75; }
 .fpanel__line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fpanel__line b { color: var(--k-fg); font-weight: 500; }
-.fpanel__btn.is-on { color: var(--k-accent); }
+.fpanel__btn.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 @media (max-width: 1100px) {
     .pf-overview { grid-template-columns: 1fr; }
     .pf-side { position: static; }
@@ -204,7 +205,7 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-overview .pf-feed { max-width: none; }
 /* The page leaves room to the friends' panel while it is open (18 Nov.: it covered the artist's right column). */
 /* The panel takes its own room (18 Nov.: « que ça déplace les éléments pour faire de la place à cette sidebar »): the page narrows, its scroll bar and its wide blocks with it. */
-@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-right: 324px; transition: margin-right .22s cubic-bezier(.2, .8, .2, 1); } }
+@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-inline-end: 324px; transition: margin .22s cubic-bezier(.2, .8, .2, 1); } }
 
 /* The activity in one line (18 Nov.): « a écouté Artiste — Titre », « a vu Film (2024) ★★★★ ». */
 .pf-act { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 5px 8px; }
@@ -246,21 +247,32 @@ button.pf-count:hover { color: var(--k-fg); }
 .pf-person__song > svg { flex: none; display: block; }
 .pf-person__song > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-person__song b { color: var(--k-fg); font-weight: 500; }
-.pf-person__song small { flex: none; margin-left: auto; color: var(--k-dim); font-size: 11.5px; }
+.pf-person__song small { flex: none; margin-inline-start: auto; color: var(--k-dim); font-size: 11.5px; }
 
-/* Editing the profile, choosing films or albums: a window in the middle, not a sheet rising from the bottom
+/* Editing the profile, choosing films, albums or an artist's photo: a window in the middle, not a sheet rising from the bottom
    (Lucas, 18 Nov.: « une pop-up window minimaliste »), wherever a mouse is used. */
 @media (min-width: 700px) {
-    .asheet-wrap .asheet.asheet--form, .asheet-wrap .asheet.asheet--pick {
+    .asheet-wrap .asheet:is(.asheet--form, .asheet--pick, .asheet--photos) {
         left: 50%; top: 50%; right: auto; bottom: auto; width: min(460px, calc(100vw - 48px)); max-height: min(86vh, 760px);
         border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); padding: 6px 0 10px;
         opacity: 0; transform: translate(-50%, -48%) scale(.98); transition: opacity .16s ease, transform .16s ease;
         box-shadow: 0 30px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
     }
     .asheet-wrap .asheet.asheet--pick { width: min(720px, calc(100vw - 48px)); }
-    .asheet-wrap.is-on .asheet.asheet--form, .asheet-wrap.is-on .asheet.asheet--pick { opacity: 1; transform: translate(-50%, -50%); }
-    .asheet--form .asheet__grip, .asheet--pick .asheet__grip { display: none; }
-    .asheet-wrap:has(.asheet--form) .asheet-scrim, .asheet-wrap:has(.asheet--pick) .asheet-scrim { background: rgba(0, 0, 0, .45); }
+    .asheet-wrap.is-on .asheet:is(.asheet--form, .asheet--pick, .asheet--photos) { opacity: 1; transform: translate(-50%, -50%); }
+    :is(.asheet--form, .asheet--pick, .asheet--photos) .asheet__grip { display: none; }
+    .asheet-wrap:has(:is(.asheet--form, .asheet--pick, .asheet--photos)) .asheet-scrim { background: rgba(0, 0, 0, .45); }
+}
+
+/* An artist's photos (views.js pickArtistPhoto): the window itself is read first, no ring around it. */
+.asheet--photos:focus { outline: none; }
+.photo-pick__none { grid-column: 1 / -1; margin: 6px 4px; }
+.photo-pick__item { cursor: pointer; }
+.photo-pick__item::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transition: box-shadow .12s ease; }
+.photo-pick__item:is(:hover, :focus-visible)::after { box-shadow: inset 0 0 0 2px var(--k-fg); }
+@media (min-width: 700px) {
+    .asheet--photos .asheet__head { padding: 12px 20px 14px; }
+    .asheet--photos .photo-pick__grid { max-height: min(62vh, 460px); padding: 14px 20px 12px; gap: 10px; }
 }
 
 /* The panel's sections (Kaona, Last.fm) and a Last.fm friend's song. */
@@ -337,21 +349,29 @@ button.fpanel__name:hover { text-decoration: underline; }
 .fpanel__gside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .fpanel__gside small { font-size: 11px; color: var(--k-dim); white-space: nowrap; }
 .fpanel__gside small.is-live { color: #4ade80; }
-.fpanel__gside small.is-live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #4ade80; vertical-align: 1px; }
+.fpanel__gside small.is-live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: #4ade80; vertical-align: 1px; }
 .fpanel__galong { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: var(--k-muted); cursor: pointer; padding: 0; }
 .fpanel__galong:hover { color: var(--k-fg); background: rgba(255, 255, 255, .12); }
 .fpanel__galong.is-on { color: #4ade80; border-color: rgba(74, 222, 128, .5); }
 .fpanel__galong svg { display: block; }
 
-/* The friends' panel: its width set by its left edge (18 Nov.). */
+/* The friends' panel: its width set by its left edge. The edge draws nothing (side-resize.js): the cursor says it,
+   and a ring when the keyboard is on it. */
 .fpanel { width: var(--fpanel-w, 300px); }
-@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-right: calc(var(--fpanel-w, 300px) + 24px); } }
+@media (min-width: 861px) { html.has-fpanel .kaona__main { margin-inline-end: calc(var(--fpanel-w, 300px) + 24px); } }
 html.is-fpanel-resizing .fpanel, html.is-fpanel-resizing .kaona__main { transition: none !important; }
 html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
-.fpanel__grip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 5; }
-.fpanel__grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; transition: background .15s; }
-.fpanel__grip:hover::after, html.is-fpanel-resizing .fpanel__grip::after { background: rgba(var(--k-accent-rgb), 0.45); }
-@media (max-width: 860px) { .fpanel__grip { display: none; } }
+.fpanel__grip { position: absolute; inset-inline-start: -5px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 5; }
+.fpanel__grip:focus { outline: none; }
+.fpanel__grip:focus-visible { outline: 2px solid rgba(var(--k-accent-rgb), 0.7); outline-offset: -3px; border-radius: 5px; }
+@media (max-width: 860px) {
+    .fpanel__grip { display: none; }
+    /* On the side it leaves by, as on a computer: closed, it is out of the screen at any width. */
+    .fpanel { inset-inline: auto 12px; }
+    /* Above the player bar and the tabs (mobile.js measureFoot), or above the native tab bar and the bar over it. */
+    .fpanel { bottom: calc(var(--k-foot-h, 124px) + 12px); }
+    html.has-native-tabbar .fpanel { bottom: calc(var(--k-tabs-room) + var(--k-mini-h, 56px) + 18px); }
+}
 
 /* No cover: the ♪ in the middle of its square (18 Nov.: it sat in the corner, `display: block` above won over
    .art--empty's centring). The same for the tops' squares and songs. */
@@ -391,7 +411,7 @@ html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
 .pf-diary__btn { border-radius: 999px; white-space: nowrap; }
 .pf-diary__like { min-width: 28px; color: var(--k-dim); }
 .pf-diary__like:hover { color: var(--k-fg); }
-.pf-diary__like.is-on { color: var(--k-accent); }
+.pf-diary__like.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 
 /* « Artiste — Titre » in « Activités récentes » (20 Nov.): each name a link under the pointer, as the journal's. */
 .pf-act__t .pf-diary__a { font: inherit; color: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -406,7 +426,7 @@ html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
 .pf-follow:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 .pf-follow:disabled { opacity: .6; cursor: default; }
 .pf-follow.is-on, .pf-follow.is-pending { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); font-weight: 500; }
-.pf-follow.is-on svg { color: var(--k-accent); }
+.pf-follow.is-on svg { color: var(--k-accent-ink, var(--k-accent)); }
 /* « Blend » beside « Suivre » (20 Nov.): the same pill, plain glass. */
 .pf-blend { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); font-weight: 500; }
 .pf-blend:hover { background: rgba(255, 255, 255, .1); }
@@ -422,7 +442,7 @@ html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
    so ★★★★★ and the ♥ always fit whole; the posters go full width under the albums when the page is narrow. */
 .pf-poster { container-type: inline-size; }
 .pf-poster__meta { font-size: 9px; font-size: clamp(6px, 12.5cqi, 11px); padding: 12px 6% 4px; white-space: nowrap; overflow: hidden; letter-spacing: -.02em; line-height: 1.2; }
-.pf-poster__meta .pf-heart { margin-left: .25em; }
+.pf-poster__meta .pf-heart { margin-inline-start: .25em; }
 .pf-main { container: pf-main / inline-size; }
 @container pf-main (max-width: 830px) {
     .pf-favs { grid-template-columns: minmax(0, 1fr); gap: 18px; }

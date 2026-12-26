@@ -122,7 +122,7 @@ function serviceSection(kind, { library, platform, kaona, toast, rerender, go })
                 use.blocked
                     ? t('serviceView.scPaused', { time: new Date(use.blockedUntil).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) })
                     : t('serviceView.scUsage', { streams: use.streams, budgetStreams: use.budget.streams, search: use.search, budgetSearch: use.budget.search })) : null;
-            const spPause = kind === 'spotify' ? spotifyPausedUntil() : 0;
+            const spPause = kind === 'spotify' ? spotifyPausedUntil('player', 'playlists', 'library') : 0;
             const paused = spPause ? h('div', { class: 'muted', style: { width: '100%', fontSize: '12px', marginTop: '6px' } }, t('serviceView.spPaused', { time: new Date(spPause).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) })) : null;
             if (here) { fill(sv.mark(), h('span', null, t('serviceView.linkedTo'), profile, kind === 'spotify' ? h('span', { class: 'muted' }, t('serviceView.playsBySpotify')) : null), unlink, usage, paused); return; }
             const add = h('button', {

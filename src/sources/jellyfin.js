@@ -6,6 +6,8 @@
 // and never reach the account.
 
 import { t } from '../app/i18n.js';
+import { answeredBy } from '../../player/own-host.js';
+import { answering, movedError, pageFetch, presence, ANSWER_MS } from './answering.js';
 
 export const JELLYFIN_CLIENT = 'Kaona';
 export const JELLYFIN_VERSION = '0.1.0';
@@ -17,30 +19,31 @@ export function normalizeJellyfinUrl(url) {
 }
 
 /// Is there an Emby at this address (/emby/System/Info/Public)? Its public
-/// info, or null. A Jellyfin answers there too, by compatibility: it is not one.
-export async function probeEmby(url, fetchImpl) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
-    try {
-        const res = await doFetch(`${normalizeJellyfinUrl(url)}/emby/System/Info/Public`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) return null;
-        const info = await res.json();
-        return info && info.Id && !/jellyfin/i.test(String(info.ProductName || '')) ? info : null;
-    } catch {
-        return null;
-    }
+/// info, or null. A Jellyfin answers there too, by compatibility: it is not one. `own`: see publicInfo.
+export async function probeEmby(url, fetchImpl, { own = false } = {}) {
+    const info = await publicInfo(`${normalizeJellyfinUrl(url)}/emby/System/Info/Public`, fetchImpl, own);
+    return info && info.Id && !/jellyfin/i.test(String(info.ProductName || '')) ? info : null;
 }
 
-/// Is there a Jellyfin at this address? Answers its public info, or null.
-export async function probeJellyfin(url, fetchImpl) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+/// Is there a Jellyfin at this address? Answers its public info, or null. `own`: see publicInfo.
+export async function probeJellyfin(url, fetchImpl, { own = false } = {}) {
+    const info = await publicInfo(`${normalizeJellyfinUrl(url)}/System/Info/Public`, fetchImpl, own);
+    return info && /jellyfin/i.test(String(info.ProductName || '')) ? info : null;
+}
+
+/// What a server says of itself without a session, or null. `own`: an address another host answers for is an error
+/// that says which one (movedError), whatever that host says.
+async function publicInfo(url, fetchImpl, own) {
+    const doFetch = fetchImpl || pageFetch;
+    let other = '';
+    let info = null;
     try {
-        const res = await doFetch(`${normalizeJellyfinUrl(url)}/System/Info/Public`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) return null;
-        const info = await res.json();
-        return info && /jellyfin/i.test(String(info.ProductName || '')) ? info : null;
-    } catch {
-        return null;
-    }
+        const res = await doFetch(url, { headers: { Accept: 'application/json' } });
+        other = own ? answeredBy(url, res.url) : '';
+        if (!other && res.ok) info = await res.json();
+    } catch { /* nobody there, or not such a server */ }
+    if (other) throw movedError(other);
+    return info;
 }
 
 // ----- Quick Connect -------------------------------------------------------
@@ -53,7 +56,7 @@ export async function probeJellyfin(url, fetchImpl) {
 const clientHeader = (deviceId) => `MediaBrowser Client="${JELLYFIN_CLIENT}", Device="${JELLYFIN_CLIENT}", DeviceId="${deviceId}", Version="${JELLYFIN_VERSION}"`;
 
 async function qcCall(fetchImpl, url, method, path, { deviceId = 'kaona', body } = {}) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     const res = await doFetch(`${normalizeJellyfinUrl(url)}${path}`, {
         method,
         headers: { Accept: 'application/json', Authorization: clientHeader(deviceId), ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -111,7 +114,7 @@ export async function finishQuickConnect({ url, secret, deviceId, fetchImpl }) {
 /// A session given up (POST /Sessions/Logout): Quick Connect approved for
 /// another user than the one wanted. The token is not kept anywhere.
 export async function signOutJellyfin({ url, token, deviceId, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     try {
         const res = await doFetch(`${normalizeJellyfinUrl(url)}/Sessions/Logout`, {
             method: 'POST',
@@ -127,6 +130,9 @@ const ticksToSeconds = (ticks) => Math.round((Number(ticks) || 0) / 10000000);
 // public one when the VPN is off): when the address in use does not answer at
 // all (no network to it, not an HTTP error), the next one is asked, and stays
 // in use until it fails in turn. `onSwitch(base)` says it changed.
+// `isOwn(address)`, a promise: whether this same server answers there, asked
+// without the session each time the spare is about to take over. Without it, or
+// not told so, the spare is left alone.
 const TRY_MS = 8000;
 
 // What a song's audio stream holds, in the track's names (library.js normalizeSong).
@@ -144,7 +150,7 @@ function qualityOf(m) {
 // from. Same shapes, three differences handled here: its API lives under
 // /emby, the token travels as X-Emby-Token / api_key, and it has no Quick
 // Connect. Its rows are of kind 'emby', kept on this device only.
-export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '', deviceId = 'kaona', fetchImpl, onSwitch = () => {}, flavor = 'jellyfin' }) {
+export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '', deviceId = 'kaona', fetchImpl, onSwitch = () => {}, isOwn = async () => false, flavor = 'jellyfin' }) {
     const emby = flavor === 'emby';
     const P = emby ? '/emby' : '';
     const KEY = emby ? 'api_key' : 'ApiKey';
@@ -157,21 +163,22 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         base = bases[0];
     };
     setBases(fallbackUrl);
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
     // With a spare, an address that hangs is given up after a few seconds.
-    const send = (address, init) => {
-        if (bases.length < 2) return doFetch(address, init);
-        let timer = 0;
-        return Promise.race([
-            doFetch(address, init),
-            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Jellyfin: no answer')), TRY_MS); }),
-        ]).finally(() => clearTimeout(timer));
-    };
+    const quick = answering(fetchImpl, TRY_MS);
+    const asking = new Map(); // spare address -> the question under way, one for all the calls that wait for it
+    function own(address) {
+        if (!asking.has(address)) asking.set(address, Promise.resolve().then(() => isOwn(address)).catch(() => false).finally(() => asking.delete(address)));
+        return asking.get(address);
+    }
+    const here = presence(fetchImpl, () => [`${bases[0]}${P}/System/Info/Public`], { headers: { Accept: 'application/json' } });
+    const present = async () => (await here()) || (bases.length > 1 && !!(await own(bases[1])));
+    const patient = answering(fetchImpl, ANSWER_MS, { present });
+    const send = (address, init) => (bases.length < 2 ? patient : quick)(address, init);
     let session = { token, userId };
 
     const authHeader = () => `MediaBrowser Client="${JELLYFIN_CLIENT}", Device="${JELLYFIN_CLIENT}", DeviceId="${deviceId}", Version="${JELLYFIN_VERSION}"` + (session.token ? `, Token="${session.token}"` : '');
 
-    async function call(method, path, { query, body } = {}) {
+    async function call(method, path, { query, body, itself = false } = {}) {
         const p = new URLSearchParams();
         for (const [k, v] of Object.entries(query || {})) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
         const qs = p.toString();
@@ -182,15 +189,21 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         };
         let res = null;
         let lost = null;
+        const from = at; // another call may switch meanwhile
         for (let k = 0; k < bases.length && !res; k++) {
-            const i = (at + k) % bases.length;
+            const i = (from + k) % bases.length;
+            if (i > 0 && i !== at && !(await own(bases[i]))) continue;
             try {
                 res = await send(`${bases[i]}${P}${path}${qs ? '?' + qs : ''}`, init);
                 if (i !== at) { at = i; base = bases[i]; onSwitch(base); }
             } catch (e) { lost = e; }
         }
         if (!res) throw lost;
-        if (res.status === 401) throw new Error(t('jellyfin.login.refused'));
+        // Another host answered in its place (a redirection): its refusal, its page say nothing of this server.
+        const other = answeredBy(base, res.url);
+        if (other && (itself || !res.ok)) throw movedError(other);
+        // 401: at the sign-in, the password; anywhere else, a session the server no longer accepts.
+        if (res.status === 401) throw Object.assign(new Error(t(path === '/Users/AuthenticateByName' ? 'jellyfin.login.refused' : 'jellyfin.session.expired')), { status: 401 });
         if (!res.ok) {
             // A few words of the reply (Jellyfin writes its exception's message there).
             const detail = typeof res.text === 'function' ? String(await res.text().catch(() => '')).slice(0, 300) : '';
@@ -198,7 +211,7 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         }
         if (res.status === 204) return null;
         const text = await res.text();
-        return text ? JSON.parse(text) : null;
+        try { return text ? JSON.parse(text) : null; } catch (e) { throw other ? movedError(other) : e; }
     }
 
     const items = (query) => call('GET', '/Items', { query: { userId: session.userId, ...query } });
@@ -273,8 +286,8 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         setFallback(spare) { const was = base; setBases(spare); if (base !== was) onSwitch(base); },
         get token() { return session.token; },
         get userId() { return session.userId; },
-        // The server's own id (« Écouter ensemble » checks it is kaona-api's).
-        async serverId() { const r = await call('GET', '/System/Info/Public'); return String((r && r.Id) || ''); },
+        // The server's own id (« Écouter ensemble » checks it is kaona-api's), never that of another host its address leads to.
+        async serverId() { const r = await call('GET', '/System/Info/Public', { itself: true }); return String((r && r.Id) || ''); },
 
         // POST /Users/AuthenticateByName: the password is used once, here.
         async authenticate(username, password) {
@@ -313,6 +326,7 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
             const v = r && r.Policy ? r.Policy.IsAdministrator : undefined;
             return typeof v === 'boolean' ? v : null;
         },
+        present,
         async ping() {
             if (!session.token) throw new Error(t('jellyfin.noSession'));
             await call('GET', `/Users/${session.userId}`);
@@ -488,6 +502,11 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         rawUrl(id) {
             const p = new URLSearchParams({ static: 'true', [KEY]: session.token, DeviceId: deviceId });
             return `${base}${P}/Audio/${id}/stream?${p.toString()}`;
+        },
+        // Whether the server lets this user download (its « Allow media downloads » right).
+        async canDownload() {
+            const u = await call('GET', `/Users/${session.userId}`);
+            return !(u && u.Policy && u.Policy.EnableContentDownloading === false);
         },
         // A title to keep on the device: the file itself, or an mp3 at the cap.
         downloadUrl(id, { maxBitRate = 0, suffix = 'mp3' } = {}) {

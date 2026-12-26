@@ -9,6 +9,7 @@
 // vide ; kaona-api letterboxd-feed.js, leurs flux publics), les plus récents d'abord, marqués des trois points
 // de Letterboxd ; un clic ouvre la fiche du film ici (son id TMDB), sinon sa page sur Letterboxd.
 
+import { L } from './i18n.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { starsLabel } from './journal.js';
@@ -142,9 +143,9 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
         // Ce qu'il regarde en ce moment passe avant son dernier film (statut, kaona-api profiles.js).
         const watching = f.watching && f.watching.title ? f.watching : null;
         const film = watching || (f.film && (f.film.title || f.film.tmdbId) ? f.film : null);
-        const label = f.name || f.handle || '';
+        const nom = f.name || f.handle || '';
         const who = f.name && f.handle && f.name !== f.handle ? `${f.name} (@${f.handle})` : '@' + (f.handle || '');
-        const letter = (label || '?').charAt(0).toUpperCase();
+        const letter = (nom || '?').charAt(0).toUpperCase();
         const av = h('button', {
             type: 'button', class: 'vfp__av', title: who, 'aria-label': who,
             onClick: (ev) => { ev.stopPropagation(); openInMusic('#/u/' + encodeURIComponent(f.handle)); },
@@ -165,8 +166,8 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
             av,
             cover,
             h('span', { class: 'vfp__txt' },
-                h('b', null, film ? film.title || '—' : label),
-                h('span', null, watching ? `${label} · regarde en ce moment` : film ? [label, stars, film.year ? String(film.year) : ''].filter(Boolean).join(' · ') || who : 'Rien de regardé récemment')),
+                h('b', null, film ? film.title || '—' : nom),
+                h('span', null, watching ? `${nom} · ${L('regarde en ce moment')}` : film ? [nom, stars, film.year ? String(film.year) : ''].filter(Boolean).join(' · ') || who : 'Rien de regardé récemment')),
             h('small', { class: 'vfp__when' + (watching ? ' is-live' : '') }, watching ? 'en direct' : f.status === 'ne-pas-deranger' ? 'ne pas déranger' : when ? ago(when) : ''));
     }
 
@@ -177,7 +178,7 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
     function lbxRow(it) {
         const film = it.film || {};
         const label = it.displayName || it.user || '';
-        const who = label && it.user && label !== it.user ? `${label} (${it.user} sur Letterboxd)` : `${label} sur Letterboxd`;
+        const who = label && it.user && label !== it.user ? L('{nom} ({compte} sur Letterboxd)', { nom: label, compte: it.user }) : L('{nom} sur Letterboxd', { nom: label });
         const letter = (label || '?').charAt(0).toUpperCase();
         const av = h('span', { class: 'vfp__av', title: who, 'aria-hidden': 'true' }, it.avatar ? stillImg(it.avatar, letter) : letter);
         const external = (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* pas de fenêtre */ } };
@@ -197,7 +198,7 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
             cover,
             h('span', { class: 'vfp__txt' },
                 h('b', null, film.title || '—'),
-                h('span', null, [label, starsLabel(film.rating) + (film.liked ? ' ♥' : ''), film.year ? String(film.year) : ''].map((v) => String(v).trim()).filter(Boolean).join(' · '))),
+                h('span', null, [label, starsLabel(film.rating), film.year ? String(film.year) : ''].map((v) => String(v).trim()).filter(Boolean).join(' · '), film.liked ? [' ', icon('heart', { size: 11 })] : null)),
             h('small', { class: 'vfp__when' }, lbxMark(), when ? ago(when) : ''));
     }
 

@@ -2,6 +2,8 @@
 // son journal Letterboxd, ce qu'il marque dans Kaona, ses films du lecteur réseau vus jusqu'au bout). Ici, ce
 // que la grille en fait : tris, filtres, et les mots des notes et des sources.
 
+import { L, getLang } from './i18n.js';
+
 export const SORTS = [
     ['vu', 'Vu récemment'],
     ['vu-ancien', 'Vu il y a longtemps'],
@@ -95,9 +97,9 @@ export function journalSummary(films = []) {
     const mean = rated.length ? rated.reduce((s, f) => s + f.rating, 0) / rated.length : 0;
     const liked = films.filter((f) => f.liked).length;
     return [
-        `${films.length} film${films.length > 1 ? 's' : ''}`,
-        rated.length ? `${rated.length} noté${rated.length > 1 ? 's' : ''} (moyenne ${mean.toFixed(1).replace('.', ',')})` : '',
-        liked ? `${liked} aimé${liked > 1 ? 's' : ''}` : '',
+        L(films.length > 1 ? '{n} films' : '{n} film', { n: films.length }),
+        rated.length ? L(rated.length > 1 ? '{n} notés (moyenne {m})' : '{n} noté (moyenne {m})', { n: rated.length, m: mean.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',') }) : '',
+        liked ? L(liked > 1 ? '{n} aimés' : '{n} aimé', { n: liked }) : '',
     ].filter(Boolean).join(' · ');
 }
 

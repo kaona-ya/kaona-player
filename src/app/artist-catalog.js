@@ -17,6 +17,7 @@
 
 import { h } from './dom.js';
 import { t as tr, dateLocale } from './i18n.js';
+import { askOnce, askedBy } from './ask-once.js';
 
 const CACHE_KEY = 'kaona:artist-catalog-v2';
 const CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
@@ -39,8 +40,9 @@ const fold = (s) => String(s || '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+// A title made of signs only (« ÷ ») has no letter to compare: it is compared as it is written.
 const normTitle = (s) => fold(String(s || '')
-    .replace(/\s*[\[(][^\]\)]*(remaster|explicit|official|audio|video|lyrics|hd|hq)[^\]\)]*[\])]/gi, ''));
+    .replace(/\s*[\[(][^\]\)]*(remaster|explicit|official|audio|video|lyrics|hd|hq)[^\]\)]*[\])]/gi, '')) || String(s || '').trim();
 
 const REMIX_RE = /\b(remix(es)?|rework(s)?|bootleg(s)?|edit(s)?|vip|dub|flip|mashup|dj\s*set|live\s*set|mix|podcast|b2b|boiler\s*room|essential\s*mix)\b/i;
 
@@ -186,6 +188,10 @@ export function mergeArtistCatalog(artistName, sources = {}) {
         .filter((t) => t.kind === 'remix')
         .sort((a, b) => (b.popularity || 0) - (a.popularity || 0) || (b.createdAt || 0) - (a.createdAt || 0));
 
+    const remixReleases = allReleases
+        .filter((r) => r.kind === 'remix')
+        .sort((a, b) => (b.year || 0) - (a.year || 0) || (b.createdAt || 0) - (a.createdAt || 0));
+
     return {
         artist: artistName,
         artistFold: targetFold,
@@ -194,6 +200,7 @@ export function mergeArtistCatalog(artistName, sources = {}) {
         albums,
         singles: { releases: singleReleases, tracks: singleTracks },
         remixes,
+        remixReleases,
         allTracks,
         allReleases,
     };
@@ -211,35 +218,73 @@ function readCache() {
     }
     return memCache;
 }
-function writeCache(key, data) {
+let saveTimer = 0;
+/// One service's answer for an artist, beside the other's: a service that failed is not written, and asked again.
+function writeCache(key, which, data) {
     const c = readCache();
-    c[key] = { at: Date.now(), data };
+    const was = c[key] && Date.now() - c[key].at < CACHE_TTL_MS ? c[key] : { at: Date.now(), data: {} };
+    c[key] = { at: was.at, data: { ...was.data, [which]: data } };
     const keys = Object.keys(c);
     if (keys.length > MAX_CACHED_ARTISTS) {
         keys.sort((a, b) => (c[a].at || 0) - (c[b].at || 0));
         for (const k of keys.slice(0, keys.length - MAX_CACHED_ARTISTS)) delete c[k];
     }
-    try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(CACHE_KEY, JSON.stringify(c));
-    } catch { /* private mode or quota */ }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+        } catch { /* private mode or quota */ }
+    }, 300);
+}
+/// What this device knows of an artist: { deezer?, apple? }, a service not asked yet being absent.
+function cachedPublic(key) {
+    const c = readCache()[key];
+    return c && c.data && Date.now() - c.at < CACHE_TTL_MS ? c.data : {};
+}
+const jsonOf = async (res) => {
+    if (!res || !res.ok) throw new Error('no answer');
+    const body = await res.json();
+    if (body && body.error) throw new Error(String(body.error.message || 'refused')); // Deezer's quota answers 200
+    return body || {};
+};
+/// Two answers that make one: both failed, it is a failure; one failed, what the other gives, marked so.
+async function both(a, b) {
+    const [x, y] = await Promise.all([a, b].map((p) => p.then(jsonOf).catch(() => null)));
+    if (!x && !y) throw new Error('no answer');
+    return { first: x || {}, second: y || {}, partial: !x || !y };
+}
+/// Deezer's or Apple Music's catalogue of an artist: this device's, else asked once however many parts of the page
+/// want it (the discography, « En chiffres »).
+function publicCatalog(which, artistName, doFetch) {
+    const key = fold(artistName);
+    const known = cachedPublic(key)[which];
+    // A copy made before the number of fans was kept is asked again for « En chiffres ».
+    if (known !== undefined && !(which === 'deezer' && known && known.fans === undefined)) return Promise.resolve(known);
+    return askOnce(`${which}:${key}`, async () => {
+        const got = await (which === 'deezer' ? fetchDeezerArtistCatalog : fetchAppleArtistCatalog)(artistName, doFetch);
+        if (!got || !got.partial) writeCache(key, which, got);
+        return got;
+    }).promise;
+}
+/// { fans, albums } on Deezer, or null: the discography's own answer, no request of its own.
+export async function deezerNumbers(artistName, doFetch) {
+    if (!doFetch || !fold(artistName)) return null;
+    const got = await publicCatalog('deezer', artistName, doFetch);
+    return got && got.fans ? { fans: got.fans, albums: got.albumCount || 0 } : null;
 }
 
 async function fetchDeezerArtistCatalog(artistName, doFetch) {
     const q = encodeURIComponent(artistName);
     const searchRes = await doFetch(`https://api.deezer.com/search/artist?limit=8&q=${q}`, { headers: { Accept: 'application/json' } });
-    if (!searchRes.ok) return null;
-    const searchBody = await searchRes.json();
+    const searchBody = await jsonOf(searchRes);
     const match = (searchBody.data || [])
         .filter((a) => fold(a.name) === fold(artistName))
         .sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0))[0];
     if (!match || !match.id) return null;
 
-    const [topRes, albRes] = await Promise.all([
-        doFetch(`https://api.deezer.com/artist/${match.id}/top?limit=15`, { headers: { Accept: 'application/json' } }).catch(() => null),
-        doFetch(`https://api.deezer.com/artist/${match.id}/albums?limit=30`, { headers: { Accept: 'application/json' } }).catch(() => null),
-    ]);
-    const topBody = topRes && topRes.ok ? await topRes.json().catch(() => ({})) : {};
-    const albBody = albRes && albRes.ok ? await albRes.json().catch(() => ({})) : {};
+    const { first: topBody, second: albBody, partial } = await both(
+        doFetch(`https://api.deezer.com/artist/${match.id}/top?limit=15`, { headers: { Accept: 'application/json' } }),
+        doFetch(`https://api.deezer.com/artist/${match.id}/albums?limit=30`, { headers: { Accept: 'application/json' } }));
 
     const tracks = (topBody.data || []).map((t, idx) => ({
         title: t.title || t.title_short,
@@ -267,23 +312,19 @@ async function fetchDeezerArtistCatalog(artistName, doFetch) {
         };
     });
 
-    return { tracks, releases };
+    return { tracks, releases, fans: Number(match.nb_fan) || 0, albumCount: Number(match.nb_album) || 0, ...(partial ? { partial } : {}) };
 }
 
 async function fetchAppleArtistCatalog(artistName, doFetch) {
     const q = encodeURIComponent(artistName);
     const searchRes = await doFetch(`https://itunes.apple.com/search?term=${q}&entity=musicArtist&limit=5`, { headers: { Accept: 'application/json' } });
-    if (!searchRes.ok) return null;
-    const searchBody = await searchRes.json();
+    const searchBody = await jsonOf(searchRes);
     const match = (searchBody.results || []).find((a) => fold(a.artistName) === fold(artistName)) || (searchBody.results || [])[0];
     if (!match || !match.artistId) return null;
 
-    const [albRes, songRes] = await Promise.all([
-        doFetch(`https://itunes.apple.com/lookup?id=${match.artistId}&entity=album&limit=30`, { headers: { Accept: 'application/json' } }).catch(() => null),
-        doFetch(`https://itunes.apple.com/lookup?id=${match.artistId}&entity=song&limit=25`, { headers: { Accept: 'application/json' } }).catch(() => null),
-    ]);
-    const albBody = albRes && albRes.ok ? await albRes.json().catch(() => ({})) : {};
-    const songBody = songRes && songRes.ok ? await songRes.json().catch(() => ({})) : {};
+    const { first: albBody, second: songBody, partial } = await both(
+        doFetch(`https://itunes.apple.com/lookup?id=${match.artistId}&entity=album&limit=30`, { headers: { Accept: 'application/json' } }),
+        doFetch(`https://itunes.apple.com/lookup?id=${match.artistId}&entity=song&limit=25`, { headers: { Accept: 'application/json' } }));
 
     const hiRes = (u) => String(u || '').replace(/\/100x100bb\./, '/300x300bb.');
     const releases = (albBody.results || [])
@@ -326,11 +367,39 @@ async function fetchAppleArtistCatalog(artistName, doFetch) {
             };
         });
 
-    return { tracks, releases };
+    return { tracks, releases, ...(partial ? { partial } : {}) };
 }
+
+/// The library's songs of an artist that are known without asking anything: the device's and the servers' read so far.
+/// A library holds thousands of songs and few artists: each name is folded once.
+const foldedNames = new Map();
+function foldOnce(name) {
+    let f = foldedNames.get(name);
+    if (f === undefined) {
+        if (foldedNames.size > 20000) foldedNames.clear();
+        f = fold(name);
+        foldedNames.set(name, f);
+    }
+    return f;
+}
+export function knownTracksOf(library, artistName) {
+    const target = fold(artistName);
+    if (!library || !target) return [];
+    const all = [
+        ...(typeof library.allLocalTracks === 'function' ? library.allLocalTracks() : []),
+        ...(typeof library.knownServerTracks === 'function' ? library.knownServerTracks() : []),
+    ];
+    return all.filter((t) => foldOnce(t.artist) === target || foldOnce(t.albumArtist) === target);
+}
+
+const UPDATE_MS = 120; // the answers of a moment make one update
 
 /// Gathers tracks & albums from local library, connected servers (Jellyfin, Subsonic, Uppwind),
 /// and already-known Spotify / SoundCloud items in the library, plus public & account catalogs.
+/// `onUpdate(catalog)`: what is known so far, at once with the library's albums and this device's copies of the public
+/// catalogues, then as each service answers; the promise gives the whole. `lastfmData`: kaona.lastfmArtist's answer, or
+/// a promise of it. `reading`: a promise kept once the library's albums of the artist are read: their songs join then
+/// (one more `onUpdate`; the answer does not wait for them).
 export async function fetchArtistCatalog({
     artistName,
     artistId = '',
@@ -339,6 +408,8 @@ export async function fetchArtistCatalog({
     kaona = null,
     lastfmData = null,
     fetchImpl = null,
+    reading = null,
+    onUpdate = null,
 } = {}) {
     const doFetch = fetchImpl || (typeof fetch === 'function' ? (...a) => fetch(...a) : null);
     const targetFold = fold(artistName);
@@ -350,6 +421,14 @@ export async function fetchArtistCatalog({
         apple: { tracks: [], releases: [] },
         lastfm: { tracks: [], releases: [] },
         discogs: { tracks: [], releases: [] },
+    };
+    const offline = !!(library && library.offlineNow);
+    const signedIn = !!(kaona && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn());
+    let ended = false;
+    let timer = 0;
+    const tell = () => {
+        if (!onUpdate || timer || ended) return;
+        timer = setTimeout(() => { timer = 0; if (!ended) onUpdate(mergeArtistCatalog(artistName, sources)); }, UPDATE_MS);
     };
 
     // 1. Library (local + Jellyfin + Subsonic + Uppwind) + known SoundCloud / Spotify items
@@ -371,16 +450,15 @@ export async function fetchArtistCatalog({
                 recordType: (a.trackCount && a.trackCount <= 3) ? 'single' : 'album',
             });
         }
-
-        const knownTracks = [
-            ...(typeof library.allLocalTracks === 'function' ? library.allLocalTracks() : []),
-            ...(typeof library.knownServerTracks === 'function' ? library.knownServerTracks() : []),
-        ];
-        for (const t of knownTracks) {
-            if (fold(t.artist) !== targetFold && fold(t.albumArtist) !== targetFold) continue;
+    }
+    const known = { library: [], soundcloud: [], spotify: [] };
+    const profile = []; // the songs of his SoundCloud profile
+    const readKnown = () => {
+        for (const k of Object.keys(known)) known[k] = [];
+        for (const t of knownTracksOf(library, artistName)) {
             const plat = t.service === 'spotify' ? 'spotify' : t.service === 'soundcloud' ? 'soundcloud' : 'library';
             if (plat === 'soundcloud' && !detectedScUserId && (t.uploaderUrl || t.artistId)) detectedScUserId = String(t.uploaderUrl || t.artistId);
-            sources[plat].tracks.push({
+            known[plat].push({
                 id: t.id,
                 title: t.title,
                 artist: t.artist || artistName,
@@ -393,49 +471,56 @@ export async function fetchArtistCatalog({
                 trackObj: t,
             });
         }
+        sources.library.tracks = known.library;
+        sources.spotify.tracks = known.spotify;
+        sources.soundcloud.tracks = [...known.soundcloud, ...profile];
+    };
+    readKnown();
+    const kept = !offline && targetFold ? cachedPublic(targetFold) : {};
+    if (kept.deezer) sources.deezer = kept.deezer;
+    if (kept.apple) sources.apple = kept.apple;
+    if (onUpdate) onUpdate(mergeArtistCatalog(artistName, sources));
 
+    // 2. Every service at the same time.
+    const soundcloud = async () => {
         // If we have a SoundCloud user id and library.soundcloudArtist is available, fetch their profile
-        if (detectedScUserId && typeof library.soundcloudArtist === 'function' && !library.offlineNow) {
-            try {
-                const sc = await library.soundcloudArtist(detectedScUserId);
-                if (sc) {
-                    const scList = [...(sc.top || []), ...(sc.recent || []), ...(sc.tracks || [])];
-                    for (const t of scList) {
-                        sources.soundcloud.tracks.push({
-                            id: t.id,
-                            title: t.title,
-                            artist: t.artist || sc.name || (sc.user && sc.user.name) || artistName,
-                            album: t.album || '',
-                            cover: t.cover || '',
-                            durationMs: t.durationMs || 0,
-                            createdAt: t.createdAt || 0,
-                            popularity: Number(t.playbackCount) || 400,
-                            trackObj: t,
-                        });
-                    }
-                    for (const pl of sc.playlists || []) {
-                        sources.soundcloud.releases.push({
-                            title: pl.title,
-                            artist: sc.name || (sc.user && sc.user.name) || artistName,
-                            cover: pl.cover || '',
-                            year: pl.year || 0,
-                            trackCount: (pl.tracks && pl.tracks.length) || 0,
-                            recordType: pl.kind || 'album',
-                            externalUrl: pl.permalinkUrl || '',
-                        });
-                    }
-                }
-            } catch { /* quota or offline */ }
+        if (!detectedScUserId || !library || typeof library.soundcloudArtist !== 'function' || offline) return;
+        const sc = await library.soundcloudArtist(detectedScUserId);
+        if (!sc) return;
+        for (const t of [...(sc.top || []), ...(sc.recent || []), ...(sc.tracks || [])]) {
+            profile.push({
+                id: t.id,
+                title: t.title,
+                artist: t.artist || sc.name || (sc.user && sc.user.name) || artistName,
+                album: t.album || '',
+                cover: t.cover || '',
+                durationMs: t.durationMs || 0,
+                createdAt: t.createdAt || 0,
+                popularity: Number(t.playbackCount) || 400,
+                trackObj: t,
+            });
         }
-    }
-
-    // 2. Last.fm (passed in from fillArtistPage or fetched if signed in)
-    let lf = lastfmData;
-    if (!lf && kaona && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn() && typeof kaona.lastfmArtist === 'function') {
-        try { lf = await kaona.lastfmArtist(artistName); } catch { lf = null; }
-    }
-    const lfTracks = (lf && (lf.tracks || lf.topTracks)) || [];
-    if (Array.isArray(lfTracks)) {
+        sources.soundcloud.tracks = [...known.soundcloud, ...profile];
+        for (const pl of sc.playlists || []) {
+            sources.soundcloud.releases.push({
+                title: pl.title,
+                artist: sc.name || (sc.user && sc.user.name) || artistName,
+                cover: pl.cover || '',
+                year: pl.year || 0,
+                trackCount: (pl.tracks && pl.tracks.length) || 0,
+                recordType: pl.kind || 'album',
+                externalUrl: pl.permalinkUrl || '',
+            });
+        }
+    };
+    // Last.fm (passed in from fillArtistPage or fetched if signed in)
+    const lastfm = async () => {
+        let lf = await lastfmData;
+        if (!lf && !lastfmData && signedIn && typeof kaona.lastfmArtist === 'function') {
+            lf = await askOnce(`lastfm:${askedBy(kaona)}:${artistName}`, () => kaona.lastfmArtist(artistName)).promise;
+        }
+        const lfTracks = (lf && (lf.tracks || lf.topTracks)) || [];
+        if (!Array.isArray(lfTracks)) return;
         for (let i = 0; i < lfTracks.length; i++) {
             const x = lfTracks[i];
             if (!x || !x.name) continue;
@@ -445,55 +530,47 @@ export async function fetchArtistCatalog({
                 popularity: Number(x.listeners || x.playcount) || (900 - i * 25),
             });
         }
-    }
+    };
+    // Deezer + Apple Music / iTunes public catalog
+    const publicOne = async (which) => {
+        if (offline || !doFetch || !targetFold || kept[which] !== undefined) return;
+        const got = await publicCatalog(which, artistName, doFetch);
+        if (got) sources[which] = got;
+    };
+    const part = (p) => p.then(tell, () => {}); // a quota, no network: the others make the page
+    const parts = [part(soundcloud()), part(lastfm()), part(publicOne('deezer')), part(publicOne('apple'))];
 
-    // 3. Cached or fresh Deezer + Apple Music / iTunes public catalog
-    const offline = library && library.offlineNow;
-    if (!offline && doFetch && targetFold) {
-        const cached = readCache()[targetFold];
-        if (cached && Date.now() - cached.at < CACHE_TTL_MS && cached.data) {
-            if (cached.data.deezer) sources.deezer = cached.data.deezer;
-            if (cached.data.apple) sources.apple = cached.data.apple;
-        } else {
-            const [dz, ap] = await Promise.all([
-                fetchDeezerArtistCatalog(artistName, doFetch).catch(() => null),
-                fetchAppleArtistCatalog(artistName, doFetch).catch(() => null),
-            ]);
-            if (dz) sources.deezer = dz;
-            if (ap) sources.apple = ap;
-            if (dz || ap) writeCache(targetFold, { deezer: dz, apple: ap });
-        }
-    }
-
-    // 4. Discogs (via kaona.discogsSimilar if signed in and a seed song is known)
-    if (!offline && kaona && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn() && typeof kaona.discogsSimilar === 'function') {
+    // Discogs (via kaona.discogsSimilar if signed in), once a song of his is known.
+    const discogs = async () => {
+        if (offline || !signedIn || typeof kaona.discogsSimilar !== 'function') return;
+        if (!sources.library.tracks.length) await Promise.all(parts);
         const seedTitle = (sources.library.tracks[0] || sources.deezer.tracks[0] || sources.lastfm.tracks[0] || {}).title;
-        if (seedTitle) {
-            try {
-                const dg = await kaona.discogsSimilar({ artist: artistName, title: seedTitle });
-                if (dg && dg.seed && dg.seed.release) {
-                    sources.discogs.releases.push({
-                        title: dg.seed.release,
-                        artist: artistName,
-                        year: Number(dg.seed.year) || 0,
-                        recordType: 'album',
-                    });
-                }
-                for (const s of (dg && dg.songs) || []) {
-                    if (fold(s.artist) === targetFold) {
-                        sources.discogs.tracks.push({
-                            title: s.title,
-                            artist: s.artist || artistName,
-                            album: s.label || '',
-                            year: Number(s.year) || 0,
-                            popularity: 350,
-                        });
-                    }
-                }
-            } catch { /* discogs not configured or offline */ }
+        if (!seedTitle) return;
+        const dg = await askOnce(`discogs:${askedBy(kaona)}:${targetFold}`, () => kaona.discogsSimilar({ artist: artistName, title: seedTitle })).promise;
+        if (dg && dg.seed && dg.seed.release) {
+            sources.discogs.releases.push({
+                title: dg.seed.release,
+                artist: artistName,
+                year: Number(dg.seed.year) || 0,
+                recordType: 'album',
+            });
         }
-    }
-
+        for (const s of (dg && dg.songs) || []) {
+            if (fold(s.artist) === targetFold) {
+                sources.discogs.tracks.push({
+                    title: s.title,
+                    artist: s.artist || artistName,
+                    album: s.label || '',
+                    year: Number(s.year) || 0,
+                    popularity: 350,
+                });
+            }
+        }
+    };
+    if (reading && onUpdate) reading.then(() => { readKnown(); if (!timer) onUpdate(mergeArtistCatalog(artistName, sources)); }, () => {});
+    await Promise.all([...parts, part(discogs())]);
+    ended = true;
+    clearTimeout(timer);
     return mergeArtistCatalog(artistName, sources);
 }
 
@@ -508,9 +585,14 @@ const PLATFORM_LABELS = () => ({
     discogs: 'Discogs',
 });
 
+// The tab he opened, for the artist on screen: the page drawn again by the library shows it still.
+let openedTab = { artist: '', tab: '' };
+
 /// Renders the multi-platform catalog UI inside an artist page container.
+/// The element's `update(catalog, { withPopular, loading })` shows a fuller catalogue in place: the tab stays, and the
+/// cards already there are the same elements (no cover loaded twice, no focus lost).
 export function renderArtistCatalogSection({
-    catalog,
+    catalog: first,
     library,
     player,
     toast,
@@ -520,15 +602,16 @@ export function renderArtistCatalogSection({
     // The artist page shows its popular songs above (Lucas, 18 Nov.: « populaire, c'est déjà affiché juste au
     // dessus »): then no « Populaires » tab, the albums first.
     withPopular = true,
+    // Services still to answer: said beside the title.
+    loading = false,
 }) {
-    if (!catalog) return null;
-    const totalItems = catalog.popular.length + catalog.albums.length + catalog.singles.tracks.length + catalog.remixes.length;
-    if (!totalItems) return null;
+    const itemsOf = (c) => (c ? c.popular.length + c.albums.length + c.singles.tracks.length + c.singles.releases.length + c.remixes.length + c.remixReleases.length : 0);
+    if (!itemsOf(first)) return null;
 
-    let activePlatform = 'all';
-    let activeTab = withPopular ? 'popular'
-        : catalog.albums.length ? 'albums' : (catalog.singles.releases.length || catalog.singles.tracks.length) ? 'singles' : catalog.remixes.length ? 'remixes' : 'popular';
-    const wrap = h('div', { class: 'section artist-cat' });
+    let catalog = first;
+    let chosen = openedTab.artist === catalog.artistFold ? openedTab.tab : '';
+    let activeTab = '';
+    let settled = false; // every service has answered
 
     function toPlayableTrack(entry) {
         if (entry.trackObj) return entry.trackObj;
@@ -555,44 +638,71 @@ export function renderArtistCatalogSection({
         };
     }
 
-    function filterByPlatform(list) {
-        if (activePlatform === 'all') return list;
-        return list.filter((it) => it.platforms && it.platforms.includes(activePlatform));
+    const labels = PLATFORM_LABELS();
+    const badgesOf = (platforms = []) => platforms.map((p) => h('span', { class: `artist-cat__badge artist-cat__badge--${p}`, title: labels[p] || p }, labels[p] || p));
+
+    // ----- The releases: a card per release, kept from one update to the next -----
+    const cards = new Map(); // release key -> { el, set(release) }
+    function releaseCard(first) {
+        let r = first;
+        const open = () => {
+            // Its page (18 Nov.): the library's album, else the release read on Deezer or Apple Music.
+            if (r.albumId && go) go('/album/' + encodeURIComponent(r.albumId));
+            else if (r.ref && go) go('/release/' + encodeURIComponent(r.ref));
+            else if (go) go('/search?q=' + encodeURIComponent(`${r.artist} ${r.title}`));
+        };
+        const title = h('div', { class: 'card__title' });
+        const sub = h('div', { class: 'card__sub' });
+        const badges = h('span', { class: 'artist-cat__badges' });
+        const el = h('div', {
+            class: 'card artist-cat__card', tabIndex: 0, role: 'button', onclick: open,
+            onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); open(); } },
+        }, title, sub, badges);
+        let cover = null;
+        let shown = '';
+        const set = (next) => {
+            r = next;
+            if (cover === null || cover !== r.cover) {
+                cover = r.cover;
+                const pic = art ? art(cover, { cls: 'card__art', alt: r.title }) : h('div', { class: 'card__art' });
+                if (el.firstChild === title) el.prepend(pic); else el.firstChild.replaceWith(pic);
+            }
+            const text = [r.year ? String(r.year) : '', r.kind === 'ep' ? 'EP' : r.kind === 'single' ? 'Single' : ''].filter(Boolean).join(' · ') || r.artist;
+            const now = [r.title, text, ...r.platforms].join('\n');
+            if (now === shown) return;
+            shown = now;
+            title.textContent = r.title;
+            sub.textContent = text;
+            badges.replaceChildren(...badgesOf(r.platforms));
+        };
+        set(first);
+        return { el, set };
+    }
+    const grids = { albums: h('div', { class: 'grid artist-cat__grid' }), singles: h('div', { class: 'grid artist-cat__grid' }), remixes: h('div', { class: 'grid artist-cat__grid' }) };
+    function fillGrid(grid, releases) {
+        const wanted = releases.map((r) => {
+            let c = cards.get(r.key);
+            if (c) c.set(r); else { c = releaseCard(r); cards.set(r.key, c); }
+            return c.el;
+        });
+        const keep = new Set(wanted);
+        for (const el of [...grid.children]) if (!keep.has(el)) el.remove();
+        // Only what is new or out of place is put in: a card that does not move keeps the focus.
+        wanted.forEach((el, i) => { if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null); });
+        return grid;
     }
 
-    function platformBadges(platforms = []) {
-        const labels = PLATFORM_LABELS();
-        return h('span', { class: 'artist-cat__badges' },
-            platforms.map((p) => h('span', { class: `artist-cat__badge artist-cat__badge--${p}`, title: labels[p] || p }, labels[p] || p)));
+    // ----- The songs: drawn again only when the list is another one -----
+    const lists = new Map(); // tab -> { sig, el }
+    function trackList(entries, ctxKey) {
+        const sig = entries.map((e) => [e.key, e.id, e.cover, e.album, ...e.platforms].join('|')).join('\n');
+        const had = lists.get(ctxKey);
+        if (had && had.sig === sig) return had.el;
+        const el = renderTrackList(entries, ctxKey);
+        lists.set(ctxKey, { sig, el });
+        return el;
     }
-
-    function renderReleaseGrid(releases) {
-        if (!releases.length) return h('p', { class: 'muted' }, tr('views.artistCatalog.emptySection'));
-        return h('div', { class: 'grid artist-cat__grid' }, releases.map((r) => {
-            const subParts = [];
-            if (r.year) subParts.push(String(r.year));
-            if (r.kind === 'ep') subParts.push('EP');
-            else if (r.kind === 'single') subParts.push('Single');
-            return h('div', {
-                class: 'card artist-cat__card',
-                tabIndex: 0,
-                role: 'button',
-                onclick: () => {
-                    // Its page (18 Nov.): the library's album, else the release read on Deezer or Apple Music.
-                    if (r.albumId && go) go('/album/' + encodeURIComponent(r.albumId));
-                    else if (r.ref && go) go('/release/' + encodeURIComponent(r.ref));
-                    else if (go) go('/search?q=' + encodeURIComponent(`${r.artist} ${r.title}`));
-                },
-            },
-            art ? art(r.cover, { cls: 'card__art', alt: r.title }) : h('div', { class: 'card__art' }),
-            h('div', { class: 'card__title' }, r.title),
-            h('div', { class: 'card__sub' }, subParts.join(' · ') || r.artist),
-            platformBadges(r.platforms));
-        }));
-    }
-
     function renderTrackList(entries, ctxKey) {
-        if (!entries.length) return h('p', { class: 'muted' }, tr('views.artistCatalog.emptySection'));
         const tracks = entries.map(toPlayableTrack).filter(Boolean);
         if (trackRows && library && player) {
             return trackRows({
@@ -613,57 +723,63 @@ export function renderArtistCatalogSection({
         }
         return h('div', { class: 'artist-cat__list' }, entries.map((e) => h('div', { class: 'artist-cat__row' },
             h('span', { class: 'artist-cat__row-title' }, e.title),
-            platformBadges(e.platforms))));
+            h('span', { class: 'artist-cat__badges' }, badgesOf(e.platforms)))));
     }
 
+    // ----- The tabs: the same buttons all along, their counts follow -----
+    const tabs = [
+        ['popular', tr('views.artistCatalog.tabPopular'), () => catalog.popular.length],
+        ['albums', tr('views.artistCatalog.tabAlbums'), () => catalog.albums.length],
+        ['singles', tr('views.artistCatalog.tabSingles'), () => catalog.singles.releases.length + catalog.singles.tracks.length],
+        ['remixes', tr('views.artistCatalog.tabRemixes'), () => catalog.remixReleases.length + catalog.remixes.length],
+    ].map(([key, label, count]) => {
+        const n = h('small', { class: 'artist-cat__count' });
+        const el = h('button', {
+            type: 'button', role: 'tab', class: 'artist-cat__tab',
+            onclick: () => { chosen = key; openedTab = { artist: catalog.artistFold, tab: key }; paint(); },
+        }, label, n);
+        return { key, el, n, count };
+    });
+
+    const body = h('div', { class: 'artist-cat__body' });
+    // Said beside the title while a service has still to answer.
+    const wait = h('small', { class: 'artist-cat__wait muted', role: 'status' });
+    const wrap = h('div', { class: 'section artist-cat' },
+        // No platform chips beside « Discographie »: the cards say where they are.
+        h('div', { class: 'section__head artist-cat__head' }, h('h2', { class: 'section__title' }, tr('views.artistCatalog.title')), wait),
+        h('div', { class: 'artist-cat__tabs', role: 'tablist' }, tabs.map((x) => x.el)),
+        body);
+
+    const nothing = () => h('p', { class: 'muted' }, tr('views.artistCatalog.emptySection'));
     function paint() {
-        const labels = PLATFORM_LABELS();
-        const popList = filterByPlatform(catalog.popular);
-        const albList = filterByPlatform(catalog.albums);
-        const sngTracks = filterByPlatform(catalog.singles.tracks);
-        const sngRels = filterByPlatform(catalog.singles.releases);
-        const rmxList = filterByPlatform(catalog.remixes);
-
-        const tabs = [
-            ...(withPopular ? [['popular', tr('views.artistCatalog.tabPopular'), popList.length]] : []),
-            ['albums', tr('views.artistCatalog.tabAlbums'), albList.length],
-            ['singles', tr('views.artistCatalog.tabSingles'), sngRels.length + sngTracks.length],
-            ['remixes', tr('views.artistCatalog.tabRemixes'), rmxList.length],
-        ];
-
-
-
-        const tabBar = h('div', { class: 'artist-cat__tabs', role: 'tablist' },
-            tabs.map(([k, label, count]) => h('button', {
-                type: 'button',
-                role: 'tab',
-                class: 'artist-cat__tab' + (activeTab === k ? ' is-on' : ''),
-                'aria-selected': String(activeTab === k),
-                onclick: () => { activeTab = k; paint(); },
-            }, label, count ? h('small', { class: 'artist-cat__count' }, String(count)) : null)));
-
-        let body = null;
-        if (activeTab === 'popular') {
-            body = renderTrackList(popList, 'popular');
-        } else if (activeTab === 'albums') {
-            body = renderReleaseGrid(albList);
-        } else if (activeTab === 'singles') {
-            body = h('div', { class: 'artist-cat__singles' },
-                sngRels.length ? renderReleaseGrid(sngRels) : null,
-                sngTracks.length ? renderTrackList(sngTracks, 'singles') : null,
-                (!sngRels.length && !sngTracks.length) ? h('p', { class: 'muted' }, tr('views.artistCatalog.emptySection')) : null);
-        } else if (activeTab === 'remixes') {
-            body = renderTrackList(rmxList, 'remixes');
+        const count = Object.fromEntries(tabs.map((x) => [x.key, x.count()]));
+        const usable = (k) => k && (k !== 'popular' || withPopular);
+        // Once every service has answered, the tab on screen never changes by itself; before, it is the first one
+        // that has something.
+        if (usable(chosen)) activeTab = chosen;
+        else if (!settled || !usable(activeTab) || !count[activeTab]) activeTab = ['popular', 'albums', 'singles', 'remixes'].find((k) => usable(k) && count[k]) || 'albums';
+        for (const x of tabs) {
+            x.el.hidden = x.key === 'popular' && !withPopular;
+            x.el.classList.toggle('is-on', x.key === activeTab);
+            x.el.setAttribute('aria-selected', String(x.key === activeTab));
+            x.n.hidden = !count[x.key];
+            x.n.textContent = String(count[x.key]);
         }
-
-        wrap.replaceChildren(
-            // No platform chips beside « Discographie » any more (Lucas, 18 Nov.): the cards say where they are.
-            h('div', { class: 'section__head artist-cat__head' },
-                h('h2', { class: 'section__title' }, tr('views.artistCatalog.title'))),
-            tabBar,
-            body);
+        settled = !loading;
+        wait.hidden = !loading;
+        wait.textContent = loading ? tr('views.artistCatalog.loading') : '';
+        const [releases, songs] = { popular: [[], catalog.popular], albums: [catalog.albums, []], singles: [catalog.singles.releases, catalog.singles.tracks], remixes: [catalog.remixReleases, catalog.remixes] }[activeTab];
+        const parts = !count[activeTab] ? [nothing()]
+            : [releases.length ? fillGrid(grids[activeTab], releases) : null, songs.length ? trackList(songs, activeTab) : null].filter(Boolean);
+        if (parts.length !== body.children.length || parts.some((el, i) => body.children[i] !== el)) body.replaceChildren(...parts);
     }
 
+    wrap.update = (next, more = {}) => {
+        if (next && itemsOf(next)) catalog = next;
+        if ('withPopular' in more) withPopular = more.withPopular;
+        if ('loading' in more) loading = more.loading;
+        paint();
+    };
     paint();
     return wrap;
 }

@@ -5,8 +5,6 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 
@@ -52,12 +50,17 @@ object HomeResume {
                     }
                     if (items.length() >= 12) break
                 }
-                val file = File(app.filesDir, KaonaHome.HOME_FILE)
-                val obj = try { JSONObject(file.readText()) } catch (_: Exception) { JSONObject() }
-                if (obj.optJSONArray("items")?.toString() == items.toString()) return@execute
-                obj.put("items", items)
-                file.writeText(obj.toString())
-                KaonaHome.reloadIfShown()
+                // Écrit à son tour parmi les listes de la page (KaonaVideoPlayer.onBoxFiles), et seulement si la box
+                // garde encore le serveur et le compte du départ : oubliés ou changés pendant la lecture, rien n'est écrit.
+                KaonaVideoPlayer.onBoxFiles {
+                    if (who(KaonaRemoteService.readConfig(app)) != who(cfg)) return@onBoxFiles
+                    val file = File(app.filesDir, KaonaHome.HOME_FILE)
+                    val obj = try { JSONObject(file.readText()) } catch (_: Exception) { JSONObject() }
+                    if (obj.optJSONArray("items")?.toString() == items.toString()) return@onBoxFiles
+                    obj.put("items", items)
+                    file.writeText(obj.toString())
+                    KaonaHome.reloadIfShown()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Reprendre illisible : ${e.message}")
             } finally {
@@ -66,19 +69,16 @@ object HomeResume {
         }
     }
 
-    private fun get(url: String, token: String): JSONObject? = try {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 10000
-            setRequestProperty("X-Emby-Token", token)
-        }
-        val code = c.responseCode
-        val body = if (code in 200..299) c.inputStream.bufferedReader().use { it.readText() } else null
-        c.disconnect()
-        body?.let { JSONObject(it) }
-    } catch (_: Exception) {
-        null
-    }
+    // Le serveur et le compte d'une configuration ; null quand la box n'en garde plus.
+    private fun who(cfg: JSONObject?): List<String>? =
+        cfg?.let { c -> listOf("base", "token", "userId", "serverId").map { c.optString(it) } }
+
+    private fun get(url: String, token: String): JSONObject? =
+        read(url, token)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+
+    /** Le texte d'une adresse du serveur, ou null ; ses redirections : OwnHost.kt. */
+    internal fun read(url: String, token: String): String? =
+        OwnHost.ask(url, mapOf("X-Emby-Token" to token))?.takeIf { it.ok }?.text
 
     // Comme mapItem de src/sources/jellyfin.js, pour les seuls champs de la rangée.
     private fun toHomeItem(base: String, serverId: String, it: JSONObject): JSONObject {

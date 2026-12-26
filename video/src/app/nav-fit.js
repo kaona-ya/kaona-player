@@ -27,6 +27,16 @@ export function pickFolds({ widths = [], gap = 0, room = Infinity, plus = 0, kee
     return [...folded].sort((a, b) => a - b);
 }
 
+/**
+ * Une tablette dans Kaona Player : les onglets qui passent dans « Plus » (toujours là, il a d'autres pages) pour laisser
+ * à la pilule sa place à côté des boutons ronds. `tabs` et `actions` : les boîtes des onglets et de ces boutons, à
+ * l'opposé l'une de l'autre (à gauche et à droite, l'inverse en arabe).
+ */
+export function tabletFolds({ widths = [], keep = [], gap = 0, plus = 0, tabs, actions } = {}) {
+    const room = Math.max(actions.left - tabs.left, tabs.right - actions.right) - PILL_RESERVE;
+    return pickFolds({ widths, gap, room, plus, keep });
+}
+
 const needOf = (widths, gap, hidden, plus) => {
     let sum = 0;
     let shown = 0;

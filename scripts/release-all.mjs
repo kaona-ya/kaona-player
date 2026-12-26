@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One version, every platform: bumps the version of Kaona Music, then
-// publishes the web version, the Windows update, the Android update, the
-// iPhone build, the Mac update and the Linux one, each from the same commit of main, and
+// publishes the web version, the Android update and the iPhone build, builds
+// the Windows, Mac and Linux ones (signed and published afterwards with
+// release-desktop.mjs --artifact), each from the same commit of main, and
 // says what happened.
 //
 //   node scripts/release-all.mjs patch            0.2.4 → 0.2.5, everywhere
@@ -18,7 +19,7 @@
 //   web      KAONA_WEB_DEPLOY: a PowerShell script of your own that deploys
 //            the web version, called with -Message "kaona-player: <version>"
 //            and expected to print "OK : production"
-//   windows  scripts/release-desktop.mjs (Rust, keys and token: see its header)
+//   windows  scripts/release-desktop.mjs (Rust; build only, no updater key in the environment)
 //   android  scripts/android-env.ps1 + scripts/release-android.mjs (SDK, NDK,
 //            keystore: see its header)
 //   ios      KAONA_MAC_HOST (ssh name of the Mac), KAONA_MAC_IOS_DIR (its
@@ -77,7 +78,7 @@ function run(cmd, args, { cwd = root, env = process.env, quiet = false } = {}) {
     const out = fs.readFileSync(part, 'utf8') + (r.error ? `\nError: ${r.error.message}` : '');
     fs.appendFileSync(logOf(step), out);
     fs.rmSync(part, { force: true });
-    if (!quiet) process.stdout.write(out.split('\n').filter((l) => /✓|✗|OK :|ECHEC|INSTALLE|passed|publié|Error|error:/i.test(l)).map((l) => '  ' + l.trim()).join('\n') + '\n');
+    if (!quiet) process.stdout.write(out.split('\n').filter((l) => /✓|✗|OK :|ECHEC|INSTALLE|passed|publié|--artifact=|Error|error:/i.test(l)).map((l) => '  ' + l.trim()).join('\n') + '\n');
     return { status: r.status, out };
 }
 const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
@@ -119,12 +120,15 @@ if (tests.status || !/passed/.test(last) || /failures/.test(last)) {
 }
 say('  ' + last);
 // The layout at a phone's size and a desktop's, in a headless browser (the
-// 0.2.19 went out with a phone page 75 px wide): scripts/check-phone-layout.mjs.
+// 0.2.19 went out with a phone page 75 px wide): scripts/check-phone-layout.mjs,
+// then Kaona Player's own page on a computer: scripts/check-desk-layout.mjs.
 say('• Mise en page (téléphone, bureau)');
-const layout = spawnSync(process.execPath, ['scripts/check-phone-layout.mjs'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
-const layoutLines = (layout.stdout || '').trim().split('\n');
-if (layout.status !== 0) fail('mise en page :\n' + (layoutLines.filter((l) => /FAIL|^ {7}|✗/.test(l)).join('\n') || (layout.error && layout.error.message) || layout.stderr));
-say('  ' + layoutLines.pop());
+for (const script of ['scripts/check-phone-layout.mjs', 'scripts/check-desk-layout.mjs']) {
+    const layout = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
+    const layoutLines = (layout.stdout || '').trim().split('\n');
+    if (layout.status !== 0) fail('mise en page :\n' + (layoutLines.filter((l) => /FAIL|^ {7}|✗/.test(l)).join('\n') || (layout.error && layout.error.message) || layout.stderr));
+    say('  ' + layoutLines.pop());
+}
 
 // ----- 2. the version, shared by every platform ------------------------------
 const confPath = path.join(root, 'src-tauri/tauri.conf.json');
@@ -221,7 +225,7 @@ const steps = {
     },
     windows: () => {
         const r = run(process.execPath, ['scripts/release-desktop.mjs'], { env: withRust });
-        return r.status === 0 && (dryRun || /publié/.test(r.out));
+        return r.status === 0 && (dryRun || /construit/.test(r.out));
     },
     android: () => {
         // adb's server started here first, holding nothing of the step's: none
@@ -266,15 +270,15 @@ const steps = {
             ': > ~/kaona-macos-release.log',
             'open scripts/release-macos.command',
             'for i in $(seq 1 240); do grep -qE "^MACOS (OK|ECHEC)" ~/kaona-macos-release.log && break; sleep 10; done',
-            'grep -E "✓|✗|→ signé" ~/kaona-macos-release.log',
+            'grep -E "✓|✗|→ signé|--artifact=" ~/kaona-macos-release.log',
             'grep -q "^MACOS OK" ~/kaona-macos-release.log || { tail -5 ~/kaona-macos-release.log; exit 1; }',
         ].join('; ');
         const r = run('ssh', ['-o', 'ConnectTimeout=15', macHost(), script]);
-        return r.status === 0 && (dryRun || /publié/.test(r.out));
+        return r.status === 0 && (dryRun || /construit/.test(r.out));
     },
     linux: () => {
         const r = run(process.execPath, ['scripts/release-linux.mjs', ...(dryRun ? ['--dry-run'] : [])], { env: withRust });
-        return r.status === 0 && (dryRun || /✓ Linux/.test(r.out));
+        return r.status === 0 && (dryRun || /✓ Linux .* construit/.test(r.out));
     },
 };
 
@@ -287,4 +291,6 @@ for (const p of only) {
 
 say(`\nKaona ${version} :`);
 for (const p of only) say(`  ${results[p] === 'ok' ? '✓' : '✗'} ${p}${results[p] === 'ok' ? '' : ' — ' + results[p] + (dryRun ? '' : ` (journal : ${logOf(p)})`)}`);
+const toSign = ['windows', 'macos', 'linux'].filter((p) => results[p] === 'ok');
+if (toSign.length && !dryRun) say(`\nConstruits, pas publiés : ${toSign.join(', ')}. Signer et envoyer chaque fichier avec la commande « --artifact= » affichée plus haut (RELEASE_NOTES : « ${notes} »).`);
 process.exit(Object.values(results).every((r) => r === 'ok') ? 0 : 1);

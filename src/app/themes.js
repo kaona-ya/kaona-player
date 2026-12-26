@@ -10,6 +10,7 @@ import { h } from './dom.js';
 import { t } from './i18n.js';
 import { setChosenAccent } from './accent.js';
 import { iconPath } from './icons.js';
+import { strictCover } from './spotify-brand.js';
 import { accentGesture, themeGesture } from './kit-gestures.js';
 
 /** The background a theme will have (its --k-bg), read without showing it: set, read, put back, in one task. */
@@ -53,8 +54,8 @@ export const THEMES = [
     themeEntry('uppwind', () => t('themes.uppwind')),
 ];
 
-// Kaona's own tint (--kg-tint) when no accent is chosen.
-const DEFAULT_TINT = '#e0609c';
+// Kaona's own tint (--kg-tint) when no accent is chosen: the lavender of the player's bar and of Kaona Video.
+const DEFAULT_TINT = '#c4a8ff';
 
 // The first one is Kaona's own (theme.css): chosen, nothing is overridden.
 export const ACCENT_PALETTE = [
@@ -356,6 +357,7 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
 
     async function loadCoverPalette(url) {
         if (!url || typeof document === 'undefined' || typeof Image === 'undefined') return null;
+        if (strictCover(url)) return null; // a strict account's Spotify cover gives no colour
         if (paletteCache.has(url)) return paletteCache.get(url);
         const readUrl = async (src, cors) => {
             const img = new Image();

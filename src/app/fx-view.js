@@ -98,10 +98,11 @@ export function fxSection({ fx, compact = false }) {
         status.textContent = s.phase === 'idle' ? t('fxView.idle') : (s.note || (s.phase === 'playing' ? t('fxView.playing', { pct: Math.round((s.progress || 0) * 100) }) : ''));
     }
     let wasDriven = !!fx.driven;
+    let wasBlocked = !!fx.blocked;
     const off = fx.onChange ? fx.onChange(() => {
         if (!box.isConnected) { if (typeof off === 'function') off(); return; }
         const d = fx.driven || null;
-        if (!!d !== wasDriven) paint();
+        if (!!d !== wasDriven || !!fx.blocked !== wasBlocked) paint();
         else if (d) showDriven(d);
         paintStatus();
     }) : null;
@@ -126,6 +127,7 @@ export function fxSection({ fx, compact = false }) {
     function paint() {
         const st = fx.state();
         wasDriven = !!fx.driven;
+        wasBlocked = !!fx.blocked;
         const stretched = st.preset === 'stretched' && !wasDriven;
         presets = h('div', { class: 'chips fx__chips' }, ...PRESETS.filter((p) => !p.mode || caps.stretch).map((p) => h('button', {
             class: 'chip' + (st.preset === p.id ? ' is-on' : ''),
@@ -134,14 +136,20 @@ export function fxSection({ fx, compact = false }) {
             onclick: () => { fx.setPreset(p.id); paint(); },
         }, p.name)));
         // replaceChildren would write a null as the text « null ».
-        box.replaceChildren(...[
-            h('h2', { class: 'section__title' }, t('fxView.title')),
-            h('p', { class: 'muted' }, note(stretched)),
+        const controls = [
             presets,
             ...(stretched ? stretchControls(st) : speedControls(st)),
             caps.reverb ? check(st.reverb, t('fxView.reverb'), (on) => fx.setReverb(on)) : null,
             ...clubControls(st),
             fx.active && !wasDriven ? h('button', { class: 'btn', onclick: () => { fx.reset(); paint(); } }, t('fxView.reset')) : null,
+        ].filter(Boolean);
+        // Strict Spotify: greyed and out of reach while a Spotify song plays.
+        box.replaceChildren(...[
+            h('h2', { class: 'section__title' }, t('fxView.title')),
+            h('p', { class: 'muted' }, note(stretched)),
+            wasBlocked ? h('p', { class: 'muted', role: 'status' }, t('spotifyStrict.effectsOff')) : null,
+            wasBlocked ? h('div', { class: 'is-disabled', 'aria-disabled': 'true', inert: true }, ...controls) : null,
+            ...(wasBlocked ? [] : controls),
         ].filter(Boolean));
         paintStatus();
     }

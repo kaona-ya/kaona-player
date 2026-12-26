@@ -14,6 +14,7 @@ import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
 // Kaona Kit 1.3.0: the « Interface sounds » block (one switch per sound type), after the two others.
 import '../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js';
 import './theme.css';
+import { bootErrorView } from './app/boot-error.js';
 import './mobile.css';
 import './tv.css';
 import './app/kaona-kit.css';
@@ -29,11 +30,16 @@ import './app/theme-g.css';
 import './app/aura-g.css';
 import './app/aura-g.js';
 import './app/aura-app.css';
+// The light theme's panels, and its words of state (error, warning, done): after every other sheet.
+import './app/light-panels.css';
 import { setupAura } from './app/aura-bind.js';
 // Scroll bars seen only while a box scrolls (theme.css draws them).
 import './app/scroll-reveal.js';
 import { createPlayer } from 'uppwind-music-player';
-import { installJournal } from './app/journal.js';
+import { repairKeptQueue } from './app/queue-state.js';
+import { PLAYER_STORAGE_KEY } from './app/queue-ahead.js';
+import { installJournal, forgetJournal } from './app/journal.js';
+import { startAccount, shellAccount, createAccountGate, createAccountQuestion, leaveDevice, restartPage, onAccountChanged, setLeaving, flushAccount } from './app/account-switch.js';
 import { setupBounce } from './app/android-bounce.js';
 import { setNativeHaptic } from './app/mobile.js';
 import { isAndroidTv, applyTvViewport, setupRemote } from './app/tv.js';
@@ -45,9 +51,13 @@ import { createAudioOutput } from './app/audio-output.js';
 import { createCrossfade } from './app/crossfade.js';
 import { createGapless } from './app/gapless.js';
 import { createNativeFx } from './app/native-fx.js';
+import { strictTrack, watchStrictPlayback } from './app/spotify-strict.js';
 import { createStride } from './app/stride.js';
 import { createDesktopFx } from './app/desktop-fx.js';
 import { createListenRule } from './listens/listen-rule.js';
+import { accountLockView } from './app/account-lock.js';
+import { loginLinkFlow, ASK_MS } from './app/login-link.js';
+import { setupWindowControls } from './app/window-controls.js';
 import { createKaonaClient } from './kaona-client/index.js';
 import { createApp } from './app/app.js';
 import { attachStreamElement } from './hosts/stream-element.js';
@@ -61,7 +71,7 @@ import { createAccountHistory } from './app/account-history.js';
 import { createConnect, JELLYFIN_ASK_MS } from './app/connect.js';
 import { askConfirm } from './app/dialog.js';
 import { createNowPlayingAnnouncer } from './app/scrobble-view.js';
-import { deviceName } from './app/views.js';
+import { deviceName, clearedNote } from './app/views.js';
 import { loadLang, preloadLang, getLang, t, LANGS, getLangSetting, setLangSetting, onLangSettingChange } from './app/i18n.js';
 import { createMacLocale } from './app/mac-locale.js';
 import { createAndroidLocale } from './app/android-locale.js';
@@ -124,6 +134,34 @@ async function boot() {
     const db = await phase('base de données', () => platform.openDb());
     const kaona = createKaonaClient({ db, baseUrl: KAONA_API, fetchImpl: platform.fetchImpl });
     await phase('compte', () => kaona.load());
+    // One account at a time (src/app/account-switch.js): what the last one left goes before anything is read or sent.
+    const pageStorage = (() => { try { return localStorage; } catch { return null; } })();
+    const restart = ({ keepJournal = false } = {}) => {
+        try { if (platform.nativeAudio && platform.audioCommand) platform.audioCommand('stop', {}); } catch { /* no bridge */ }
+        if (!keepJournal) forgetJournal();
+        restartPage({ db, storage: pageStorage });
+    };
+    onAccountChanged(() => { if (typeof db.freeze === 'function') db.freeze(); location.reload(); }, { storage: pageStorage });
+    const waits = !platform.mobile && !tv; // for its owner, once their session ended
+    const settled = await phase('compte de l’appareil', () => startAccount({
+        db, kaona, waits, storage: pageStorage, removeFiles: platform.removeFiles,
+        clearElsewhere: async () => {
+            if (platform.mobile && platform.audioCommand) platform.audioCommand('account-clear', {});
+            const shell = await shellAccount();
+            if (shell) await shell.clear();
+        },
+    }));
+    if (settled.cleared) { restart(); return; }
+    // The owner's session ended: they sign in again before anything of theirs is read (account-lock.js).
+    if (settled.lock) {
+        shellAccount().then((shell) => { if (shell) return shell.lock(); }).catch((e) => console.warn('[compte]', e.message));
+        await waitForOwner({ db, kaona, platform, storage: pageStorage, settled, restart });
+        return;
+    }
+    // The same while the app is open: the page starts again, on that screen.
+    if (waits && typeof kaona.onSessionEnded === 'function') kaona.onSessionEnded(() => { console.warn('[compte] session terminée'); restart({ keepJournal: true }); });
+    // Not cleared: nothing is copied to Kaona Video.
+    shellAccount().then((shell) => { if (shell) { if (settled.failed) shell.open(); else shell.settled(); } }).catch((e) => console.warn('[compte]', e.message));
     // The shared settings follow the account (src/app/settings-sync.js); the
     // ones another device changed are applied once everything is up.
     const applied = { fn: () => {} };
@@ -183,7 +221,10 @@ async function boot() {
         platform,
         kaona,
         db,
+        listenRule,
     }));
+    if (settled.failed) app.toast(t('accountSwitch.failed'), 9000);
+    if (typeof db.whenSaveFails === 'function') db.whenSaveFails(() => app.toast(t('main.storageFull'), 9000));
     // The volume goes through Kaona's bus: loudness normalization and fades.
     // Bit-perfect (Windows' engine): the level is the card's, the bus keeps 100 %.
     // The iPhone's engine fades a song's start and end itself (`fade`, KaonaAudio.swift): the page
@@ -210,7 +251,8 @@ async function boot() {
         const g = same.length > 1 ? albumGainDb(same.map((x) => library.trackGain(x.id))) : null;
         return Number.isFinite(g) ? g : own;
     };
-    const bus = createAudioBus({ trackGain: songGain, fixedVolume: !!platform.bitPerfect, engineFade });
+    // Strict Spotify: no loudness normalization on the clock of a Spotify song (Spotify sets its own level).
+    const bus = createAudioBus({ trackGain: songGain, fixedVolume: !!platform.bitPerfect, engineFade, exempt: (id) => strictTrack(library.getTrackSync(id)) });
     bus.configure({ normalize: await db.settings.get('audio:normalize', true), albumMode: (await db.settings.get('audio:album-gain', true)) !== false, fade: Number(await db.settings.get('audio:fade', 0)) || 0 });
     // The iPhone has no volume slider (its buttons set the system's): a level
     // left low (a sleep timer's fade cut short, another device's « volume »)
@@ -223,11 +265,13 @@ async function boot() {
     const makePlayer = (fn) => (platform.nativeAudio ? withNativeAudio(platform.audioCommand, fn, { hls: !platform.bitPerfect }) : fn());
     // The player speaks the interface's language (player-lang.js follows a change).
     const locale = getLang();
+    // The queue as it was left: the songs taken out of it stay out (queue-state.js).
+    try { repairKeptQueue(localStorage, PLAYER_STORAGE_KEY); } catch { /* no storage (private mode) */ }
     const player = phaseSync('lecteur', () => makePlayer(() => createPlayer({
         root: document.getElementById('player-bar'),
         host,
         options: {
-            storageKey: 'kaona:player:v1',
+            storageKey: PLAYER_STORAGE_KEY,
             locale,
             strings: playerStrings(locale),
             // The iPhone's native engine shows the lock screen's player itself.
@@ -244,7 +288,10 @@ async function boot() {
         },
     })));
     playerRef = player;
+    watchStrictPlayback(player);
     followPlayerLang(document.getElementById('player-bar'));
+    // A title in its own direction: too long, it is cut at its end in Arabic too.
+    for (const el of document.querySelectorAll('#player-bar :is(.mu-np__t, .mu-np__a)')) el.dir = 'auto';
     attachPlayerMotion(document.getElementById('player-bar'), player);
     // Bit-perfect: the bar shows 100 %, its volume greyed (app.js onBarPaint).
     if (platform.bitPerfect) player.setVolume(1);
@@ -348,6 +395,8 @@ async function boot() {
         if (keys.includes('fallback:sources') || keys.includes('fallback:format') || keys.includes('youtube:enabled') || keys.includes('youtube:key')) await library.reloadFallbackSettings();
         // The sources' playlists ordered on another device (the sidebar).
         if (keys.includes('library:serverOrder')) await library.reloadServerOrders().catch(() => {});
+        // Home's « récents » of another device: without Spotify's songs where Spotify is strict (recent-contexts.js).
+        if (keys.includes('home:recent') && app.recent) await app.recent.leaveSpotify().catch(() => {});
         // An album corrected on another device (album-edits.js).
         if (keys.includes('albums:edits')) await library.reloadAlbumEdits().catch(() => {});
         // « Plus comme ça » / « moins comme ça » voted on another device (feedback.js).
@@ -437,6 +486,28 @@ async function boot() {
     // (src/app/account-history.js), once kaona-api has the routes for it:
     // against one that has not, the first question answers 404 and no other is asked.
     const history = createAccountHistory({ db, kaona, library, log: (m) => app.log(m) });
+    const unsent = async () => (await db.playLog.unsynced(1)).length;
+    const flush = () => flushAccount({
+        jobs: [
+            async () => { for (let n = 0; n < 50 && await unsent(); n++) await library.syncPending(); },
+            () => library.sendLikes(), () => library.syncPlaylists(), () => settingsSync.sync(), () => history.sync(),
+        ],
+        left: async () => (await unsent()) + library.unsentLikes(),
+    });
+    setLeaving({
+        flush,
+        leave: async ({ forget = false } = {}) => {
+            await leaveDevice(db, { forget });
+            await kaona.signOut();
+            restart();
+        },
+    });
+    if (typeof kaona.setAccountGate === 'function') {
+        kaona.setAccountGate(createAccountGate({
+            db, storage: pageStorage, onBack: () => library.readBack(),
+            ask: createAccountQuestion({ confirm: askConfirm, t, note: clearedNote, send: async () => !kaona.isSignedIn() || flush() }),
+        }), () => restart());
+    }
     let sourcesTimer = 0;
     const afterSources = () => {
         clearTimeout(sourcesTimer);
@@ -538,18 +609,39 @@ async function boot() {
         stride };
 }
 
+/** The start that stops on « sign in again »: the language, the window's buttons, and that screen. */
+async function waitForOwner({ db, kaona, platform, storage, settled, restart }) {
+    await loadLang(db);
+    const root = document.getElementById('kaona');
+    const main = document.getElementById('app');
+    const again = () => restart();
+    kaona.setAccountGate(createAccountGate({ db, storage, ask: createAccountQuestion({ confirm: askConfirm, t, note: lockNote }) }), again);
+    main.replaceChildren(accountLockView({
+        kaona, lock: settled.lock, failed: !!settled.failed, device: deviceName(platform),
+        confirm: askConfirm, note: lockNote, fresh: () => leaveDevice(db), restart: again,
+    }));
+    if (platform.kind === 'tauri' && ['windows', 'macos', 'linux'].includes(platform.os)) setupWindowControls(root, { mac: platform.os === 'macos', edges: platform.os === 'linux' });
+    // The sign-in link of the e-mail, opened here: used once, off the address before the page starts again.
+    const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+    const token = path === 'login' ? new URLSearchParams(query).get('token') : '';
+    if (!token) return;
+    history.replaceState(null, '', '#/settings');
+    const ask = (key, vars) => askConfirm(t('app.login.' + key, vars), { ok: t('app.login.isYouOk'), cancel: t('app.login.notYou'), careful: true, timeoutMs: ASK_MS });
+    try {
+        const r = await loginLinkFlow({ token, kaona, ask, device: deviceName(platform) });
+        if (r.signedIn) again();
+    } catch (e) { console.warn('[compte]', (e && e.message) || e); }
+}
+
+/** What goes with « start fresh », and that the account may not have it all: nothing can be sent without its session. */
+function lockNote() {
+    const note = clearedNote();
+    note.append(Object.assign(document.createElement('p'), { textContent: t('accountLock.unsent') }));
+    return note;
+}
+
 boot().catch((err) => {
     console.error(err);
     const el = document.getElementById('app');
-    if (el) {
-        el.innerHTML = '';
-        const box = document.createElement('div');
-        box.className = 'boot-error';
-        const h1 = document.createElement('h1');
-        h1.textContent = t('main.bootFailed');
-        const pre = document.createElement('pre');
-        pre.textContent = String((err && err.stack) || err);
-        box.append(h1, pre);
-        el.append(box);
-    }
+    if (el) el.replaceChildren(bootErrorView(err, { title: t('main.bootFailed'), help: t('main.bootHelp'), retry: t('main.bootRetry'), details: t('main.bootDetails') }));
 });

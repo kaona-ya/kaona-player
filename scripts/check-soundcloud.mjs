@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createSoundCloudMock, demoSoundCloud, MOCK_CLIENT_ID, MOCK_CLIENT_SECRET } from './soundcloud-mock.mjs';
-import { createSoundCloud, pickStream, largeArtwork, LIKES_ALBUM_ID } from '../src/sources/soundcloud.js';
+import { createSoundCloud, pickStream, largeArtwork, resetSoundcloudUsage, LIKES_ALBUM_ID } from '../src/sources/soundcloud.js';
 import { attachStreamElement, STREAM_PREFIX } from '../src/hosts/stream-element.js';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createLibrary } from '../src/app/library.js';
@@ -233,9 +233,11 @@ export async function soundcloudTests(test) {
         const { url } = await mock.listen(0);
         try {
             const api = fakeKaonaApi(url);
+            let refuse = null; // the addresses refused
+            let refusedWith = 429;
             const device = async (name) => {
                 const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:' + name });
-                const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => p, fetchImpl: (...a) => fetch(...a) };
+                const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => p, fetchImpl: (...a) => (refuse && refuse(String(a[0])) ? Promise.resolve({ ok: false, status: refusedWith, text: async () => '{}' }) : fetch(...a)) };
                 const kaona = createKaonaClient({ db, baseUrl: 'http://kaona-api.test', fetchImpl: api.fetch });
                 await kaona.load();
                 await kaona.requestMagicLink('lucas@example.org');
@@ -296,6 +298,35 @@ export async function soundcloudTests(test) {
             assert.equal(desk.library.toggleLike(tracks[1].id), false);
             await new Promise((r) => setTimeout(r, 50));
             assert.equal(mock.likes.has(9002), false);
+            // The copy kept on the device loses the song, not its dates: the likes are not due a whole read for that.
+            const kept = await desk.db.settings.get('playlist:kept:' + likesAlbum.id, null);
+            assert.equal(kept.entry.length, 4);
+            assert.ok(kept.at > 0 && kept.wholeAt > 0, 'its dates stay');
+            assert.equal((await desk.library.keptPlaylistTracks(likesAlbum.id)).fresh, true);
+
+            // The playlists he likes refused, or failing: they stay listed, from the last list kept.
+            const listed = () => desk.library.serverPlaylists().filter((p) => p.serverId === server.id).map((p) => p.title);
+            const whole = listed();
+            assert.ok(whole.includes("Sélection d'un ami"));
+            const refresh = async () => { await desk.library.refreshServers(); for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 10)); };
+            for (const [status, tries] of [[500, 2], [429, 1]]) {
+                let refusals = 0;
+                refusedWith = status;
+                refuse = (href) => /\/me\/likes\/playlists/.test(href) && ++refusals;
+                await refresh();
+                assert.equal(refusals, tries, `HTTP ${status}: ${tries} try(ies)`);
+                assert.deepEqual(listed(), whole, `HTTP ${status}`);
+            }
+            // A failure that passes: the second try has them.
+            resetSoundcloudUsage();
+            let once = 0;
+            refusedWith = 500;
+            refuse = (href) => /\/me\/likes\/playlists/.test(href) && ++once === 1;
+            await refresh();
+            assert.equal(once, 2);
+            assert.deepEqual(listed(), whole);
+            refuse = null;
+            resetSoundcloudUsage();
 
             const src = Object.values(api.sources).find((s) => s.kind === 'soundcloud');
             assert.deepEqual(Object.keys(src).sort(), ['addedAt', 'id', 'kind', 'name', 'url', 'username'], 'the account source carries no secret');
@@ -394,6 +425,16 @@ export async function soundcloudTests(test) {
         hlsMedia.src = 'https://music.example/y.mp3';
         assert.equal(made[0].destroyed, true, 'a new address destroys hls.js');
         assert.equal(hlsMedia._src, 'https://music.example/y.mp3');
+        // The next song plays from Spotify or YouTube: its silent clock is a blob: too, and the stream before it
+        // must stop (both were heard at once).
+        hlsMedia.src = STREAM_PREFIX + 'h2';
+        hlsMedia.play();
+        await new Promise((r) => setTimeout(r, 20));
+        assert.equal(hlsMedia.__kaonaStream.usingHls, true);
+        hlsMedia.src = 'blob:clock';
+        assert.equal(made[1].destroyed, true, 'a silent clock destroys hls.js');
+        assert.equal(hlsMedia.__kaonaStream.usingHls, false);
+        assert.deepEqual([hlsMedia._src, hlsMedia.src], ['blob:clock', 'blob:clock'], 'the player sees the clock, not the stream before it');
 
         // Native HLS (Safari, WKWebView): hls.js is never loaded.
         const safari = new FakeMedia();

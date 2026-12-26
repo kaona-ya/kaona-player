@@ -5,11 +5,21 @@
 const H = 20; // hauteur commune de la boîte (viewBox), en unités SVG
 const FONT = "font-family=\"Inter, 'Segoe UI', system-ui, sans-serif\"";
 
-// Largeur approximative d'un texte (Inter gras), pour régler la boîte sans mesurer dans la page.
+// La largeur des lettres d'Inter gras (en fraction de la taille), pour régler la boîte sans mesurer dans la page.
+const WIDTHS = {
+    A: 0.77, B: 0.67, C: 0.75, D: 0.73, E: 0.61, F: 0.59, G: 0.76, H: 0.75, I: 0.29, J: 0.59, K: 0.74, L: 0.57, M: 0.95, N: 0.77, O: 0.78, P: 0.66,
+    Q: 0.79, R: 0.67, S: 0.66, T: 0.68, U: 0.74, V: 0.77, W: 1.06, X: 0.77, Y: 0.76, Z: 0.68, '+': 0.69,
+    0: 0.7, 1: 0.45, 2: 0.64, 3: 0.66, 4: 0.69, 5: 0.64, 6: 0.67, 7: 0.59, 8: 0.67, 9: 0.67,
+};
 function textWidth(text, size, spacing = 0) {
     let w = 0;
-    for (const ch of text) w += /[MW]/.test(ch) ? 0.86 : /[A-Z0-9+]/.test(ch) ? 0.61 : /[il:.]/.test(ch) ? 0.28 : 0.56;
-    return w * size + spacing * Math.max(0, text.length - 1);
+    for (const ch of text) w += WIDTHS[ch] || 0.7;
+    return Math.round((w * size + spacing * text.length) * 100) / 100;
+}
+
+// Un texte de longueur fixée (textLength) : il tient dans sa boîte quelle que soit la police de l'appareil.
+function txt(x, y, size, weight, spacing, s, extra = '') {
+    return `<text x="${x}" y="${y}" ${FONT} font-size="${size}" font-weight="${weight}" letter-spacing="${spacing}" textLength="${textWidth(s, size, spacing)}" lengthAdjust="spacingAndGlyphs"${extra}>${s}</text>`;
 }
 
 function svg(width, body, label) {
@@ -26,11 +36,11 @@ function dolby(word, label) {
 function wordmark(main, sub, label) {
     const size = 13;
     const mainW = textWidth(main, size, 0.4);
-    let body = `<text x="0" y="15" ${FONT} font-size="${size}" font-weight="800" letter-spacing="0.4">${main}</text>`;
+    let body = txt(0, 15, size, 800, 0.4, main);
     let width = mainW;
     if (sub) {
-        const sx = mainW + 4;
-        body += `<text x="${sx}" y="14.6" ${FONT} font-size="8.5" font-weight="600" letter-spacing="0.8" opacity="0.85">${sub}</text>`;
+        const sx = Math.round((mainW + 4) * 100) / 100;
+        body += txt(sx, 14.6, 8.5, 600, 0.8, sub, ' opacity="0.85"');
         width = sx + textWidth(sub, 8.5, 0.8);
     }
     return svg(width + 1, body, label);

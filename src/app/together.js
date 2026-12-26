@@ -14,7 +14,8 @@
 //   stop()   the activity ends, the room closes (the guest's links stop).
 //
 // Only the songs of kaona-api's Jellyfin travel; another song (SoundCloud,
-// Spotify, a file of this device) pauses the guests, with a word saying why.
+// Spotify, a file of this device) pauses the guests, with a word saying why
+// (while Spotify is strict, spotify-strict.js, its song is not named to them).
 // The guest's side is the engine's: this page only shows it (`status`).
 //
 // By a link (Android, the desktop), no engine in between: the host sends its state to
@@ -24,7 +25,8 @@
 // the library and the listens.
 
 import { t as tr } from './i18n.js';
-import { isNasServer, keepNas, notNas } from './nas-probe.js';
+import { isBuildNas, BUILD_NAS_ID } from './nas-probe.js';
+import { strictTrack } from './spotify-strict.js';
 
 const AHEAD = 10;
 const BEAT_MS = 5000;
@@ -45,14 +47,11 @@ export const parseTogetherLink = (text) => {
 // invitation is written, the page can start before the shell's module.
 const inKaonaPlayer = () => { try { return typeof window !== 'undefined' && window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } };
 
-const deviceStore = () => {
-    try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
-};
-
 // `askJoin()` → Promise<boolean>: a link opened from elsewhere (kaona://ensemble, kaonaplayer://, a page, a share)
 // asks before it pauses what plays and follows someone else's room; a link pasted in the
 // devices menu by the user is its own answer ({ asked: true }).
-export function createTogether({ library, kaona, platform, getPlayer, toast = () => {}, log = () => {}, inPlayer = inKaonaPlayer, device = deviceStore(), askJoin = null }) {
+// `nasId`: the Id of kaona-api's Jellyfin, named by the build (nas-probe.js).
+export function createTogether({ library, kaona, platform, getPlayer, toast = () => {}, log = () => {}, inPlayer = inKaonaPlayer, nasId = BUILD_NAS_ID, askJoin = null }) {
     let room = null;       // { roomId, serverId, shared: Set, link, player }  (link: the guests' link, Android)
     let guest = null;      // { roomId, token, gid, timer, fails, started, item }  (a guest by a link)
     let status = null;     // { role, count, title, artist, cover, playing, shareable }
@@ -100,17 +99,9 @@ export function createTogether({ library, kaona, platform, getPlayer, toast = ()
         if (!client || typeof client.serverId !== 'function' || !client.token) throw new Error(tr('together.needsJellyfin'));
         const jfId = await client.serverId();
         const tracks = [st.track, ...upcoming(p)].map((id) => itemOf(id, server.id)).filter(Boolean);
-        // Only the token of kaona-api's Jellyfin goes to kaona-api: a friend's server is asked about
-        // first, without its token (nas-probe.js), and refused here.
-        if (!(await isNasServer(jfId, (token) => kaona.togetherOpen({ serverId: jfId, token, tracks: [] }), device))) throw new Error(tr('together.needsJellyfin'));
-        let r;
-        try {
-            r = await kaona.togetherOpen({ serverId: jfId, token: client.token, tracks });
-        } catch (e) {
-            if (notNas(e)) keepNas(device, '');
-            throw e;
-        }
-        keepNas(device, jfId);
+        // Only the token of kaona-api's Jellyfin goes to kaona-api: another server is refused here (nas-probe.js).
+        if (!isBuildNas(jfId, nasId)) throw new Error(tr('together.needsJellyfin'));
+        const r = await kaona.togetherOpen({ serverId: jfId, token: client.token, tracks });
         // `schemes`: the apps the link's page hands the link to, as kaona-api says them (one that
         // does not say opens kaona:// only, Kaona Music's).
         room = { roomId: r.roomId, serverId: server.id, shared: new Set(tracks), link: null, player: Array.isArray(r.schemes) && r.schemes.includes('kaonaplayer') };
@@ -144,8 +135,10 @@ export function createTogether({ library, kaona, platform, getPlayer, toast = ()
             await kaona.togetherShare(room.roomId, fresh).catch((e) => log('ensemble : partage refusé (' + (e.message || e) + ')'));
             for (const x of fresh) room.shared.add(x);
         }
-        const t = st.trackData || {};
-        const positionMs = Math.round((p.time ? p.time() : st.time || 0) * 1000);
+        const unsaid = !item && (strictTrack(st.trackData) || strictTrack(library.getTrackSync(st.track)));
+        const t = (!unsaid && st.trackData) || {};
+        const positionMs = unsaid ? 0 : Math.round((p.time ? p.time() : st.time || 0) * 1000);
+        const durationMs = unsaid ? 0 : Math.round((st.duration || 0) * 1000);
         // A change, or the heartbeat: not each tick of the clock.
         const sig = [item, t.title, !!st.playing, Math.round(positionMs / 3000)].join('|');
         if (sig === lastSig) return;
@@ -154,7 +147,7 @@ export function createTogether({ library, kaona, platform, getPlayer, toast = ()
             // By a link: kaona-api keeps it for the guests, and says how many listen.
             const r = await kaona.togetherState(room.roomId, {
                 itemId: item, title: t.title || '', artist: t.artist || '', album: t.album || '',
-                durationMs: Math.round((st.duration || 0) * 1000), positionMs, playing: !!st.playing,
+                durationMs, positionMs, playing: !!st.playing,
             }).catch((e) => { log('ensemble : état refusé (' + (e.message || e) + ')'); return null; });
             if (r && room && status && typeof r.count === 'number' && r.count !== status.count) {
                 if (r.count > status.count) toast(tr('together.listeningWithYou', { n: r.count }), 3000);
@@ -165,7 +158,7 @@ export function createTogether({ library, kaona, platform, getPlayer, toast = ()
         }
         platform.audioCommand('together-state', {
             itemId: item, title: t.title || '', artist: t.artist || '', album: t.album || '',
-            durationMs: Math.round((st.duration || 0) * 1000), positionMs, playing: !!st.playing,
+            durationMs, positionMs, playing: !!st.playing,
         });
     }
 

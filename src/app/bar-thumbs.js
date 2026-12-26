@@ -27,6 +27,8 @@ export function setupBarThumbs({ bar, feedback, getPlayer, toast }) {
         up.setAttribute('aria-pressed', fb === 'up' ? 'true' : 'false');
         down.setAttribute('aria-pressed', fb === 'down' ? 'true' : 'false');
         up.disabled = down.disabled = !id;
+        // Strict Spotify: nothing about its songs feeds the mixes, so nothing to press.
+        up.hidden = down.hidden = !!id && !feedback.can(id);
     }
 
     async function vote(value) {

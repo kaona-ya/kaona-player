@@ -1,6 +1,7 @@
 // Films hors ligne : ce qui se décide sans toucher à l'appareil ni au serveur (testé dans scripts/check.mjs).
 // Le téléchargement lui-même est dans src-tauri/src/offline.rs, son déroulé dans app.js (downloadItemOffline).
 
+import { L } from './i18n.js';
 import { getStreamQualityProfile } from '../sources/jellyfin.js';
 
 // Ce que le film hors ligne garde en plus de sa ligne dans offline_videos : la piste audio choisie, les
@@ -37,7 +38,7 @@ function originVideoProblem(item) {
         if (profile && !ORIGIN_HEVC.includes(profile)) return `HEVC ${item.videoProfile}`;
         if (depth > 10) return `HEVC ${depth} bits`;
     } else {
-        return `vidéo ${codec || 'inconnue'}`;
+        return L('vidéo {codec}', { codec: codec || L('inconnue') });
     }
     if (item?.isDolbyVision && !(Number(item.dvProfileNum) === 8 && [1, 2, 4, 6].includes(Number(item.dvBlCompat)))) {
         return `Dolby Vision ${item.dvProfile || 'd’un profil inconnu'}`;
@@ -76,8 +77,8 @@ export function offlineRoute(item, { quality = 'original', audio = null, convert
         (a) => known && a !== audio && a.index !== audio.index && !a.isExternal && a.lang === audio.lang && ORIGIN_SWAP_AUDIO.includes(codec(a)) && !/comment|descri/i.test(a.title || '')
     );
     others.sort((a, b) => ORIGIN_SWAP_AUDIO.indexOf(codec(a)) - ORIGIN_SWAP_AUDIO.indexOf(codec(b)) || (Number(b.channels) || 0) - (Number(a.channels) || 0));
-    if (others.length) return { route: 'origine', reason: `son ${heard(audio)} remplacé par ${heard(others[0])}`, audio: others[0], swappedFrom: audio };
-    return { route: 'hls', reason: `son ${heard(audio)} (l’iPhone ne le lit pas)`, audio };
+    if (others.length) return { route: 'origine', reason: L('son {a} remplacé par {b}', { a: heard(audio), b: heard(others[0]) }), audio: others[0], swappedFrom: audio };
+    return { route: 'hls', reason: L('son {nom} (l’iPhone ne le lit pas)', { nom: heard(audio) }), audio };
 }
 
 /**
@@ -121,8 +122,8 @@ export function offlineAudioTrack(audioTracks = [], aid = 'auto') {
 export function offlineAudioNote(track, route = 'hls') {
     if (!track) return '';
     const codec = String(track.codec || '').toUpperCase();
-    if (route === 'origine' || COPIED_AUDIO.includes(codec)) return 'gardée telle quelle';
-    return `convertie en Dolby Digital+ ${Number(track.channels) > 2 ? '5.1' : 'stéréo'} (l’iPhone ne lit pas le ${track.badge || codec || 'format d’origine'})`;
+    if (route === 'origine' || COPIED_AUDIO.includes(codec)) return L('gardée telle quelle');
+    return L('convertie en Dolby Digital+ {canaux} (l’iPhone ne lit pas le {format})', { canaux: Number(track.channels) > 2 ? '5.1' : L('stéréo'), format: track.badge || codec || L('format d’origine') });
 }
 
 /** Ce que les pastilles de la copie doivent dire : une qualité réduite n'est plus ni 4K ni Dolby Vision. */
@@ -255,7 +256,7 @@ export function buildOfflineManifest({ item, plan, quality = 'original', audio =
 }
 
 // Ce que buildOfflineManifest lit du film : rien de plus ne voyage avec le téléchargement.
-const MANIFEST_ITEM_FIELDS = ['id', 'rawId', 'serverId', 'mediaSourceId', 'audioTracks', 'type', 'year', 'overview', 'seriesId', 'seriesName', 'seasonNumber', 'episodeNumber', 'durationSec', 'fps', 'chapters', 'isDolbyVision', 'dvStrippable', 'hasHdr10Plus'];
+const MANIFEST_ITEM_FIELDS = ['id', 'rawId', 'serverId', 'mediaSourceId', 'audioTracks', 'type', 'year', 'overview', 'seriesId', 'seriesName', 'seasonId', 'seasonNumber', 'episodeNumber', 'special', 'durationSec', 'fps', 'chapters', 'isDolbyVision', 'dvStrippable', 'hasHdr10Plus'];
 
 /**
  * Ce que la page confie au téléchargement pour retrouver le film s'il finit sans elle (sur iPhone il
@@ -384,7 +385,7 @@ export function offlineSessionTracks(manifest) {
         index: s.index,
         mpvSid: i + 1,
         lang: s.lang || 'und',
-        title: s.title || `Sous-titres ${i + 1}`,
+        title: s.title || L('Sous-titres {n}', { n: i + 1 }),
         codec: 'VTT',
         isDefault: !!s.isDefault,
         isForced: !!s.isForced,

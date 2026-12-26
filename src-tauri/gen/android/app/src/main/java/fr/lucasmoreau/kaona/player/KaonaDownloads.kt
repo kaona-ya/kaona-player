@@ -57,6 +57,23 @@ object KaonaDownloads {
     WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
   }
 
+  /** Another account on this phone: nothing more is fetched for the last one, and the files made for it go. */
+  @Synchronized
+  fun clear(context: Context) {
+    WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK)
+    val done = list(context, "done")
+    for (i in 0 until done.length()) done.optJSONObject(i)?.let { row ->
+      listOf(row.optString("path"), if (row.isNull("coverPath")) "" else row.optString("coverPath")).forEach { if (it.isNotEmpty()) discard(context, it) }
+    }
+    prefs(context).edit().clear().commit()
+  }
+
+  // A file of the app's offline folder only.
+  private fun discard(context: Context, path: String) {
+    val file = File(path)
+    if (file.parentFile?.canonicalFile == dir(context).canonicalFile) file.delete()
+  }
+
   /** The next title to download, or null. */
   @Synchronized
   internal fun next(context: Context): JSONObject? = list(context, "pending").optJSONObject(0)
@@ -64,6 +81,11 @@ object KaonaDownloads {
   @Synchronized
   internal fun finished(context: Context, item: JSONObject, path: String?, size: Long, coverPath: String?) {
     val pending = list(context, "pending")
+    // Cleared while it was coming (clear): not kept.
+    if (item.optString("trackId") !in ids(pending)) {
+      path?.let { discard(context, it) }
+      return
+    }
     val rest = JSONArray()
     for (i in 0 until pending.length()) {
       val it = pending.optJSONObject(i) ?: continue

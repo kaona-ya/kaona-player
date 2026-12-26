@@ -24,6 +24,9 @@
 mod fmp4;
 #[path = "mkv2mp4.rs"]
 mod mkv2mp4;
+// The same guard as Kaona Music's downloads and relays (a copy of its net_guard.rs).
+#[path = "net_guard.rs"]
+mod net_guard;
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -363,14 +366,16 @@ fn clean_id(item_id: &str) -> String {
         .collect()
 }
 
+/// Les extensions d'un film gardé hors ligne, et celles des fichiers joints (sous-titres, affiche).
+const FILM_EXTENSIONS: [&str; 12] = ["mkv", "mp4", "m4v", "mov", "webm", "ts", "m2ts", "avi", "mpg", "mpeg", "wmv", "ogv"];
+const SIDECAR_EXTENSIONS: [&str; 7] = ["vtt", "srt", "ass", "jpg", "jpeg", "png", "webp"];
+
+/// Le nom du film : son identifiant, puis une extension de `FILM_EXTENSIONS`. Le conteneur vient du
+/// serveur, qui en donne parfois plusieurs (« mov,mp4,m4a ») : le premier connu, sinon « mkv ».
 fn safe_filename(item_id: &str, ext: &str) -> String {
-    let clean_ext: String = ext
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_lowercase();
-    let final_ext = if clean_ext.is_empty() { "mkv".into() } else { clean_ext };
-    format!("{}.{}", clean_id(item_id), final_ext)
+    let ext = ext.to_ascii_lowercase();
+    let known = ext.split(',').map(str::trim).find(|e| FILM_EXTENSIONS.contains(e)).unwrap_or("mkv");
+    format!("{}.{}", clean_id(item_id), known)
 }
 
 /// Le nom d'un fichier joint : celui du film, puis le sien (`<film>.sub3.vtt`).
@@ -450,7 +455,9 @@ const KEEP_PARTIAL_SECS: u64 = 7 * 24 * 3600;
 fn http_client() -> Result<reqwest::Client, String> {
     // Un seul client pour tout un film : la connexion au serveur (et sa négociation TLS) sert à
     // tous les segments.
-    reqwest::Client::builder()
+    // net_guard : chaque nom résolu et chaque redirection vérifiés ; l'adresse quittée, qui porte la
+    // clé du compte, n'est pas dite à la suivante.
+    net_guard::builder()
         .connect_timeout(Duration::from_secs(20))
         // Jellyfin fait attendre un segment tant que ffmpeg ne l'a pas écrit.
         .read_timeout(Duration::from_secs(180))
@@ -503,7 +510,13 @@ async fn until<F: std::future::Future>(job: &Job, future: F) -> Result<F::Output
 }
 
 async fn send(job: &Job, request: reqwest::RequestBuilder) -> Result<reqwest::Response, String> {
-    let response = until(job, request.send())
+    // Une adresse écrite en chiffres ne passe pas par le résolveur : vérifiée ici.
+    let (client, request) = request.build_split();
+    let request = request.map_err(|e| format!("Échec du téléchargement hors-ligne : {}", net_error(e)))?;
+    if !net_guard::may_fetch(request.url()) {
+        return Err("Échec du téléchargement hors-ligne : adresse refusée".into());
+    }
+    let response = until(job, client.execute(request))
         .await?
         .map_err(|e| format!("Échec du téléchargement hors-ligne : {}", net_error(e)))?;
     if !response.status().is_success() {
@@ -1113,6 +1126,10 @@ async fn fetch_sidecar(client: &reqwest::Client, dir: &Path, item_id: &str, side
     let path = dir.join(sidecar_filename(item_id, &sidecar.name));
     let mut out = SidecarResult { name: sidecar.name.clone(), path: path.to_string_lossy().into_owned(), size: 0, error: String::new() };
     let fetched: Result<Vec<u8>, String> = async {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !SIDECAR_EXTENSIONS.contains(&ext.as_str()) {
+            return Err("type de fichier refusé".into());
+        }
         let url = reqwest::Url::parse(&sidecar.url).map_err(|e| e.to_string())?;
         let response = send(job, client.get(url)).await?;
         let bytes = until(job, response.bytes()).await?.map_err(net_error)?;
@@ -2042,6 +2059,10 @@ mod tests {
         assert_eq!(safe_filename("jf:srv:abc", "MP4"), "jf_srv_abc.mp4");
         assert_eq!(sidecar_filename("jf:srv:abc", "sub3.vtt"), "jf_srv_abc.sub3.vtt");
         assert_eq!(sidecar_filename("jf:srv:abc", "../../x"), "jf_srv_abc._.._x");
+        // Le conteneur donné par le serveur n'est une extension que s'il est connu.
+        for (given, ext) in [("mkv", "mkv"), ("MOV", "mov"), ("ts", "ts"), ("webm", "webm"), ("mov,mp4,m4a,3gp", "mov"), ("exe", "mkv"), ("", "mkv"), ("m.p4", "mkv"), ("../../lnk", "mkv")] {
+            assert_eq!(safe_filename("a", given), format!("a.{ext}"), "{given}");
+        }
         let dir = Path::new("/data/offline");
         assert!(inside(dir, "/data/offline/a.mp4").is_some());
         assert!(inside(dir, "/data/offline/../secret").is_none());
@@ -2786,6 +2807,22 @@ mod tests {
         let ours = download(&dir, &address, &Arc::new(Job::default())).unwrap_err();
         assert!(!ours.contains("SECRET123") && !ours.contains("master.m3u8"), "{ours}");
         assert!(ours.starts_with("Échec du téléchargement hors-ligne"), "{ours}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refused_addresses_and_files_are_not_fetched() {
+        let dir = temp_dir("garde");
+        let error = download(&dir, "http://169.254.169.254/Videos/a/stream.mp4?static=true", &Arc::new(Job::default())).unwrap_err();
+        assert!(error.contains("adresse refusée"), "{error}");
+        // Un fichier joint : ni une adresse refusée, ni un nom qui n'est pas un sous-titre ou une image.
+        let client = http_client().unwrap();
+        for (name, url, why) in [("sub1.vtt", "http://169.254.169.254/a.vtt", "adresse refusée"), ("x.exe", "http://127.0.0.1:9/a", "type de fichier refusé")] {
+            let sidecar = Sidecar { name: name.into(), url: url.into() };
+            let out = tauri::async_runtime::block_on(fetch_sidecar(&client, &dir, "film", &sidecar, &Job::default()));
+            assert!(out.error.contains(why), "{name}: {}", out.error);
+            assert!(!Path::new(&out.path).exists());
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 

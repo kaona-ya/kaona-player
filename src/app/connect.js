@@ -10,10 +10,15 @@
 // that has that server, signed in as the user it names, approves its Quick
 // Connect code once its user said « Autoriser » (setting
 // connect:approveJellyfin, this device only).
+//
+// While Spotify is strict (spotify-strict.js), the song Spotify plays is not told: the other devices see this one
+// playing, without what, and cannot take it over. The Spotify songs that follow another one are left out.
 
+import { strictOn as spotifyOnly } from './spotify-strict.js';
 import { t } from './i18n.js';
 import { accountCover } from './share-card.js';
 import { cleanQuickConnectArgs } from '../kaona-client/index.js';
+import { strictOn, strictTrack } from './spotify-strict.js';
 
 const HEARTBEAT_MS = 15000;
 const MAX_REFS = 120;
@@ -75,11 +80,15 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
     const usable = () => kaona.isSignedIn() && typeof kaona.connectPresence === 'function' && !!library.deviceId;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+    // A song of the player that Spotify alone knows of (its own copy may not say its service: the library's does).
+    const strictSong = (id, data = null) => strictOn() && (strictTrack(data) || (typeof library.getTrackSync === 'function' && strictTrack(library.getTrackSync(id))));
+
     function myState() {
         const p = getPlayer();
         if (!p) return { playing: false };
         const st = p.state();
         const t = st.trackData;
+        if (st.track && strictSong(st.track, t)) return { playing: playingNow(st), volume: Number.isFinite(st.volume) ? st.volume : null, shuffle: !!st.shuffle, repeat: st.repeat === 'all' || st.repeat === 'one' ? st.repeat : 'off' };
         // A song still loading counts as playing, unless the player was paused
         // meanwhile (« Envoyer » right after « Écouter ici »: the others saw
         // this device playing for up to 15 s and refused to hand the sound back).
@@ -112,7 +121,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
         const q = p.queue();
         const ids = [st.track, ...(q.queue || []), ...(q.next || [])];
         const refs = [];
-        for (const id of ids) { const r = library.portableRef(id); if (r && !refs.includes(r)) refs.push(r); if (refs.length >= MAX_REFS) break; }
+        for (const id of ids) { if (strictSong(id)) continue; const r = library.portableRef(id); if (r && !refs.includes(r)) refs.push(r); if (refs.length >= MAX_REFS) break; }
         return refs;
     }
 
@@ -125,6 +134,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
         const out = [];
         for (const id of [...(q.queue || []), ...(q.next || [])]) {
             const t = library.getTrackSync(id);
+            if (strictTrack(t)) continue;
             const ref = library.portableRef(id);
             if (t && ref) out.push({ ref, title: t.title || '', artist: t.artist || '', cover: /^https:/.test(t.cover || '') ? accountCover(t.cover) : '' });
             if (out.length >= MAX_UP_NEXT) break;
@@ -179,18 +189,19 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
     }
 
     // A playlist of a service asked from elsewhere (the web now-playing page):
-    // { service: 'spotify', id: its id there, name, shuffle }. Lucas (4 nov.):
-    // each Spotify playlist has its twin on his Jellyfin, often in FLAC, and
-    // that twin plays first: a playlist of a personal server whose name is the
-    // same once accents, emoji, case and « FLAC » are set aside (the FLAC one
+    // { service: 'spotify', id: its id there, name, shuffle }. A Spotify playlist
+    // often has its twin on a personal server, in FLAC, and that twin plays
+    // first: a playlist of a personal server whose name is the same once accents, emoji, case and « FLAC » are set aside (the FLAC one
     // before the other). Else the service's own, by its id, else by its name.
+    // While Spotify is strict, a Spotify playlist plays from Spotify or not at all: no twin, no other source's.
     // The servers' lists may still be loading at start (eight seconds at most).
     async function playPlaylist({ service = '', id = '', name = '', shuffle = false }, who) {
         const p = getPlayer();
         const find = () => {
-            const all = typeof library.serverPlaylists === 'function' ? library.serverPlaylists() : [];
+            let all = typeof library.serverPlaylists === 'function' ? library.serverPlaylists() : [];
             const kindOf = (pl) => { const s = library.serverById && library.serverById(pl.serverId); return s ? s.kind : ''; };
             const byId = id ? all.find((pl) => String(pl.subId) === String(id) && (!service || !kindOf(pl) || kindOf(pl) === service)) : null;
+            if (spotifyOnly() && (service === 'spotify' || (byId && kindOf(byId) === 'spotify'))) all = all.filter((pl) => kindOf(pl) === 'spotify');
             const wanted = playlistKey(name || (byId && byId.title) || '');
             if (wanted) {
                 const own = all.filter((pl) => PERSONAL.has(kindOf(pl)) && playlistKey(pl.title) === wanted);
@@ -546,6 +557,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
             return;
         }
         if (!st || !st.track) throw new Error(t('connect.nothingHere'));
+        if (strictSong(st.track, st.trackData)) throw new Error(t('connect.spotifyStays'));
         const refs = queueRefs(p);
         if (!refs.length) throw new Error(t('connect.cantTravel'));
         const positionMs = Math.round((p.time ? p.time() : 0) * 1000);

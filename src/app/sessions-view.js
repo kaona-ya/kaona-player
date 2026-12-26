@@ -2,8 +2,11 @@
 // chaque appareil où le Kaona ID est ouvert, le fermer, ou tous les autres
 // d'un coup (un téléphone perdu, un jeton resté dans un fichier). Jamais un jeton : seulement l'id de la
 // session, son nom d'appareil et ses dates. Le style est celui des personnes bloquées (share.css).
+// The list is Kaona Player's own devices; the other apps' sessions stand folded under one line with their count,
+// opened there and closed the same way.
 
 import { h, clear } from './dom.js';
+import { icon } from './icons.js';
 import { t, dateLocale } from './i18n.js';
 import { askConfirm } from './dialog.js';
 import { HIDDEN_CHARS } from '../kaona-client/index.js';
@@ -27,23 +30,44 @@ export function deviceLabel(device) {
 }
 
 /**
- * One row per device (29 Nov. evening, Lucas: « des dizaines et des dizaines d'appareils connectés »: every sign-in
- * is a session, so one phone showed up a dozen times). This device first, alone; the others grouped by their name
- * (and scope), the most recently seen first, each with its sessions.
+ * One row per device: every sign-in is a session, so one phone would show up a dozen times. This device first,
+ * alone; the others grouped by their name (the only thing that tells two devices apart), the most recently seen
+ * first, each with its sessions. `scope`: « media » when all of them only read the server's media.
  */
 export function sessionGroups(list) {
     const groups = [];
     const byKey = new Map();
     for (const s of sessionRows(list)) {
         if (s.current) { groups.push({ label: s.label, current: true, scope: s.scope, sessions: [s], last: Number(s.lastSeenAt) || 0 }); continue; }
-        const key = `${s.label}|${s.scope || ''}`;
-        let g = byKey.get(key);
-        if (!g) { g = { label: s.label, current: false, scope: s.scope, sessions: [], last: 0 }; byKey.set(key, g); groups.push(g); }
+        let g = byKey.get(s.label);
+        if (!g) { g = { label: s.label, current: false, scope: s.scope, sessions: [], last: 0 }; byKey.set(s.label, g); groups.push(g); }
+        if (s.scope !== g.scope) g.scope = 'all';
         g.sessions.push(s);
         g.last = Math.max(g.last, Number(s.lastSeenAt) || 0);
     }
     return groups;
 }
+
+// The names Kaona Player gives its devices (views.js deviceName, Kaona Video's kaonaDevice).
+const PLAYER_NAME = /^Kaona (?:bureau|mobile|web|TV|Video|Vidéo|Player|Music)(?![\p{L}\p{N}])/iu;
+
+/** A session of Kaona Player: this one, one that says so, or one without an app whose name is Kaona Player's. */
+export function isPlayerSession(s) {
+    if (!s) return false;
+    if (s.current || s.app === 'kaona-player') return true;
+    return !s.app && PLAYER_NAME.test(deviceLabel(s.device));
+}
+
+/** The two lists of the section: Kaona Player's devices, and the other apps'. No session is in neither. */
+export function sessionLists(list) {
+    const rows = sessionRows(list);
+    return { player: sessionGroups(rows.filter(isPlayerSession)), others: sessionGroups(rows.filter((s) => !isPlayerSession(s))) };
+}
+
+/** A device's name as shown: « Kaona bureau · Windows », the name sent to the server, reads « Kaona Player · Windows ». */
+export const shownName = (label) => String(label || '')
+    .replace(/^Kaona (?:bureau|mobile)(?= ·|$)/, 'Kaona Player')
+    .replace(/^Kaona web(?= ·|$)/, 'Kaona Player (web)');
 
 /** How many sessions « Déconnecter partout ailleurs » would close. */
 export const othersCount = (list) => sessionRows(list).filter((s) => !s.current).length;
@@ -72,10 +96,11 @@ export function connectedDevicesSection({ kaona, toast = () => {} }) {
         list.dataset.painted = '1';
         let sessions;
         try { sessions = await kaona.sessions(); } catch (e) { clear(list); list.append(h('p', { class: 'muted' }, t('views.settings.sessionsFailed', { msg: (e && e.message) || String(e) }))); return; }
+        const wasOpen = !!list.querySelector('.ksessions__others[open]');
         clear(list);
         if (sessions === null) { list.append(h('p', { class: 'muted' }, t('views.settings.sessionsUnsupported'))); othersBtn.hidden = true; return; }
-        for (const g of sessionGroups(sessions)) {
-            const name = g.label || t('views.settings.sessionsUnknownDevice');
+        const row = (g) => {
+            const name = shownName(g.label) || t('views.settings.sessionsUnknownDevice');
             const many = g.sessions.length > 1;
             const sub = [g.current ? t('views.settings.sessionsThis') : t('views.settings.sessionsSeen', { date: when(g.last) })];
             if (many) sub.push(t('views.settings.sessionsCount', { n: g.sessions.length }));
@@ -89,9 +114,22 @@ export function connectedDevicesSection({ kaona, toast = () => {} }) {
                     repaintAll();
                 } catch (e) { btn.disabled = false; repaintAll(); failed(e); }
             } }, t('views.settings.sessionsClose'));
-            list.append(h('div', { class: 'kinbox-blocked__row', 'data-session': g.sessions[0].id },
-                h('span', { class: 'kshare-person__txt' }, h('b', null, name), h('small', null, sub.join(' · '))),
-                btn));
+            return h('div', { class: 'kinbox-blocked__row', 'data-session': g.sessions[0].id },
+                h('span', { class: 'kshare-person__txt' }, h('b', { title: name }, name), h('small', null, sub.join(' · '))),
+                btn);
+        };
+        const { player, others } = sessionLists(sessions);
+        list.append(...player.map(row));
+        // The other apps: one line, folded. Its content is in the page only once opened, and stays open when a
+        // sign-out draws the list again.
+        if (others.length) {
+            const box = h('div', { class: 'kinbox-blocked__list ksessions__list' });
+            const fold = h('details', { class: 'ksessions__others', ontoggle: () => { if (fold.open && !box.firstChild) box.append(...others.map(row)); } },
+                h('summary', { class: 'ksessions__sum' }, icon('down', { size: 16, cls: 'ksessions__chev' }),
+                    h('span', null, t('views.settings.sessionsOtherApps')), h('span', { class: 'ksessions__n' }, String(others.length))),
+                box);
+            if (wasOpen) { box.append(...others.map(row)); fold.open = true; }
+            list.append(fold);
         }
         const n = othersCount(sessions);
         othersBtn.hidden = n === 0;

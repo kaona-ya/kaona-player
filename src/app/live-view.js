@@ -13,7 +13,7 @@
 import { h, clear } from './dom.js';
 import { t } from './i18n.js';
 import { icon } from './icons.js';
-import { STATIONS, PREFIX, CUSTOM_KEY, CUSTOM_MAX, customStation, stationTrack, stationCover, withEdit, orderStations, stationArt, hlsUrl, HLS_PREFIX, adFreeUrl, groupStations, liveWay } from './live-radios.js';
+import { STATIONS, PREFIX, CUSTOM_KEY, CUSTOM_MAX, customStation, stationTrack, stationCover, withEdit, orderStations, stationArt, retiredStation, hlsUrl, HLS_PREFIX, adFreeUrl, groupStations, liveWay } from './live-radios.js';
 import { createLiveNow, nextAskIn } from './live-now.js';
 import { openActionSheet } from './mobile.js';
 import { attachRadioTouch } from './live-touch.js';
@@ -48,7 +48,9 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
     const base = () => [...STATIONS.map((s) => withEdit(s, edits[s.id])), ...custom];
     /** Every station in his order; `withHidden`: the hidden ones too. */
     const all = ({ withHidden = false } = {}) => orderStations(base(), order).filter((s) => withHidden || !hidden.has('radio:' + s.id));
-    const byId = (id) => base().find((s) => PREFIX + s.id === id || s.id === id) || null;
+    const byId = (id) => base().find((s) => PREFIX + s.id === id || s.id === id) || retiredStation(String(id || '').replace(PREFIX, ''), edits);
+    /** « SomaFM Lush · This station is no longer in the list ». */
+    const goneLine = (st) => [st.name, t('live.gone')].join(' · ');
     const saveCustom = () => db.settings.set(CUSTOM_KEY, custom.map(({ id, name, url, where, tag, art }) => ({ id, name, url, where, tag, art })));
     async function load() {
         try { custom = ((await db.settings.get(CUSTOM_KEY, [])) || []).map(customStation).filter(Boolean); } catch { custom = []; }
@@ -166,7 +168,7 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
         const id = playing();
         if (!id) { watching = ''; return; }
         const st = byId(id);
-        if (!st) return;
+        if (!st || st.retired) return;
         watching = id;
         reading = true;
         let moved = false;
@@ -211,7 +213,7 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
         const st = byId(String(id || ''));
         if (!st) return null;
         const n = nowOf(st.id);
-        return stationTrack(st, { liveWord: t('live.live'), now: n && artMode === 'station' ? { ...n, cover: '' } : n, songArt: artMode === 'song', hls: useHls, relay: way.relay });
+        return stationTrack(st, { liveWord: t('live.live'), goneWord: t('live.gone'), now: n && artMode === 'station' ? { ...n, cover: '' } : n, songArt: artMode === 'song', hls: useHls, relay: way.relay });
     }
     // FIP by HLS and the local relay: Windows and the iPhone (live-radios.js liveWay).
     const way = liveWay(platform);
@@ -219,7 +221,7 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
     /** The player's `kaona-stream:radio:<id>`: its HLS address, or its Icecast stream when the playlist does not answer. */
     async function resolveStream(placeholder) {
         const st = byId(String(placeholder || '').slice(HLS_PREFIX.length));
-        if (!st) throw new Error(t('live.gone'));
+        if (!st || st.retired) throw new Error(t('live.gone'));
         const url = hlsUrl(st);
         if (url) {
             const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -234,6 +236,7 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
     function play(st) {
         const player = getPlayer();
         if (!player) return;
+        if (st.retired) { toast(goneLine(st), 6000); return; }
         player.playTracks([PREFIX + st.id], 0, 'live:' + st.id, st.name);
         setTimeout(notePlaying, 300);
     }

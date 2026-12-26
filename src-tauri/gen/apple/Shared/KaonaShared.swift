@@ -20,9 +20,14 @@ func kaonaDir() -> URL? {
     return dir
 }
 
+/// Held while the log is read and written again: a line under way never brings back a log that was just erased.
+private let logLock = NSLock()
+
 /// One line in debug.log: time, process, message. The log keeps its last 64 KB.
 func kaonaLog(_ message: String) {
     guard let dir = kaonaDir() else { return }
+    logLock.lock()
+    defer { logLock.unlock() }
     let file = dir.appendingPathComponent("debug.log")
     let who = Bundle.main.bundleIdentifier ?? "?"
     let line = "\(ISO8601DateFormatter().string(from: Date())) [\(who)] \(message)\n"
@@ -30,6 +35,16 @@ func kaonaLog(_ message: String) {
     data.append(Data(line.utf8))
     if data.count > 65_536 { data = data.suffix(49_152) }
     try? data.write(to: file, options: .atomic)
+}
+
+/// The log erased, with its copy in Documents (KaonaPip.m writes both).
+func kaonaForgetLog() {
+    logLock.lock()
+    defer { logLock.unlock() }
+    if let dir = kaonaDir() { try? FileManager.default.removeItem(at: dir.appendingPathComponent("debug.log")) }
+    if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        try? FileManager.default.removeItem(at: docs.appendingPathComponent("kaona-pip.log"))
+    }
 }
 
 /// A JSON file of the folder, as a dictionary or an array.

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
 import { createConnect } from '../src/app/connect.js';
+import { setStrictRule } from '../src/app/spotify-strict.js';
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const until = async (test, ms = 2000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await new Promise((r) => setTimeout(r, 10)); } return false; };
@@ -93,6 +94,40 @@ export async function connectTests(test) {
         assert.ok(await until(() => toasts.slice(before).some((x) => /Absente/.test(x)), 12000), 'missing: said');
         pc.connect.stop && pc.connect.stop();
         site.connect.stop && site.connect.stop();
+    });
+
+    await test('kaona connect: while Spotify is strict, a Spotify playlist asked from elsewhere plays from Spotify or not at all', async () => {
+        const lists = [
+            { id: 'splaylist:spx:pl1', serverId: 'spx', subId: 'pl1', title: 'Soirée' },
+            { id: 'splaylist:srv:9', serverId: 'srv', subId: '9', title: 'Soirée (FLAC)' },
+            { id: 'splaylist:srv:10', serverId: 'srv', subId: '10', title: 'Matin' },
+        ];
+        // What one order played, or what was said.
+        const ask = async (strict, args) => {
+            setStrictRule(() => strict);
+            const played = [];
+            const said = [];
+            const player = { state: () => ({ track: null }), queue: () => ({ queue: [], next: [] }), on: () => () => {}, pause() {}, playTracks: (ids) => { played.push(...ids); } };
+            const library = { deviceId: 'kaona-essai', portableRef: () => null, idFromRef: () => null, serverPlaylists: () => lists, serverById: (id) => ({ kind: id === 'spx' ? 'spotify' : 'jellyfin' }), serverPlaylistTracks: async (id) => [{ id: 'de:' + id }] };
+            let on = true;
+            const orders = [{ seq: 1, cmd: 'playPlaylist', args }];
+            const kaona = { isSignedIn: () => on, connectPresence: async () => {}, connectDevices: ({ wait } = {}) => (wait ? new Promise(() => {}) : Promise.resolve({ devices: [], version: 1 })), connectInbox: (id, { after } = {}) => (after === undefined ? Promise.resolve({ seq: 0 }) : orders.length ? Promise.resolve({ commands: orders.splice(0), seq: 1 }) : new Promise(() => {})) };
+            const connect = createConnect({ getPlayer: () => player, library, kaona, deviceName: 'essai', toast: (m) => said.push(m) });
+            connect.start();
+            const until = Date.now() + 12000; // it waits eight seconds for the lists before it says « missing »
+            while (!played.length && !said.length && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+            on = false;
+            return played.length ? played : said;
+        };
+        try {
+            const soiree = { service: 'spotify', id: 'pl1', name: 'Soirée' };
+            assert.deepEqual(await ask(true, soiree), ['de:splaylist:spx:pl1'], 'Spotify’s own, not the server’s of the same name');
+            assert.deepEqual(await ask(true, { id: 'pl1' }), ['de:splaylist:spx:pl1'], 'the same when the order does not say the service');
+            assert.deepEqual(await ask(true, { service: 'spotify', id: 'inconnue', name: 'soirée' }), ['de:splaylist:spx:pl1'], 'by its name, at Spotify');
+            assert.match((await ask(true, { service: 'spotify', id: 'inconnue', name: 'Matin' })).join(), /« Matin »/, 'not at Spotify: said, nothing else plays');
+            assert.deepEqual(await ask(false, soiree), ['de:splaylist:srv:9'], 'the administrator, as before');
+            assert.deepEqual(await ask(false, { service: 'spotify', id: 'inconnue', name: 'Matin' }), ['de:splaylist:srv:10']);
+        } finally { setStrictRule(null); }
     });
 
     await test('kaona connect: the phone drives the PC, takes its queue, hands its own', async () => {

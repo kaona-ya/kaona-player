@@ -115,12 +115,12 @@
             </intent-filter>
         </activity>
 
-        <!-- L'Accueil Kaona (KaonaHome.kt) : l'écran d'accueil de la box. Il ne devient l'accueil qu'avec
-             l'alias KaonaHomeLauncher, désactivé tant que Lucas ne l'a pas choisi :
-             adb shell pm enable fr.lucasmoreau.kaona.video.android/.KaonaHomeLauncher -->
+        <!-- L'Accueil Kaona (KaonaHome.kt) : l'écran d'accueil de la box. L'écran lui-même ne
+             s'ouvre que depuis l'appli ; Android passe par l'alias KaonaHomeLauncher, désactivé tant que
+             l'appli ne l'a pas activé (KaonaHome.setAsHome). -->
         <activity
             android:name=".KaonaHome"
-            android:exported="true"
+            android:exported="false"
             android:label="Accueil Kaona"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"

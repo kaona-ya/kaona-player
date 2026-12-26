@@ -271,4 +271,25 @@ export async function namedPlayFixesTests(run) {
         const [m] = await d.library.matchNamed([{ title: 'Sur Le Disque', artist: 'Nas Artiste' }]);
         assert.equal(m.track, null, 'matchNamed reads the same refusals');
     });
+
+    await test('named play fixes: « none » while one of his servers failed is asked again an hour later, a true one a week later', async () => {
+        const d = await device({ nas: [S('Sur Le Disque', 'Nas Artiste')] });
+        const now = Date.now;
+        const look = async (title) => (await d.library.matchNamed([{ title, artist: 'Nas Artiste' }]))[0].track;
+        try {
+            d.w.fail.nas = true;
+            assert.equal(await look('Sur Le Disque'), null);
+            d.w.fail.nas = false;
+            assert.equal(await look('Absent'), null);
+            const asked = d.w.count('nas');
+            assert.equal(await look('Sur Le Disque'), null, 'not at once');
+            assert.equal(d.w.count('nas'), asked);
+            const later = now() + 3600 * 1000 + 1000;
+            Date.now = () => later;
+            assert.equal((await look('Sur Le Disque')).title, 'Sur Le Disque');
+            const found = d.w.count('nas');
+            assert.equal(await look('Absent'), null);
+            assert.equal(d.w.count('nas'), found, 'the true « none » is kept');
+        } finally { Date.now = now; }
+    });
 }

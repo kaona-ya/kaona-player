@@ -16,7 +16,7 @@
     <string name="pinned_desc">Tes playlists épinglées, à lancer d’un toucher</string>
     <string name="recent_desc">Ce que tu as écouté dernièrement, à relancer d’un toucher</string>
     <string name="widget_desc">Le titre en cours et ses commandes</string>
-    <string name="tile_label">Kaona Music</string>
+    <string name="tile_label">Kaona Player</string>
     <string name="sc_liked">Favoris</string>
     <string name="sc_liked_long">Lire mes favoris</string>
     <string name="sc_resume">Reprendre</string>
@@ -29,7 +29,7 @@
     <string name="auto_playlists">Playlists</string>
     <string name="auto_artists">Artistes</string>
     <string name="auto_albums">Albums</string>
-    <string name="auto_open_app">Ouvre Kaona Music sur le téléphone</string>
+    <string name="auto_open_app">Ouvre Kaona Player sur le téléphone</string>
     <plurals name="auto_tracks">
         <item quantity="one">%d titre</item>
         <item quantity="other">%d titres</item>

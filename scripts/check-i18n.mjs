@@ -50,6 +50,21 @@ export async function i18nTests(test) {
         }
     });
 
+    await test('i18n: the main screens are translated, not left in English', () => {
+        const SCREENS = /^(profile|friends|history|library|plpanel|dragToPlaylist|discover2|journal|mirror\.push|lyricsPanel|upcoming|mlinks|fxView|desktop\.mini|audioOutputView\.eq|views\.(search|artist|release|track|rows|tracks|settings|social))\./;
+        // Names, an example and words these languages share with English.
+        const SHARED = new Set(['discover2.state.sc', 'discover2.state.offline', 'views.artist.streams', 'views.search.ytError', 'views.settings.emailPlaceholder', 'profile.playlists', 'profile.bio', 'audioOutputView.eq.glue', 'views.social.blendBtn', 'views.social.blendTitle', 'lyricsPanel.instrumental', 'mlinks.title', 'upcoming.type.album', 'upcoming.type.ep', 'upcoming.type.single']);
+        const OTHER_SCRIPTS = ['ru', 'ar', 'ja', 'ko', 'zh'];
+        const left = [];
+        for (const k of Object.keys(en)) {
+            if (!SCREENS.test(k) || SHARED.has(k) || typeof en[k] !== 'string' || !/[a-z]{2}/i.test(en[k].replace(/\{[^}]*\}/g, ''))) continue;
+            const same = LANGS.filter((l) => l !== 'fr' && l !== 'en' && TABLES[l][k] === en[k]);
+            // One word may be the same in a language or two; the same in four, or in another script, was never translated.
+            if (same.length >= 4 || same.some((l) => OTHER_SCRIPTS.includes(l))) left.push(`${k} (${same.join(' ')})`);
+        }
+        assert.deepEqual(left, []);
+    });
+
     await test('i18n: t() and the language setting across all 15 languages', () => {
         const before = getLang();
         assert.equal(before, 'fr');
@@ -60,6 +75,8 @@ export async function i18nTests(test) {
         assert.equal(getLang(), 'en');
         assert.equal(t('common.trackCount', { n: 1 }), '1 song');
         assert.equal(t('common.error', { msg: 'x' }), 'Error: x');
+        assert.equal(t('views.sources.indexed', { n: 1 }), '1 song indexed');
+        assert.equal(t('historyImport.count', { n: '1,000' }), '1,000 listens');
         for (const code of ['es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh']) {
             setLangSetting(code);
             assert.equal(getLang(), code);
@@ -70,6 +87,21 @@ export async function i18nTests(test) {
         }
         // Right to left for Arabic only; an unknown value follows the system; « Beta » never takes a circumflex.
         assert.ok(isRtl('ar') && !isRtl('fr') && !isRtl('he'));
+        // The number decides the word (« 1 titre », « 2 titres »), written for reading or not; never a word that stays between braces.
+        setLangSetting('fr');
+        assert.deepEqual([0, 1, 2].map((n) => t('views.sources.indexed', { n })), ['0 titre indexé', '1 titre indexé', '2 titres indexés']);
+        assert.deepEqual(['1,5', '1\u202f234'].map((n) => t('journal.stars', { n })), ['1,5 étoile sur 5', '1\u202f234 étoiles sur 5']);
+        assert.equal(t('views.offlineSet.removeAllConfirm', { n: 1 }), 'Retirer le titre téléchargé de cet appareil ? Il reste sur ton serveur.');
+        assert.equal(t('views.offlineSet.removeAllConfirm', { n: 12 }), 'Retirer les 12 titres téléchargés de cet appareil ? Ils restent sur ton serveur.');
+        for (const code of ['fr', 'en']) {
+            setLangSetting(code);
+            for (const [k, v] of Object.entries(TABLES[code])) {
+                if (typeof v !== 'string' || !/\{\w+\?/.test(v)) continue;
+                const vars = Object.fromEntries([...v.matchAll(/\{(\w+)/g)].map((m) => [m[1], 1]));
+                for (const n of [1, 2]) assert.ok(!/[{}|]/.test(t(k, { ...vars, ...Object.fromEntries(Object.keys(vars).map((x) => [x, n])) })), `${k} (${code})`);
+                assert.ok(!/\b1 \p{L}+s\b/u.test(t(k, vars)), `${k} (${code}): « ${t(k, vars)} »`);
+            }
+        }
         setLangSetting('nope');
         assert.equal(getLangSetting(), 'auto');
         for (const code of LANGS) {
@@ -132,7 +164,7 @@ export async function i18nTests(test) {
     await test('Signaler un bug: beside Réglages, the shell’s under Kaona Player, both as kaona-player', async () => {
         const read = (f) => fs.readFileSync(f, 'utf8');
         // Music alone: beside the title of Réglages. Under Kaona Player: the shell's, never two.
-        assert.match(read('src/app/views.js'), /pageWith\(t\('common\.settings'\), null, bugButton\(\{ playerShell, platform \}\)/);
+        assert.match(read('src/app/views.js'), /settingsPage\(bugButton\(\{ playerShell, platform \}\)/);
         const { bugButton, bugEnvelope } = await import('../src/app/bug-report.js');
         const { setServices } = await import('../src/config/services.js');
         setServices({ bugReport: 'https://api.example.com/bug-report' });

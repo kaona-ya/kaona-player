@@ -21,7 +21,9 @@
 // playerTests(test) can be handed the runner of scripts/check.mjs.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,14 +35,15 @@ import {
     isMusicHome, isVideoHome, isHome, isMusicSettings, isVideoSettings, isSettingsRoute, musicSettingsRubric, videoRoute,
     pillVisible, pillLabels, soundtrackOffer,
     normalizeServerUrl, jellyfinServerKey, sameJellyfinUser, tokenMark, musicServerToVideo, videoServerToMusic, musicThemeToVideo,
-    runSharedSync, createYieldMachine, closeFilm, bugReportDetails, screenOf, deviceOf,
+    runSharedSync, createHeldNative, createYieldMachine, closeFilm, bugReportDetails, screenOf, deviceOf,
     wantsSelfTest, buildWantsSelfTest, isAppObject, withTimeout, plain,
     SLEEP_KEY, SLEEP_CHOICES, SLEEP_LATE_MS, createSleepClock, CROSS_KEY, CROSS_TTL_MS, crossKey, createCrossDesk,
     STALL_TICK_MS, STALL_MIN_MS, createStallWatch, stallLine,
     secureSessionStore, KEYCHAIN_MARK, SESSION_SECRET,
-    SUITE_LOCALE_KEY, startLocale, settingsFrame, settingsDrawn, reloadNow,
+    SUITE_LOCALE_KEY, startLocale, settingsFrame, leavesForVideo, VIDEO_TAB_ROUTES, settingsDrawn, reloadNow,
 } from '../player/shell-lib.js';
 import { LANGS } from '../src/app/i18n.js';
+import { playerUpdateEndpoints } from './local-config.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIDEO_DIR = path.resolve(process.env.KAONA_VIDEO_DIR || path.join(ROOT, 'video'));
@@ -334,15 +337,25 @@ export async function playerTests(test) {
         const css = read('player/shell.css');
         assert.match(css, /@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n {4}\.p-switch \{[^}]*left: 50%/, 'in the middle of the title bar by default');
         // Over a bar at the top (Kaona Video, Music's layouts a and b): on its line, left of its round buttons (shell.js, dockPill).
+        // No blur under the pill on Music's bar: Chromium drew its lower edge again when the page beside it changed.
+        assert.match(css, /html\[data-mode='music'\]\[data-pill-docked\] \.p-switch \{[^}]*[^-]backdrop-filter: none/);
         assert.match(css, /html\[data-pill-docked\] \.p-switch \{[^}]*top: var\(--p-pill-top[^}]*left: var\(--p-pill-left/);
         assert.match(read('player/shell.js'), /function dockPill\(\)/);
+    });
+
+    await test('net_guard: Kaona Video’s copy is Kaona Music’s, as it is', () => {
+        assert.equal(read('video/src-tauri/src/net_guard.rs').replace(/\r\n/g, '\n'), read('src-tauri/src/net_guard.rs').replace(/\r\n/g, '\n'));
     });
 
     // libmpv: only the LGPL build, with its licence and the address of its sources (12 Dec. 2026).
     await test('libmpv: the LGPL build only, with its licence and its sources', async () => {
         const setupMpv = read('video/scripts/setup-mpv.mjs');
         assert.ok(!/startsWith\(`mpv-dev-\$\{arch\}/.test(setupMpv), 'setup-mpv never takes the GPL build of mpv');
-        assert.match(setupMpv, /startsWith\(`mpv-dev-lgpl-\$\{arch\}-2`\)/, 'setup-mpv takes the LGPL build');
+        assert.match(setupMpv, /asset: 'mpv-dev-lgpl-x86_64-2[^']+'/, 'setup-mpv takes the LGPL build');
+        assert.match(setupMpv, /asset: 'mpv-dev-lgpl-aarch64-2[^']+'/, 'setup-mpv takes the LGPL build on ARM');
+        // One version, one SHA-256 per archive (two Windows, one Mac): never « the latest ».
+        assert.equal((setupMpv.match(/sha256: '[0-9a-f]{64}'/g) || []).length, 3, 'each archive has its SHA-256');
+        assert.ok(!/releases\/latest/.test(setupMpv), 'setup-mpv takes no « latest » release');
         assert.match(setupMpv, /libmpvLicenceOf\(targetDll\)/, 'setup-mpv checks the DLL it installs');
         assert.match(read('scripts/release-player.mjs'), /\['libmpv-LICENSE\.txt', 'libmpv-SOURCE\.txt', 'libmpv-FFmpeg-LGPL-3\.0\.txt', 'libmpv-FFmpeg-GPL-3\.0\.txt'\]/, 'libmpv’s notices checked before a release');
         assert.ok(read('scripts/vendor-video.mjs').includes("'libmpv-LICENSE.txt', 'libmpv-SOURCE.txt', 'libmpv-FFmpeg-LGPL-3.0.txt', 'libmpv-FFmpeg-GPL-3.0.txt'"), 'libmpv’s notices vendored with the DLL');
@@ -417,6 +430,22 @@ export async function playerTests(test) {
         assert.match(read('scripts/release-player-macos-build.mjs'), /checkMacLibraries\(libFrom\)/, 'the macOS release checks what it copies');
     });
 
+    await test('Kaona Player: once MyDiscover’s page is in the main window, a film, the media controls and the window’s place still find that window', () => {
+        // Tauri's get_webview_window gives nothing for a window that holds a second webview (embed.rs).
+        const src = path.join(ROOT, 'src-tauri/src');
+        // lib.rs: Linux at start, before any second webview, and it needs the page; essai.rs: the Mac's trial build only.
+        const atStart = { 'lib.rs': 1, 'essai.rs': 2 };
+        for (const file of fs.readdirSync(src).filter((f) => f.endsWith('.rs'))) {
+            const found = (read(`src-tauri/src/${file}`).match(/get_webview_window\("main"\)/g) || []).length;
+            assert.equal(found, atStart[file] || 0, `${file}: get_window("main"), the window itself`);
+        }
+        assert.ok(!/get_webview_window\(&?label\)/.test(read('src-tauri/src/window_places.rs')), 'window_places.rs: a window by its name');
+        // The film engine is Kaona Video's file, adapted by vendor-video.mjs, which stops if the line has moved.
+        assert.match(read('scripts/vendor-video.mjs'), /mpv = mpv\.replace\(mainWindow, '\.get_window\("main"\)'\)/, 'mpv.rs, as Kaona Player compiles it');
+        // What Rust refuses is a sentence, not an Error: said as it is.
+        assert.match(read('video/src/app/app.js'), /n’a pas pu lire ce fichier : \{e\}', \{ e: \(err && err\.message\) \|\| String\(err\) \}/, 'the reason of a refused film');
+    });
+
     await test('Kaona Player on Windows: Kaona Video’s own player serves the same commands, and a film of mpv’s keeps to the one-sound rule', () => {
         const rust = read('src-tauri/src/video.rs');
         const lists = [...rust.matchAll(/generate_handler!\[\s*#!\[plugin\(video\)\]([\s\S]*?)\]\)/g)].map((m) => m[1].split(',').map((x) => x.trim().split('::').pop()).filter(Boolean).sort());
@@ -426,10 +455,17 @@ export async function playerTests(test) {
         const acl = read('src-tauri/build.rs');
         for (const name of lists[0]) assert.ok(acl.includes(`"${name}"`), `${name}: in build.rs's VIDEO_COMMANDS`);
         for (const name of ['local_tools_status', 'atelier_identify', 'atelier_merge', 'atelier_cancel']) assert.ok(lists[0].includes(name), `the Atelier: ${name}`);
-        // The Video mode's « Rechercher une mise à jour » on a computer asks Kaona Player's own updater; until
-        // 0.2.54-8 it was the phone's « nothing », and the Video mode always said « à jour » (Lucas, 25 Nov.).
-        assert.match(rust, /#\[cfg\(desktop\)\]\s*#\[tauri::command\]\s*async fn update_check\([^)]*\)[^{]*\{\s*crate::update::update_check\(app\)\.await/, 'video update_check → update.rs on a computer');
-        assert.match(rust, /#\[cfg\(desktop\)\]\s*#\[tauri::command\]\s*async fn update_install\([^)]*\)[^{]*\{\s*crate::update::update_install\(app\)\.await/, 'video update_install → update.rs on a computer');
+        // The Video mode's « Rechercher une mise à jour » asks Kaona Player's own updater, on a computer and on Android;
+        // only an iPhone answers « nothing ».
+        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_check\([^)]*\)[^{]*\{\s*crate::update::update_check\(app\)\.await/, 'video update_check → Kaona Player’s updater');
+        assert.match(rust, /#\[cfg\(target_os = "ios"\)\]\s*#\[tauri::command\]\s*fn update_check\(\)/, 'nothing on an iPhone');
+        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_install\([^)]*\)[^{]*\{\s*crate::update::update_install\(app\)\.await/, 'video update_install → Kaona Player’s updater');
+        assert.match(rust, /#\[cfg\(target_os = "ios"\)\]\s*#\[tauri::command\]\s*fn update_install\(\)/, 'nothing on an iPhone');
+        // Both pages can ask for the install: one runs, the other ends with it; a download that goes quiet stops (tested in update.rs).
+        const upd = read('src-tauri/src/update.rs').split('#[cfg(test)]')[0];
+        assert.match(upd, /pub async fn update_install<[\s\S]*?one_at_a_time\(work, /, 'update_install shares the install that runs');
+        for (const step of ['updater.check()', 'download']) assert.ok(upd.includes(`unless_quiet(QUIET, &last, ${step})`), `${step}: stopped when nothing comes`);
+        assert.ok(!upd.includes('download_and_install') && /const QUIET: Duration = Duration::from_secs\(60\);/.test(upd), 'no limit on the install itself');
         // A release carries the Atelier's tools (release-player.mjs stops without them).
         assert.match(read('scripts/release-player.mjs'), /\['mediainfo\.exe', 'mkvmerge\.exe', 'mediainfo-LICENSE\.txt', 'mkvtoolnix-COPYING\.txt'\]/, 'the Atelier’s tools checked before a release');
         // Off a computer (a phone): the phone's answers; on Windows, the Mac and Linux Kaona Video's own code.
@@ -463,6 +499,22 @@ export async function playerTests(test) {
         // open it, under a file type of its own (Kaona Music's, KaonaMusic.Audio, comes back if it goes).
         assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaona'], 'kaona:// opens Kaona Player');
         assert.deepEqual(conf.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates, not Kaona Music’s');
+        {
+            // A release never carries the committed example address: without the local file, every release script stops.
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kaona-endpoints-'));
+            const put = (name, host) => fs.writeFileSync(path.join(dir, 'src-tauri', name), JSON.stringify({ plugins: { updater: { endpoints: [`https://${host}/v1/updates/player/{{target}}/{{arch}}/{{current_version}}`] } } }));
+            try {
+                fs.mkdirSync(path.join(dir, 'src-tauri'));
+                assert.throws(() => playerUpdateEndpoints(dir), /aucune adresse/);
+                put('tauri.player.conf.json', 'updates.example.com');
+                assert.throws(() => playerUpdateEndpoints(dir), /celle d’exemple/);
+                put('tauri.player.local.conf.json', 'updates.kaona.test');
+                assert.equal(playerUpdateEndpoints(dir).length, 1);
+                fs.writeFileSync(path.join(dir, 'src-tauri', 'tauri.player.local.conf.json'), JSON.stringify({ plugins: { updater: { endpoints: ['https://updates.kaona.test/v1/updates/music/{{target}}'] } } }));
+                assert.throws(() => playerUpdateEndpoints(dir), /ailleurs que sur/);
+            } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+            for (const f of ['release-player.mjs', 'release-player-linux.mjs', 'release-player-macos-build.mjs']) assert.match(read('scripts/' + f), /playerUpdateEndpoints\(root\); \} catch \(e\) \{ fail\(e\.message\); \}/, f);
+        }
         assert.ok(conf.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
         const music = JSON.parse(read('src-tauri/tauri.windows.conf.json'));
         assert.equal(conf.bundle.fileAssociations.length, 1);
@@ -501,6 +553,118 @@ export async function playerTests(test) {
             const names = kt.match(/\.put\("filename", [^\n]*/g) || [];
             assert.ok(names.length >= 2 && names.every((l) => /\.put\("filename", (""|redactUrl\(currentUrl\)\.)/.test(l)), tree + ': filename through redactUrl');
         }
+    });
+
+    await test('Kaona Video on Android: the Kaona home screen opens from the app, or from Android through its alias', () => {
+        const manifest = read('video/src-tauri/gen/android/app/src/main/AndroidManifest.xml');
+        const home = manifest.match(/<activity\s+android:name="\.KaonaHome"[^>]*>/)[0];
+        assert.match(home, /android:exported="false"/, 'the screen itself is the app’s own');
+        const alias = manifest.match(/<activity-alias\s+android:name="\.KaonaHomeLauncher"[^>]*>/)[0];
+        assert.match(alias, /android:exported="true"/, 'Android opens it as the home screen');
+        for (const tree of ['src-tauri/gen/android', 'video/src-tauri/gen/android']) {
+            const kt = read(tree + '/app/src/main/java/fr/lucasmoreau/kaona/video/android/KaonaHome.kt');
+            const create = kt.slice(kt.indexOf('override fun onCreate('), kt.indexOf('setContentView('));
+            assert.ok(create.length > 100 && !/setAsHome|getBooleanExtra/.test(create), tree + ': what opens the screen never changes the home screen of the box');
+        }
+    });
+
+    await test('Kaona Video on a box: forgetting the server stops its service and erases what it kept', () => {
+        for (const tree of ['src-tauri/gen/android', 'video/src-tauri/gen/android']) {
+            const at = tree + '/app/src/main/java/fr/lucasmoreau/kaona/video/android/';
+            assert.match(read(at + 'KaonaVideoPlayer.kt'), /fun forgetRemote\(\) \{[^}]*KaonaRemoteService\.forget\(/, tree);
+            const service = read(at + 'KaonaRemoteService.kt');
+            const forget = service.slice(service.indexOf('fun forget('), service.indexOf('fun start('));
+            for (const part of ['.clear().commit()', 'stopService(', 'KaonaHome.HOME_FILE', 'KaonaDream.SCREENSAVER_FILE']) assert.ok(forget.includes(part), `${tree}: ${part}`);
+        }
+    });
+
+    await test('Update of the app on a box: from the checked address only, and judged by ApkRules', () => {
+        const at = 'app/src/main/java/fr/lucasmoreau/kaona/';
+        for (const tree of ['src-tauri/gen/android/', 'video/src-tauri/gen/android/']) {
+            const kt = read(tree + at + 'video/android/KaonaVideoPlayer.kt');
+            const from = kt.indexOf('fun downloadAndInstallUpdate(');
+            const update = kt.slice(from, kt.indexOf('fun getSetupJson(', from));
+            assert.ok(update.indexOf('instanceFollowRedirects = false') > 0 && update.indexOf('instanceFollowRedirects = false') < update.indexOf('conn.responseCode'), tree + ': no redirect followed');
+            assert.equal((kt.match(/ApkCheck\.refusal\(act, apk\)/g) || []).length, 2, tree + ': at the download and at the resumed install');
+        }
+        // Kaona Video's copy judges as Kaona Player's: only the package, the app's name and the comment differ.
+        const rules = (file) => read(file).replace(/\r/g, '').replace(/^package .*$/m, '').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/Kaona (Player|Vidéo)/g, 'Kaona');
+        for (const name of ['ApkRules.kt', 'ApkCheck.kt']) {
+            assert.equal(rules('video/src-tauri/gen/android/' + at + 'video/android/' + name), rules('src-tauri/gen/android/' + at + 'player/' + name), name);
+        }
+    });
+
+    await test('Kaona Video on Android: the orders that set the device come by the app’s own channel', () => {
+        const at = '/app/src/main/java/fr/lucasmoreau/kaona/video/android/';
+        const orders = [
+            'setRemoteConfig', 'forgetRemote', 'tapAt', 'downloadAndInstallUpdate',
+            // The box's own settings: its home screen, the computer's tile, the interface's rate, the picture.
+            'setHomeMode', 'setHomeReplace', 'setPcTile', 'openAccessibilitySettings', 'setUiRefresh', 'setPictureOverlay', 'setTvPicture',
+            // Kaona Home: opened, and the lists it and the screensaver show.
+            'openKaonaHome', 'setHomeItems', 'setScreensaverItems',
+        ];
+        for (const tree of ['src-tauri/gen/android', 'video/src-tauri/gen/android']) {
+            const kt = read(tree + at + 'KaonaVideoPlayer.kt').replace(/\r/g, '');
+            const exposed = [...kt.matchAll(/^\s*@JavascriptInterface\b[\s\S]*?\bfun (\w+)\(/gm)].map((m) => m[1]);
+            assert.ok(exposed.length > 30 && exposed.length === (kt.match(/^\s*@JavascriptInterface\b/gm) || []).length, tree + ': every @JavascriptInterface function read');
+            for (const name of orders) {
+                assert.ok(!exposed.includes(name), `${tree}: ${name} not on window.KaonaAndroidVideo`);
+                assert.ok(kt.includes(`"${name}" -> bridge.${name}(`), `${tree}: ${name} through AppOrders`);
+            }
+            // What the channel is given is read by its type: a text, a yes or no, a whole number.
+            for (const typed of ['bridge.setHomeMode(args.getString(0))', 'bridge.setHomeReplace(args.getBoolean(0))', 'bridge.setPcTile(args.getBoolean(0))', 'bridge.setUiRefresh(args.getString(0))', 'bridge.setPictureOverlay(args.getInt(0), args.getInt(1))', 'bridge.setTvPicture(args.getString(0))', 'bridge.setHomeItems(args.getString(0))', 'bridge.setScreensaverItems(args.getString(0))']) {
+                assert.ok(kt.includes(typed), `${tree}: ${typed}`);
+            }
+            assert.ok(kt.includes('if (mode != "kaona" && mode != "video") return'), tree + ': the home mode is one of the two');
+            assert.ok(!/\bsetHomeLauncher\b/.test(kt), tree + ': setHomeLauncher is gone');
+            // The two lists are written off the main thread, one after the other; forgetting the box comes after them.
+            assert.ok(kt.includes('private val boxFiles = java.util.concurrent.Executors.newSingleThreadExecutor()'), tree + ': one writer');
+            assert.ok(kt.includes('writeBoxFile(KaonaHome.HOME_FILE, json)') && kt.includes('writeBoxFile(KaonaDream.SCREENSAVER_FILE, json)'), tree + ': both lists through it');
+            assert.equal((kt.match(/\.writeText\(json\)/g) || []).length, 1, tree + ': written in one place');
+            // Forgetting the box, by the page or by a change of account: the files go at once, then again after the lists that were waiting.
+            const service = read(tree + at + 'KaonaRemoteService.kt').replace(/\r/g, '');
+            const forget = service.slice(service.indexOf('fun forget(ctx: Context) {'), service.indexOf('fun start(ctx: Context) {'));
+            assert.match(forget, /java\.io\.File\(ctx\.filesDir, name\)\.delete\(\)[\s\S]*KaonaVideoPlayer\.dropBoxFiles\(ctx\.filesDir\)/, tree + ': forget, at once and by the queue');
+            assert.equal((kt.match(/\bdropBoxFiles\(/g) || []).length, 1, tree + ': the bridge leaves it to forget');
+            assert.match(kt, /fun forgetRemote\(\) \{\s+val ctx = activityRef \?: return\s+KaonaRemoteService\.forget\(ctx\.applicationContext\)\s+\}/, tree + ': forgetRemote');
+            // « Reprendre », read by the box itself: written by the same queue, and only for the server and account it was read from.
+            const resume = read(tree + at + 'HomeResume.kt').replace(/\r/g, '');
+            const queued = resume.slice(resume.indexOf('KaonaVideoPlayer.onBoxFiles {'));
+            assert.ok(resume.includes('KaonaVideoPlayer.onBoxFiles {') && (resume.match(/\.writeText\(/g) || []).length === 1 && queued.includes('file.writeText(obj.toString())'), tree + ': HomeResume writes by the queue');
+            assert.match(queued, /^KaonaVideoPlayer\.onBoxFiles \{\s+if \(who\(KaonaRemoteService\.readConfig\(app\)\) != who\(cfg\)\) return@onBoxFiles\s/, tree + ': HomeResume, the same server still');
+            assert.ok(resume.includes('listOf("base", "token", "userId", "serverId").map { c.optString(it) }'), tree + ': what names a server and its account');
+            const channel = read(tree + at + 'AppOrders.kt');
+            assert.ok(channel.includes('setOf("http://tauri.localhost", "https://tauri.localhost")'), tree + ': the app’s pages only');
+            assert.match(channel, /addWebMessageListener\(webView, NAME, ORIGINS\)/);
+        }
+        assert.equal(read('src-tauri/gen/android' + at + 'AppOrders.kt'), read('video/src-tauri/gen/android' + at + 'AppOrders.kt'), 'the same in both apps');
+        assert.equal(read('src-tauri/gen/android' + at + 'HomeResume.kt'), read('video/src-tauri/gen/android' + at + 'HomeResume.kt'), 'HomeResume, the same in both apps');
+    });
+
+    await test('Kaona Player on the iPhone: a clearing of the account leaves nothing of it outside the page', () => {
+        const app = 'src-tauri/gen/apple/Sources/kaona-app/';
+        const body = (text, from, to) => { const i = text.indexOf(from); assert.ok(i >= 0, from); return text.slice(i, text.indexOf(to, i)); };
+        const order = body(read(app + 'KaonaAudio.swift'), 'case "account-clear":', 'return');
+        for (const call of ['KaonaDownloads.shared.clear()', 'KaonaNotifications.shared.forget()', 'kaonaWidgetsClear()']) assert.ok(order.includes(call), call);
+        const clear = body(read(app + 'WidgetBridge.swift'), 'func kaonaWidgetsClear()', 'private func handle(');
+        for (const part of ['"now-playing.json"', '"recent.json"', '"pinned.json"', '"catalog.json"', '"share.json"', '"covers"', 'KaonaActivities.endAll()', 'URLCache.shared.removeAllCachedResponses()', 'kaonaForgetLog()']) assert.ok(clear.includes(part), part);
+        assert.match(clear, /ofTypes: \[WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache\]/, 'caches only, never the page’s storage');
+        const forgetLog = body(read('src-tauri/gen/apple/Shared/KaonaShared.swift'), 'func kaonaForgetLog()', 'func kaonaReadJSON(');
+        assert.ok(forgetLog.includes('"debug.log"') && forgetLog.includes('"kaona-pip.log"'));
+        assert.match(body(read(app + 'KaonaTogether.swift'), 'func forget()', 'private func configure('), /removeAllDeliveredNotifications\(\)/);
+        const ended = body(read(app + 'KaonaActivities.swift'), 'static func endAll()', 'private static func date(');
+        for (const kind of ['KaonaActivityAttributes', 'KaonaNowPlayingAttributes']) assert.ok(ended.includes(`Activity<${kind}>.activities`), kind);
+    });
+
+    await test('Kaona Player on Android: the tokens go to SecretVault, by commands Rust and Kotlin both name', () => {
+        const kt = read('src-tauri/gen/android/app/src/main/java/fr/lucasmoreau/kaona/player/KaonaPlugin.kt');
+        const rust = read('src-tauri/src/secret_store.rs');
+        for (const name of ['secretAvailable', 'secretGet', 'secretSet', 'secretDelete']) {
+            assert.match(kt, new RegExp(`@Command\\s+fun ${name}\\(`), name);
+            assert.ok(rust.includes(`"${name}"`), name);
+        }
+        const vault = read('src-tauri/gen/android/app/src/main/java/fr/lucasmoreau/kaona/player/SecretVault.kt');
+        assert.ok(vault.includes('"AndroidKeyStore"') && !/\bLog\.|println/.test(vault), 'the key in the Keystore, nothing in the journal');
     });
 
     await test('Kaona Player on a WebKit computer (the Mac): a frame’s title bar moves the window as Tauri’s drag.js does', () => {
@@ -546,7 +710,7 @@ export async function playerTests(test) {
         assert.equal(f.win.__kaonaFrameBoot.mediaKeys, true);
         const heard = [];
         // The music player sets its handlers as packages/music-player does (navigator.mediaSession).
-        for (const a of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto']) f.session.setActionHandler(a, (d) => heard.push(a + (d ? ':' + d.seekTime : '')));
+        for (const a of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto']) f.session.setActionHandler(a, (d) => heard.push(a + (d ? ':' + d.seekTime : '')));
         f.session.setActionHandler('nexttrack', null);
         assert.equal(f.session.handlers.nexttrack, null, 'a handler taken away stays away');
         f.session.setActionHandler('nexttrack', () => heard.push('nexttrack'));
@@ -557,16 +721,53 @@ export async function playerTests(test) {
         f.session.handlers.play();
         f.session.handlers.seekto({ seekTime: 42 });
         assert.deepEqual(heard, ['play', 'seekto:42']);
-        // A film on screen: play and pause are its play/pause, previous and next its 10 s, seekto the music's.
+        // A film on screen: play and pause are its play/pause, previous and next its episodes or its 10 s, « 10 s back »
+        // and « on » always a jump in it, seekto the music's.
         film = true;
         heard.length = 0;
         taken.length = 0;
-        for (const a of ['play', 'pause', 'previoustrack', 'nexttrack', 'stop']) f.session.handlers[a]();
-        assert.deepEqual(taken, ['toggle', 'toggle', 'prev', 'next', 'stop']);
+        for (const a of ['play', 'pause', 'previoustrack', 'nexttrack', 'stop', 'seekbackward', 'seekforward']) f.session.handlers[a]();
+        assert.deepEqual(taken, ['toggle', 'toggle', 'prev', 'next', 'stop', 'back', 'forward']);
         assert.deepEqual(heard, [], 'the music does not start over the film');
         // Video's frame and Windows: nothing wrapped.
         assert.equal(webkitFrame({ mode: 'video' }).win.__kaonaFrameBoot.mediaKeys, undefined);
         assert.equal(webkitFrame({ mode: 'music', alias: true }).win.__kaonaFrameBoot.mediaKeys, undefined);
+    });
+
+    await test('Kaona Player: a media key changes episode in a series, moves by 10 s in a film', async () => {
+        const { mediaToFilm } = await import('../player/shell-lib.js');
+        const sent = [];
+        const mpv = (cmd, args) => sent.push([cmd, ...Object.values(args).flat()].join(' '));
+        const press = (action, step, more = { mpv }) => { sent.length = 0; return mediaToFilm(action, { step, ...more }); };
+        // A film: 10 s on and back, whoever plays it.
+        const film = () => false;
+        assert.equal(press('next', film), true);
+        assert.deepEqual(sent, ['mpv_command seek 10 relative']);
+        assert.equal(press('prev', film), true);
+        assert.deepEqual(sent, ['mpv_command seek -10 relative']);
+        const tag = { currentTime: 4, paused: true, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
+        const page = { mpv: null, video: () => tag };
+        press('prev', film, page);
+        assert.equal(tag.currentTime, 0);
+        press('next', film, page);
+        assert.equal(tag.currentTime, 10);
+        // An episode: the one beside, and nothing moves in this one; at the end of the series too, where step() says so.
+        const asked = [];
+        const series = (side) => { asked.push(side); return true; };
+        assert.equal(press('next', series), true);
+        assert.equal(press('prev', series, page), true);
+        assert.deepEqual([asked, sent, tag.currentTime], [['next', 'prev'], [], 10]);
+        // « 10 s back », « 10 s on » and the others never change episode.
+        for (const [action, said] of [['back', 'mpv_command seek -10 relative'], ['forward', 'mpv_command seek 10 relative'], ['toggle', 'mpv_command cycle pause'], ['play', 'mpv_set_property pause no'], ['stop', 'mpv_set_property pause yes']]) {
+            assert.equal(press(action, series), true);
+            assert.deepEqual(sent, [said]);
+        }
+        press('toggle', series, page);
+        assert.equal(tag.paused, false);
+        assert.equal(asked.length, 2);
+        // Not a key of a film, or no player to hand it to: the music's.
+        assert.equal(press('seekto', series), false);
+        assert.equal(press('toggle', film, { mpv: null, video: () => null }), false);
     });
 
     await test('Kaona Player on a WebKit computer (the Mac): the Video mode has the window buttons Kaona Video draws on Windows', () => {
@@ -655,6 +856,15 @@ export async function playerTests(test) {
         const lineHeight = Number(prop(one(deskRules, '.p-switch__seg'), 'line-height'));
         const vpad = (body) => px(String(prop(body, 'padding')).split(' ')[0], 'a padding');
         const pillHeight = (pill, seg) => 2 * border + 2 * vpad(pill) + 2 * vpad(seg) + px(prop(seg, 'font-size'), 'a font size') * lineHeight;
+        // A phone: the pill under the clock, the banner under it across the screen, its two buttons kept together.
+        const phone = rulesIn(bare('src/mobile.css'));
+        const place = one(phone, "html[data-in-player='1']:not([data-desk-layout]):not(.is-tv) .update-banner");
+        const under = (value) => { const m = /^calc\(var\(--k-sa-top, env\(safe-area-inset-top, 0px\)\) \+ (\d+)px\)$/.exec(String(value)); assert.ok(m, `under the clock: « ${value} »`); return Number(m[1]); };
+        const touch = one(base, '.p-switch');
+        assert.ok(under(prop(place, 'top')) >= under(prop(touch, 'top')) + 40 + 8, 'the banner under the phone’s pill (40 px high)');
+        assert.ok(prop(place, 'left') && prop(place, 'right'), 'the banner between the two edges');
+        assert.equal(prop(one(theme, '.update-banner__acts'), 'display'), 'contents', 'a computer: the banner as it was');
+        assert.equal(prop(one(phone, "html[data-in-player='1']:not([data-desk-layout]):not(.is-tv) .update-banner__acts"), 'display'), 'flex');
         // c and d: the pill in the middle of the strip; the banner under the strip.
         const inStrip = one(deskRules, '.p-switch');
         const stripPillBottom = px(prop(inStrip, 'top'), 'the pill’s top') + pillHeight(inStrip, one(deskRules, '.p-switch__seg'));
@@ -673,6 +883,143 @@ export async function playerTests(test) {
         const dockedBottom = room + (bar - room) / 2 + pillHeight(one(deskRules, 'html[data-pill-docked] .p-switch'), one(deskRules, 'html[data-pill-docked] .p-switch__seg')) / 2;
         assert.ok(dockedBottom <= bar, `the docked pill within the bar (${dockedBottom} px, the bar ${bar} px)`);
         for (const layout of ['a', 'b']) assert.ok(bannerTop(layout) >= bar + 8, `${layout}: the banner at ${bannerTop(layout)} px, under the bar`);
+    });
+
+    await test('A wide tablet: Kaona Music’s side panel and page start under the clock, and under the shell’s rubrics in Réglages; a computer keeps its layout', () => {
+        const bare = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+        const rulesIn = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: squash(m[1]), body: squash(m[2]) }));
+        const prop = (rules, sel, name) => {
+            const values = rules.filter((r) => r.sel === sel).map((r) => new RegExp(`(?:^|;) ?${name}: ([^;]+);`).exec(r.body)).filter(Boolean);
+            assert.equal(values.length, 1, `one ${name} in « ${sel} »`);
+            return values[0][1].trim();
+        };
+        // A length of the styles in px, on a screen whose system bar is `inset` px high.
+        const px = (value, inset) => {
+            const sum = value.replace(/var\(--k-sa-top, env\(safe-area-inset-top, 0px\)\)/g, `${inset}px`).replace(/calc/g, '').replace(/px/g, '');
+            assert.match(sum, /^[\d\s.()+*/-]+$/, `« ${value} » in px`);
+            return Function(`return ${sum}`)();
+        };
+        // The wide screens' block of mobile.css; .kaona's box holds its padding (theme.css).
+        const theme = rulesIn(bare('src/theme.css'));
+        assert.equal(prop(theme, '*', 'box-sizing'), 'border-box');
+        const mobile = bare('src/mobile.css');
+        const wide = [...mobile.matchAll(/@media \(min-width: 861px\) \{((?:[^{}]+\{[^{}]*\})*)\s*\}/g)].flatMap((m) => rulesIn(m[1]));
+        const settings = "html[data-in-player='1']:not([data-kp-desk]):not([data-desk-layout]):not(.is-tv) body[data-tab='settings'] .kaona";
+        const top = prop(wide, '.kaona', 'padding-top');
+        const under = prop(wide, settings, 'padding-top');
+        // The rubrics: their row (player/shell.css), as high as its buttons.
+        const shell = rulesIn(bare('player/shell.css'));
+        const bar = /padding: (calc\(var\(--k-sa-top, env\(safe-area-inset-top, 0px\)\) \+ \d+px\)) calc\(.*?\)\)\) (\d+px) /.exec(shell.find((r) => r.sel === '.p-settings-bar').body);
+        assert.ok(bar, 'the row of the rubrics has its room at the top and at the bottom');
+        const box = 'html .p-switch, html .p-rubrics';
+        assert.equal(prop(shell, box, 'border'), '0');
+        const buttons = 2 * px(prop(shell, box, 'padding'), 0) + px(prop(shell, 'html .p-switch .p-switch__seg, html .p-rubrics .p-rubrics__seg', 'height'), 0);
+        for (const inset of [0, 24, 32]) {
+            assert.equal(px(top, inset), inset, `the layout starts under a bar of ${inset} px`);
+            assert.ok(px(under, inset) >= px(bar[1], inset) + buttons + px(bar[2], inset), `in Réglages, under the rubrics (${px(under, inset)} px)`);
+        }
+        // The rubrics' row shows without a mouse only: the shell and the frame ask the same question. A computer's own
+        // layouts are left out of the rule.
+        const mouse = "matchMedia('(hover: hover) and (pointer: fine)').matches";
+        assert.ok(read('player/shell.js').includes(`const FINE_POINTER = typeof matchMedia === 'function' && ${mouse}`));
+        assert.match(read('player/shell.js'), /settingsBar\.hidden = FINE_POINTER \|\|/);
+        assert.ok(read('player/frame-boot.js').includes(`desk = typeof matchMedia === 'function' && ${mouse}`));
+    });
+
+    // A function of the shell by its name, as shell.js has it ('' when there is none).
+    const shellSource = read('player/shell.js').replace(/\r\n/g, '\n');
+    const shellFunction = (name) => (new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`).exec(shellSource) || [''])[0];
+
+    await test('A tablet lying down: the pill stands on Kaona Video’s bar and covers nothing; Music and a phone keep it in its corner', async () => {
+        const { pillDock, PILL_GAP } = await import('../player/shell-lib.js');
+        // Boxes measured in the Android app, 1280 x 800, French: Video's name, its tabs, its round buttons.
+        const rect = (left, right, top, bottom) => ({ left, right, top, bottom, width: right - left, height: bottom - top });
+        const bar = rect(0, 1280, 0, 88);
+        const items = [rect(30, 191, 40, 72), rect(213, 292, 37, 75), rect(641, 715, 37, 75), ...[1018, 1064, 1110, 1156].map((x) => rect(x, x + 40, 36, 76)), rect(1202, 1250, 37, 75)];
+        const wide = (/\nconst WIDE_SCREEN = .*\n/.exec(shellSource) || [''])[0];
+        const place = ({ mode, width, dir = 'ltr' }) => {
+            const flip = (r) => (dir === 'rtl' ? rect(1280 - r.right, 1280 - r.left, r.top, r.bottom) : r);
+            const attrs = new Set(['data-pill-docked']);
+            const style = {};
+            const root = {
+                dir, style: { setProperty: (k, v) => { style[k] = parseFloat(v); } },
+                hasAttribute: (a) => attrs.has(a), setAttribute: (a) => attrs.add(a), removeAttribute: (a) => attrs.delete(a),
+                toggleAttribute: (a, on) => (on ? attrs.add(a) : attrs.delete(a)),
+            };
+            const box = (r) => ({ getBoundingClientRect: () => flip(r) });
+            const side = { ...box(bar), querySelectorAll: () => items.map(box) };
+            const names = { pill: { hidden: false, ...box(rect(0, 169, 0, 38)) }, root, mode, pillDock, FINE_POINTER: false, pillWaiting: false, pillResizedAt: 0, PILL_SETTLE_MS: 0,
+                frameWindow: () => ({ document: { getElementById: () => side } }), window: { innerWidth: width },
+                matchMedia: (q) => ({ matches: width >= Number(/min-width: (\d+)px/.exec(q)[1]) }) };
+            new Function(...Object.keys(names), `${wide}${shellFunction('dockPill')}dockPill();`)(...Object.values(names));
+            return attrs.has('data-pill-docked') ? { left: style['--p-pill-left'], top: style['--p-pill-top'] } : null;
+        };
+        assert.deepEqual(place({ mode: 'video', width: 1280 }), { left: 1018 - PILL_GAP - 169, top: 37 }, 'beside the round buttons, on their line');
+        assert.deepEqual(place({ mode: 'video', width: 1280, dir: 'rtl' }), { left: 1280 - 1018 + PILL_GAP, top: 37 }, 'in Arabic, on their other side');
+        assert.equal(place({ mode: 'music', width: 1280 }), null, 'Music: its corner');
+        assert.equal(place({ mode: 'video', width: 900 }), null, 'a phone: its corner');
+        // The styles without a mouse: the place found wins over the corner, mirrored or not.
+        const touch = /@media not all and \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/.exec(read('player/shell.css').replace(/\r\n/g, '\n'))[1];
+        const docked = touch.indexOf('html[data-pill-docked] .p-switch {');
+        assert.ok(docked > touch.indexOf('html[dir="rtl"] .p-switch {'), 'after the mirrored corner');
+        assert.match(touch.slice(docked), /\{\s*top: var\(--p-pill-top, 42px\);\s*right: auto;\s*left: var\(--p-pill-left, 50%\);/);
+        // Réglages › Vidéo: the shell's rubrics stand there instead of that bar.
+        assert.ok(read('player/frame-boot.js').includes(`'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona[data-nav="barre"] > .kaona__side { visibility: hidden; }'`));
+    });
+
+    await test('Kaona Player: Réglages opened from Music and left there gives Video back the screen it was on', async () => {
+        const lib = await import('../player/shell-lib.js');
+        const start = ({ video, ready = true }) => {
+            const frames = { music: { location: { hash: '#/home' } }, video: { location: { hash: video } } };
+            const up = { music: true, video: ready };
+            const nothing = () => {};
+            const withTimeout = () => ({ catch: () => ({ then: (f) => f() }) });
+            const names = { ...lib, withTimeout, frames, up, nothing };
+            const code = ['openSettings', 'leaveSettings', 'giveMusicBack', 'giveVideoBack', 'goSettingsRoute', 'setMode'].map(shellFunction).join('');
+            const shell = new Function(...Object.keys(names), `
+                let mode = 'music', modeSeq = 0, settingsOrigin = null, settingsRubric = '', settingsTicket = 0, settingsComing = null;
+                let borrowedMusicPrevHash = null, borrowedVideoPrevHash = null, droppedVideoHash = '';
+                const SETTINGS_WAIT_MS = 0, SETTINGS_FIRST_WAIT_MS = 0, modeListeners = [], accountHold = { locked: false, refuses: () => false };
+                const refreshChrome = nothing, tellMode = nothing, flushReloads = nothing, filmShowing = nothing, localStorage = { setItem: nothing };
+                const syncSharedState = () => Promise.resolve();
+                const frameReady = (m) => up[m], frameWindow = (m) => (up[m] ? frames[m] : null), frameHash = (m) => (up[m] ? frames[m].location.hash : '');
+                const showFrame = (m) => { mode = m; };
+                const revealSettings = (rubric) => { goSettingsRoute(rubric); showFrame(settingsFrame(rubric)); };
+                ${code}
+                return { openSettings, setMode, leave: (hash) => { frames.music.location.hash = hash; leaveSettings(); }, mode: () => mode };
+            `)(...Object.values(names));
+            return { ...shell, frames, up };
+        };
+        for (const before of ['#/movies', '#/', '']) {
+            const s = start({ video: before });
+            s.openSettings('general');
+            s.openSettings('video');
+            assert.equal(s.frames.video.location.hash, '#/settings', 'the rubric « Vidéo » is Video’s page');
+            s.openSettings('general');
+            s.openSettings('video');
+            s.openSettings('music');
+            s.leave('#/home');
+            assert.equal(s.mode(), 'music');
+            assert.equal(s.frames.video.location.hash, before || '#/', `Video is back on « ${before} »`);
+        }
+        // Left before Video's frame had started on that rubric: put back when Video is shown.
+        const late = start({ video: '#/settings', ready: false });
+        late.openSettings('general');
+        late.openSettings('video');
+        late.openSettings('general');
+        late.leave('#/home');
+        late.up.video = true;
+        late.setMode('video');
+        assert.equal(late.frames.video.location.hash, '#/', 'Video opens on its Home');
+        // A screen Video was sent to since stays as it is.
+        const own = start({ video: '#/movies' });
+        own.openSettings('video');
+        own.openSettings('general');
+        own.frames.video.location.hash = '#/series';
+        own.leave('#/home');
+        assert.equal(own.frames.video.location.hash, '#/series');
+        // The iPhone's bar leaves Réglages by itself: the same there.
+        assert.match(read('player/shell.js'), /settingsOrigin = null;\s*if \(targetMode === 'music'\) giveVideoBack\(\); else borrowedVideoPrevHash = null;\s*if \(mode !== targetMode\) showFrame\(targetMode\);/);
     });
 
     await test('Kaona Player on a computer: a narrow Music bar folds its last tabs into « Plus » so that the pill keeps its place beside the buttons', async () => {
@@ -699,7 +1046,8 @@ export async function playerTests(test) {
         assert.deepEqual(searchSpot({ lo: 600, hi: 700, from: 517, w: 326, mid: 680 }), { left: 660, width: 40, compact: true }, 'almost no room: the icon alone, as near the middle as it can');
         assert.deepEqual(searchSpot({ lo: 300, hi: 760, from: 517, w: 326, mid: 680 }), { left: 434, width: 326, compact: false }, 'the pill\'s room reaches it: moved left')
         const desk = read('src/app/desk-layout.js');
-        assert.match(desk, /let room = rr\.left - PILL_RESERVE - nr\.left;/, 'the room before the round buttons, less the pill');
+        assert.match(desk, /let room = roomTo\(rr, PILL_RESERVE\);/, 'the room before the round buttons, less the pill');
+        assert.match(desk, /\(rtl \? nr\.right - r\.right : r\.left - nr\.left\) - keepFree/, 'from the bar\'s first tab, on the left or on the right as the language is written');
         assert.match(desk, /window\.parent\.kaonaPlayer\.placePill\(\)/, 'the shell places the pill at once');
         assert.match(desk, /moreBtn\.hidden = !more\.children\.length;/, '« Plus » shows only with something in it');
         assert.match(desk, /document\.fonts\.ready\.then\(\(\) => scheduleFit\(\)\)/, 'measured again once the fonts are in (4 déc. : premier calcul avec la police de secours, pilule hors de la barre à 1400 px)');
@@ -747,7 +1095,17 @@ export async function playerTests(test) {
         const css = read('src/theme.css');
         // Kaona Video's round buttons as Kaona Player draws them (frame-boot.js), the same in Music's bar.
         const boot = read('player/frame-boot.js');
-        assert.match(boot, /\.nav-actions \.nav-icon \{ color: rgba\(243,244,248,0\.72\); \}/);
+        // Music's muted white, by the theme's variable: written in full, the icons were white on the light theme.
+        assert.match(boot, /\.nav-actions \.nav-icon \{ color: var\(--k-muted, rgba\(243,244,248,0\.72\)\); \}/);
+        assert.match(boot, /\.nav-actions \.nav-icon\.is-active \{ color: var\(--k-fg, rgb\(243,244,248\)\); \}/);
+        // Music's inbox drawn in Video's page: the light theme's rules ask the shadow root's holder.
+        const host = read('src/app/inbox-host.js');
+        const light = new RegExp(/const LIGHT = \/(.+)\/g;/.exec(host)[1], 'g');
+        const said = (css) => css.replace(light, ':host([data-theme="light"])');
+        assert.equal(said('html[data-theme="light"] .kinbox::before { a: b }'), ':host([data-theme="light"]) .kinbox::before { a: b }');
+        assert.equal(said('html[data-theme="light"]:not(.is-tv) .kbell-pop, html[data-theme="light"] .x { a: b }'), ':host([data-theme="light"]) .kbell-pop, :host([data-theme="light"]) .x { a: b }');
+        assert.equal(said('html[data-theme="light"][data-look="kaona"] .x, .y { a: b }'), 'html[data-theme="light"][data-look="kaona"] .x, .y { a: b }');
+        assert.match(host, /sameTheme\(win, holder\);/);
         assert.match(boot, /\.nav-actions \.nav-icon svg \{ width: 18px; height: 18px; stroke-width: 1\.7; \}/);
         assert.match(css, /html\[data-desk-layout\] \.desk-right \.nav__item \{ color: rgba\(243, 244, 248, 0\.72\);/, 'Music’s round buttons in Video’s grey');
         assert.match(css, /html\[data-desk-layout\] \.desk-right \.nav__item \.nav__icon svg \{ width: 18px; height: 18px; stroke-width: 1\.7; \}/, 'every icon 18 px, a 1.7 stroke, as Video’s');
@@ -876,7 +1234,7 @@ export async function playerTests(test) {
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).bundle.copyright, '© Lucas Moreau (Kaonaya)');
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).bundle.publisher, 'Kaonaya');
         assert.match(read('src-tauri/Cargo.toml'), /^authors = \["Lucas Moreau \(Kaonaya\)( <[^>]+>)?"\]\r?$/m, 'the .deb Maintainer');
-        assert.match(read('LICENSE.md'), /^Copyright 2026 Lucas Moreau \(Kaonaya\)\r?$/m);
+        assert.match(read('NOTICE'), /^Copyright \(C\) 2026 Lucas Moreau \(Kaonaya\)\r?$/m);
         assert.equal(win.transparent, true, 'mpv draws under the page');
         assert.equal(win.titleBarStyle, 'Overlay', 'the page’s own bar, as Kaona Music on the Mac');
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).app.macOSPrivateApi, true, 'a transparent window on the Mac needs it, in the base config (tauri-build checks it against Cargo.toml)');
@@ -970,6 +1328,22 @@ export async function playerTests(test) {
         const web = runFrameBoot({ pathname: '/music/index.html', parent: { kaonaPlayer: {} }, alias: true });
         assert.deepEqual({ ...web.__kaonaFrameBoot }, { mode: 'music', tauri: false, alias: true });
         assert.ok(!('__KP_TAURI_INTERNALS__' in web));
+    });
+
+    await test('Kaona Player’s AppImage carries what plays sound: GStreamer’s modules, and an FFmpeg without its GPL parts', async () => {
+        const linux = JSON.parse(read('src-tauri/tauri.player.linux.conf.json')).bundle.linux;
+        assert.equal(linux.appimage.bundleMediaFramework, true, 'without the modules, a song opened freezes the pages');
+        assert.equal(linux.appimage.files['/usr/share/doc/kaona-sound/SOURCE.txt'], '/opt/kaona-sound/SOURCE.txt', 'the sources of its FFmpeg, named inside');
+        for (const p of ['alsa', 'plugins-base', 'plugins-good']) {
+            const doc = `/usr/share/doc/gstreamer1.0-${p}/copyright`;
+            assert.equal(linux.appimage.files[doc], doc, `the licence of the modules of gstreamer1.0-${p}`);
+        }
+        const image = read('scripts/linux/Dockerfile');
+        assert.match(image, /^ENV GSTREAMER_PLUGINS_DIR=\/opt\/kaona-sound\/plugins\r?$/m, 'the modules chosen, not all of the system’s');
+        assert.doesNotMatch(image, /--enable-(gpl|nonfree)|gstreamer1\.0-(libav|plugins-ugly)/, 'never Ubuntu’s FFmpeg, a GPL build');
+        assert.match(image, /CONFIG_GPL 0\$' config\.h && grep -q '\^#define CONFIG_NONFREE 0\$'/, 'the image is refused otherwise');
+        assert.match(read('scripts/linux-player.mjs'), /--bundles appimage \$\{confs\} \$\{appimage\} && \$\{sound\}/, 'each AppImage built is read again (appimage-sound.sh)');
+        assert.match(read('THIRD-PARTY-NOTICES.md'), /^## Son de l'AppImage Linux — GStreamer/m);
     });
 
     await test('Kaona Player on Linux: frame-boot.js does the work of Tauri’s title-bar script in each frame, and gives Video its window buttons and edges', async () => {
@@ -1375,10 +1749,32 @@ export async function playerTests(test) {
         assert.ok(!/content\.sound/.test(notif), 'silent');
     });
 
+    await test('Kaona Player: Réglages opens on « Général » from every button, and is left for the mode it was opened from', () => {
+        // Opened from Video, « Général » is Music's page: Home or a back returns to Video, a page chosen there stays.
+        assert.equal(leavesForVideo({ origin: 'video', hash: '#/home', before: '#/albums' }), true);
+        assert.equal(leavesForVideo({ origin: 'video', hash: '#/albums', before: '#/albums' }), true, 'a back');
+        assert.equal(leavesForVideo({ origin: 'video', hash: '#/profile', before: '#/home' }), false);
+        assert.equal(leavesForVideo({ origin: 'music', hash: '#/home', before: null }), false);
+        assert.equal(leavesForVideo({ origin: 'video', hash: '#/home' }), false, 'Music’s frame was not lent');
+        for (const [tab, route] of Object.entries(VIDEO_TAB_ROUTES)) assert.equal(videoRoute(route), route, tab);
+        const shellJs = read('player/shell.js');
+        for (const ev of ['hashchange', 'popstate']) assert.ok(shellJs.includes(`w.addEventListener('${ev}', routeChanged[m]);`), ev);
+        assert.match(shellJs, /const routeChanged = \{ music: \(\) => onFrameRouteChange\('music'\), video: \(\) => onFrameRouteChange\('video'\) \};/);
+        assert.match(shellJs, /function onFrameRouteChange\(from = mode\) \{\r?\n\s+if \(from !== mode\) \{ refreshChrome\(\); return; \}/, 'the hidden frame leaves nothing');
+        assert.match(shellJs, /detail\.id === 'settings' \|\| \(targetMode === 'video' && detail\.id === 'sources'\)\) \{\r?\n\s+openSettings\('general'\);/, 'the iPhone’s bar');
+        // Kaona Video's buttons: none goes to its own settings by itself but through goNav (the TV, and Video alone).
+        const video = read('video/src/app/app.js');
+        assert.match(video, /if \(hash === '#\/settings' && !platform\.tv\) \{[\s\S]{0,260}?shell\.openSettings\('general'\)/);
+        assert.match(video, /onClick: \(\) => goNav\(t\.hash\)/);
+        assert.match(video, /'aria-label': 'Réglages', onClick: \(\) => goNav\('#\/settings'\)/);
+        assert.match(video, /if \(nativeTabHashes\[id\]\) goNav\(nativeTabHashes\[id\]\);/);
+    });
+
     await test('Kaona Player: Kaona Music alone keeps its tabs as they were (the native bar and its rules are the player’s)', () => {
         const appJs = read('src/app/app.js');
         assert.match(appJs, /const inPlayer = \(\(\) => \{ try \{ return window\.parent !== window && !!window\.parent\.kaonaPlayer; \} catch \{ return false; \} \}\)\(\);/);
-        assert.match(appJs, /const fresh = inPlayer && key === 'settings';\r?\n\s+go\(fresh \? '\/settings' : \(lastOfTab\[key\] \|\| path\), \{ restore: !fresh \}\);/);
+        assert.match(appJs, /if \(inPlayer && key === 'settings' && route\.raw !== '\/settings\?tab=general'\) \{ openGeneralSettings\(\); return; \}/);
+        assert.match(appJs, /if \(current !== key\) \{\r?\n\s+go\(lastOfTab\[key\] \|\| path, \{ restore: true \}\);/);
         assert.match(appJs, /if \(!inPlayer \|\| !platform\.mobile \|\| platform\.os !== 'ios' \|\| !handler\) return;/);
         assert.match(appJs, /if \(inPlayer && platform\.mobile && platform\.os === 'ios'\) \{\r?\n\s+window\.addEventListener\('kaona-native'/);
         assert.ok(!/setLang:/.test(read('src/main.js')), 'main.js as before');
@@ -1452,6 +1848,15 @@ export async function playerTests(test) {
         assert.equal(w3.music.settings[SESSION].token, 'TP');
         assert.equal(r.musicChanged, true);
         await w3.settle();
+        // The device is somebody's (Music notes whose): only that person's session goes to Music from Video.
+        for (const [user, goes] of [[{ id: 'u3' }, true], [{ id: 'u4', email: ' A@Example.com' }, true], [{ id: 'u4', email: 'b@example.com' }, false], [{ id: 'u4' }, false]]) {
+            const w4 = fakeWorld({ music: { settings: { 'account:owner': 'u3', 'account:ownerEmail': 'a@example.com' } }, video: { settings: { [SESSION]: { token: 'TP', user } } } });
+            r = await w4.run({ boot: true });
+            assert.equal(r.musicChanged, goes);
+            assert.equal(!!w4.music.settings[SESSION], goes);
+            assert.equal(w4.video.settings[SESSION].token, 'TP');
+            await w4.settle();
+        }
     });
 
     await test('Kaona Player sync, Kaona ID: Video with a Jellyfin server opens its own profile first; Music’s session only when it cannot', async () => {
@@ -1489,6 +1894,47 @@ export async function playerTests(test) {
         assert.equal(w.video.settings[SESSION].jellyfin.admin, true);
     });
 
+    await test('Kaona Player, Video: an address that leads elsewhere is put right in Music’s Sources; a sign-in made in Video all the same is a row of its own, and stays', async () => {
+        // The whole of Video (video/scripts/server-refusal-hour.mjs): its card, its button, its form.
+        const video = (way) => {
+            const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('../video/scripts/server-refusal-hour.mjs', import.meta.url)), way, 'player'], { encoding: 'utf8', timeout: 60000 });
+            assert.equal(r.status, 0, r.stderr);
+            return JSON.parse(r.stdout.trim().split('\n').pop());
+        };
+        const OLD = 'https://autre.example.com';
+        const NEW = 'https://ailleurs.example.com';
+        for (const way of ['motdepasse', 'code']) {
+            const said = video(way);
+            const w = fakeWorld({ music: { servers: said.avant.map(({ user_id: salt, fallback_url, ...s }) => ({ ...s, salt })) }, video: { servers: said.avant } });
+            await w.run({ boot: true });
+            await w.settle();
+            w.video.servers = said.apres;
+            for (let n = 0; n < 2; n++) {
+                await w.run();
+                for (const [tab, rows] of [['Video', w.video.servers], ['Music', w.music.servers]]) {
+                    const at = rows.map((s) => `${s.url} ${s.token}`);
+                    assert.ok(!at.includes(`${OLD} nouveau`), `${way}, ${tab}: the new session stays with its own address (${at.join(', ')})`);
+                    assert.equal(at.filter((x) => x === `${NEW} nouveau`).length, 1, `${way}, ${tab}: ${at.join(', ')}`);
+                    assert.equal(at.filter((x) => x === `${OLD} tok`).length, 1, `${way}, ${tab}: ${at.join(', ')}`);
+                }
+            }
+            await w.settle();
+            // Put right in Music afterwards: nothing keeps the old address, on either side.
+            w.music.servers.find((s) => s.url === OLD).url = NEW;
+            await w.run();
+            await w.settle();
+            assert.ok(![...w.music.servers, ...w.video.servers].some((s) => s.url === OLD), way);
+            // What Video says leads to where the address is changed.
+            assert.deepEqual(said.ouvre, [['music', '#/sources']]);
+            assert.match(said.bouton, /Musique/);
+            for (const text of [said.carte, ...said.sources]) {
+                assert.ok(text.includes(NEW), text);
+                assert.match(text, /Musique.*« Changer l’adresse »/, text);
+            }
+            assert.equal(said.sources.length, 1);
+        }
+    });
+
     await test('Kaona Player sync, servers: by id, the address is Music’s (in place), the user is Video’s; a union at first run', async () => {
         const w = fakeWorld({ music: { servers: [musicServer()] } });
         await w.run({ boot: true });
@@ -1512,6 +1958,14 @@ export async function playerTests(test) {
         w.music.settings['servers:spare'] = { s1: JF_LAN + '/' };
         await w.run();
         assert.equal(w.video.servers[0].fallback_url, JF_LAN);
+        await w.settle();
+        // Signed out in Music at another address: Video, still signed in, goes there after the sign-in only.
+        const { token } = w.music.servers[0];
+        Object.assign(w.music.servers[0], { url: 'https://other.example.org', token: '' });
+        await w.run();
+        assert.equal(w.video.servers[0].url, JF_PUBLIC);
+        Object.assign(w.music.servers[0], { url: JF_PUBLIC, token });
+        await w.run();
         await w.settle();
 
         // « Changer de profil » in Video: another user on the same row. Left alone.
@@ -1637,7 +2091,7 @@ export async function playerTests(test) {
         const shellJs = read('player/shell.js');
         assert.match(shellJs, /updateServer: \(\) => Promise\.reject\(/);
         assert.match(shellJs, /deleteServer: \(\) => Promise\.reject\(/);
-        assert.match(shellJs, /const VIDEO_SERVER_COLUMNS = \['url', 'fallback_url', 'token'\];/);
+        assert.match(read('player/server-secrets.js'), /const CHANGED_BY_SHELL = \['url', 'fallback_url', 'token'\];/);
         assert.ok(!/prefer/.test(shellJs));
     });
 
@@ -1708,6 +2162,27 @@ export async function playerTests(test) {
         assert.equal(m.hash, '');
         m.history.forward();
         assert.equal(m.hash, '#/album/9');
+    });
+
+    await test('Kaona Player, native words kept while an app starts: the last of each type, always before a newer one', () => {
+        const heard = [];
+        const up = { music: false, video: false };
+        const held = createHeldNative({ up: (m) => up[m], dispatch: (m, d) => heard.push(`${m} ${d.type} ${d.height ?? ''}`.trim()) });
+        const take = () => heard.splice(0, heard.length);
+        for (const m of MODES) held.send(m, { type: 'tabbar-height', height: 0 });
+        held.send('music', { type: 'ready' });
+        assert.deepEqual(take(), []);
+        // The app is up before what was kept is given: the newer height has the last word.
+        up.music = true;
+        held.send('music', { type: 'tabbar-height', height: 83 });
+        assert.deepEqual(take(), ['music tabbar-height 0', 'music ready', 'music tabbar-height 83']);
+        held.flush('music');
+        assert.deepEqual(take(), [], 'given once');
+        // The other frame, still starting: only the last height is kept.
+        held.send('video', { type: 'tabbar-height', height: 83 });
+        up.video = true;
+        held.flush('video');
+        assert.deepEqual(take(), ['video tabbar-height 83']);
     });
 
     await test('Kaona Player lock screen: a video takes it, and the music has it back when the video pauses, ends, leaves, or the page starts again', () => {
@@ -2196,8 +2671,8 @@ export async function playerTests(test) {
         assert.deepEqual(box.row, { email: 'a@b.c', mock: true });
         // The shell and Kaona Music read Music's session through it, never the row alone.
         assert.match(read('player/shell.js'), /key === SESSION_KEY \? musicSessionStore\(\)/);
-        assert.match(read('src/hosts/host-tauri.js'), /return withSecureSession\(db, await keychainSecret\(\)\)/);
-        assert.match(read('src-tauri/src/secret_store.rs'), /const ALLOWED: &\[&str\] = &\["kaona-session-token", super::VIDEO_SESSION\];/);
+        assert.match(read('src/hosts/host-tauri.js'), /const session = await keychainSecret\(SESSION_SECRET, call\);[\s\S]{0,400}return withSecureSession\(db, session\)/);
+        assert.match(read('src-tauri/src/secret_store.rs'), /const ALLOWED: &\[&str\] = &\["kaona-session-token", VIDEO_SESSION\];/);
     });
 
     // Video's session and the shell's copy of Music's (planSharedSync's hand) go through the same
@@ -2237,10 +2712,10 @@ export async function playerTests(test) {
         // Wired: the shell's videoStore, Video's host (its frame), and the plugin's commands with their ACL.
         assert.match(read('player/shell.js'), /key === SESSION_KEY \? videoSessionStore\(\)/);
         assert.match(read('player/shell.js'), /invokeTop\('plugin:video\|session_secret_get'\)/);
-        assert.match(read('video/src/hosts/host-tauri.js'), /return withSecureSession\(wrapSqlDb\(sql\), await videoSessionSecret\(\)\)/);
+        assert.match(read('video/src/hosts/host-tauri.js'), /const session = await videoSessionSecret\(call\);[\s\S]{0,300}return withSecureSession\(db, session\)/);
         const rust = read('src-tauri/src/secret_store.rs');
         assert.match(rust, /pub const VIDEO_SESSION: &str = "kaona-video-session-token";/);
-        assert.match(rust, /pub fn session_secret_get\(app: tauri::AppHandle\) -> Result<Option<String>, String> \{\s*imp::get\(&app, VIDEO_SESSION\)/, 'no name taken from the page');
+        assert.match(rust, /pub fn session_secret_get\(app: tauri::AppHandle\) -> Result<Option<String>, String> \{\s*get\(&imp::vault\(&app\), VIDEO_SESSION\)/, 'no name taken from the page');
         for (const c of ['session_secret_available', 'session_secret_get', 'session_secret_set', 'session_secret_delete']) {
             assert.ok(read('src-tauri/build.rs').includes(`"${c}"`), c);
             assert.equal(read('src-tauri/src/video.rs').split(`crate::secret_store::${c}`).length, 3, `${c}: in both handlers`);

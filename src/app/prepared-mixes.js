@@ -122,6 +122,8 @@ export function createPreparedMixes({ kaona, db = null, library, timeoutMs = 500
             if (db && Number(await Promise.resolve(db.settings.get(SENT, 0)).catch(() => 0)) === day()) return null;
             const items = [];
             for (const id of ids || []) {
+                // Strict Spotify: none of its songs goes into the pool sent to the account.
+                if (typeof library.strictSpotify === 'function' && library.strictSpotify(library.getTrackSync(id))) continue;
                 const ref = library.portableRef(id);
                 const snapshot = typeof library.trackSnapshot === 'function' ? slimSnapshot(library.trackSnapshot(id)) : null;
                 if (ref && ref.startsWith('src:') && snapshot && snapshot.title) items.push({ ref, snapshot });

@@ -3,6 +3,8 @@
 // fichier (mpv), sinon celle que Jellyfin donne, sinon celle mesurée sur les images montrées par le navigateur
 // (requestVideoFrameCallback, ramenée à une cadence connue), sinon rien (pas de pastille).
 
+import { dateLocale } from './i18n.js';
+
 /** Les cadences connues des vidéos (i/s). */
 export const STANDARD_RATES = [23.976, 24, 25, 29.97, 30, 47.952, 48, 50, 59.94, 60, 100, 119.88, 120];
 
@@ -28,10 +30,18 @@ export function videoRate({ telemetryFps = 0, sessionFps = 0, measuredFps = 0 } 
     return positive(telemetryFps) || positive(sessionFps) || snapRate(measuredFps);
 }
 
-/** « 30 », « 29,97 », « 23,976 » (deux cadences voisines ne sont jamais arrondies l'une sur l'autre). */
+/** « 30 », « 29,97 », « 23,976 » (deux cadences voisines ne sont jamais arrondies l'une sur l'autre), virgule ou point selon la langue. */
 export function rateLabel(v) {
     const n = Number(v) || 0;
-    return Math.abs(n - Math.round(n)) < 0.004 ? String(Math.round(n)) : n.toFixed(3).replace(/0+$/, '').replace('.', ',');
+    return Math.abs(n - Math.round(n)) < 0.004 ? String(Math.round(n)) : n.toLocaleString(dateLocale(), { maximumFractionDigits: 3 });
+}
+
+/** « 23,976 → 59,94 FPS » : la cadence du film puis celle montrée ; celle du film seule tant que l'autre n'est pas mesurée. */
+export function rateChange(source, shown) {
+    const from = positive(source);
+    const to = positive(shown);
+    if (!from) return to ? `${rateLabel(to)} FPS` : '';
+    return to && rateLabel(to) !== rateLabel(from) ? `${rateLabel(from)} → ${rateLabel(to)} FPS` : `${rateLabel(from)} FPS`;
 }
 
 /** « 30 FPS », ou '' sans cadence connue (la pastille ne se montre pas). */

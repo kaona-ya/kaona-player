@@ -8,14 +8,15 @@
 // le panneau « Informations du fichier » (openInfo) et le choix d'un fichier (pickFile).
 
 import { h, fmtBytes } from './dom.js';
+import { L } from './i18n.js';
 import { icon } from './icons.js';
 
 /** Ce que dit l'Atelier du MediaInfo de l'appareil (scan.rs, local_tools_status). */
 export function mediaInfoStatusLabel(status) {
     const mi = status && status.mediainfo;
-    if (!mi) return 'Pas de MediaInfo sur cet ordinateur : Kaona lit le fichier lui-même, avec moins de détails.';
+    if (!mi) return L('Pas de MediaInfo sur cet ordinateur : Kaona lit le fichier lui-même, avec moins de détails.');
     const v = mi.version ? ` ${mi.version}` : '';
-    return mi.bundled ? `MediaInfo${v}, livré avec Kaona Player.` : `MediaInfo${v}, installé sur cet ordinateur.`;
+    return L(mi.bundled ? '{outil}, livré avec Kaona Player.' : '{outil}, installé sur cet ordinateur.', { outil: `MediaInfo${v}` });
 }
 
 /** La carte du lecteur réseau ne se montre que si kaona-api est prêt (`nas` : true, ou une fonction qui le vérifie). */
@@ -28,7 +29,7 @@ function nasCard(card, nas) {
 
 /**
  * Ce que l'appli montre du rôle confirmé par kaona-api : `adminReal` (port admin joint), `vipReal` (/v1/video/vip/moi),
- * `accountAdmin` (isAdmin de /v1/auth/me, null : pas dit), `preview` (« Aperçu utilisateur standard »).
+ * `accountAdmin` (l'administration ouverte à cette session par /v1/auth/me, null : pas dit), `preview` (« Aperçu utilisateur standard »).
  */
 export function staffView({ adminReal = { ok: false, error: '' }, vipReal = false, accountAdmin = null, preview = false } = {}) {
     return {
@@ -43,9 +44,9 @@ export const canUseNasAtelier = (view) => !!(view.admin.ok || view.vip.ok);
 /** Ce que dit l'Atelier du mkvmerge de l'appareil (atelier.rs, atelier_status). */
 export function mkvmergeStatusLabel(status) {
     const m = status && status.mkvmerge;
-    if (!m) return 'mkvmerge introuvable sur cet ordinateur : l’assemblage n’est pas possible.';
+    if (!m) return L('mkvmerge introuvable sur cet ordinateur : l’assemblage n’est pas possible.');
     const v = m.version ? ` ${m.version}` : '';
-    return m.bundled ? `mkvmerge${v} (MKVToolNix), livré avec Kaona Player.` : `mkvmerge${v} (MKVToolNix), installé sur cet ordinateur.`;
+    return L(m.bundled ? '{outil}, livré avec Kaona Player.' : '{outil}, installé sur cet ordinateur.', { outil: `mkvmerge${v} (MKVToolNix)` });
 }
 
 /** Les fichiers vidéo qu'on peut ouvrir ici (le reste, un .srt, un .jpg, n'a rien à y faire). */
@@ -85,7 +86,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                 status.textContent = mediaInfoStatusLabel(null);
             });
     } else {
-        status.textContent = 'Les outils de l’Atelier ne sont disponibles que dans l’application Kaona Player, sur ordinateur.';
+        status.textContent = L('Les outils de l’Atelier ne sont disponibles que dans l’application Kaona Player, sur ordinateur.');
     }
 
     const choose = async () => {
@@ -134,7 +135,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                 'filmStack',
                 'Assembler un film',
                 'Prendre l’image d’un fichier et le son ou les sous-titres d’un autre, sans ré-encoder : par exemple la piste Atmos d’une autre version. Un nouveau fichier est écrit, l’original ne bouge pas.',
-                h('div', { class: 'atelier__actions' }, h('button', { class: 'btn btn--primary', type: 'button', onClick: () => go('#/atelier/assembler') }, icon('filmStack', { size: 16 }), ' Assembler…'), mergeStatus)
+                h('div', { class: 'atelier__actions' }, h('button', { class: 'btn btn--primary', type: 'button', onClick: () => go('#/atelier/assembler') }, icon('filmStack', { size: 16 }), ` ${L('Assembler…')}`), mergeStatus)
             ),
             // Lot 3 : l'administrateur et les VIP, sur les films du lecteur réseau (kaona-api fait le travail).
             nas
@@ -149,7 +150,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
               )
                 : null
         ),
-        embedded ? null : h('h2', { class: 'atelier__subtitle' }, files.length ? `Les vidéos de cet ordinateur (${localVideos.length})` : 'Les vidéos de cet ordinateur'),
+        embedded ? null : h('h2', { class: 'atelier__subtitle' }, files.length ? L('Les vidéos de cet ordinateur ({n})', { n: localVideos.length }) : 'Les vidéos de cet ordinateur'),
         embedded
             ? null
             : files.length

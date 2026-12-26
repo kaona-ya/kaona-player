@@ -5,6 +5,7 @@
 // seulement l'adresse et l'entrée de sa télé, pour préremplir « Ajouter la télé de cet appareil ».
 // Son CSS est dans theme.css (.tvs pour la carte, .tvp-* pour le reste).
 
+import { L } from './i18n.js';
 import { h } from './dom.js';
 import { createTvProfiles, deviceTvDraft, deviceTvListed, KIND_LABELS, TV_KINDS } from './tv-profiles-core.js';
 
@@ -119,8 +120,8 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
         del.addEventListener('click', async () => {
             // Deux touchers : « Supprimer », puis « Confirmer » dans les 4 s.
             if (!armed) {
-                del.textContent = 'Confirmer la suppression';
-                armed = setTimeout(() => { armed = 0; del.textContent = 'Supprimer'; }, 4000);
+                del.textContent = L('Confirmer la suppression');
+                armed = setTimeout(() => { armed = 0; del.textContent = L('Supprimer'); }, 4000);
                 return;
             }
             clearTimeout(armed);
@@ -153,11 +154,11 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
         const mine = draft && !deviceTvListed(st.tvs, draft) && st.tvs.length < st.max ? h('button', { type: 'button', class: 'tvp__link' }, 'Ajouter la télé de cet appareil') : null;
         if (mine) mine.addEventListener('click', () => { editing = { tv: null, values: draft, note: 'Préremplie avec la télé réglée sur cet appareil. Rien n’est envoyé avant « Ajouter ».' }; paint(); });
         body.replaceChildren(
-            st.error && !st.tvs.length ? h('p', { class: 'tvs__hint' }, 'Liste indisponible pour le moment.') : null,
-            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de votre profil, gardées sur votre compte Kaona ID : chaque profil a les siennes.') : null,
+            st.error && !st.tvs.length ? h('p', { class: 'tvs__hint' }, 'Liste indisponible pour le moment.') : '', // replaceChildren écrirait « null »
+            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de votre profil, gardées sur votre compte Kaona ID : chaque profil a les siennes.') : '',
             ...list,
             add,
-            mine
+            mine || ''
         );
     }
 

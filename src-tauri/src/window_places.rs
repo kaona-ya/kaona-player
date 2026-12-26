@@ -10,13 +10,13 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, Runtime, WebviewWindow, Window, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, Runtime, Window, WindowEvent};
 
 const WINDOWS: [&str; 2] = ["main", "mini"];
 const FILE: &str = "window-places.json";
@@ -31,11 +31,13 @@ struct Place {
     maximized: bool,
 }
 
-#[derive(Default)]
+/// How long a window stays still before its place is read (maximizing moves it before it says it is maximized).
+const QUIET: Duration = Duration::from_secs(1);
+
 struct Places {
     map: Mutex<HashMap<String, Place>>,
-    /// Bumped by each change: a save waits a second and gives way to a newer one.
-    generation: AtomicU64,
+    /// To the one thread that saves (`saver`).
+    moved: Mutex<Sender<String>>,
 }
 
 fn path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
@@ -91,22 +93,37 @@ fn restore<R: Runtime>(w: &Window<R>) {
     }
 }
 
-/// A move or a resize: the window is read once it has settled, a second
-/// after the last one (maximizing moves it before it says it is maximized).
-fn remember<R: Runtime>(w: &WebviewWindow<R>) {
-    let n = w.state::<Places>().generation.fetch_add(1, Ordering::SeqCst) + 1;
-    let w = w.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(1));
-        if w.state::<Places>().generation.load(Ordering::SeqCst) == n && settle(&w) {
-            save(w.app_handle());
+/// A move or a resize: told to the saving thread, which reads the window once it has settled.
+fn remember<R: Runtime>(w: &Window<R>) {
+    let _ = w.state::<Places>().moved.lock().unwrap().send(w.label().to_string());
+}
+
+/// One thread for every move and resize: dozens come each second while a window is dragged. It waits until
+/// none has come for `quiet`, then hands over the windows that moved, each once; it ends with the app.
+fn saver<T: PartialEq>(moves: Receiver<T>, quiet: Duration, mut settled: impl FnMut(Vec<T>)) {
+    while let Ok(first) = moves.recv() {
+        let mut moved = vec![first];
+        let last = loop {
+            match moves.recv_timeout(quiet) {
+                Ok(m) => {
+                    if !moved.contains(&m) {
+                        moved.push(m);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => break false,
+                Err(RecvTimeoutError::Disconnected) => break true,
+            }
+        };
+        settled(moved);
+        if last {
+            return;
         }
-    });
+    }
 }
 
 /// The window's place now, if it is one: fullscreen, minimized (Windows parks
 /// it far away) or hidden is not. Maximized keeps the place it goes back to.
-fn settle<R: Runtime>(w: &WebviewWindow<R>) -> bool {
+fn settle<R: Runtime>(w: &Window<R>) -> bool {
     if w.is_fullscreen().unwrap_or(true) || w.is_minimized().unwrap_or(true) || !w.is_visible().unwrap_or(false) {
         return false;
     }
@@ -126,7 +143,22 @@ fn settle<R: Runtime>(w: &WebviewWindow<R>) -> bool {
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("window-places")
         .setup(|app, _api| {
-            app.manage(Places { map: Mutex::new(load(app)), ..Default::default() });
+            let (moved, moves) = mpsc::channel::<String>();
+            let handle = app.clone();
+            let _ = std::thread::Builder::new().name("window-places".into()).spawn(move || {
+                saver(moves, QUIET, |labels| {
+                    let mut changed = false;
+                    for label in labels {
+                        if let Some(w) = handle.get_window(&label) {
+                            changed |= settle(&w);
+                        }
+                    }
+                    if changed {
+                        save(&handle);
+                    }
+                })
+            });
+            app.manage(Places { map: Mutex::new(load(app)), moved: Mutex::new(moved) });
             Ok(())
         })
         .on_window_ready(|window| {
@@ -137,11 +169,39 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .on_event(|app, event| {
             if let RunEvent::WindowEvent { label, event: WindowEvent::Moved(_) | WindowEvent::Resized(_), .. } = event {
                 if WINDOWS.contains(&label.as_str()) {
-                    if let Some(w) = app.get_webview_window(label) {
+                    if let Some(w) = app.get_window(label) {
                         remember(&w);
                     }
                 }
             }
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A drag of 500 moves over two windows: one save for both, by the one thread, then the next move apart.
+    #[test]
+    fn a_drag_is_saved_once_by_one_thread() {
+        let (moved, moves) = mpsc::channel();
+        let (out, saved) = mpsc::channel();
+        let worker = std::thread::spawn(move || saver(moves, Duration::from_millis(200), |m: Vec<&str>| out.send(m).unwrap()));
+        for i in 0..500 {
+            moved.send(if i % 50 == 49 { "b" } else { "a" }).unwrap();
+            if i % 25 == 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        assert_eq!(saved.recv_timeout(Duration::from_secs(5)).unwrap(), vec!["a", "b"]);
+        assert!(saved.recv_timeout(Duration::from_millis(400)).is_err(), "one save for the whole drag");
+        moved.send("a").unwrap();
+        assert_eq!(saved.recv_timeout(Duration::from_secs(5)).unwrap(), vec!["a"]);
+        // The app gone: the thread ends, the last moves saved first.
+        moved.send("b").unwrap();
+        drop(moved);
+        worker.join().unwrap();
+        assert_eq!(saved.recv().unwrap(), vec!["b"]);
+    }
 }

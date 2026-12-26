@@ -143,6 +143,15 @@ export async function radioKeepTests(test) {
         assert.equal(vol, 0, 'from silence');
         alarm.check();
         assert.deepEqual(played, ['fip'], 'once');
+        // The radio chosen is no longer in the list: he is woken all the same, and told.
+        const said = [];
+        const gone = { byId: () => ({ id: 'somalush', name: 'SomaFM Lush', retired: true }), all: () => [{ id: 'nts1', name: 'NTS 1' }], play: (st) => played.push(st.id) };
+        const other = createRadioAlarm({ db, liveRadios: gone, getPlayer: () => player, toast: (x) => said.push(x), now: () => clock, wait: async () => {} });
+        await other.ready;
+        await other.set({ on: true, station: 'somalush' });
+        await other.ring();
+        assert.deepEqual(played, ['fip', 'nts1']);
+        assert.match(said[0], /SomaFM Lush · Cette radio n’est plus dans la liste/);
     });
 }
 

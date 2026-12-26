@@ -19,7 +19,8 @@ npm run tauri dev      # Lance l'application de bureau Kaona Video Player avec l
 Comme Kaona Music, l'appli de bureau installée cherche ses mises à jour sur kaona-api (`/v1/updates/video/`) : peu après le lancement (au plus une fois par jour), chaque heure, et depuis Réglages. Pour en publier une (Windows x64) :
 
 1. monter la version dans `src-tauri/tauri.conf.json` (et `package.json`) ;
-2. `node scripts/release-desktop.mjs` : construit l'installeur NSIS, le signe avec la clé nommée par `KAONA_VIDEO_UPDATE_SIGNING_KEY` (mot de passe dans `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ou le fichier de `TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE`) et l'envoie avec le jeton de publication (`KAONA_UPDATES_TOKEN_VIDEO` ou `KAONA_UPDATES_TOKEN`, ou leur forme `_FILE`). Sans eux, le script s'arrête et dit ce qui manque. `--dry-run` construit sans rien envoyer.
+2. `node scripts/release-desktop.mjs` : construit l'installeur NSIS, sans clé ni jeton (le script refuse de construire si la clé de mise à jour est dans l'environnement), puis affiche le fichier, son SHA-256 et la commande de l'étape suivante ;
+3. `node scripts/release-desktop.mjs --artifact=<fichier>`, dans un terminal à part : signe ce fichier avec la clé nommée par `KAONA_VIDEO_UPDATE_SIGNING_KEY` (mot de passe dans `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ou le fichier de `TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE`) et l'envoie avec le jeton de publication (`KAONA_UPDATES_TOKEN_VIDEO` ou `KAONA_UPDATES_TOKEN`, ou leur forme `_FILE`). Sans eux, le script s'arrête et dit ce qui manque. Avec `--dry-run`, rien n'est envoyé.
 
 Une appli d'avant les mises à jour (0.2.0) s'installe une fois à la main.
 

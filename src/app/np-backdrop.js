@@ -49,6 +49,7 @@
 
 import orbUrl from '../orb.png';
 import '../np-backdrop.css';
+import { strictCover } from './spotify-brand.js';
 
 // The portfolio's colours: lilac accent, two deep violets, the page
 // background and a mid violet. Used until (or instead of) a cover palette.
@@ -779,6 +780,7 @@ export function attachBackdrop(root) {
     let viz = null; // { canvas, ctx, w } beside the cover
 
     let coverUrl = null;
+    let held = false; // a strict account's Spotify cover: left as it is, nothing drawn behind or from it
     let coverToken = 0;
     const cover = { current: null, previous: null, t0: 0 }; // entries: { img, clean }
     const pal = { from: DEFAULT_PALETTE, to: DEFAULT_PALETTE, t0: 0 };
@@ -847,8 +849,21 @@ export function attachBackdrop(root) {
     function readCover() {
         const img = root.querySelector('.npfs__img');
         const url = (img && img.getAttribute('src')) || '';
-        if (url === coverUrl) return;
+        const hold = strictCover(url);
+        if (url === coverUrl && hold === held) return;
         coverUrl = url;
+        held = hold;
+        L.wrap.classList.toggle('npbg--held', hold);
+        if (hold) {
+            coverToken += 1;
+            coverPalette = null;
+            setPalette(null);
+            applyTint(root, null);
+            applyGlow(root, null);
+            if (viz) viz.canvas.style.visibility = 'hidden';
+            refresh();
+            return;
+        }
         // No cover: the blurred one stays rather than cutting to black, and
         // the colours go back to the default ones.
         if (!url) {
@@ -1143,7 +1158,7 @@ export function attachBackdrop(root) {
     // The visualizer, behind the cover: a canvas twice its size, centred on it.
     function paintViz(now) {
         const art = root.querySelector('.npfs__art');
-        if (!mode.viz || !art || reduced) {
+        if (!mode.viz || !art || reduced || held) {
             if (viz) viz.canvas.style.visibility = 'hidden';
             return;
         }
@@ -1216,7 +1231,7 @@ export function attachBackdrop(root) {
     // --- Loop ---
 
     function running() {
-        return alive && on && visible && !reduced;
+        return alive && on && visible && !reduced && !held;
     }
 
     function needsFrames(now) {
@@ -1276,7 +1291,7 @@ export function attachBackdrop(root) {
         if (!alive) return;
         if (on && grain > 0) paintGrain(L.grain);
         if (reduced) {
-            if (on && visible) renderStill();
+            if (on && visible && !held) renderStill();
             return;
         }
         if (!raf && running()) raf = requestAnimationFrame(frame);

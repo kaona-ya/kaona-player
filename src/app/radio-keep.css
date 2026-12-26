@@ -16,14 +16,14 @@
 .rk-tile__btn.is-on svg path { fill: currentColor; }
 /* The genre under the buttons gives way while they show. */
 .live__wrap:has(.rk-tile):hover .live__genre { visibility: hidden; }
-.rk-tile__btn.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 50%, rgba(255, 255, 255, .2)); }
+.rk-tile__btn.is-on { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 50%, rgba(255, 255, 255, .2)); }
 
 /* ----- The radios' journal in the profile ----- */
 .pf-diary__radio { color: var(--k-dim, #8d8c9b); font-size: 12px; white-space: nowrap; }
 .rk-note { margin: 0 0 10px; }
 
 /* ----- The radio alarm (radio-alarm.js): its bell after the moon, its window of light glass ----- */
-.rk-bell.is-on { color: var(--k-accent); }
+.rk-bell.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 .rk-alarm {
     position: fixed; z-index: 9000; width: 300px; padding: 14px 16px 12px; border-radius: 18px; color: var(--k-fg, #f2f2f5);
     background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03)), rgba(20, 22, 32, .46);
@@ -58,6 +58,6 @@
 .rk-alarm__sw { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .rk-alarm__knob { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
 .rk-alarm__knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, .75); transition: transform .15s, background .15s; }
-.rk-alarm__sw:checked + .rk-alarm__knob { background: color-mix(in srgb, var(--k-accent) 35%, rgba(255, 255, 255, .06)); }
-.rk-alarm__sw:checked + .rk-alarm__knob::after { transform: translateX(14px); background: var(--k-accent); }
+.rk-alarm__sw:checked + .rk-alarm__knob { background: color-mix(in srgb, var(--k-accent-fill, var(--k-accent)) 35%, rgba(255, 255, 255, .06)); }
+.rk-alarm__sw:checked + .rk-alarm__knob::after { transform: translateX(14px); background: var(--k-accent-fill, var(--k-accent)); }
 .rk-alarm__sw:focus-visible + .rk-alarm__knob { outline: 2px solid var(--k-accent); outline-offset: 2px; }

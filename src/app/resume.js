@@ -19,6 +19,7 @@
 
 import { t } from './i18n.js';
 import { accountCover } from './share-card.js';
+import { strictTrack } from './spotify-strict.js';
 
 const PUSH_EVERY_MS = 20000;
 const MAX_REFS = 120;
@@ -47,7 +48,8 @@ export function createResume({ getPlayer, library, kaona, deviceName, toast, go 
 
     function payload(p) {
         const st = p.state();
-        if (!st.track || !st.trackData) return null;
+        // Strict Spotify: what Spotify plays is told to nobody, nor kept by the account.
+        if (!st.track || !st.trackData || strictTrack(st.trackData)) return null;
         const t = st.trackData;
         const ref = library.portableRef(st.track);
         if (!ref) {
@@ -66,7 +68,7 @@ export function createResume({ getPlayer, library, kaona, deviceName, toast, go 
         const q = p.queue();
         const ids = [st.track, ...(q.queue || []), ...(q.next || [])];
         const refs = [];
-        for (const id of ids) { const r = library.portableRef(id); if (r && !refs.includes(r)) refs.push(r); if (refs.length >= MAX_REFS) break; }
+        for (const id of ids) { if (typeof library.getTrackSync === 'function' && strictTrack(library.getTrackSync(id))) continue; const r = library.portableRef(id); if (r && !refs.includes(r)) refs.push(r); if (refs.length >= MAX_REFS) break; }
         return {
             deviceId: library.deviceId,
             device: deviceName,

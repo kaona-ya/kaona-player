@@ -73,7 +73,9 @@ export function createRadioAlarm({ db, liveRadios, getPlayer, platform = {}, toa
     }
     async function ring() {
         const p = getPlayer();
-        const st = liveRadios.byId(cfg.station);
+        // The radio chosen is no longer in the list: the first of his list wakes him, and it is said.
+        const asked = liveRadios.byId(cfg.station);
+        const st = asked && asked.retired ? liveRadios.all()[0] : asked;
         if (!p || !st) return;
         const id = ++ringing;
         let target = 0.7;
@@ -81,7 +83,7 @@ export function createRadioAlarm({ db, liveRadios, getPlayer, platform = {}, toa
         p.setVolume(0);
         liveRadios.play(st);
         try { if (platform && typeof platform.showMain === 'function') platform.showMain().catch(() => {}); } catch { /* stays where it is */ }
-        toast(t('radioAlarm.ringing', { name: st.name }), 6000);
+        toast(asked === st ? t('radioAlarm.ringing', { name: st.name }) : [asked.name, t('live.gone')].join(' · '), 6000);
         // He touches the volume, or pauses the radio once it plays: the rise ends there. A radio slow to start goes on
         // rising meanwhile (the volume is set all the same).
         let expect = 0;
@@ -167,6 +169,7 @@ export function setupBarAlarm({ bar, alarm, radios }) {
     function open() {
         const c = alarm.get();
         const stations = radios.all();
+        const chosen = c.station ? radios.byId(c.station) : null;
         const next = h('p', { class: 'rk-alarm__next' });
         const paintNext = () => { const tip = alarm.tip(); next.textContent = tip || t('radioAlarm.off'); };
         const sw = h('input', { type: 'checkbox', class: 'rk-alarm__sw', checked: c.on, onchange: async () => { if (sw.checked && !radioSel.value) { radioSel.value = stations[0] ? stations[0].id : ''; syncSelect(radioSel); } await alarm.set({ on: sw.checked, station: radioSel.value }); sw.checked = alarm.get().on; paintNext(); } });
@@ -187,7 +190,9 @@ export function setupBarAlarm({ bar, alarm, radios }) {
         }));
         const radioSel = h('select', { class: 'rk-alarm__sel', onchange: async () => { await alarm.set({ station: radioSel.value }); paintNext(); } },
             h('option', { value: '' }, t('radioAlarm.pick')),
-            ...stations.map((st) => h('option', { value: st.id, selected: st.id === c.station }, st.name)));
+            ...stations.map((st) => h('option', { value: st.id, selected: st.id === c.station }, st.name)),
+            // The one chosen before, no longer in the list: its name, not to be chosen again.
+            chosen && chosen.retired ? h('option', { value: chosen.id, selected: true, disabled: true }, [chosen.name, t('live.gone')].join(' · ')) : null);
         const fadeSel = h('select', { class: 'rk-alarm__sel', onchange: async () => { await alarm.set({ fadeMin: Number(fadeSel.value) }); } },
             ...FADES.map((m) => h('option', { value: String(m), selected: m === c.fadeMin }, t('radioAlarm.fadeN', { n: m }))));
         const row = (label, el) => h('label', { class: 'rk-alarm__row' }, h('span', { class: 'rk-alarm__label' }, label), el);

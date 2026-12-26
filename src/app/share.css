@@ -92,7 +92,7 @@
 .kinbox__conv-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .kinbox__conv-top { display: flex; align-items: center; gap: 6px; }
 .kinbox__conv-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kinbox__conv-top small { margin-left: auto; color: var(--k-dim, #8f8e9c); font-size: 11px; flex: 0 0 auto; }
+.kinbox__conv-top small { margin-inline-start: auto; color: var(--k-dim, #8f8e9c); font-size: 11px; flex: 0 0 auto; }
 .kinbox__conv-last { color: var(--k-muted, #b9b8c6); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kinbox__conv.is-unread .kinbox__conv-last { color: var(--k-fg, #f2f2f5); }
 .kinbox__count { flex: 0 0 auto; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--k-accent); color: #0b0c10; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
@@ -136,7 +136,7 @@
 .kshare-hero:hover, .kshare-hero:focus-visible, .kshare-hero[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
 
 /* ----- Lot 2: answering, the conversation's « ⋯ », blocking ----- */
-.kinbox__head .kinbox__more { margin-left: auto; font-size: 15px; }
+.kinbox__head .kinbox__more { margin-inline-start: auto; font-size: 15px; }
 .kinbox__compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid rgba(255, 255, 255, .08); }
 .kinbox__field {
     flex: 1 1 auto; min-height: 36px; max-height: 120px; box-sizing: border-box; resize: none; padding: 8px 12px; border-radius: 18px;
@@ -171,6 +171,20 @@
 .kinbox-blocked__list { display: flex; flex-direction: column; gap: 6px; }
 .kinbox-blocked__row { display: flex; align-items: center; gap: 10px; }
 .kinbox-blocked__row .kshare-person__txt { flex: 1 1 auto; }
+/* The other apps' devices, folded under one line (sessions-view.js): its arrow, its words, how many. */
+.ksessions__sum { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; list-style: none; user-select: none; transition: background-color .15s ease; }
+.ksessions__sum::-webkit-details-marker { display: none; }
+.ksessions__sum:hover { background: rgba(255, 255, 255, .08); }
+.ksessions__sum:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.ksessions__chev { flex: none; display: grid; place-items: center; color: var(--k-muted); transform: rotate(-90deg); transition: transform .15s ease; }
+html[dir="rtl"] .ksessions__chev { transform: rotate(90deg); }
+.ksessions__others[open] .ksessions__chev { transform: none; }
+.ksessions__n { margin-inline-start: auto; color: var(--k-muted); font-variant-numeric: tabular-nums; }
+.ksessions__list { padding-top: 10px; }
+.ksessions__others { margin-top: 4px; }
+html[data-theme="light"] .ksessions__sum { background: rgba(20, 24, 34, .04); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .07); }
+html[data-theme="light"] .ksessions__sum:hover { background: rgba(20, 24, 34, .07); }
+@media (prefers-reduced-motion: reduce) { .ksessions__sum, .ksessions__chev { transition: none; } }
 
 /* ----- Lot 3: a song let go on a friend of the activity panel ----- */
 .fpanel__glass[data-drop-friend].is-drop, .fpanel__glass.is-drop-sent {
@@ -195,7 +209,7 @@
 .kcard__songs[hidden], .kcard__note[hidden] { display: none; }
 .kcard__songs li { padding: 3px 0; color: var(--k-dim, #8f8e9c); }
 .kcard__songs li b { font-weight: 500; color: var(--k-fg, #f2f2f5); }
-.kcard__songs li span { margin-left: 6px; color: var(--k-muted, #b9b8c6); }
+.kcard__songs li span { margin-inline-start: 6px; color: var(--k-muted, #b9b8c6); }
 .kcard__note { margin: 0 4px; font-size: 11.5px; color: var(--k-dim, #8f8e9c); }
 
 /* ----- Reactions, « Écouté », « À voir » (21 Nov.) ----- */
@@ -218,7 +232,7 @@
 /* ----- a phone (Lucas, 21 nov.): the share menu as a glass sheet above the tab bar, the inbox full screen, its
    button at the right of the home's top bar. Nothing dimmed behind. ----- */
 .kinbox__btn--phone {
-    margin-left: auto; flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+    margin-inline-start: auto; flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
     border: 0; border-radius: 50%; background: rgba(255, 255, 255, .07); color: var(--k-fg, #f2f2f5);
 }
 .kinbox__btn--phone .kinbox__dot { top: -2px; right: -3px; }

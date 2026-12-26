@@ -18,6 +18,8 @@
 // phones' engines crossfade by themselves (KaonaAudio.kt, two ExoPlayers;
 // KaonaAudio.swift, a second AVPlayer): `native` hands them the length.
 
+import { strictTrack } from './spotify-strict.js';
+
 const direct = (src) => /^(https?:|asset:)/i.test(String(src || ''));
 
 /// Equal-power crossfade gains for progress `k` in `0..1`.
@@ -185,6 +187,8 @@ export function createCrossfade({ bus, audioOut = null, stream = null, native = 
         if (left > triggerWindow || left < 1) return;
         const st = player.state();
         if (!st.track || armed === st.track || st.repeat === 'one') return;
+        // Strict Spotify: never a crossfade out of a Spotify song, nor into one.
+        if (strictTrack(st.trackData) || strictTrack(resolveTrack(upcoming()))) return;
         if (!direct(audio.currentSrc) || (stream && stream.usingHls)) return;
         if (!upcoming()) return;
         handOver();

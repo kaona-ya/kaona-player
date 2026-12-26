@@ -7,6 +7,21 @@ export function androidBridge() {
     return typeof window !== 'undefined' && window.KaonaAndroidVideo ? window.KaonaAndroidVideo : null;
 }
 
+// Les ordres qui règlent l'appareil (AppOrders.kt) : le serveur de la télécommande, un toucher de l'écran, une mise à
+// jour, les réglages de la box (son accueil, la tuile de l'ordinateur, la fréquence de l'interface, le grain et le
+// voile, l'image de la télé, l'écran d'accessibilité), l'Accueil Kaona à ouvrir, ses rangées et la liste de l'écran
+// de veille. Android ne donne window.KaonaAndroidOrders qu'aux pages de l'appli, jamais au cadre d'un autre site.
+const androidOrders = () => (typeof window !== 'undefined' && typeof window.KaonaAndroidOrders?.postMessage === 'function' ? window.KaonaAndroidOrders : null);
+export const hasAndroidOrders = () => !!androidOrders();
+
+/** Envoie un ordre (`androidOrder('tapAt', x, y)`) ; vrai s'il est parti. Sa suite, s'il en a une, vient par window.__kaona…. */
+export function androidOrder(name, ...args) {
+    const port = androidOrders();
+    if (!port) return false;
+    port.postMessage(JSON.stringify({ name, args }));
+    return true;
+}
+
 /** Vrai sur une Google TV / Android TV. */
 export function isAndroidTv(bridge = androidBridge()) {
     try {
@@ -29,8 +44,30 @@ const json = (fn, fallback) => {
 const UPDATES_API = (import.meta.env && import.meta.env.VITE_KAONA_API) ? String(import.meta.env.VITE_KAONA_API).replace(/\/+$/, '') + '/v1/updates/video' : '';
 let pendingUpdate = null;
 
+/** Kaona Player sur un téléphone : une seule appli pour Musique et Vidéo, donc une seule mise à jour. */
+const phoneInPlayer = (bridge) => !isAndroidTv(bridge) && typeof document !== 'undefined' && document.documentElement.getAttribute('data-in-player') === '1';
+
+/** L'appli de Google Play (window.KaonaTv.store() de MainActivity) : c'est Play qui la met à jour. */
+const playStore = () => {
+    try {
+        return typeof window !== 'undefined' && !!window.KaonaTv && typeof window.KaonaTv.store === 'function' && window.KaonaTv.store() === 'play';
+    } catch {
+        return false;
+    }
+};
+
 /** Les méthodes de l'hôte Tauri remplacées sur Android. */
 export function androidHost(bridge, invoke) {
+    const host = androidMethods(bridge, invoke);
+    if (!phoneInPlayer(bridge)) return host;
+    // Le téléphone, dans Kaona Player : les commandes de l'hôte Tauri restent (update_check, update_install), les
+    // mêmes que Réglages de Musique (src-tauri/src/android.rs). La recherche du jour et son bandeau sont à Musique :
+    // ici, seulement le bouton.
+    for (const name of ['checkUpdate', 'installUpdate', 'onUpdateProgress']) delete host[name];
+    return Object.assign(host, { canUpdate: !playStore(), updatesOnDemand: true });
+}
+
+function androidMethods(bridge, invoke) {
     const isLandscape = () => document.documentElement.classList.contains('is-immersive-landscape');
 
     async function enterImmersiveLandscape() {
@@ -56,7 +93,7 @@ export function androidHost(bridge, invoke) {
             if (st && st.displayHdr && typeof st.displayHdr === 'object') {
                 return st.displayHdr;
             }
-            return { supported: true, enabled: true, bitsPerChannel: 12, colorSpace: 'BT2020_PQ (MediaCodec)', refreshHz: 60 };
+            return { supported: true, enabled: true, bitsPerChannel: 12, colorSpace: 'BT2020_PQ (MediaCodec)', refreshHz: 0 };
         },
         async mpvPlay(url, options = {}) {
             bridge.play(JSON.stringify({ url, ...options }));
@@ -133,7 +170,7 @@ export function androidHost(bridge, invoke) {
                 const u = await res.json();
                 return u && u.url && u.signature ? u : null;
             };
-            // Les Google TV ont leur propre suite de versions (« androidtv », Lucas, 13 nov.) : Kaona Player, qui
+            // Les Google TV ont leur propre suite de versions (« androidtv ») : Kaona Player, qui
             // réunit Musique et Vidéo, y remplace Kaona Video par une mise à jour ; les téléphones gardent la leur.
             // Dans Kaona Player, seulement cette suite : celle des téléphones y remettrait l'appli vidéo seule.
             let tv = false;
@@ -147,7 +184,7 @@ export function androidHost(bridge, invoke) {
         },
         async installUpdate() {
             if (!pendingUpdate) throw new Error('aucune mise à jour trouvée');
-            if (typeof bridge.downloadAndInstallUpdate !== 'function') throw new Error('mise à jour impossible sur cette version');
+            if (!hasAndroidOrders()) throw new Error('mise à jour impossible sur cette version');
             await new Promise((resolve, reject) => {
                 window.__kaonaUpdateDone = (err) => {
                     window.__kaonaUpdateDone = null;
@@ -155,7 +192,7 @@ export function androidHost(bridge, invoke) {
                     else if (err === 'permission') reject(new Error('Autorise Kaona Player à installer des applis, puis reviens : l’installation reprendra seule'));
                     else reject(new Error(err));
                 };
-                bridge.downloadAndInstallUpdate(pendingUpdate.url, pendingUpdate.signature);
+                androidOrder('downloadAndInstallUpdate', pendingUpdate.url, pendingUpdate.signature);
             });
         },
         async onUpdateProgress(cb) {

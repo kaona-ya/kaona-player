@@ -3,6 +3,8 @@
 // de YouTube) : un lien collé ou une recherche (YouTube Data API, la clé reste sur kaona-api), une file d'attente, des
 // favoris. Le lecteur reste visible (au moins 200 × 200) et s'arrête dès qu'on quitte la page (il est retiré).
 // Construit à la main (createElement), comme towatch-video.js ; son CSS est dans online-videos.css.
+import { icon } from './icons.js';
+import { L } from './i18n.js';
 
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -60,7 +62,7 @@ export function embedUrl(item, parent = 'localhost') {
 /** La clé d'un élément (favoris, file). */
 export const itemKey = (it) => (it ? `${it.kind}:${it.id || it.list || it.channel || ''}` : '');
 
-const labelOf = (it) => it.title || (it.kind === 'twitch' ? `Twitch · ${it.channel}` : it.kind === 'twitch-video' ? `Twitch · vidéo ${it.id}` : it.kind === 'youtube-list' ? 'Playlist YouTube' : `YouTube · ${it.id}`);
+const labelOf = (it) => it.title || (it.kind === 'twitch' ? `Twitch · ${it.channel}` : it.kind === 'twitch-video' ? L('Twitch · vidéo {id}', { id: it.id }) : it.kind === 'youtube-list' ? L('Playlist YouTube') : `YouTube · ${it.id}`);
 const thumbOf = (it) => (it.kind === 'youtube' ? `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg` : '');
 
 /**
@@ -70,23 +72,23 @@ const thumbOf = (it) => (it.kind === 'youtube' ? `https://i.ytimg.com/vi/${it.id
 export function onlineVideosPage({ store, search = null, toast = () => {} }) {
     const page = el('div', 'page kvonline');
     const head = el('div', 'page__head');
-    head.append(el('h1', 'page__title', 'Vidéos en ligne'));
+    head.append(el('h1', 'page__title', L('Vidéos en ligne')));
     page.append(head);
-    page.append(el('p', 'kvonline__intro', 'YouTube et Twitch par leurs lecteurs officiels : colle un lien (vidéo, chaîne en direct, playlist) ou cherche sur YouTube. Rien n’est téléchargé.'));
+    page.append(el('p', 'kvonline__intro', L('YouTube et Twitch par leurs lecteurs officiels : collez un lien (vidéo, chaîne en direct, playlist) ou cherchez sur YouTube. Rien n’est téléchargé.')));
 
     const form = el('form', 'kvonline__form');
     const input = el('input', 'search-input kvonline__input');
     input.type = 'search';
-    input.placeholder = 'Lien YouTube ou Twitch, ou des mots à chercher sur YouTube';
-    const go = el('button', 'btn btn--primary', 'Lire');
+    input.placeholder = L('Lien YouTube ou Twitch, ou des mots à chercher sur YouTube');
+    const go = el('button', 'btn btn--primary', L('Lire'));
     go.type = 'submit';
-    const add = el('button', 'btn', 'Ajouter à la file');
+    const add = el('button', 'btn', L('Ajouter à la file'));
     add.type = 'button';
     form.append(input, go, add);
     page.append(form);
 
     const stage = el('div', 'kvonline__stage');
-    const stageEmpty = el('div', 'kvonline__empty', 'Rien en lecture.');
+    const stageEmpty = el('div', 'kvonline__empty', L('Rien en lecture.'));
     stage.append(stageEmpty);
     const nowBar = el('div', 'kvonline__now');
     page.append(stage, nowBar);
@@ -112,15 +114,21 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
         const r = el('div', 'kvonline__row');
         const t = thumbOf(it);
         if (t) { const img = el('img', 'kvonline__thumb'); img.src = t; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; r.append(img); }
-        else r.append(el('span', 'kvonline__thumb kvonline__thumb--none', it.kind.startsWith('twitch') ? 'Twitch' : '▶'));
+        else {
+            const none = el('span', 'kvonline__thumb kvonline__thumb--none', it.kind.startsWith('twitch') ? 'Twitch' : null);
+            if (!it.kind.startsWith('twitch')) none.append(icon('play', { size: 18 }));
+            r.append(none);
+        }
         const txt = el('div', 'kvonline__txt');
         txt.append(el('b', null, labelOf(it)), el('span', null, it.channelName || (it.kind.startsWith('twitch') ? 'Twitch' : 'YouTube')));
         r.append(txt);
         const btns = el('div', 'kvonline__btns');
         for (const [label, fn, title] of actions) {
-            const b = el('button', 'kvonline__btn', label);
+            // `label` : un mot, ou l'icône d'un bouton que `title` nomme.
+            const drawn = title ? icon(label, { size: 14 }) : null;
+            const b = el('button', 'kvonline__btn' + (drawn ? ' kvonline__btn--ico' : ''), drawn ? null : label);
             b.type = 'button';
-            if (title) b.title = title;
+            if (drawn) { b.append(drawn); b.title = title; b.setAttribute('aria-label', title); }
             b.addEventListener('click', fn);
             btns.append(b);
         }
@@ -129,18 +137,18 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
     }
 
     function paintLists() {
-        queueBox.replaceChildren(el('h2', 'section__title', `File d’attente${queue.length ? ` (${queue.length})` : ''}`));
-        if (!queue.length) queueBox.append(el('p', 'kvonline__dim', 'Vide. « Ajouter à la file » met une vidéo à la suite.'));
+        queueBox.replaceChildren(el('h2', 'section__title', L('File d’attente') + (queue.length ? ` (${queue.length})` : '')));
+        if (!queue.length) queueBox.append(el('p', 'kvonline__dim', L('Vide. « Ajouter à la file » met une vidéo à la suite.')));
         queue.forEach((it, i) => queueBox.append(row(it, [
-            ['Lire', () => { queue.splice(i, 1); save(); play(it); }],
-            ['×', () => { queue.splice(i, 1); save(); paintLists(); }, 'Retirer de la file'],
+            [L('Lire'), () => { queue.splice(i, 1); save(); play(it); }],
+            ['close', () => { queue.splice(i, 1); save(); paintLists(); }, L('Retirer de la file')],
         ])));
-        favBox.replaceChildren(el('h2', 'section__title', 'Favoris'));
-        if (!favs.length) favBox.append(el('p', 'kvonline__dim', 'Aucun favori. L’étoile sous le lecteur en ajoute un.'));
+        favBox.replaceChildren(el('h2', 'section__title', L('Favoris')));
+        if (!favs.length) favBox.append(el('p', 'kvonline__dim', L('Aucun favori. L’étoile sous le lecteur en ajoute un.')));
         favs.forEach((it, i) => favBox.append(row(it, [
-            ['Lire', () => play(it)],
-            ['+', () => { queue.push(it); save(); paintLists(); toast('Ajouté à la file'); }, 'Ajouter à la file'],
-            ['×', () => { favs.splice(i, 1); save(); paintLists(); paintNow(); }, 'Retirer des favoris'],
+            [L('Lire'), () => play(it)],
+            ['plus', () => { queue.push(it); save(); paintLists(); toast(L('Ajouté à la file')); }, L('Ajouter à la file')],
+            ['close', () => { favs.splice(i, 1); save(); paintLists(); paintNow(); }, L('Retirer des favoris')],
         ])));
     }
 
@@ -148,8 +156,11 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
         nowBar.replaceChildren();
         if (!current) return;
         nowBar.append(el('b', null, labelOf(current)));
-        const star = el('button', 'kvonline__btn', isFav(current) ? '★ Favori' : '☆ Favori');
+        const star = el('button', 'kvonline__btn kvonline__btn--fav');
         star.type = 'button';
+        star.classList.toggle('is-on', isFav(current));
+        star.setAttribute('aria-pressed', String(isFav(current)));
+        star.append(icon('star', { size: 14 }), L('Favori'));
         star.addEventListener('click', () => {
             if (isFav(current)) favs = favs.filter((f) => itemKey(f) !== itemKey(current));
             else favs.unshift({ ...current });
@@ -158,14 +169,15 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
             paintNow();
             paintLists();
         });
-        const next = el('button', 'kvonline__btn', queue.length ? 'Suivante' : 'Arrêter');
+        const next = el('button', 'kvonline__btn', queue.length ? L('Suivante') : L('Arrêter'));
         next.type = 'button';
         next.addEventListener('click', () => (queue.length ? playNext() : stop()));
         nowBar.append(star, next);
         // Twitch refuse son lecteur intégré dans une page qui n'est pas en HTTPS (l'app est servie en http://…) :
         // le lien vers Twitch reste toujours là.
         if (current.kind === 'twitch' || current.kind === 'twitch-video') {
-            const a = el('a', 'kvonline__btn', 'Ouvrir sur Twitch ↗');
+            const a = el('a', 'kvonline__btn', L('Ouvrir sur Twitch'));
+            a.append(icon('external', { size: 13 }));
             a.href = current.kind === 'twitch' ? `https://www.twitch.tv/${encodeURIComponent(current.channel)}` : `https://www.twitch.tv/videos/${encodeURIComponent(current.id)}`;
             a.target = '_blank';
             a.rel = 'noopener';
@@ -183,7 +195,7 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
 
     function play(it) {
         const url = embedUrl(it, location.hostname || 'localhost');
-        if (!url) return toast('Ce lien ne peut pas être lu ici');
+        if (!url) return toast(L('Ce lien ne peut pas être lu ici'));
         current = it;
         if (frame) frame.remove();
         frame = el('iframe', 'kvonline__frame');
@@ -216,21 +228,21 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
     setTimeout(() => { if (page.parentNode) gone.observe(document.body, { childList: true, subtree: true }); }, 0);
 
     async function searchYoutube(q) {
-        if (!search) return toast('La recherche YouTube demande un Kaona ID connecté');
-        results.replaceChildren(el('p', 'kvonline__dim', 'Recherche sur YouTube…'));
+        if (!search) return toast(L('La recherche YouTube demande un Kaona ID connecté'));
+        results.replaceChildren(el('p', 'kvonline__dim', L('Recherche sur YouTube…')));
         try {
             const r = await search(q);
             const vids = ((r && r.videos) || []).filter((v) => v && YT_ID.test(v.videoId || v.id || ''));
-            if (!vids.length) return results.replaceChildren(el('p', 'kvonline__dim', 'Rien trouvé.'));
-            results.replaceChildren(el('h2', 'section__title', 'Sur YouTube'), ...vids.map((v) => {
+            if (!vids.length) return results.replaceChildren(el('p', 'kvonline__dim', L('Rien trouvé.')));
+            results.replaceChildren(el('h2', 'section__title', L('Sur YouTube')), ...vids.map((v) => {
                 const it = { kind: 'youtube', id: v.videoId || v.id, title: v.title || '', channelName: v.channel || v.channelTitle || '' };
                 return row(it, [
-                    ['Lire', () => play(it)],
-                    ['+', () => { queue.push(it); save(); paintLists(); toast('Ajouté à la file'); }, 'Ajouter à la file'],
+                    [L('Lire'), () => play(it)],
+                    ['plus', () => { queue.push(it); save(); paintLists(); toast(L('Ajouté à la file')); }, L('Ajouter à la file')],
                 ]);
             }));
         } catch (err) {
-            results.replaceChildren(el('p', 'kvonline__dim', `Recherche impossible : ${(err && err.message) || err}`));
+            results.replaceChildren(el('p', 'kvonline__dim', L('Recherche impossible : {e}', { e: (err && err.message) || err })));
         }
     }
 
@@ -239,12 +251,12 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
         if (!text) return;
         const it = parseOnlineLink(text);
         if (it) {
-            if (toQueue) { queue.push(it); save(); paintLists(); toast('Ajouté à la file'); }
+            if (toQueue) { queue.push(it); save(); paintLists(); toast(L('Ajouté à la file')); }
             else play(it);
             input.value = '';
             return;
         }
-        if (toQueue) return toast('Colle un lien YouTube ou Twitch pour l’ajouter à la file');
+        if (toQueue) return toast(L('Collez un lien YouTube ou Twitch pour l’ajouter à la file'));
         searchYoutube(text);
     }
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(false); });

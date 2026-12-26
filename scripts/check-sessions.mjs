@@ -8,14 +8,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
-import { sessionRows, sessionGroups, deviceLabel, othersCount } from '../src/app/sessions-view.js';
+import { sessionRows, sessionGroups, sessionLists, isPlayerSession, shownName, deviceLabel, othersCount } from '../src/app/sessions-view.js';
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
 async function signedIn(fetchImpl) {
     const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:sessions-check' });
-    await db.settings.set('kaona:session', { token: 'tok-pc', user: { id: 'u_1', email: 'lucas@example.org', handle: 'lucas' }, expiresAt: Date.now() + 1e9, signedInAt: Date.now() });
+    await db.settings.set('kaona:session', { token: 'tok-pc', user: { id: 'u_1', email: 'test@example.org', handle: 'testeur' }, expiresAt: Date.now() + 1e9, signedInAt: Date.now() });
     const kaona = createKaonaClient({ db, baseUrl: 'https://api.test', fetchImpl });
     await kaona.load();
     return { kaona, db };
@@ -72,7 +72,7 @@ export async function sessionsTests(test) {
         assert.deepEqual(sessionRows(undefined), []);
     });
 
-    await test('sessions: one row per device (29 Nov.): this one alone, the others grouped by name, the latest seen first', () => {
+    await test('sessions: one row per device: this one alone, the others grouped by name, the latest seen first', () => {
         const many = [
             { id: 's_me', device: 'Kaona web · Windows', lastSeenAt: 900, current: true },
             { id: 's_a1', device: 'Kaona Video (mobile)', lastSeenAt: 100 },
@@ -88,15 +88,40 @@ export async function sessionsTests(test) {
             ['Kaona web · Windows', 1, true],
             ['Kaona mobile · iOS', 1, false],
             ['Kaona Video (mobile)', 3, false],
-            ['Kaona TV', 1, false],
-            ['Kaona TV', 1, false],
+            ['Kaona TV', 2, false],
             ['Kaona web · Windows', 1, false],
         ]);
+        assert.equal(g[3].scope, 'all', 'one of its sessions is a full one');
         assert.equal(g[2].last, 700, 'its latest visit');
         assert.deepEqual(g[2].sessions.map((x) => x.id), ['s_a2', 's_a3', 's_a1'], 'its sessions, the latest first');
         assert.equal(g.reduce((n, x) => n + x.sessions.length, 0), many.length, 'no session lost');
         assert.deepEqual(sessionGroups(undefined), []);
+        assert.equal(sessionGroups([many[6]])[0].scope, 'media', 'only media sessions: said so');
         const src = (f) => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8');
         assert.match(src('sessions-view.js'), /for \(const s of g\.sessions\) await kaona\.closeSession\(s\.id\);/, 'a device signed out closes every session of its name');
+    });
+
+    await test('sessions: Kaona Player lists its own devices, the other apps apart, no session lost', () => {
+        const s = (id, device, app = null, more = {}) => ({ id, device, app, lastSeenAt: 10, scope: 'all', current: false, ...more });
+        const player = [
+            s('s_1', 'Kaona web · Linux', null, { current: true }), s('s_2', 'Kaona bureau · Windows'), s('s_3', 'Kaona mobile · iOS'),
+            s('s_4', 'Kaona Video (PC)', null, { scope: 'media' }), s('s_5', 'Kaona Video Android'), s('s_6', 'Kaona TV'), s('s_7', 'Téléphone du salon', 'kaona-player'),
+        ];
+        const others = [
+            s('s_8', 'Kaona Flow · Poste', 'kaona-flow'), s('s_9', 'Kaona Studio Web Desktop'), s('s_10', 'Kaona Webhook'), s('s_11', 'example.com/ecoute'),
+            // The app the session says it is wins over its name; a kaona-api without the field: `app` absent.
+            s('s_12', 'Kaona bureau · Windows', 'kaona-files'), { id: 's_13', device: 'Kaona Lens · Mac' }, s('s_14', ''),
+        ];
+        assert.ok(player.every(isPlayerSession));
+        assert.deepEqual(others.filter(isPlayerSession), []);
+        assert.equal(isPlayerSession({ id: 's_15', device: 'Kaona mobile · Android' }), true, 'no field `app`: read from the name');
+        const l = sessionLists([...others, ...player]);
+        assert.equal(l.player[0].sessions[0].id, 's_1', 'this device first');
+        assert.deepEqual([...l.player, ...l.others].flatMap((g) => g.sessions.map((x) => x.id)).sort(), [...player, ...others].map((x) => x.id).sort());
+        assert.deepEqual(sessionLists(undefined), { player: [], others: [] });
+        assert.equal(shownName('Kaona bureau · Windows'), 'Kaona Player · Windows');
+        assert.equal(shownName('Kaona web · Linux'), 'Kaona Player (web) · Linux');
+        assert.equal(shownName('Kaona Video (PC)'), 'Kaona Video (PC)');
+        assert.equal(shownName(''), '');
     });
 }

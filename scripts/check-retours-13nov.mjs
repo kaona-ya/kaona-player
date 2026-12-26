@@ -64,8 +64,8 @@ export async function retours13novTests(test) {
         assert.deepEqual(planMove(rows, 0, 1), [{ op: 'moveInQueue', args: [0, 1] }]);
         assert.deepEqual(planMove(rows, 5, 4), [{ op: 'moveInNext', args: [2, 1] }]);
         // A context song up among the queued ones: put in first, then taken out of the context.
-        assert.deepEqual(planMove(rows, 4, 1), [{ op: 'insertInQueue', args: [['e'], 1] }, { op: 'removeFromNext', args: [1] }]);
-        assert.deepEqual(planMove(rows, 3, 0), [{ op: 'insertInQueue', args: [['d'], 0] }, { op: 'removeFromNext', args: [0] }]);
+        assert.deepEqual(planMove(rows, 4, 1), [{ op: 'insertInQueue', args: [['e'], 1] }, { op: 'removeFromNext', args: [1, { skip: true }] }]);
+        assert.deepEqual(planMove(rows, 3, 0), [{ op: 'insertInQueue', args: [['d'], 0] }, { op: 'removeFromNext', args: [0, { skip: true }] }]);
         // A queued song down into the context.
         assert.deepEqual(planMove(rows, 0, 4), [{ op: 'insertInNext', args: [['a'], 2] }, { op: 'removeFromQueue', args: [0] }]);
         assert.deepEqual(planMove(rows, 1, 5), [{ op: 'insertInNext', args: [['b'], 3] }, { op: 'removeFromQueue', args: [1] }]);
@@ -77,7 +77,7 @@ export async function retours13novTests(test) {
         assert.deepEqual(planMove(rows, 0, 6), []);
         // A hidden song (the catalog lost it) keeps the places right.
         const holes = fakePlayer(['a', 'gone', 'b'], ['gone', 'c', 'd']);
-        assert.deepEqual(planMove(rowsOf(holes), 3, 0), [{ op: 'insertInQueue', args: [['d'], 0] }, { op: 'removeFromNext', args: [2] }]);
+        assert.deepEqual(planMove(rowsOf(holes), 3, 0), [{ op: 'insertInQueue', args: [['d'], 0] }, { op: 'removeFromNext', args: [2, { skip: true }] }]);
         assert.equal(runMove(holes, planMove(rowsOf(holes), 3, 0)), true);
         assert.deepEqual(holes.order(), ['d', 'a', 'gone', 'b', 'gone', 'c']);
     });

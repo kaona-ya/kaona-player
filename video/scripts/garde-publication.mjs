@@ -13,9 +13,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { withoutPublishSecrets } from '../../scripts/publish-target.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+const env = withoutPublishSecrets(process.env);
+const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', env });
 
 // Ce qui peut traîner dans le dossier sans entrer dans l'appli publiée.
 const IGNORED = [/^a-lire\//, /^docs\//];
@@ -56,7 +58,7 @@ export function guard({ label = 'Kaona Video' } = {}) {
         fail(`numéros de version différents : package.json ${v.pkg}, tauri.conf.json ${v.conf}, Cargo.toml ${v.cargo}`);
     }
 
-    const check = spawnSync(process.execPath, [path.join(root, 'scripts/check.mjs')], { cwd: root, encoding: 'utf8' });
+    const check = spawnSync(process.execPath, [path.join(root, 'scripts/check.mjs')], { cwd: root, encoding: 'utf8', env });
     if (check.status !== 0) {
         const tail = `${check.stdout || ''}\n${check.stderr || ''}`.trim().split('\n').slice(-8).join('\n  ');
         fail(`les vérifications (scripts/check.mjs) échouent :\n  ${tail}`);

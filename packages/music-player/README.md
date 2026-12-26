@@ -96,6 +96,7 @@ Creates an integrated player instance combining the playback engine, optional mo
 | `onDurationLoaded` | `(id: string, seconds: number) => void` | Called when HTMLAudioElement resolves real metadata duration. |
 | `loadSource` | `(audio: HTMLAudioElement, track: Track, url: string) => boolean \| Promise<boolean>` | (1.1.0) Attach the source yourself: `false` lets the engine set `audio.src`; `true` = attached now; a Promise = attached later (`loading` meanwhile; `false`/rejection marks the track unavailable). Called for every track. |
 | `isTransient` | `(trackId: string, ctxKey: string) => boolean` | (1.1.0) `true`: the saved state keeps only volume/mute/shuffle/repeat, not this context's tracks, queue or position. |
+| `playsOffline` | `() => boolean` | (1.9.9) `true`: some of your titles play without a network (files on the device). A title that fails while offline is reported (`'error'`) and passed over, as it is online. By default the player stops on it, and Play loads it again once the network is back. |
 | `transport` | `() => null \| { time, duration, paused, loading, play, pause, seek, trackTime }` | (1.3.0) Drive playback from your own clock instead of the `<audio>` element (e.g. a Web Audio render longer than the track). While it returns an object, state, controls, seeking and the Media Session go through it and the element's `ended` does not advance: call `trackEnded()` when your clock reaches the end. |
 | `openFullscreen` | `(engine: object) => boolean` | Optional custom fullscreen override; return `true` if handled externally, or `false`/`undefined` to use the built-in `.npfs` view. |
 | `radio` | `{ rooms, getState, play, toggle, stop, subscribe }` | Optional live radio adapter when `options.liveRadio` is `true`. |
@@ -137,6 +138,8 @@ Creates an integrated player instance combining the playback engine, optional mo
 - `replaceUpcoming(drop, ids)` — Take the titles of `drop` not reached yet out of the context and add `ids` at its end (the current title, the played ones and the user queue stay; nothing changes when none of `ids` can come in); returns `{ removed, added, ids }`.
 - `dropUpcoming(ids)` — Take the titles of `ids` not reached yet out of the context, nothing in their place (the current title, the played ones and the user queue stay); returns how many left.
 - `contextIds()` — The titles of the current context, in list order, played or not.
+- `removeFromNext(offset, { skip })` — Take the title at `offset` of « up next » out of the context; with `skip`, out of this round only. `insertInNext(ids, offset)` puts it back at its place in the list.
+- `removedIds()` — The titles taken out of the current context since it started.
 - `removeFromQueue(index)` / `clearQueue()` / `queue()` — Inspect or mutate the active queue (`{ current, user, upNext, ctx }`).
 - `state()` / `time()` — Read current player state snapshot and playback time in seconds.
 - `openFullscreen()` / `closeFullscreen()` / `isFullscreenOpen()` — Control the fullscreen Now Playing view.
@@ -176,4 +179,4 @@ Override `--mp-*` variables on `:root` or on the `.mp-bar` container:
 
 ## License
 
-FSL-1.1-ALv2, see [LICENSE.md](LICENSE.md). This licence covers this package only, not the rest of the Uppwind repository.
+Copyright (C) 2026 Lucas Moreau (Kaonaya). Licensed, at your option, under [FSL-1.1-ALv2](LICENSE-FSL.md) or [GPL-3.0-only](LICENSE-GPL.txt). These licences cover this package only, not the rest of the Uppwind repository. Kaona Player uses it under the GPL.

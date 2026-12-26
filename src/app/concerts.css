@@ -10,7 +10,7 @@
 .concerts__results:empty { display: none; }
 .concerts__result { text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--k-panel); border: 1px solid var(--k-line); color: var(--k-fg); }
 .concerts__result:hover, .concerts__result:focus-visible { background: var(--k-panel-2); }
-.concerts__result small { color: var(--k-dim); margin-left: 8px; }
+.concerts__result small { color: var(--k-dim); margin-inline-start: 8px; }
 .concerts__note { margin: -6px 0 14px; font-size: 13px; }
 .concerts__month { margin-top: 22px; }
 .concerts__month:first-child { margin-top: 0; }

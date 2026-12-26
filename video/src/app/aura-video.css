@@ -3,6 +3,10 @@
 .k-aura > .k-lab, .k-aura-lab { transform: none; }
 html .btn.k-liquid { min-height: 0; font-family: var(--kg-font, inherit); font-size: 13px; font-weight: 500; text-decoration: none; border: 0; }
 html .btn.k-liquid.k-liquid--sm { font-size: 12.5px; padding: 0 14px; }
+/* Le mot au milieu de la hauteur, l'icône à côté au même centre (les mêmes réglages que Musique, aura-app.css). */
+html .btn.k-liquid.k-liquid, html .btn.k-aura.k-aura { padding-top: 1px; }
+html .btn.k-liquid.k-liquid--sm.k-liquid--sm { padding-top: 2px; }
+html .btn.k-liquid.k-liquid > svg, html .btn.k-liquid.k-liquid > .icon, html .btn.k-aura.k-aura > .icon { margin-top: -1px; }
 html .btn.k-liquid--accent { color: var(--kg-tint-ink); }
 html .btn--dv.k-liquid { color: #ffd479; background: color-mix(in srgb, #ffd479 14%, rgba(255, 255, 255, 0.05)); }
 html .btn.k-liquid > .icon, html .btn.k-liquid > svg { opacity: 1; }

@@ -16,9 +16,11 @@
 //   { id, ok: true, state? } | { id, ok: false, error }   the answer to a request
 //   { event: "state", state }                             Spotify's player, pushed when it changes
 //   { event: "link", connected, error? }                  the link made or lost
+//   { event: "wake", installed }                          the answer to a wake: is the Spotify app on the phone
 // A state: { uri, name, artist, album, durationMs, positionMs, paused, shuffle,
-//   repeat: "off"|"track"|"context", contextUri, contextTitle, saved, at },
-//   `at` the time the app read it (ms, the Date.now() clock).
+//   repeat: "off"|"track"|"context", contextUri, contextTitle, saved, at, otherAudio },
+//   `at` the time the app read it (ms, the Date.now() clock), `otherAudio` whether another app
+//   than Kaona sounds on the phone then.
 //
 // On by default where Spotify plays in its app (the account it is open to,
 // spotify-allowed.js); 'off' in localStorage kaona:spotify-remote turns it
@@ -39,6 +41,7 @@ export function createSpotifyRemote({ send, win = typeof window !== 'undefined' 
     const pending = new Map(); // id → { resolve, reject, timer }
     const stateWatchers = new Set();
     const linkWatchers = new Set();
+    const wakeWatchers = new Set();
 
     win.__kaonaSpotify = (m) => {
         if (!m || typeof m !== 'object') return;
@@ -51,6 +54,7 @@ export function createSpotifyRemote({ send, win = typeof window !== 'undefined' 
             return;
         }
         if (m.event === 'state' && m.state) { for (const w of stateWatchers) { try { w(m.state); } catch { /* a watcher's own */ } } return; }
+        if (m.event === 'wake') { for (const w of wakeWatchers) { try { w(m.installed !== false); } catch { /* a watcher's own */ } } return; }
         if (m.event === 'link') {
             connected = !!m.connected;
             // Lost: what was asked will not be answered.
@@ -87,6 +91,7 @@ export function createSpotifyRemote({ send, win = typeof window !== 'undefined' 
         disconnect() { connected = false; return request('disconnect').catch(() => {}); },
         call(op, args = {}) { return request(op, args); },
         onState(fn) { stateWatchers.add(fn); return () => stateWatchers.delete(fn); },
+        onWake(fn) { wakeWatchers.add(fn); return () => wakeWatchers.delete(fn); },
         onLink(fn) { linkWatchers.add(fn); return () => linkWatchers.delete(fn); },
     };
 }

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createLibrary, namedKey, namedId, SPOTIFY_SEARCH_BURST } from '../src/app/library.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
-import { createNamedPlayer, acceptSoundcloud, DISCOVER_CAPS, SPEND_KEY, SC_GUARD } from '../src/app/discover-play.js';
+import { createNamedPlayer, footLines, acceptSoundcloud, DISCOVER_CAPS, SPEND_KEY, SC_GUARD } from '../src/app/discover-play.js';
 import { SHARED_SETTINGS } from '../src/app/settings-sync.js';
 import { resetSoundcloudUsage } from '../src/sources/soundcloud.js';
 import { resetSpotifyPause, spotifyBlocked } from '../src/sources/spotify.js';
@@ -28,7 +28,7 @@ const PLAYER_ID = /^[A-Za-z0-9_.:\-[\]() ]{1,160}$/;
 
 // What each service has: { title, artist, ms } (+ access for SoundCloud).
 export function fakeServices({ nas = [], spotify = [], soundcloud = [], youtube = [] } = {}) {
-    // fail: { spotify, soundcloud, youtube } answer 500 to a search (a failure, not « none »).
+    // fail: { nas, spotify, soundcloud, youtube } answer 500 to a search (a failure, not « none »).
     const w = { calls: [], all: 0, clock: Date.parse('2026-10-28T09:00:00Z'), spotify429: false, fail: {} };
     w.now = () => w.clock;
     w.wait = async (ms) => { w.clock += ms; };
@@ -48,6 +48,7 @@ export function fakeServices({ nas = [], spotify = [], soundcloud = [], youtube 
             const ok = (extra) => json(200, { 'subsonic-response': { status: 'ok', version: '1.16.1', ...extra } });
             if (method === 'search3') {
                 call('nas');
+                if (w.fail.nas) return json(500, {});
                 const q = fold(u.searchParams.get('query'));
                 return ok({ searchResult3: { song: nas.filter((s) => fold(s.title).includes(q)).map((s, i) => ({ id: 'n' + i + fold(s.title).replace(/ /g, ''), title: s.title, artist: s.artist, album: 'Album', duration: s.ms / 1000, suffix: 'mp3' })) } });
             }
@@ -461,6 +462,34 @@ export async function namedPlayTests(run) {
         assert.equal(np2.spent().sc, 40);
         assert.equal(np2.state(drops[40].id), 'limit');
         assert.deepEqual(np2.forPlay([drops[0].id, drops[40].id]), [drops[0].id]);
+    });
+
+    await test('named play: the foot of Découvrir says nothing of a search under its cap', async () => {
+        const d = await device({ soundcloud: [S('Nuage', 'Nuée')], youtube: [S('Vidéo Seule', 'Tube')] });
+        const np = d.player({ soundcloudUsage: () => ({ search: SC_GUARD - 1, blocked: false }) });
+        await np.ready();
+        assert.deepEqual(np.pauses(), []);
+        assert.equal(footLines(np.pauses(), 3).length, 1, 'only the songs shown');
+    });
+
+    await test('named play: at a cap the foot of Découvrir says which search is paused, and until when', async () => {
+        const songs = Array.from({ length: DISCOVER_CAPS.youtube }, (_, i) => S(`Clip ${i + 1}`, 'Tube'));
+        const d = await device({ youtube: songs });
+        let usage = { search: SC_GUARD, blocked: false };
+        const np = d.player({ soundcloudUsage: () => usage });
+        await np.ready();
+        const midnight = Date.parse('2026-10-29T00:00:00Z');
+        assert.deepEqual(np.pauses(), [{ service: 'SoundCloud', until: midnight }]);
+        const lines = footLines(np.pauses(), 3);
+        assert.equal(lines.length, 2);
+        assert.match(lines[0], /SoundCloud/);
+        // SoundCloud's own pause: the time it gave.
+        const until = d.w.now() + 30 * 60000;
+        usage = { search: 0, blocked: true, blockedUntil: until };
+        assert.deepEqual(np.pauses(), [{ service: 'SoundCloud', until }]);
+        usage = { search: 0, blocked: false };
+        for (const s of songs) await np.resolve(d.library.namedTrack({ title: s.title, artist: s.artist, durationMs: s.ms }).id);
+        assert.deepEqual(np.pauses(), [{ service: 'YouTube', until: midnight }]);
     });
 
     await test('named play: a ghost nobody armed never reaches a paid search', async () => {

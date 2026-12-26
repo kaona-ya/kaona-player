@@ -61,17 +61,17 @@ fn host_ok(host: Option<&str>, port: u16) -> bool {
     h.eq_ignore_ascii_case(&format!("127.0.0.1:{port}")) || h.eq_ignore_ascii_case(&format!("localhost:{port}"))
 }
 
-/// One connection counted while it is served (MAX_CONNS).
-struct Counted;
+/// One connection counted while it is served (MAX_CONNS), in the server's count (CONNS).
+struct Counted(&'static AtomicUsize);
 impl Counted {
-    fn take() -> Option<Counted> {
-        let mut n = CONNS.load(Ordering::Relaxed);
+    fn take(conns: &'static AtomicUsize) -> Option<Counted> {
+        let mut n = conns.load(Ordering::Relaxed);
         loop {
             if n >= MAX_CONNS {
                 return None;
             }
-            match CONNS.compare_exchange_weak(n, n + 1, Ordering::AcqRel, Ordering::Relaxed) {
-                Ok(_) => return Some(Counted),
+            match conns.compare_exchange_weak(n, n + 1, Ordering::AcqRel, Ordering::Relaxed) {
+                Ok(_) => return Some(Counted(conns)),
                 Err(now) => n = now,
             }
         }
@@ -79,7 +79,7 @@ impl Counted {
 }
 impl Drop for Counted {
     fn drop(&mut self) {
-        CONNS.fetch_sub(1, Ordering::AcqRel);
+        self.0.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -94,7 +94,7 @@ fn start() -> std::io::Result<String> {
             match listener.accept() {
                 Ok((conn, _)) => {
                     // Too many at once: this one is closed, the others go on.
-                    let Some(counted) = Counted::take() else {
+                    let Some(counted) = Counted::take(&CONNS) else {
                         drop(conn);
                         continue;
                     };
@@ -439,13 +439,17 @@ mod tests {
         let long_line = format!("GET /{} HTTP/1.1\r\n\r\n", "a".repeat(MAX_HEAD as usize));
         assert!(read_head(&mut std::io::Cursor::new(long_line.as_bytes())).unwrap().is_none());
         assert!(read_head(&mut std::io::Cursor::new(&b"GET /t HTTP/1.1\r\nHost: x\r\n"[..])).unwrap().is_none(), "cut before the blank line");
-        // Connections counted, the 33rd refused, a place freed when one ends.
-        // (No server runs in the tests: the count starts at 0.)
-        let held: Vec<Counted> = std::iter::from_fn(Counted::take).take(MAX_CONNS + 5).collect();
+        // Connections counted, the 33rd refused, a place freed when one ends. On a count of its own: the tests
+        // beside this one have a server running, whose connections are in CONNS.
+        static HERE: AtomicUsize = AtomicUsize::new(0);
+        let mut held: Vec<Counted> = std::iter::from_fn(|| Counted::take(&HERE)).take(MAX_CONNS + 5).collect();
         assert_eq!(held.len(), MAX_CONNS);
-        assert!(Counted::take().is_none());
-        drop(held);
-        assert!(Counted::take().is_some());
+        assert!(Counted::take(&HERE).is_none());
+        held.pop();
+        let again = Counted::take(&HERE);
+        assert!(again.is_some() && Counted::take(&HERE).is_none(), "one place freed, one taken");
+        drop((held, again));
+        assert_eq!(HERE.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -598,6 +602,55 @@ mod tests {
         assert!(headers.contains("Access-Control-Allow-Origin: http://tauri.localhost"), "{headers}");
         assert!(!headers.to_ascii_lowercase().contains("content-length"), "{headers}");
         assert!(got[split + 4..].iter().all(|b| *b == 7));
+    }
+
+    /// A radio with titles, when it is asked for them: a marked segment, a song, a last title.
+    fn radio_with_titles() -> u16 {
+        let up = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = up.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut c in up.incoming().flatten() {
+                let mut r = BufReader::new(c.try_clone().unwrap());
+                let mut asked = false;
+                let mut line = String::new();
+                while r.read_line(&mut line).unwrap_or(0) > 2 {
+                    asked |= line.trim().eq_ignore_ascii_case("icy-metadata: 1");
+                    line.clear();
+                }
+                let head = "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n";
+                if asked {
+                    let ad = "StreamTitle='';adw_ad='true';durationMilliseconds='3790';";
+                    let _ = write!(c, "{head}icy-metaint: 100\r\nicy-br: 128\r\n\r\n");
+                    let _ = c.write_all(&icy(100, &[(1, ad), (9, ""), (5, "StreamTitle='A - B';"), (6, ""), (6, "StreamTitle='C - D';")]));
+                } else {
+                    let _ = write!(c, "{head}\r\n");
+                    let _ = c.write_all(&[3u8; 300]);
+                }
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn the_two_ways_through_the_relay() {
+        let up = radio_with_titles();
+        let base = base().expect("server");
+        let (host, tok) = base.strip_prefix("http://").unwrap().split_once('/').unwrap();
+        let sound = |way: &str| -> Vec<u8> {
+            let mut s = TcpStream::connect(host).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            write!(s, "GET /{tok}/{way}?u=http%3A%2F%2F127.0.0.1%3A{up}%2Flive.mp3 HTTP/1.1\r\nHost: {host}\r\nOrigin: http://tauri.localhost\r\n\r\n").unwrap();
+            let mut got = Vec::new();
+            let _ = s.read_to_end(&mut got);
+            let split = got.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+            let headers = String::from_utf8_lossy(&got[..split]).to_string();
+            assert!(headers.starts_with("HTTP/1.1 200"), "{headers}");
+            // Heard by the equalizer both ways.
+            assert!(headers.contains("Access-Control-Allow-Origin: http://tauri.localhost"), "{headers}");
+            got[split + 4..].to_vec()
+        };
+        assert_eq!(sound("a"), vec![6u8; 200], "neither the titles nor the marked segment");
+        assert_eq!(sound("r"), vec![3u8; 300], "as it comes");
     }
 
     #[test]

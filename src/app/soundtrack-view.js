@@ -6,6 +6,7 @@
 import { h } from './dom.js';
 import { albumCard, trackRows } from './views.js';
 import { t } from './i18n.js';
+import { icon } from './icons.js';
 import { soundtrackQueries, pickSoundtracks, soundtrackTracks } from './soundtrack.js';
 
 export async function viewSoundtrack({ title, year }, { library, player, go, toast }) {
@@ -62,7 +63,7 @@ export async function viewSoundtrack({ title, year }, { library, player, go, toa
             sections.push(h('section', { class: 'section' },
                 h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px' } },
                     h('h2', { class: 'section__title', style: { margin: 0 } }, t('soundtrack.onService', { service: g.name })),
-                    h('button', { class: 'btn btn--primary', disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, '▶ ' + t('soundtrack.play'))),
+                    h('button', { class: 'btn btn--primary', disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, icon('play', { size: 15 }), t('soundtrack.play'))),
                 trackRows({ tracks, ctx, library, player, toast, covers: true })));
         }
         if (sections.length) tracksBox.replaceChildren(...sections);

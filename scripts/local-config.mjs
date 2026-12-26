@@ -26,3 +26,40 @@ export function localConfigArgs(root, kind = 'base') {
     const file = path.join(root, 'src-tauri', kind === 'player' ? 'tauri.player.local.conf.json' : 'tauri.local.conf.json');
     return fs.existsSync(file) ? ['--config', file] : [];
 }
+
+/**
+ * Where a released Kaona Player asks for its updates: the local file's addresses, else the committed ones.
+ * The committed address is an example: an app built with it never finds an update, so a release refuses it.
+ */
+export function playerUpdateEndpoints(root) {
+    const read = (name) => {
+        const file = path.join(root, 'src-tauri', name);
+        return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).plugins?.updater?.endpoints : null;
+    };
+    const endpoints = read('tauri.player.local.conf.json') || read('tauri.player.conf.json') || [];
+    if (!endpoints.length) throw new Error('aucune adresse de mise à jour dans la configuration de Kaona Player');
+    for (const endpoint of endpoints) {
+        if (/^https?:\/\/(?:[^/]*\.)?example\.(?:com|net|org)(?:[:/]|$)/i.test(endpoint)) {
+            throw new Error('l’adresse de mise à jour est celle d’exemple : poser src-tauri/tauri.player.local.conf.json dans ce dossier avant de publier');
+        }
+        if (!endpoint.includes('/v1/updates/player/{{target}}/{{arch}}/{{current_version}}')) {
+            throw new Error('l’app construite demanderait ses mises à jour ailleurs que sur /v1/updates/player/');
+        }
+    }
+    return endpoints;
+}
+
+/**
+ * What is wrong with the update addresses inside a built APK ('' when nothing is). `entries`: its files, name → a
+ * function giving the bytes (zipEntries, check-android-ffmpeg.mjs); `base`: the public address the phones ask.
+ * Two places carry one: the app's library (the updater endpoint) and the dex (the only address an update is accepted from).
+ */
+export function apkUpdateProblem(entries, base) {
+    const all = [...entries];
+    const some = (re, text) => all.some(([name, bytes]) => re.test(name) && bytes().includes(text));
+    const LIB = /^lib\/[^/]+\/[^/]+\.so$/, DEX = /^classes\d*\.dex$/;
+    if (some(LIB, 'https://updates.example.com/')) return 'l’APK porte l’adresse de mise à jour d’exemple : construire avec la configuration locale (scripts/local-config.mjs)';
+    if (!some(LIB, `${base}/v1/updates/{{target}}/{{arch}}/{{current_version}}`)) return `l’APK ne cherche pas ses mises à jour sur ${base}/v1/updates/`;
+    if (!some(DEX, `${base}/v1/updates/`)) return `l’APK refuserait les mises à jour de ${base} : construire avec KAONA_API`;
+    return '';
+}

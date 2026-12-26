@@ -91,8 +91,10 @@ export async function saveQueueAsPlaylist(arg1, arg2, arg3) {
     if (!player || !library) throw new Error(t('queueTools.unavailable'));
     const cleanName = String(name || '').trim();
     if (!cleanName) throw new Error(t('queueTools.nameRequired'));
-    const ids = collectQueueIds(player, { includeNow, includeUser, includeNext });
-    if (!ids.length) throw new Error(t('queueTools.empty'));
+    const all = collectQueueIds(player, { includeNow, includeUser, includeNext });
+    if (!all.length) throw new Error(t('queueTools.empty'));
+    const ids = typeof library.keepable === 'function' ? library.keepable(all) : all;
+    if (!ids.length) throw new Error(t('library.playlist.spotifyOnly'));
     const playlist = await library.createPlaylist(cleanName);
     const r = await library.addToPlaylist(playlist.id, ids);
     return {

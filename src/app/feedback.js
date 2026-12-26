@@ -15,9 +15,14 @@ const MAX_CHARS = 15000; // the account keeps 16 KB a value: the oldest go first
 const firstArtist = (t) => fold(String((t && t.artist) || '').split(/,|&| feat\.? | ft\.? | x /i)[0].trim());
 const listOf = (v, k) => (v && Array.isArray(v[k]) ? v[k].filter((x) => x && x.id) : []);
 
+// Strict Spotify (library.js `keepable`): a choice on a Spotify song is neither kept, nor sent, nor counted in a mix.
+// Set by createFeedback for mergeFeedback too, which settings-sync.js calls on its own.
+let mayKeep = () => true;
+const kept = (list) => list.filter((x) => mayKeep(x.id));
+
 /// Small enough for the account: the oldest choice taken back first, then the oldest.
 function trim(state) {
-    const s = { up: state.up.slice(-MAX), down: state.down.slice(-MAX), off: state.off.slice(-MAX) };
+    const s = { up: kept(state.up).slice(-MAX), down: kept(state.down).slice(-MAX), off: kept(state.off).slice(-MAX) };
     while (JSON.stringify(s).length > MAX_CHARS) {
         if (s.off.length) { s.off.shift(); continue; }
         const k = !s.down.length || (s.up.length && (s.up[0].at || 0) <= (s.down[0].at || 0)) ? 'up' : 'down';
@@ -41,6 +46,7 @@ export function mergeFeedback(a, b) {
 }
 
 export function createFeedback({ db, library = null, now = () => Date.now() }) {
+    mayKeep = (id) => !library || typeof library.keepable !== 'function' || library.keepable([id]).length > 0;
     let state = { up: [], down: [], off: [] }; // { id, artist, at } each, oldest first
     const listeners = new Set();
 
@@ -51,12 +57,15 @@ export function createFeedback({ db, library = null, now = () => Date.now() }) {
     }
     const save = () => db.settings.set(FEEDBACK_KEY, state).catch(() => {});
 
+    /// Whether a song may be given a choice (not a Spotify song when Spotify is strict).
+    const can = (id) => mayKeep(id);
     /// 'up', 'down' or null for a song.
-    const of = (id) => (state.up.some((x) => x.id === id) ? 'up' : state.down.some((x) => x.id === id) ? 'down' : null);
+    const of = (id) => (!can(id) ? null : state.up.some((x) => x.id === id) ? 'up' : state.down.some((x) => x.id === id) ? 'down' : null);
 
     /// The same choice again takes it back. `track`: the song when the library
     /// may not have it (a suggestion from SoundCloud), for its artist.
     async function set(id, value, track = null) {
+        if (!can(id)) return null;
         const t = (library ? library.getTrackSync(id) : null) || track;
         const at = now();
         const was = of(id);
@@ -73,13 +82,14 @@ export function createFeedback({ db, library = null, now = () => Date.now() }) {
 
     const artistScore = (artist) => {
         const a = fold(artist);
-        return state.up.filter((x) => x.artist === a).length - state.down.filter((x) => x.artist === a).length;
+        const count = (list) => kept(list.filter((x) => x.artist === a)).length;
+        return count(state.up) - count(state.down);
     };
 
     return {
-        load, of, set, artistScore,
-        disliked: (id) => state.down.some((x) => x.id === id),
+        load, can, of, set, artistScore,
+        disliked: (id) => of(id) === 'down',
         onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
-        get state() { return state; },
+        get state() { return { up: kept(state.up), down: kept(state.down), off: kept(state.off) }; },
     };
 }

@@ -1,0 +1,87 @@
+/* The light theme (themes.js 'light'), after every other sheet: the windows and cards drawn for a dark room, on
+   light glass, and the words that say a state (an error, a warning, something done), dark enough to be read.
+   The full-screen player and the video over its cover keep their dark room, and the dark theme's words. */
+html[data-theme="light"] {
+    --k-state-bad: #b3261e;
+    --k-state-warn: #8a4f00;
+    --k-state-ok: #1a6b3c;
+    --k-state-love: #b3245a;
+}
+html[data-theme="light"] :is(.mp-npfs, .k-rnp, .ytdock.is-stage) {
+    --k-state-bad: #ff8a80;
+    --k-state-warn: #ffc46b;
+    --k-state-ok: #7ee8a4;
+    --k-state-love: #ff6b8a;
+}
+html[data-theme="light"] .ytdock.is-stage {
+    color-scheme: dark; color: var(--k-fg);
+    --k-panel-2: rgba(255, 255, 255, .07); --k-line: rgba(255, 255, 255, .08);
+    --k-fg: #f3f4f8; --k-muted: rgba(243, 244, 248, .72); --k-dim: rgba(243, 244, 248, .56);
+}
+
+/* Windows and cards. */
+html[data-theme="light"] :is(.ask, .pl-edit, .keys, .update-banner, .ytdock:not(.is-stage), .k-together),
+html[data-theme="light"] .asheet.asheet--form {
+    background: var(--kg-float) !important;
+    border-color: rgba(20, 24, 34, .1) !important;
+    box-shadow: 0 18px 40px -12px rgba(30, 35, 55, .3), inset 0 1px 0 rgba(255, 255, 255, .6) !important;
+    -webkit-backdrop-filter: var(--kg-float-blur); backdrop-filter: var(--kg-float-blur);
+}
+html[data-theme="light"] :is(.keys-veil, .drop-veil) { background: rgba(223, 226, 232, .6); }
+html[data-theme="light"] .asheet--form .asheet__head { border-bottom-color: rgba(20, 24, 34, .08); }
+html[data-theme="light"] .asheet--form .asheet__foot {
+    border-top-color: rgba(20, 24, 34, .08);
+    background: linear-gradient(0deg, rgba(240, 241, 245, .8), rgba(240, 241, 245, .5));
+}
+html[data-theme="light"] .asheet--form .asheet__footbtn { color: var(--k-fg); }
+html[data-theme="light"] :is(.pl-edit__input, .pl-edit .pl-edit__btn:not(.pl-edit__btn--ok), .join-link__field),
+html[data-theme="light"] .asheet--form .pf-edit :is(.search, select, .select) {
+    background: rgba(255, 255, 255, .5); border-color: rgba(20, 24, 34, .14); color: var(--k-fg);
+}
+html[data-theme="light"] .pl-edit__pick { border-color: rgba(20, 24, 34, .14); background: rgba(255, 255, 255, .4); }
+html[data-theme="light"] .ask .btn:not(.btn--primary, .btn--danger) { background: rgba(255, 255, 255, .5); border-color: rgba(20, 24, 34, .1); }
+html[data-theme="light"] .ask .btn:not(.btn--primary, .btn--danger):hover:not(:disabled) { background: rgba(255, 255, 255, .8); }
+
+/* What went wrong, or cannot be undone. */
+html[data-theme="light"] :is(.btn--danger, .btn.k-aura--danger, .btn.k-liquid--danger, .form__error, .bug__status.is-error,
+    .asheet__item.is-danger, .kinbox__item--danger, .kinbox__pick.kinbox__pick--report, .live__act.is-danger, .jam-btn--danger,
+    .jam-error, .pl-edit__delete, .ajournal__remove, .k-sc__msg, .k-via--yt, .row__src--yt, .row__pill-yt, .row__via--yt,
+    .kaona__bar .mu-live) { color: var(--k-state-bad); }
+/* What asks for attention. */
+html[data-theme="light"] :is(.np-fmt.is-resampled, .ytdock__hint, .src-row__state.is-down, .stride__warn, .sc-row__warn,
+    .jam-panel__state.is-paused, .jam-btn.is-warn, .off-pill, .pf-act__x, .sa-row__stars, .sc-credit__go) { color: var(--k-state-warn); }
+/* What is done, on, or on the air. */
+html[data-theme="light"] :is(.form__ok, .np-fmt.is-bitperfect, .asheet--quality.is-bitperfect .asheet__title, .hero__offline,
+    .hero__dl.is-on, .row__off, .updates__state .kcheck, .pf-act__at.is-live, .pf-hist__end, .pf-diary__r, .pf-diary__c.is-live,
+    .fpanel__along.is-on, .fpanel__galong.is-on, .fpanel__alongbar, .fpanel__gside small.is-live) { color: var(--k-state-ok); }
+html[data-theme="light"] :is(.pf-heart, .pf-diary__l) { color: var(--k-state-love); }
+
+/* The accent's own words, and the words written in white. */
+html[data-theme="light"] :is(.klike.is-liked .klike__ic, .klike__ic.is-full, .kburst, .kselect__opt-right .kcheck, .k-together__kind,
+    .kinbox__played, .asheet__item.is-active, .asheet__item.is-active .asheet__icon, .asheet__item.is-active .asheet__label small) {
+    color: var(--k-accent-ink, var(--k-accent));
+}
+html[data-theme="light"] :is(.lib-sort, .kaona__bar .mu-np__add[aria-expanded="true"], .search-best__card .search-best__play) { color: var(--k-fg); }
+html[data-theme="light"] .np-fmt__src { color: var(--k-muted); border-color: var(--k-line); }
+html[data-theme="light"] .artist-top__spmark svg { color: inherit; }
+html[data-theme="light"] :not(.mp-npfs *).np-fmt__src[data-kind="spotify"] { color: #000; }
+
+/* The sheets of a day and of a song, the letter-box's entry and its picker. */
+html[data-theme="light"] :is(.sa-sheet, .ds, .kinbox-entry, .kinbox__picker) {
+    background: var(--kg-float);
+    border-color: rgba(20, 24, 34, .1);
+}
+/* The radios and « ce jour-là »: the same glass as the light theme's other tiles (suite-look.css .card). */
+html[data-theme="light"] :is(.live__tile:not(.is-on), .otd__year) { background: rgba(255, 255, 255, .32); border-color: rgba(255, 255, 255, .5); }
+html[data-theme="light"] :is(.live__tile:not(.is-on), .otd__year):is(:hover, :focus-visible) { background: rgba(255, 255, 255, .5); }
+/* A radio's tile: what slides behind it must not show through, so it is not glass. */
+html[data-theme="light"] .live__wrap.has-acts .live__tile { background: linear-gradient(160deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .2)), rgb(228, 230, 236); }
+html[data-theme="light"] .live__wrap.has-acts .live__tile.is-on { background: color-mix(in srgb, var(--k-accent) 18%, rgb(228, 230, 236)); }
+html[data-theme="light"] .live__badge { background: rgba(240, 241, 245, .9); border-color: rgba(240, 241, 245, .9); }
+/* An empty cover: a light tile, its note seen. */
+html[data-theme="light"] :is(.ajournal-card__art, .ajournal-sheet__art, .ajournal-prompt__art).art--empty { background: linear-gradient(135deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .3)); }
+html[data-theme="light"] :is(.kinbox__danger, .kreport__reason.is-on) { color: var(--k-state-bad); border-color: color-mix(in srgb, var(--k-state-bad) 40%, transparent); }
+html[data-theme="light"] .sc-badge { color: var(--k-state-warn); }
+html[data-theme="light"] .rk-alarm__sel option { background: #eef0f4; color: #1c1e24; }
+/* White words on the accent are too pale: the accent under dark words, as the other buttons. */
+html[data-theme="light"] :is(.fpanel__mix, .asheet--pick .asheet__footbtn) { color: #14161c; }

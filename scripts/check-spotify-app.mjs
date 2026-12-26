@@ -120,6 +120,28 @@ function fakeAppRemote({ refuse = false, refuseTimes = 0, silent = false } = {})
     return ar;
 }
 
+// The player as the screens hear it (packages/music-player: state(), pause(), notify(), on()): its state goes through
+// the transport when there is one, its own <audio> otherwise, and its full screen is only drawn when it notifies.
+function notifyingPlayer(ids) {
+    let pos = 0;
+    let heard = false; // its own <audio> sounds
+    const listeners = new Set();
+    const p = {
+        app: null,
+        said: [], // what each notification told the screens: [song, playing, loading]
+        state: () => { const T = p.app && p.app.transport(); return { track: ids[pos], playing: T ? !T.paused() : heard, loading: T ? T.loading() : false, time: 0, repeat: 'off', shuffle: false }; },
+        queue: () => ({ now: ids[pos], user: [], next: ids.slice(pos + 1) }),
+        notify: () => { const st = p.state(); p.said.push([st.track, st.playing, st.loading]); for (const fn of listeners) fn(st); if (p.app) p.app.onEvent('state', st); },
+        on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+        start: () => { heard = true; p.notify(); return p.app.onEvent('play', { trackId: ids[pos] }); },
+        pause: () => { const T = p.app && p.app.transport(); if (T) T.pause(); else heard = false; p.notify(); },
+        playNext: (l) => { ids.splice(pos + 1, 0, ...l); },
+        next: () => { pos++; p.notify(); },
+        get last() { return p.said[p.said.length - 1]; },
+    };
+    return p;
+}
+
 const kaonaWith = (canPlay) => ({
     spotifyToken: async () => ({ accessToken: 'sp-at', apiBase: 'https://api.spotify.test/v1', clientId: 'kaona-client', canPlay }),
 });
@@ -271,6 +293,33 @@ export async function spotifyAppTests(test) {
             app.onEvent('play', { trackId: 's2' });
             assert.ok(await until(() => released.length === 2));
             assert.equal(toasts.length, 1, 'said once');
+            app.stop();
+        });
+
+        await test('spotify app: Spotify not installed on the phone: said at once, no 30 s wait, the fallback gets the song', async () => {
+            globalThis.localStorage = memoryStorage();
+            const sp = fakeSpotify();
+            const player = fakePlayer(['s1', 's2']);
+            const win = {};
+            const ar = createSpotifyRemote({ send: async () => {}, win });
+            const released = [];
+            const toasts = [];
+            const wakes = [];
+            const app = createSpotifyApp({ library, kaona: kaonaWith(true), getPlayer: () => player, fetchImpl: sp.fetchImpl, switchApp: true, appRemote: ar,
+                wake: (m) => { wakes.push(m); setTimeout(() => win.__kaonaSpotify({ event: 'wake', installed: false }), 20); },
+                release: (type, data) => released.push([type, data.trackId]), toast: (t) => toasts.push(t) });
+            app.start();
+            assert.ok(await until(() => app.ready));
+            const t0 = Date.now();
+            assert.equal(app.onEvent('play', { trackId: 's1' }), true);
+            assert.ok(await until(() => released.length), 'the fallback gets the song back');
+            assert.ok(Date.now() - t0 < 2000, 'at once');
+            assert.deepEqual(released, [['error', 's1']]);
+            assert.match(toasts[0], /installée/);
+            // Asked again: a new wake (Spotify may have been installed meanwhile).
+            app.onEvent('play', { trackId: 's2' });
+            assert.ok(await until(() => released.length === 2));
+            assert.equal(wakes.length, 2);
             app.stop();
         });
 
@@ -611,6 +660,28 @@ export async function spotifyAppTests(test) {
             await new Promise((r) => setTimeout(r, 3500));
             assert.equal(sent, before, 'nothing asked during the pause, no look every 3 s');
             app.stop();
+            } finally { resetSpotifyPause(); }
+        });
+
+        await test('spotify app: the playlists’ quota used up, a song still starts by the Web API; the player’s own quota closes the player only', async () => {
+            globalThis.localStorage = memoryStorage();
+            const phone = { id: 'iphone-1', name: 'iPhone de Noé', type: 'Smartphone', is_active: true };
+            const sp = fakeSpotify({ devices: [phone] });
+            let quota = false;
+            const fetchImpl = async (href, opts) => (quota
+                ? { ok: false, status: 429, headers: { get: (k) => (k === 'Retry-After' ? '7200' : null) }, text: async () => JSON.stringify({ error: { status: 429, reason: 'QUOTA_EXCEEDED' } }) }
+                : sp.fetchImpl(href, opts));
+            const app = createSpotifyApp({ library, kaona: kaonaWith(true), getPlayer: () => fakePlayer(['s1', 's2']), fetchImpl, switchApp: false, wake: () => {} });
+            try {
+                pauseSpotify(2 * 3600000, 'playlists');
+                app.start();
+                assert.ok(await until(() => app.ready));
+                app.onEvent('play', { trackId: 's1' });
+                assert.ok(await until(() => app.session && sp.calls.some((c) => c.route === 'PUT /me/player/play')), 'playing in Spotify');
+                quota = true;
+                assert.ok(await until(() => spotifyBlocked('player'), 5000));
+                assert.equal(spotifyBlocked('library'), false, 'his likes are still read');
+                app.stop();
             } finally { resetSpotifyPause(); }
         });
 
@@ -1109,6 +1180,178 @@ export async function spotifyAppTests(test) {
             assert.ok(await until(() => sp.calls.filter((c) => c.route === 'PUT /me/player/play').length >= 2), 'the new song sent');
             assert.equal(wakes.length, woken, 'no wake while linked');
             app.stop();
+        });
+
+        // The full screen's button is drawn when the player notifies, and Spotify's reports never made it notify: after
+        // Kaona's own <audio> was paused (pauseHere()), « en pause » stayed on screen over a song that plays.
+        const appRemoteState = (id, more = {}) => ({ uri: `spotify:track:${SID[id]}`, name: tracks[id].title, artist: '', album: '', durationMs: 320000, positionMs: 0, paused: false, shuffle: false, repeat: 'off', ...more });
+        const linkedSession = async (ids) => {
+            globalThis.localStorage = memoryStorage();
+            globalThis.localStorage.setItem('kaona:spotify-device', JSON.stringify({ id: 'iphone-1', name: 'iPhone de Noé' }));
+            const sp = fakeSpotify({ devices: [{ id: 'iphone-1', name: 'iPhone de Noé', type: 'Smartphone' }] });
+            const ar = fakeAppRemote();
+            const player = notifyingPlayer(ids);
+            // As in the app: his own copy is looked for first (none), Kaona's <audio> paused meanwhile.
+            const lib = { ...library, localCopy: async () => null };
+            const app = createSpotifyApp({ library: lib, kaona: kaonaWith(true), getPlayer: () => player, fetchImpl: sp.fetchImpl, wake: () => {}, appRemote: ar });
+            player.app = app;
+            app.start();
+            assert.ok(await until(() => app.ready));
+            assert.equal(player.start(), true);
+            assert.ok(await until(() => app.session && !app.session.starting && ar.connected));
+            return { sp, ar, player, app };
+        };
+
+        await test('spotify app: a song handed to Spotify, the player’s screens told it plays (they stayed on « en pause »)', async () => {
+            const { ar, player, app } = await linkedSession(['s1', 's2', 's3']);
+            assert.deepEqual(player.last, ['s1', true, false], 'told once Spotify has it');
+            ar.push(appRemoteState('s1'));
+            assert.deepEqual(player.last, ['s1', true, false]);
+            app.stop();
+        });
+
+        await test('spotify app: Spotify moves on to the next song by itself, the player’s screens told it plays', async () => {
+            const { sp, ar, player, app } = await linkedSession(['s1', 's2', 's3']);
+            ar.push(appRemoteState('s1', { positionMs: 200000 }));
+            const asked = sp.calls.length;
+            const ops = ar.calls.length;
+            ar.push(appRemoteState('s2'));
+            assert.equal(player.queue().now, 's2', 'Kaona on Spotify’s song');
+            assert.deepEqual(player.last, ['s2', true, false], 'the last thing told: it plays');
+            const told = player.said.length;
+            ar.push(appRemoteState('s2', { positionMs: 1000 }));
+            ar.push(appRemoteState('s2', { positionMs: 2000 }));
+            assert.equal(player.said.length, told, 'told at a change, not at each report');
+            assert.equal(sp.calls.length, asked, 'nothing asked of the Web API for it');
+            assert.deepEqual(ar.calls.slice(ops).filter((c) => c.op !== 'state'), [], 'no command to Spotify');
+            app.stop();
+        });
+
+        await test('spotify app: a real pause stays a pause on the player’s screens, asked here, in Spotify, or on the next song', async () => {
+            const { ar, player, app } = await linkedSession(['s1', 's2', 's3']);
+            const commands = () => ar.calls.map((c) => c.op).filter((op) => op !== 'state');
+            ar.push(appRemoteState('s1', { positionMs: 5000 }));
+            player.pause();
+            assert.deepEqual(player.last, ['s1', false, false], 'paused in Kaona');
+            ar.push(appRemoteState('s1', { positionMs: 5200, paused: true }));
+            assert.deepEqual(player.last, ['s1', false, false]);
+            assert.deepEqual(commands(), ['pause'], 'and nothing starts it again');
+            // Played again, then paused, in the Spotify app.
+            ar.push(appRemoteState('s1', { positionMs: 5200 }));
+            assert.deepEqual(player.last, ['s1', true, false]);
+            ar.push(appRemoteState('s1', { positionMs: 9000, paused: true }));
+            assert.deepEqual(player.last, ['s1', false, false], 'paused in Spotify: said too');
+            // The next song chosen there, paused: shown paused, then playing once Spotify says so.
+            ar.push(appRemoteState('s2', { paused: true }));
+            assert.deepEqual(player.last, ['s2', false, false]);
+            ar.push(appRemoteState('s2'));
+            assert.deepEqual(player.last, ['s2', true, false]);
+            assert.deepEqual(commands(), ['pause']);
+            // Spotify let go (another song started here): its « lecture » does not stay on screen.
+            app.onEvent('play', { trackId: 'y1' });
+            assert.equal(app.session, null);
+            assert.ok(await until(() => player.last[1] === false), 'the player’s own state again');
+            app.stop();
+        });
+
+        await test('spotify app: the journal says what Spotify reported while it was woken and after (its device, its song, playing, a sound heard on the phone)', async () => {
+            globalThis.localStorage = memoryStorage();
+            const sp = fakeSpotify();
+            const ar = fakeAppRemote();
+            const lines = [];
+            const player = notifyingPlayer(['s1', 's2']);
+            // Spotify already plays another song on a computer, the phone takes a while to have this one.
+            const pc = { id: 'pc-1', name: 'Bureau', type: 'Computer', is_active: true };
+            sp.devices.push(pc);
+            Object.assign(sp.st, { device: pc, uri: `spotify:track:${SID.s3}`, playing: true, progress: 60000 });
+            const app = createSpotifyApp({ library, kaona: kaonaWith(true), getPlayer: () => player, fetchImpl: sp.fetchImpl, switchApp: true, appRemote: ar, log: (l) => lines.push(l),
+                wake: (m) => { ar.connected = true; setTimeout(() => ar.push(appRemoteState('s3', { otherAudio: false })), 20); setTimeout(() => sp.wake(m), 1500); } });
+            player.app = app;
+            app.start();
+            assert.ok(await until(() => app.ready));
+            player.start();
+            assert.ok(await until(() => app.session && !app.session.starting, 5000));
+            ar.push(appRemoteState('s1', { otherAudio: false }));
+            ar.push(appRemoteState('s1', { otherAudio: false, positionMs: 1000 }));
+            ar.push(appRemoteState('s1', { otherAudio: false, positionMs: 1000, paused: true }));
+            app.transport().play();
+            ar.push(appRemoteState('s1', { otherAudio: true, positionMs: 1000 }));
+            const said = lines.filter((l) => /dit :|demandé|appareil/.test(l));
+            assert.deepEqual(said, [
+                'spotify : App Remote dit : lecture, autre titre, aucun son d’une autre app (réveil)',
+                'spotify : Web API dit : lecture, autre titre, sur Computer (réveil)',
+                'spotify : Web API dit : lecture, titre affiché, sur Smartphone (réveil)',
+                'spotify : appareil « iPhone de Noé » (Smartphone), titre reconnu',
+                'spotify : App Remote dit : lecture, titre affiché, aucun son d’une autre app',
+                'spotify : App Remote dit : pause, titre affiché, aucun son d’une autre app',
+                'spotify : play demandé dans Kaona',
+                'spotify : App Remote dit : lecture, titre affiché, son d’une autre app',
+            ]);
+            assert.ok(!said.some((l) => /One More Time|Digital Love|spotify:track/.test(l)), 'no title, no address');
+            app.stop();
+        });
+
+        // A wake with Spotify on another song: `awoken` puts Spotify in the state it has when Kaona is back in front.
+        const wokenOn = async ({ known = null, devices = [], awoken }) => {
+            globalThis.localStorage = memoryStorage();
+            if (known) globalThis.localStorage.setItem('kaona:spotify-device', JSON.stringify(known));
+            const sp = fakeSpotify({ devices });
+            const lines = [];
+            const app = createSpotifyApp({ library, kaona: kaonaWith(true), getPlayer: () => fakePlayer(['s1', 's2']), fetchImpl: sp.fetchImpl, switchApp: true, log: (l) => lines.push(l), wake: () => setTimeout(() => awoken(sp), 20) });
+            app.start();
+            assert.ok(await until(() => app.ready));
+            const from = Date.now();
+            app.onEvent('play', { trackId: 's1' });
+            const sent = () => sp.calls.filter((c) => c.route === 'PUT /me/player/play' && c.body && c.body.uris);
+            return { app, sp, lines, sent, looks: () => sp.calls.filter((c) => c.route === 'GET /me/player').length, took: () => Date.now() - from };
+        };
+        const PHONE = { id: 'iphone-1', name: 'iPhone de Noé', type: 'Smartphone', is_active: true };
+        const PC = { id: 'pc-1', name: 'Bureau', type: 'Computer', is_active: true };
+        const known = { id: PHONE.id, name: PHONE.name };
+        const plays = (sp, device, sid, more = {}) => { if (!sp.devices.includes(PHONE)) sp.devices.push(PHONE); Object.assign(sp.st, { device, uri: `spotify:track:${sid}`, playing: true, progress: 60000, ...more }); };
+
+        await test('spotify app: woken on another song, the phone known plays: the list goes to it after two looks, from the song’s start', async () => {
+            const w = await wokenOn({ known, awoken: (sp) => plays(sp, PHONE, SID.s3) });
+            assert.ok(await until(() => w.sent().length === 2, 5000), 'not after 10 s any more');
+            assert.ok(w.took() < 4500, `${w.took()} ms`);
+            assert.equal(w.sent()[0].query.device_id, PHONE.id, 'first tried as it was: asleep (404)');
+            assert.equal(w.sent()[1].query.device_id, PHONE.id);
+            assert.deepEqual([w.sent()[1].body.uris[0], w.sent()[1].body.position_ms], [`spotify:track:${SID.s1}`, 0], 'not the other song’s place');
+            assert.equal(w.looks(), 2, 'no request more: two looks instead of ten');
+            assert.ok(w.lines.some((l) => /appareil .*Smartphone.*titre pas reconnu, téléphone déjà connu/.test(l)));
+            w.app.stop();
+        });
+
+        await test('spotify app: woken, a computer plays another song, a phone not known, or the phone paused: the list waits', async () => {
+            for (const [name, o] of [
+                ['a computer', { known, devices: [PC], awoken: (sp) => plays(sp, PC, SID.s3) }],
+                ['another phone', { known: { id: 'iphone-9', name: 'Autre' }, awoken: (sp) => plays(sp, PHONE, SID.s3) }],
+                ['no phone known', { awoken: (sp) => plays(sp, PHONE, SID.s3) }],
+                ['paused', { known, awoken: (sp) => plays(sp, PHONE, SID.s3, { playing: false }) }],
+            ]) {
+                const w = await wokenOn(o);
+                const before = o.known ? 1 : 0;
+                await new Promise((r) => setTimeout(r, 3500));
+                assert.equal(w.sent().length, before, name);
+                assert.ok(!w.sent().some((c) => c.query.device_id === PC.id), name + ': never to the computer');
+                w.sp.st.device = null; // its wake still looks: nothing more to find
+                w.app.stop();
+            }
+        });
+
+        await test('spotify app: woken, a computer plays this very song: the list goes to the phone, never to the computer', async () => {
+            const w = await wokenOn({ known, devices: [PC], awoken: (sp) => plays(sp, PC, SID.s1, { progress: 5000 }) });
+            assert.ok(await until(() => w.sent().length === 2, 5000));
+            assert.deepEqual(w.sent().map((c) => c.query.device_id), [PHONE.id, PHONE.id]);
+            assert.ok(w.sent()[1].body.position_ms >= 5000, 'on from where it is');
+            assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('kaona:spotify-device')), known, 'the computer is not kept as this phone');
+            w.app.stop();
+            const unknown = await wokenOn({ devices: [PC], awoken: (sp) => plays(sp, PC, SID.s1) });
+            await new Promise((r) => setTimeout(r, 3500));
+            assert.equal(unknown.sent().length, 0, 'no phone known: nothing sent');
+            assert.equal(globalThis.localStorage.getItem('kaona:spotify-device'), null);
+            unknown.sp.st.device = null;
+            unknown.app.stop();
         });
 
         await test('spotify-remote (host): requests answered by id, pushed state and the link, refused when unanswered', async () => {

@@ -33,6 +33,7 @@
 // « Afficher les noms » asks once, stops the microphone at once, and the
 // names stay known (WebView2 keeps the permission).
 
+import { directOnly } from './live-radios.js';
 import { t } from './i18n.js';
 import { localChanged, onAccountApplied } from './prefs-bus.js';
 import {
@@ -244,7 +245,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
     /// What a fetch from the page (or the element) should ask to read `url`:
     /// the relay for a server Web Audio may not hear, `url` itself otherwise.
     function routeUrl(url, s = null) {
-        if (!desktop || corsClean(url, { okOrigins: okOrigins() })) return url;
+        if (!desktop || directOnly(url) || corsClean(url, { okOrigins: okOrigins() })) return url;
         return liveVia(url) || relayUrl(url, { headers: s && s.headers, windows: platform.os === 'windows', media: platform.mediaBase });
     }
 
@@ -319,7 +320,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
     function relayAfterCorsError(e) {
         if (!ctx || !audio || !audio.crossOrigin) return;
         const src = audio.getAttribute('src') || '';
-        if (!/^https?:/i.test(src)) return;
+        if (!/^https?:/i.test(src) || directOnly(src)) return;
         let host = '';
         try { host = new URL(src).hostname; } catch { return; }
         if (host === 'kaonaproxy.localhost' || host === 'asset.localhost' || (platform.mediaBase && src.startsWith(platform.mediaBase)) || (platform.liveBase && src.startsWith(platform.liveBase))) return;
@@ -513,7 +514,13 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
             attach.watching = true;
             sys.onChange(() => { outputs().then(changed, () => {}); });
             outputs().then(changed, () => {});
-        } else if (out.id && canOutput() && !sys) applySink(out.id).catch(() => { out = { id: '', label: '' }; write(OUT_KEY, out); });
+        } else if (out.id && canOutput() && !sys) applySink(out.id).catch(() => {
+            const was = out.label;
+            out = { id: '', label: '' };
+            write(OUT_KEY, out);
+            toast(t('audioOutput.unplugged', { name: was || t('audioOutput.chosenOutput') }), 5000);
+            changed();
+        });
         if (eq.on && canEq()) { build(); applyEq(); }
         if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { checkGone().catch(() => {}); changed(); });
         changed();

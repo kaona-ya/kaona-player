@@ -1644,6 +1644,7 @@ pub fn prepare60_add(app: tauri::AppHandle, input: String, title: String, item: 
         }
         save(&app, &q);
     }
+    crate::mpv::propose([output]);
     start_worker(app);
     Ok(public(&job))
 }
@@ -1652,6 +1653,7 @@ pub fn prepare60_add(app: tauri::AppHandle, input: String, title: String, item: 
 pub fn prepare60_list(app: tauri::AppHandle) -> Vec<Job> {
     let Ok(mut q) = QUEUE.lock() else { return Vec::new() };
     load(&app, &mut q);
+    crate::mpv::propose(q.jobs.iter().map(|j| PathBuf::from(&j.output)));
     q.jobs.iter().map(public).collect()
 }
 

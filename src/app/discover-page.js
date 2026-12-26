@@ -27,7 +27,7 @@ import { recoSourceLabel, LANE_ORDER } from './recommend.js';
 import { dayOf } from './discover-sample.js';
 import { entryOfWave, listOfEntry } from './discover-entry.js';
 import { nameKey } from './discover-shown.js';
-import { soundcloudUsage, SOUNDCLOUD_BUDGET } from '../sources/soundcloud.js';
+import { footLines } from './discover-play.js';
 
 const NAMES = 50; // names asked per lane, before the deep sample (discover-entry.js)
 const LANES = LANE_ORDER.filter((k) => k !== 'radio');
@@ -399,9 +399,8 @@ export async function viewDiscoverPage(ctx, query = new URLSearchParams()) {
         paintFoot();
     }
     function paintFoot() {
-        const sp = named.spent ? named.spent() : null;
-        const u = soundcloudUsage();
-        foot.textContent = t('discover2.spent', { sc: u.search, scMax: SOUNDCLOUD_BUDGET.search, yt: sp ? sp.youtube : 0, ytMax: sp && sp.caps ? sp.caps.youtube : 10, shown: shown.size || 0 });
+        const lines = footLines(named.pauses ? named.pauses() : [], shown.size || 0);
+        foot.replaceChildren(...lines.flatMap((line, i) => (i ? [h('br'), line] : [line])));
     }
 
     // ----- building a seed's page --------------------------------------------------

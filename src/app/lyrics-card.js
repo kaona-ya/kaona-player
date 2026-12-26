@@ -4,6 +4,7 @@
 // can be copied to the clipboard or saved as a PNG image.
 
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { hexToRgb } from './themes.js';
 import { t as tr } from './i18n.js';
 
@@ -221,7 +222,7 @@ export function openLyricsCardModal({ allLines = [], startIndex = 0, track = {},
         h('div', { class: 'ask lyr-card-modal', role: 'dialog', 'aria-label': tr('lyricsPanel.cardTitle') },
             h('div', { class: 'keys__head' },
                 h('strong', null, tr('lyricsPanel.cardTitle')),
-                h('button', { type: 'button', class: 'btn', onclick: close }, '✕')),
+                h('button', { type: 'button', class: 'collab__close', 'aria-label': tr('common.close'), title: tr('common.close'), onclick: close }, icon('close', { size: 16 }))),
             h('div', { class: 'chips lyr-card-modal__chips' }, ...lineChips),
             h('div', { class: 'lyr-card-modal__preview' }, previewCanvas),
             h('div', { class: 'ask__acts' },

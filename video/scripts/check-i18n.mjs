@@ -1,6 +1,7 @@
-// Les 15 langues de Kaona Video (src/app/i18n.js) : chaque langue a toutes les phrases de l'anglais
-// (la liste de référence), aucune vide, avec les mêmes {repères} que la phrase française ; L() retombe
-// sur l'anglais puis le français ; l'arabe s'écrit de droite à gauche. Importé par check.mjs.
+// Les 15 langues de Kaona Video (src/app/i18n.js) : l'anglais est la liste de référence, l'allemand l'a en
+// entier ; les douze autres langues ont toutes le même socle de phrases et retombent sur l'anglais pour le
+// reste (A_TRADUIRE : leur nombre exact, à baisser à chaque phrase traduite). Aucune phrase vide, les mêmes {repères} que la phrase
+// française ; L() retombe sur l'anglais puis le français ; l'arabe s'écrit de droite à gauche. Importé par check.mjs.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -11,6 +12,9 @@ await loadAllLangs();
 
 const names = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const ref = Object.keys(TABLES.en);
+const COMPLETES = ['en', 'de'];
+const A_TRADUIRE = 1734;
+const socle = Object.keys(TABLES.es).sort();
 assert.ok(ref.length > 300, `trop peu de phrases en anglais (${ref.length})`);
 assert.equal(LANGS.length, 15);
 for (const code of LANGS) {
@@ -18,14 +22,18 @@ for (const code of LANGS) {
     if (code === 'fr') continue;
     const dict = TABLES[code];
     assert.ok(dict, `pas de table pour ${code}`);
-    assert.deepEqual(Object.keys(dict).sort(), [...ref].sort(), `${code} : pas les mêmes phrases que l'anglais`);
-    for (const k of ref) {
+    const keys = Object.keys(dict);
+    assert.deepEqual(keys.sort(), COMPLETES.includes(code) ? [...ref].sort() : socle, `${code} : pas les mêmes phrases que les autres langues`);
+    for (const k of keys) {
+        assert.ok(TABLES.en[k] != null, `${code} : « ${k} » manque en anglais`);
         assert.ok(typeof dict[k] === 'string' && dict[k].trim(), `${code} : « ${k} » vide`);
         assert.equal(names(dict[k]), names(k), `${code} : « ${k} » n'a pas les mêmes repères`);
         // h() traduit encore ce que L() a déjà traduit : une traduction ne doit pas être elle-même une autre phrase.
         if (dict[k] !== k && dict[dict[k]] != null) assert.equal(dict[dict[k]], dict[k], `${code} : « ${dict[k]} » serait traduit deux fois`);
     }
 }
+
+assert.equal(ref.length - socle.length, A_TRADUIRE, 'une phrase nouvelle se traduit dans les 15 langues, une phrase traduite ne se retire pas : le nombre de phrases seulement en anglais et en allemand');
 
 // Avant startLang() (les tests de node) : le français, tel quel.
 assert.equal(getLang(), 'fr');
@@ -45,6 +53,21 @@ assert.ok(L('{n} titres', { n: 5 }).includes('5'));
 assert.equal(L('Blade Runner 2049'), 'Blade Runner 2049');
 assert.equal(frOf(TABLES.de['Reprendre la lecture']), 'Reprendre la lecture');
 assert.equal(frOf('Blade Runner 2049'), 'Blade Runner 2049');
+// L'avance du mode 60 : la virgule ou le point décimal de la langue.
+const { leadText } = await import('./src/app/smooth.js');
+const lead = { seconds: 6.65, images: 399, state: '' };
+assert.ok(leadText(lead).startsWith('6,7 '), leadText(lead));
+await setLang('en');
+assert.ok(leadText(lead).startsWith('6.7 '), leadText(lead));
+// Les autres textes du mode 60 et les cadences : même règle, et une phrase entière par langue.
+const { fmtFps, prepText, prepareView, smoothOptions, localGaugeOf } = await import('./src/app/smooth.js');
+const { rateChange, hzBadgeText } = await import('./src/app/frame-rate.js');
+const texts = () => [fmtFps(23.976), rateChange(23.976, 59.94), hzBadgeText(23.976), prepText(3, 10), prepareView({ running: true, elapsedSec: 9, expectedSec: 90 }).text, smoothOptions({ nas: true, local: 'ready' }).map((o) => o.note).at(-1), localGaugeOf({ vfFps: 59.9 }).label];
+assert.deepEqual(texts(), ['23.976', '23.976 → 59.94 FPS', '23.976 Hz', 'Preparing smooth mode… 3 / 10 s', 'Preparing the engine… 10% · 9 s', 'RIFE, 60 fps', '59.90 fps']);
+await setLang('de');
+assert.deepEqual(texts().slice(0, 3), ['23,976', '23,976 → 59,94 FPS', '23,976 Hz']);
+await setLang('ar');
+assert.equal(fmtFps(23.976), '23.976', 'des chiffres latins, comme le reste du lecteur');
 await setLang('ja');
 assert.equal(L('Accueil'), TABLES.ja.Accueil);
 await setLang('ar');
@@ -97,7 +120,7 @@ assert.ok(LANGS.includes(pickLang()));
     }
 }
 
-console.log(`✓ Langues : ${LANGS.length} langues, ${ref.length} phrases chacune, repères identiques, repli anglais puis français, arabe de droite à gauche`);
+console.log(`✓ Langues : 15 langues, ${ref.length} phrases en anglais et en allemand, ${socle.length} dans les autres, repères identiques, repli anglais puis français, arabe de droite à gauche`);
 
 // fiche de passation 34 §3 : l'heure de fin et le temps restant du lecteur passent par L() (la démo web en anglais
 // montrait « Fin à 22:58 »). Plus aucun gabarit français en dur pour eux dans app.js.

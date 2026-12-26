@@ -4,6 +4,8 @@
 // au format le plus large, « original » laisse le cadre tel quel.
 
 // Ce que reçoit video-crop à l'instant t : 'LxH+X+Y', ou '' pour ne rien recadrer.
+import { L } from './i18n.js';
+
 export function cropFor(info, mode, t) {
     if (!info || info.status !== 'pret' || !Array.isArray(info.segments) || !info.segments.length) return '';
     let c = null;
@@ -15,18 +17,18 @@ export function cropFor(info, mode, t) {
 
 // Ce que le lecteur en dit sous les choix.
 export function cropNote(info) {
-    if (!info) return 'Recherche des barres noires…';
+    if (!info) return L('Recherche des barres noires…');
     switch (info.status) {
         case 'pret': {
-            if (!info.segments || !info.segments.length) return 'Ce fichier n’a pas de barres noires.';
+            if (!info.segments || !info.segments.length) return L('Ce fichier n’a pas de barres noires.');
             const formats = new Set(info.segments.map((s) => `${s.w}x${s.h}`)).size;
-            return formats > 1 ? `Ce film change ${info.segments.length - 1} fois de format.` : 'Ce film garde le même format.';
+            return formats > 1 ? L('Ce film change {n} fois de format.', { n: info.segments.length - 1 }) : L('Ce film garde le même format.');
         }
         case 'attente':
         case 'analyse':
-            return 'Le NAS repère les barres noires de ce film (quelques minutes) ; le recadrage suivra.';
+            return 'Le serveur repère les barres noires de ce film (quelques minutes) ; le recadrage suivra.';
         case 'echec':
-            return 'Le NAS n’a pas pu lire ce fichier ; il réessaiera demain.';
+            return 'Le serveur n’a pas pu lire ce fichier ; il réessaiera demain.';
         default:
             return 'Recadrage indisponible pour ce fichier.';
     }

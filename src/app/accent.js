@@ -4,6 +4,8 @@
 // glows). Grey covers, missing covers and images the canvas may not read
 // (no CORS) leave the default lavender.
 
+import { strictCover } from './spotify-brand.js';
+
 const VARS = ['--k-accent', '--k-accent-2', '--k-accent-rgb', '--k-accent-2-rgb'];
 const cache = new Map(); // cover url → hsl triple or null
 let pending = 0;
@@ -61,6 +63,8 @@ export function setAccentRgb(a1, a2 = a1) {
 }
 
 export async function applyAccentFromCover(url) {
+    // A strict account's Spotify cover gives nothing: no colour is read from it.
+    if (strictCover(url)) { wanted = { kind: 'none' }; return resetAccent(); }
     if (chosen) { pending++; wanted = { kind: 'cover', url }; return writeVars(chosen[0], chosen[1]); }
     const mine = ++pending;
     if (!url) return resetAccent();
@@ -81,7 +85,7 @@ export async function applyAccentFromCover(url) {
 // A cover's dominant colour as [hue, saturation, lightness] (or null): the
 // iPhone's icon follows it (app-icon.js).
 export async function coverHue(url) {
-    if (!url) return null;
+    if (!url || strictCover(url)) return null;
     let hsl = cache.get(url);
     if (hsl === undefined) {
         hsl = await dominantHue(url).catch(() => null);
@@ -92,7 +96,7 @@ export async function coverHue(url) {
 
 // The hue of a cover as an rgb triple (or null), for a page's own tint.
 export async function coverColor(url) {
-    if (!url) return null;
+    if (!url || strictCover(url)) return null;
     let hsl = cache.get(url);
     if (hsl === undefined) {
         hsl = await dominantHue(url).catch(() => null);

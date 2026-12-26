@@ -3,6 +3,7 @@
 // stored id, the database following the app's folder when iOS moves it, and
 // nothing of all that on a computer or an Android phone. Run by scripts/check.mjs.
 
+import { execute } from './sqlite-exec.mjs';
 import assert from 'node:assert/strict';
 import { hash } from '../src/app/dom.js';
 import { containerOf, logicalPath, localIdFor, planMoves, rewriteText, rewriteStorage, rebase, DOCS_KEY } from '../src/app/local-ids.js';
@@ -71,8 +72,11 @@ export async function localIdsTests(test) {
         assert.equal(library.localIdForPath('E:/Musique/a/1.mp3'), oldId('E:/Musique/a/1.mp3'));
         assert.equal(await db.settings.get('local:roots', null), null);
         assert.deepEqual(Object.keys(library.folders[0]).sort(), ['addedAt', 'lastScanAt', 'path', 'trackCount'], 'a folder is what it was');
-        // A folder that is gone still loses its songs at a rescan there (unchanged behaviour).
+        // A folder that does not open (a disk unplugged) keeps its songs there too; emptied, it loses them.
         platform.scanFolders = async () => ({ tracks: [], errors: [], unreadable: ['E:/Musique'] });
+        await library.rescan();
+        assert.equal(library.allLocalTracks().length, 2);
+        platform.scanFolders = async () => ({ tracks: [], errors: [], unreadable: [] });
         await library.rescan();
         assert.equal(library.allLocalTracks().length, 0);
     });
@@ -392,7 +396,7 @@ export async function localIdsTests(test) {
         const bind = (params) => Object.fromEntries((params || []).map((p, i) => ['$' + (i + 1), typeof p === 'boolean' ? Number(p) : (p === undefined ? null : p)]));
         const executed = [];
         const conn = {
-            execute: async (sql, params = []) => { executed.push(sql); if (params.length) raw.prepare(sql).run(bind(params)); else raw.exec(sql); },
+            execute: async (sql, params = []) => { executed.push(sql); execute(raw, sql, params); },
             select: async (sql, params = []) => raw.prepare(sql).all(bind(params)).map((r) => ({ ...r })),
         };
         const db = createSqlDb(conn);

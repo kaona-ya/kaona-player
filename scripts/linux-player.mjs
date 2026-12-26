@@ -15,7 +15,7 @@
 //   node scripts/linux-player.mjs --build deb-test    the .deb with the test hooks, for --run --deb (never given)
 //   node scripts/linux-player.mjs --build cargo-test  the Rust crate's unit tests, on Linux
 //   node scripts/linux-player.mjs --build release [--version x.y.z-n]
-//                                                     the .deb and the AppImage, unsigned (release-player-linux.mjs signs)
+//                                                     the .deb and the AppImage, unsigned (release-player.mjs --artifact signs)
 //   node scripts/linux-player.mjs --run <trial> [--out <dir>] [--gpu | --host-x11] [--deb] [--env A=1,B=2] [--film-debug page-hidden|page-half]
 //                                                     scripts/linux/trials/<trial> under Xvfb; its out/ fetched back
 //                                                     (--deb: the last build's .deb installed beside Kaona Music's first)
@@ -32,6 +32,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { localEnv } from './local-config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The Linux build host: an ssh name, with Docker, given by KAONA_LINUX_HOST.
@@ -94,7 +95,9 @@ if (flag('--send')) {
     console.log(`→ sources ${head.slice(0, 7)} (+ dist-player ${built.selftest ? 'avec auto-test' : 'sans auto-test'}, video-src) vers ${HOST}:~/${DIR}/src`);
     const archive = spawnSync('git', ['archive', '--format=tar', 'HEAD'], { cwd: root, maxBuffer: 512 * 1024 * 1024 });
     if (archive.status !== 0) fail('git archive a échoué');
-    const extra = spawnSync('tar', ['-cf', '-', 'dist-player', 'src-tauri/video-src'], { cwd: root, maxBuffer: 512 * 1024 * 1024 });
+    // The Player's local Tauri file (updater address, frame-src) is ignored by git: it goes with the sources, as the Windows build takes it.
+    const localConf = fs.existsSync(path.join(root, 'src-tauri', 'tauri.player.local.conf.json')) ? ['src-tauri/tauri.player.local.conf.json'] : [];
+    const extra = spawnSync('tar', ['-cf', '-', 'dist-player', 'src-tauri/video-src', ...localConf], { cwd: root, maxBuffer: 512 * 1024 * 1024 });
     if (extra.status !== 0) fail('tar de dist-player et video-src : ' + text(extra.stderr));
     let r = ssh(`rm -rf ~/${DIR}/src && mkdir -p ~/${DIR}/src ~/${DIR}/target ~/${DIR}/cargo && tar -x -C ~/${DIR}/src`, { input: archive.stdout });
     if (r.status !== 0) fail('envoi des sources : ' + text(r.stderr));
@@ -108,7 +111,12 @@ if (flag('--send')) {
 const kind = option('--build');
 if (kind) {
     if (!['test', 'release', 'release-test', 'deb-test', 'cargo-test'].includes(kind)) fail('--build test, release, release-test, deb-test ou cargo-test');
-    const confs = '--config src-tauri/tauri.player.conf.json --config src-tauri/tauri.player.linux.conf.json';
+    // The local file, when there is one, last (as release-player.mjs: localConfigArgs).
+    const hasLocalConf = fs.existsSync(path.join(root, 'src-tauri', 'tauri.player.local.conf.json'));
+    const confs = '--config src-tauri/tauri.player.conf.json --config src-tauri/tauri.player.linux.conf.json' + (hasLocalConf ? ' --config src-tauri/tauri.player.local.conf.json' : '');
+    // The addresses the Rust side is built with (.env.local, see .env.example), as the Windows build gets them.
+    const localVars = localEnv(root, {});
+    const buildEnv = ['KAONA_EMBED_HOSTS', 'KAONA_APK_HOSTS'].filter((k) => localVars[k]).map((k) => `-e ${k}=${quote(localVars[k])}`).join(' ');
     // --version x.y.z-n: a number of Kaona Player's own (release-player-linux.mjs).
     const asked = option('--version');
     if (asked && !/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(asked)) fail(`--version ${asked} : x.y.z ou x.y.z-n`);
@@ -118,12 +126,14 @@ if (kind) {
     // (linuxdeploy finds no icon with it); the second build only bundles.
     const appimage = `--config '${JSON.stringify({ ...versioned, bundle: { createUpdaterArtifacts: false, linux: { deb: { desktopTemplate: null } } } })}'`;
     const tauri = 'node node_modules/@tauri-apps/cli/tauri.js build';
+    // The finished AppImage carries what plays sound, under the licences announced (appimage-sound.sh, in LF).
+    const sound = `tr -d '\\r' < scripts/linux/appimage-sound.sh > /tmp/appimage-sound.sh && sh /tmp/appimage-sound.sh "$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -1)"`;
     // release-test: the AppImage as a user gets it, with the test hooks (kaona-test), to try a film in it;
     // never given to anyone (it is built where the release's AppImage is: the next release build replaces it).
     const steps = kind === 'test'
         ? `${tauri} --debug --no-bundle --features kaona-test ${confs} ${noUpdater}`
         : kind === 'release-test'
-            ? `rm -rf src-tauri/target/release/bundle && ${tauri} --bundles appimage --features kaona-test ${confs} ${appimage}`
+            ? `rm -rf src-tauri/target/release/bundle && ${tauri} --bundles appimage --features kaona-test ${confs} ${appimage} && ${sound}`
             // deb-test: the .deb with the test hooks, installed in a throwaway container by --run --deb (desktop
             // entry, default applications, a second launch); never given, replaced by the next release build.
             : kind === 'deb-test'
@@ -131,12 +141,12 @@ if (kind) {
             // cargo-test: the crate's unit tests on Linux (linux.rs, call_watch.rs…), the page taken from dist-player/.
             : kind === 'cargo-test'
             ? `cd src-tauri && TAURI_CONFIG='{"build":{"frontendDist":"../dist-player"}}' cargo test --lib`
-            : `rm -rf src-tauri/target/release/bundle && ${tauri} --bundles deb ${confs} ${noUpdater} && ${tauri} --bundles appimage ${confs} ${appimage}`;
+            : `rm -rf src-tauri/target/release/bundle && ${tauri} --bundles deb ${confs} ${noUpdater} && ${tauri} --bundles appimage ${confs} ${appimage} && ${sound}`;
     // As the host's user: HOME and CARGO_HOME of its own (the image's /usr/local/cargo is root's).
     const inner = `set -e; cd /src; npm ci --no-audit --no-fund >/dev/null 2>&1; ${steps}`;
     console.log(`→ build ${kind} sur ${HOST} (Docker, ${CPUS} processeurs)`);
     const started = Date.now();
-    const r = ssh(`cd ~/${DIR} && mkdir -p home && docker run --rm --cpus ${CPUS} --user 1000:1000 -e HOME=/w/home -e CARGO_HOME=/w/cargo -e CARGO_BUILD_JOBS=${CPUS} -e PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin -e RUSTUP_HOME=/usr/local/rustup -v $PWD:/w -v $PWD/src:/src -v $PWD/target:/src/src-tauri/target ${BUILDER} bash -c ${quote(inner)} > build-${kind}.log 2>&1; s=$?; tail -12 build-${kind}.log; exit $s`);
+    const r = ssh(`cd ~/${DIR} && mkdir -p home && docker run --rm --cpus ${CPUS} --user 1000:1000 -e HOME=/w/home -e CARGO_HOME=/w/cargo -e CARGO_BUILD_JOBS=${CPUS} -e PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin -e RUSTUP_HOME=/usr/local/rustup ${buildEnv} -v $PWD:/w -v $PWD/src:/src -v $PWD/target:/src/src-tauri/target ${BUILDER} bash -c ${quote(inner)} > build-${kind}.log 2>&1; s=$?; tail -12 build-${kind}.log; exit $s`);
     process.stdout.write(text(r.stdout));
     if (r.status !== 0) fail(`build ${kind} en échec (~/${DIR}/build-${kind}.log sur ${HOST}) ${text(r.stderr)}`.trim());
     console.log(`✓ build ${kind} en ${Math.round((Date.now() - started) / 1000)} s`);

@@ -9,13 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTogether, parseTogetherLink } from '../src/app/together.js';
-import { PROBE_TOKEN } from '../src/app/nas-probe.js';
 
-// kaona-api's order (together.js open): the server's id, then the token asked to kaona-api's Jellyfin, which refuses
-// a made-up one. `nasId`: kaona-api's Jellyfin id.
+// kaona-api checks the server's id first (together.js open). `nasId`: kaona-api's Jellyfin id.
 const realOpen = (nasId, answer) => async (b) => {
     if (b.serverId !== nasId) throw Object.assign(new Error('ce serveur Jellyfin n’est pas celui du NAS : l’écoute à plusieurs ne passe que par lui'), { status: 400 });
-    if (b.token === PROBE_TOKEN) throw Object.assign(new Error('Jellyfin refuse ce jeton : reconnecte ton serveur dans Kaona'), { status: 400 });
     return answer(b);
 };
 
@@ -26,7 +23,7 @@ const B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const C = 'cccccccccccccccccccccccccccccccc';
 
 export async function togetherTests(test) {
-    await test('together: a friend’s Jellyfin is asked about without its key, and its key never goes', async () => {
+    await test('together: only the Jellyfin the build names has its key sent, whatever kaona-api answers; none without that name', async () => {
         const track = { id: 'sub:friend:' + A, source: 'sub', serverId: 'friend', subId: A, title: 'Lever', artist: 'Lumière' };
         const library = {
             getTrackSync: () => track,
@@ -34,15 +31,17 @@ export async function togetherTests(test) {
             clientOf: () => ({ token: 'jellyfin-key-of-a-friend', serverId: async () => 'friend-jellyfin' }),
         };
         const sent = [];
-        const kaona = { baseUrl: 'https://kaona-api.example', isSignedIn: () => true, togetherState: async () => ({ count: 0 }), togetherOpen: async (b) => { sent.push(b); return realOpen('nas-jellyfin', () => ({ roomId: 'r', guestToken: 'g' }))(b); } };
+        // A kaona-api that takes any server.
+        const kaona = { baseUrl: 'https://kaona-api.example', isSignedIn: () => true, togetherState: async () => ({ count: 0 }), togetherClose: async () => ({ ok: true }), togetherOpen: async (b) => { sent.push(b); return { roomId: 'r', guestToken: 'g' }; } };
         const st = { track: track.id, playing: true, duration: 200, time: 1, trackData: track };
         const player = { state: () => st, time: () => 1, queue: () => ({ queue: [], next: [] }), on: () => () => {}, pause() {} };
-        const memory = new Map();
-        const device = { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => memory.set(k, String(v)), removeItem: (k) => memory.delete(k) };
-        const tg = createTogether({ library, kaona, platform: { kind: 'tauri', mobile: false, os: 'windows' }, getPlayer: () => player, toast() {}, device });
-        await assert.rejects(tg.start());
-        assert.deepEqual(sent.map((b) => b.token), [PROBE_TOKEN], 'only the made-up token');
-        assert.equal(memory.size, 0);
+        const open = (extra) => createTogether({ library, kaona, platform: { kind: 'tauri', mobile: false, os: 'windows' }, getPlayer: () => player, toast() {}, ...extra });
+        for (const extra of [{ nasId: 'nas-jellyfin' }, { nasId: '' }, {}]) await assert.rejects(open(extra).start(), /passe par ton Jellyfin/);
+        assert.deepEqual(sent, [], 'nothing asked of kaona-api');
+        const own = open({ nasId: 'FRIEND-JELLYFIN' });
+        await own.start();
+        await own.stop();
+        assert.deepEqual(sent.map((b) => b.token), ['jellyfin-key-of-a-friend'], 'the one named, however its Id is written');
     });
 
     await test('together: a room with the key on the server only, songs shared before they play', async () => {
@@ -76,13 +75,11 @@ export async function togetherTests(test) {
             on: (f) => { listeners.add(f); return () => listeners.delete(f); },
             pause: () => { st = { ...st, playing: false }; },
         };
-        const tg = createTogether({ library, kaona, platform, getPlayer: () => player });
+        const tg = createTogether({ library, kaona, platform, getPlayer: () => player, nasId: 'nas-jellyfin' });
         assert.equal(tg.available, true);
 
         await tg.start();
-        assert.deepEqual(calls[0], ['open', { serverId: 'nas-jellyfin', token: PROBE_TOKEN, tracks: [] }], 'asked about first, without the key');
-        assert.deepEqual(calls[1], ['open', { serverId: 'nas-jellyfin', token: 'jellyfin-key-of-the-host', tracks: [A, B] }], 'the key to kaona-api, with the song now and the next');
-        calls.splice(0, 1);
+        assert.deepEqual(calls[0], ['open', { serverId: 'nas-jellyfin', token: 'jellyfin-key-of-the-host', tracks: [A, B] }], 'the key to kaona-api, with the song now and the next');
         // The iPhone shares a link like the others (Lucas, 3 Nov.): the engine's SharePlay is not asked.
         assert.ok(!native.some(([c]) => c === 'together-start'), 'no SharePlay');
         const shared = native.find(([c]) => c === 'share-text')[1];
@@ -143,7 +140,7 @@ export async function togetherTests(test) {
         const player = { state: () => st, time: () => st.time, queue: () => ({ queue: [], next: [] }), on: () => () => {}, pause() {} };
         for (const os of ['macos', 'windows']) {
             const platform = { kind: 'tauri', mobile: false, desktop: true, os, audioCommand: (cmd, args) => native.push([cmd, args]) };
-            const tg = createTogether({ library, kaona, platform, getPlayer: () => player, toast() {} });
+            const tg = createTogether({ library, kaona, platform, getPlayer: () => player, toast() {}, nasId: 'nas-jellyfin' });
             assert.equal(tg.available, true, os);
             assert.equal(tg.mode, 'link');
             await tg.start();
@@ -197,7 +194,7 @@ export async function togetherTests(test) {
             const native = [];
             const platform = { os: 'ios', nativeAudio: true, audioCommand: (cmd, args) => native.push([cmd, args]) };
             const api = { ...kaona, togetherOpen: realOpen('nas-jellyfin', () => ({ roomId: room, guestToken: token, ...(schemes ? { schemes } : {}) })) };
-            const tg = createTogether({ library, kaona: api, platform, getPlayer: () => player, toast() {}, ...extra });
+            const tg = createTogether({ library, kaona: api, platform, getPlayer: () => player, toast() {}, nasId: 'nas-jellyfin', ...extra });
             await tg.start();
             await tg.stop();
             return native.find(([c]) => c === 'share-text')[1].text;

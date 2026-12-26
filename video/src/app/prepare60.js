@@ -4,6 +4,7 @@
 // fenêtre, la liste de la page Hors-ligne et le dossier choisi. Les fonctions pures sont testées dans
 // scripts/check.mjs.
 
+import { L } from './i18n.js';
 import { resolveOfflineDownload } from '../sources/jellyfin.js';
 
 export const PREPARE60_DIR_KEY = 'kaona:prepare60:dir';
@@ -30,7 +31,7 @@ export function jobOfItem(jobs, itemId) {
 /** « 1 h 25 min », « 12 min », « moins d'une minute ». */
 export function fmtSpan(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));
-    if (s < 60) return 'moins d’une minute';
+    if (s < 60) return L('moins d’une minute');
     const m = Math.round(s / 60);
     if (m < 60) return `${m} min`;
     const hh = Math.floor(m / 60);
@@ -62,19 +63,19 @@ export function jobLine(j) {
     const p = j.progress || {};
     switch (j.status) {
         case 'attente':
-            return 'En attente de son tour';
+            return L('En attente de son tour');
         case 'calcul':
-            return p.etaSec > 0 ? `${pct(j)} % · encore ${fmtSpan(p.etaSec)}${p.fps > 0 ? ` · ${Math.round(p.fps)} i/s` : ''}` : `${pct(j)} %`;
+            return p.etaSec > 0 ? `${pct(j)} % · ${L('encore {duree}', { duree: fmtSpan(p.etaSec) })}${p.fps > 0 ? ` · ${L('{n} i/s', { n: Math.round(p.fps) })}` : ''}` : `${pct(j)} %`;
         case 'pause':
-            return `En pause à ${pct(j)} %`;
+            return L('En pause à {pct} %', { pct: pct(j) });
         case 'assemblage':
-            return 'Assemblage du fichier…';
+            return L('Assemblage du fichier…');
         case 'fini':
-            return `Prête${j.outBytes ? ` · ${fmtBytes(j.outBytes)}` : ''}`;
+            return `${L('Prête')}${j.outBytes ? ` · ${fmtBytes(j.outBytes)}` : ''}`;
         case 'erreur':
-            return `Échec : ${j.error || 'erreur inconnue'}`;
+            return L('Échec : {e}', { e: j.error || L('erreur inconnue') });
         case 'annule':
-            return 'Annulée';
+            return L('Annulée');
         default:
             return '';
     }
@@ -82,22 +83,22 @@ export function jobLine(j) {
 
 /** Le texte du bouton de la fiche. */
 export function buttonText(j) {
-    if (!j || j.status === 'annule') return 'Préparer en 60 i/s';
+    if (!j || j.status === 'annule') return L('Préparer en 60 i/s');
     switch (j.status) {
         case 'fini':
-            return 'Lire en 60 i/s';
+            return L('Lire en 60 i/s');
         case 'calcul':
-            return j.live ? `Regarder en 60 i/s (${pct(j)} %)` : `60 i/s : ${pct(j)} %`;
+            return L(j.live ? 'Regarder en 60 i/s ({pct} %)' : '60 i/s : {pct} %', { pct: pct(j) });
         case 'assemblage':
-            return '60 i/s : assemblage…';
+            return L('60 i/s : assemblage…');
         case 'pause':
-            return `60 i/s en pause (${pct(j)} %)`;
+            return L('60 i/s en pause ({pct} %)', { pct: pct(j) });
         case 'attente':
-            return '60 i/s : en attente';
+            return L('60 i/s : en attente');
         case 'erreur':
-            return 'Préparer en 60 i/s (échec)';
+            return L('Préparer en 60 i/s (échec)');
         default:
-            return 'Préparer en 60 i/s';
+            return L('Préparer en 60 i/s');
     }
 }
 
@@ -254,8 +255,8 @@ export function createPrepare60(deps) {
         const itemId = job.item && job.item.itemId;
         if (before !== job.status) {
             redrawItem(itemId);
-            if (job.status === 'fini' && before) toast(`« ${job.title} » est prêt en 60 i/s`);
-            if (job.status === 'erreur' && before) toast(`Préparation en 60 i/s de « ${job.title} » : échec`);
+            if (job.status === 'fini' && before) toast(L('« {titre} » est prêt en 60 i/s', { titre: job.title }));
+            if (job.status === 'erreur' && before) toast(L('Préparation en 60 i/s de « {titre} » : échec', { titre: job.title }));
         } else {
             // Juste l'avancement : les textes sur place, sans redessiner.
             for (const el of marked('data-p60-text', job.id)) el.textContent = el.dataset.p60Kind === 'btn' ? buttonText(job) : jobLine(job);
@@ -273,11 +274,11 @@ export function createPrepare60(deps) {
     };
     const waitText = (job) => {
         const w = waitOf(job);
-        if (job.status === 'attente') return 'En attente de la carte graphique…';
-        if (job.status === 'pause') return 'En pause';
-        if (w === 0) return 'Prêt : la lecture démarre';
-        if (w == null) return 'Calcul de la première minute…';
-        return `Lecture dans environ ${fmtSpan(w)}`;
+        if (job.status === 'attente') return L('En attente de la carte graphique…');
+        if (job.status === 'pause') return L('En pause');
+        if (w === 0) return L('Prêt : la lecture démarre');
+        if (w == null) return L('Calcul de la première minute…');
+        return L('Lecture dans environ {duree}', { duree: fmtSpan(w) });
     };
 
     function openWatch(job) {
@@ -322,14 +323,14 @@ export function createPrepare60(deps) {
                 const have = (Number(pr.framesDone) || 0) / FPS60;
                 const sure = (pr.elapsedSec || 0) >= 30;
                 const need = liveNeed({ fps: sure ? pr.fps : 0, totalSec: jobSeconds(j) });
-                lead.textContent = !sure && j.status === 'calcul' ? `Calcul de la première minute : ${Math.min(100, Math.floor((have / 60) * 100))} %` : waitText(j);
+                lead.textContent = !sure && j.status === 'calcul' ? L('Calcul de la première minute : {pct} %', { pct: Math.min(100, Math.floor((have / 60) * 100)) }) : waitText(j);
                 bar.style.width = `${Math.min(100, (have / Math.max(1, need)) * 100).toFixed(1)}%`;
                 detail.textContent =
                     j.status === 'calcul'
-                        ? `${fmtClock(have)} calculées${sure ? ` sur ${fmtClock(need)} d’avance nécessaire` : ''}${pr.fps > 0 ? ` · ${Math.round(pr.fps)} i/s (la lecture en demande 60)` : ''}`
+                        ? (sure ? L('{a} calculées sur {b} d’avance nécessaire', { a: fmtClock(have), b: fmtClock(need) }) : L('{a} calculées', { a: fmtClock(have) })) + (pr.fps > 0 ? ` · ${L('{n} i/s (la lecture en demande 60)', { n: Math.round(pr.fps) })}` : '')
                         : '';
                 now.disabled = !(pr.readySec >= 30);
-                now.textContent = now.disabled ? 'Lancer maintenant (dès la 1re minute)' : 'Lancer maintenant';
+                now.textContent = L(now.disabled ? 'Lancer maintenant (dès la 1re minute)' : 'Lancer maintenant');
                 if (j.status === 'fini' || (j.status === 'calcul' && waitOf(j) === 0)) go(j);
                 if (j.status === 'erreur' || j.status === 'annule') shut();
             },
@@ -390,7 +391,7 @@ export function createPrepare60(deps) {
                 if (!me.held) {
                     me.held = true;
                     await deps.mpvSet('pause', 'yes').catch(() => {});
-                    toast(`Pas encore calculé : la lecture reprend à ${Math.floor(Math.max(0, ready - 8) / 60)} min dès que la suite est prête.`);
+                    toast(L('Pas encore calculé : la lecture reprend à {n} min dès que la suite est prête.', { n: Math.floor(Math.max(0, ready - 8) / 60) }));
                 }
                 if (eof) await deps.reloadAt(liveUrl(j.output), Math.max(0, ready - 8));
                 return;
@@ -470,7 +471,7 @@ export function createPrepare60(deps) {
             const dot = b.querySelector('.p60-bell__dot');
             dot.textContent = n > 9 ? '9+' : String(n);
             dot.hidden = !n;
-            b.setAttribute('aria-label', n ? `Notifications (${n})` : 'Notifications');
+            b.setAttribute('aria-label', n ? `${L('Notifications')} (${n})` : L('Notifications'));
         }
         if (bellPop && bellPop.isConnected) bellPop.kaonaRedraw?.();
     }
@@ -508,7 +509,7 @@ export function createPrepare60(deps) {
                         h('span', { class: 'p60-bellpop__name' }, n.title),
                         h('span', { class: 'p60-bellpop__sub' + (n.tone ? ` p60-bellpop__sub--${n.tone}` : '') }, n.sub)
                     ),
-                    h('button', { class: 'p60-bellpop__x', type: 'button', title: 'Retirer', 'aria-label': `Retirer : ${n.title}`, onClick: (e) => { e.stopPropagation(); dismiss(n.key); } }, icon('close', { size: 14 }))
+                    h('button', { class: 'p60-bellpop__x', type: 'button', title: 'Retirer', 'aria-label': L('Retirer : {titre}', { titre: n.title }), onClick: (e) => { e.stopPropagation(); dismiss(n.key); } }, icon('close', { size: 14 }))
                 )
             );
             const more = notesMore && notes.length ? h('button', { class: 'p60-bellpop__more', type: 'button', onClick: () => { closeBellPop(); notesMore.open(); } }, `${notesMore.label} →`) : null;
@@ -533,7 +534,7 @@ export function createPrepare60(deps) {
                                           else openJob(j);
                                       },
                                   },
-                                  h('span', { class: 'p60-bellpop__name' }, `${j.live ? 'Regarder' : 'Préparer'} en 60 i/s · ${j.title}`),
+                                  h('span', { class: 'p60-bellpop__name' }, `${L(j.live ? 'Regarder en 60 i/s' : 'Préparer en 60 i/s')} · ${j.title}`),
                                   h('span', { class: 'p60-bellpop__sub', 'data-p60-text': j.id }, jobLine(j)),
                                   ACTIVE.includes(j.status) ? h('span', { class: 'hebdo-dl-bar p60-bellpop__bar' }, h('span', { 'data-p60-bar': j.id, style: { width: `${pct(j)}%` } })) : null
                               )
@@ -634,8 +635,8 @@ export function createPrepare60(deps) {
                     h('button', { class: 'p60-where__opt is-on', type: 'button', role: 'radio', 'aria-checked': 'true' }, 'Ce PC (carte graphique)'),
                     h('button', { class: 'p60-where__opt', type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, title: 'Le calcul sur le serveur Kaona arrive bientôt' }, 'Kaona (serveur) · bientôt')
                 ),
-                h('p', { class: 'dl-sheet__note' }, `Environ ${fmtBytes(p.estimateBytes)}, et ${fmtSpan(p.estimateSeconds)} de calcul quand la carte graphique est libre (plus si un jeu ou une autre appli s’en sert).`),
-                h('p', { class: 'dl-sheet__note' }, `Le film est calculé une fois sur ce PC, puis il se lit tel quel, sans filtre. Kaona fermé, le calcul s’arrête et reprend où il en était. Enregistré dans ${where}.`),
+                h('p', { class: 'dl-sheet__note' }, L('Environ {taille}, et {duree} de calcul quand la carte graphique est libre (plus si un jeu ou une autre appli s’en sert).', { taille: fmtBytes(p.estimateBytes), duree: fmtSpan(p.estimateSeconds) })),
+                h('p', { class: 'dl-sheet__note' }, L('Le film est calculé une fois sur ce PC, puis il se lit tel quel, sans filtre. Kaona fermé, le calcul s’arrête et reprend où il en était. Enregistré dans {dossier}.', { dossier: where })),
                 h('p', { class: 'dl-sheet__note' }, '« Regarder » commence dès que le calcul a assez d’avance : quelques minutes quand la carte est libre, plus si elle travaille déjà.'),
                 h(
                     'div',
@@ -655,7 +656,7 @@ export function createPrepare60(deps) {
                                     upsert(job);
                                     redrawItem(item.id);
                                     close();
-                                    toast(`« ${item.title} » se prépare en 60 i/s`);
+                                    toast(L('« {titre} » se prépare en 60 i/s', { titre: item.title }));
                                 } catch (err) {
                                     close();
                                     toast(String((err && err.message) || err));
@@ -767,7 +768,7 @@ export function createPrepare60(deps) {
                     'div',
                     { class: 'p60-dir' },
                     h('span', { class: 'p60-dir__label' }, 'Dossier'),
-                    h('span', { class: 'p60-dir__path', title: where || 'Vidéos\\Kaona 60 i-s' }, where || 'Vidéos\\Kaona 60 i-s (par défaut)'),
+                    h('span', { class: 'p60-dir__path', title: where || L('Vidéos\\Kaona 60 i-s') }, where || L('Vidéos\\Kaona 60 i-s (par défaut)')),
                     typeof platform.pickFolder === 'function'
                         ? h(
                               'button',

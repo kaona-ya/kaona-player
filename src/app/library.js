@@ -17,6 +17,7 @@ import { STREAM_PREFIX } from '../hosts/stream-element.js';
 import { qualityFields } from './track-info.js';
 import { hash } from './dom.js';
 import { localIdFor, planMoves, rewriteStorage, DOCS_KEY } from './local-ids.js';
+import { mergePlaylists } from './playlist-merge.js';
 import { note as journal } from './journal.js';
 import { rankAlternatives, rankVideos, titleKey, cleanTitle, normalizeTitle, fold as foldName } from './match.js';
 import { createYouTubeSearch, videoTrack } from '../sources/youtube.js';
@@ -37,6 +38,11 @@ import { likeSnapshot } from './social-a-core.js';
 import { accountCover } from './share-card.js';
 // `t` names a track all through this file: the texts' function goes by `tr`.
 import { t as tr } from './i18n.js';
+import { addressMoved } from '../sources/answering.js';
+import { purgeSpotifyDevice, SPOTIFY_STRICT_CACHE_MS } from './spotify-purge.js';
+import { forgetJournal } from './journal.js';
+import { spotifyItemUrl } from './spotify-brand.js';
+import { setStrictRule } from './spotify-strict.js';
 
 // What the player gets as the stream of a track whose URL is asked for at play
 // time; the host's audio element resolves it (src/hosts/stream-element.js).
@@ -93,7 +99,7 @@ export function orderWithFirst(order, ids, max = 2000) {
     return [...add, ...(Array.isArray(order) ? order : []).filter((x) => !keys.has(String(x)))].slice(0, max);
 }
 
-export function createLibrary({ db, platform, kaona, storage = (typeof localStorage !== 'undefined' ? localStorage : null), jellyfinMusic = !inKaonaPlayer() }) {
+export function createLibrary({ db, platform, kaona, storage = (typeof localStorage !== 'undefined' ? localStorage : null), jellyfinMusic = !inKaonaPlayer(), downDelay = { first: 30000, most: 5 * 60000 } }) {
     const quality = createStreamQuality({ db, platform }); // stream and download caps
     const local = new Map();          // id -> local track
     const subTracks = new Map();      // id -> server track
@@ -120,6 +126,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const UNLIKED_KEY = 'likes:unliked';
     const UNLIKED_TTL_MS = 30 * 24 * 3600 * 1000;
     let unliked = new Map();
+    // The latest word on each song's heart the Kaona ID does not have yet: { liked, going (its first request) },
+    // sent again by sendLikes().
+    const UNSENT_KEY = 'likes:unsent';
+    let unsent = new Map();
     let scanning = null;              // { folder, scanned, total } | null
     let accountSources = [];          // the sources kept on the Kaona ID, with a `local` flag
     // The fallback (see "Fallback" below).
@@ -235,6 +245,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         await timed('titres locaux', () => reloadLocal());
         likes = new Set((await db.likes.list()).map((l) => l.trackId));
         unliked = new Map(Object.entries((await db.settings.get(UNLIKED_KEY, {}).catch(() => ({}))) || {}).filter(([, at]) => Date.now() - at < UNLIKED_TTL_MS));
+        unsent = new Map(Object.entries((await db.settings.get(UNSENT_KEY, {}).catch(() => ({}))) || {}).map(([id]) => [id, { liked: likes.has(id) }]));
         foundCovers = (await db.settings.get('covers:found', {})) || {};
         albumEdits = await readAlbumEdits();
         albumsChanged();
@@ -243,6 +254,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // that server (itemTrack), not to a « ghost » kept for the session.
         servers = named(await db.servers.list());
         musicOff = new Set(listOf(await db.settings.get(MUSIC_OFF_KEY, []).catch(() => [])));
+        noDownload = new Set(listOf(await db.settings.get(NO_DOWNLOAD_KEY, []).catch(() => [])));
         await timed('playlists', () => loadPlaylists());
         await timed('hors ligne', () => loadOffline());
         await loadOfflineMode();
@@ -454,6 +466,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (!paths.length) return { count: 0, errors: [] };
         let count = 0;
         const errors = [];
+        const unreadable = []; // the folders that did not open: their songs stay as they are
         // The iPhone had not said where its folders are (a slow start): asked again.
         if (idRoots && [...rootInfo.values()].some((r) => r.waiting)) await syncRoots().catch(() => {});
         try {
@@ -473,11 +486,20 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                     scanning = { folder, scanned: p.scanned, total: p.total };
                     emit('scan', scanning);
                 }, known);
-                // Given, yet not readable now (a disk unplugged, a provider asleep): nothing is dropped.
-                if (root && (result.unreadable || []).includes(folder)) { errors.push(...(result.errors || [])); continue; }
+                // Not readable now (a disk unplugged, a provider asleep): nothing is dropped.
+                const shut = result.unreadable || [];
+                if (shut.includes(folder)) { unreadable.push(folder); errors.push(...(result.errors || [])); continue; }
                 if (root && root.key) await noteScan(root, result);
                 const rows = (result.tracks || []).map(fromScanned);
-                const keepIds = rows.map((r) => r.id).concat((result.unchanged || []).map(localTrackId));
+                const seen = new Set(rows.map((r) => r.id).concat((result.unchanged || []).map(localTrackId)));
+                // There but not read this time (a file in use, a folder inside that did not open): a song already
+                // in the library keeps its row, its plays and its dates.
+                const unread = new Set(result.kept || []);
+                const inShut = (p) => shut.some((d) => p.startsWith(d) && /^[\\/]/.test(p.slice(d.length)));
+                for (const tr of local.values()) {
+                    if (tr.folder === folder && tr.path && (unread.has(tr.path) || inShut(tr.path))) seen.add(tr.id);
+                }
+                const keepIds = [...seen];
                 await db.tracks.upsertMany(rows);
                 await db.tracks.removeMissing(folder, keepIds);
                 await db.folders.setScanned(folder, keepIds.length);
@@ -487,7 +509,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             folders = await db.folders.list();
             await reloadLocal();
             emit('folders');
-            return { count, errors };
+            return { count, errors, unreadable };
         } finally {
             scanning = null;
             emit('scan', null);
@@ -591,10 +613,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         else if (s.kind === 'spotify') clients.set(s.id, createSpotify({ getToken: (o) => kaona.spotifyToken(o), fetchImpl: platform.fetchImpl }));
         else if (s.kind === 'uppwind') clients.set(s.id, createUppwindCatalog({ url: s.url, artists: parseArtists(s.username), fetchImpl: platform.fetchImpl }));
         else if (s.kind === 'jellyfin') {
-            const c = createJellyfin({ url: s.url, fallbackUrl: spareUrls[s.id] || '', token: s.token, userId: s.salt, deviceId, fetchImpl: platform.fetchImpl, onSwitch: (to) => switchedAddress(s.id, to) });
+            const c = createJellyfin({ url: s.url, fallbackUrl: spareUrls[s.id] || '', token: s.token, userId: s.salt, deviceId, fetchImpl: platform.fetchImpl, onSwitch: (to) => switchedAddress(s.id, to), isOwn: (at) => ownServerAt(serverById(s.id) || s, at) });
             clients.set(s.id, c);
             // Its own id, once: the same server at another address is the same source.
-            if (!srcState.keys[s.id] && typeof c.serverId === 'function') c.serverId().then((k) => { if (k) { srcState.keys[s.id] = k; saveSourceState(); } }).catch(() => {});
+            if (!srcState.keys[s.id]) c.serverId().then((k) => { if (k) { srcState.keys[s.id] = k; saveSourceState(); } }).catch(() => {});
         }
         // Emby and Plex (Lucas, 30 Nov.): the user's own servers, on this device only (never on the account).
         else if (s.kind === 'emby') clients.set(s.id, createJellyfin({ url: s.url, token: s.token, userId: s.salt, deviceId, fetchImpl: platform.fetchImpl, flavor: 'emby' }));
@@ -610,9 +632,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // off keeps its row (Kaona Video's, the account's: the same server is
     // known, never added again) but has no client: its albums, songs,
     // playlists and searches are not in Music. Kept on this device only.
-    // Off by itself for a Jellyfin added inside Kaona Player and for one
-    // Kaona Video gave (shell-lib.js planSharedSync); the rows there before
-    // keep their music.
+    // Off by itself, inside Kaona Player, for a Jellyfin nobody added by hand
+    // here: one Kaona Video gave (shell-lib.js planSharedSync) or one the
+    // account's Quick Connect brought; the rows there before keep their music.
     const MUSIC_OFF_KEY = 'servers:musicOff';
     const listOf = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
     let musicOff = new Set();
@@ -640,7 +662,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         emit('albums');
         emit('tracks');
     }
-    // A Jellyfin new on this device inside Kaona Player: its music off.
+    // A Jellyfin connected by itself, inside Kaona Player: its music off.
     async function newRowMusic(server) {
         if (server.kind === 'jellyfin' && !jellyfinMusic) await saveMusicOff(new Set([...musicOff, server.id]));
     }
@@ -654,21 +676,29 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const c = client(id);
         if (!c || typeof c.setFallback !== 'function') throw new Error(tr('library.spare.notJellyfin'));
         const clean = String(url || '').trim() ? normalizeJellyfinUrl(String(url).trim()) : '';
-        if (clean) await probeJellyfin(clean, platform.fetchImpl);
+        // The token travels there when the main address is away: never an address where another server answers.
+        if (clean) await refuseOtherJellyfin(serverById(id), await probeJellyfin(clean, platform.fetchImpl));
         spareUrls = { ...spareUrls };
         if (clean) spareUrls[id] = clean; else delete spareUrls[id];
         await db.settings.set(SPARE_KEY, spareUrls);
         c.setFallback(clean);
+        // Chosen here: a spare still asked about has its answer.
+        const asked = askedOf(id);
+        if (asked) setAsked(id, { url: asked.url });
+        // At the account's own address, this spare is the account's from now on.
+        const kept = srcState.accountAddr[id];
+        const row = serverById(id);
+        if (kept && plainAddress(kept.url, row.kind) === plainAddress(row.url, row.kind)) forgetKeptAddress(id);
         // Every device of the account gets it (never a password).
         pushSourceChange(serverById(id));
         return clean;
     }
     // The account's Jellyfin source that is a server of this device reached at
-    // another address (the same server by its public Id, the same user): it
-    // becomes that server's spare address, with nothing to type (the public
-    // address added on the desktop, on a phone that reaches the server through
-    // its VPN). Nothing is added: the songs, downloads and likes stay as they
-    // are. Only an https address: the token may travel there.
+    // another address (the same server by its public Id, the same user): it is
+    // offered as that server's spare address (askAddress), with nothing to type
+    // (the public address added on the desktop, on a phone that reaches the
+    // server through its VPN). Nothing is added: the songs, downloads and likes
+    // stay as they are. Only an https address: the token may travel there.
     const JFID_KEY = 'servers:jfid';
     let jfIds = null; // server id -> Jellyfin's own Id, kept from when it answered
     const sameUser = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -679,6 +709,47 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (!known) return false;
         const info = await probeJellyfin(normalizeJellyfinUrl(url), platform.fetchImpl).catch(() => null);
         return !!(info && info.Id && String(info.Id) === String(known));
+    }
+    // `info` (probeJellyfin at a new address of this row) names another server than the row's own Id: refused. An Id
+    // not known, or no answer: nothing to compare.
+    async function refuseOtherJellyfin(row, info) {
+        await loadJfIds();
+        const known = row ? knownJellyfinId(row) : '';
+        if (known && info && info.Id && String(info.Id) !== String(known)) throw new Error(tr('library.address.notSame'));
+    }
+    // Whether this row's own Jellyfin answers at `url`, asked without the session: its public Id, or (not known here)
+    // the covers of its albums. No answer, another server: no.
+    const saidOther = new Set(); // rows and addresses already written in the journal
+    async function ownServerAt(row, url) {
+        await loadJfIds();
+        const info = await within(probeJellyfin(url, platform.fetchImpl), 8000, null);
+        if (!info) return false;
+        const known = knownJellyfinId(row);
+        const own = known && info.Id ? String(info.Id) === String(known) : await sameLibraryAt(row, url);
+        const which = `${row.id} ${url}`;
+        if (own) saidOther.delete(which);
+        else if (!saidOther.has(which)) { saidOther.add(which); console.warn('[jellyfin] adresse laissée de côté (autre serveur) :', row.name); }
+        return own;
+    }
+    // The Id of the server that has just accepted this row's session at its own address (a Jellyfin installed again
+    // there has another one): kept in place of the one known so far.
+    async function learnJellyfinId(id) {
+        const row = serverById(id);
+        const c = client(id);
+        const at = row && row.kind === 'jellyfin' ? normalizeJellyfinUrl(row.url) : '';
+        if (!at || !c || c.base !== at) return;
+        const info = await within(probeJellyfin(at, platform.fetchImpl), 8000, null);
+        const now = serverById(id);
+        if (!info || !info.Id || !now || normalizeJellyfinUrl(now.url) !== at) return;
+        await keepJellyfinId(id, String(info.Id));
+    }
+    async function keepJellyfinId(id, key) {
+        await loadJfIds();
+        if (srcState.keys[id] !== key) { srcState.keys[id] = key; saveSourceState(); }
+        if (jfIds[id] && jfIds[id] !== key) {
+            jfIds = { ...jfIds, [id]: key };
+            await db.settings.set(JFID_KEY, jfIds).catch(() => {});
+        }
     }
     async function loadJfIds() {
         if (!jfIds) jfIds = (await db.settings.get(JFID_KEY, {}).catch(() => ({}))) || {};
@@ -718,17 +789,18 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         }
         return true;
     }
-    async function adoptAccountAddresses() {
+    async function offerAccountAddresses() {
         if (offlineNow()) return 0;
         const ours = servers.filter((s) => s.kind === 'jellyfin');
         // Its own Id, while it answers: kept for the day the VPN is off.
         for (const s of ours) await localJellyfinId(s);
-        let adopted = 0;
+        let offered = 0;
         for (const src of accountSources) {
             if (src.local || src.kind !== 'jellyfin' || !src.url) continue;
-            const url = normalizeJellyfinUrl(src.url);
+            const url = plainAddress(src.url, 'jellyfin');
             if (!/^https:\/\//i.test(url) || triedAddresses.has(url)) continue;
-            const mine = ours.filter((s) => sameUser(s.username, src.username) && normalizeJellyfinUrl(s.url) !== url && !spareUrls[s.id]);
+            // One he said no to, or a question already waiting on that row: nothing more to ask.
+            const mine = ours.filter((s) => sameUser(s.username, src.username) && plainAddress(s.url, 'jellyfin') !== url && !spareUrls[s.id] && !askedOf(s.id) && !keptOut(s.id, url));
             if (!mine.length) continue;
             const info = await probeJellyfin(url, platform.fetchImpl);
             if (!info || !info.Id) continue;
@@ -739,19 +811,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 // same library if albums known here show their cover there
                 // (Jellyfin's ids are its own; no key is sent for a cover).
                 if (own ? own !== String(info.Id) : !(await sameLibraryAt(s, url))) continue;
-                await setSpareUrl(s.id, url);
-                adopted += 1;
-                // Its albums asked again: through the spare if its own address is away.
-                loadServerAlbums(s.id).catch(() => {});
-                console.info('[sources] adresse du compte gardée en secours :', s.name, url);
+                askAddress(s, { spare: url });
+                offered += 1;
                 break;
             }
         }
-        if (adopted) {
-            markLocal();
-            emit('servers');
-        }
-        return adopted;
+        return offered;
     }
 
     // The server answers at another address now: the addresses already made
@@ -798,7 +863,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // nobody approved may try again (autoConnectNow).
         if (source.id) await clearAutoMisses(source.id);
         if (!(await quickConnectEnabled(url, platform.fetchImpl))) throw new Error(tr('library.quickConnect.disabled'));
-        return quickConnectAt(source, url, { intervalMs, timeoutMs });
+        return quickConnectAt(source, url, { intervalMs, timeoutMs, byHand: true });
     }
 
     // The code asked at `url`, then the wait for its approval (by hand, or by
@@ -806,7 +871,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // passe » and the automatic add below. `reused`: the session went to a
     // row of this device already there for that server and user (none added).
     // A code nobody approved in time rejects with `expired`.
-    async function quickConnectAt(source, url, { intervalMs, timeoutMs }) {
+    async function quickConnectAt(source, url, { intervalMs, timeoutMs, byHand = false }) {
         const { code, secret } = await startQuickConnect({ url, deviceId, fetchImpl: platform.fetchImpl });
         let cancelled = false;
         let reused = false;
@@ -858,6 +923,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             const there = jellyfinRowFor(source, { url, user, key });
             if (there) {
                 await takeSession(there, { key, auth });
+                if (byHand) await setServerMusic(there.id, true);
                 markLocal();
                 reused = true;
                 return serverById(there.id);
@@ -875,29 +941,29 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             };
             // The account's source it comes from: the same id (its songs'
             // references), the server's own Id, and the account's other
-            // address as this device's spare: only an https one (the token
-            // travels there) or the spare the account's source names.
+            // address, offered as this device's spare (askAddress, once the row
+            // is there): only an https one (the token travels there) or the
+            // spare the account's source names.
             if (source.id) srcState.ids[server.id] = source.id;
             if (key) srcState.keys[server.id] = key;
             // At another address than the account's own (the https spare, tried
             // first): the account's pair is kept for this row, and is what this
             // device reports of it (toAccountSource), so the account's source
-            // and the other devices keep their addresses.
-            if (source.id && source.url && normalizeJellyfinUrl(source.url) !== url) {
-                srcState.accountAddr = { ...(srcState.accountAddr || {}), [server.id]: { url: String(source.url), spare: String(source.spare || '') } };
+            // and the other devices keep their addresses. The same while its
+            // spare waits for a yes here.
+            const atHome = !!source.url && normalizeJellyfinUrl(source.url) === url;
+            if (source.id && source.url && (!atHome || source.spare)) {
+                srcState.accountAddr = { ...(srcState.accountAddr || {}), [server.id]: { url: String(source.url), spare: String(source.spare || ''), ...(atHome ? { direct: true } : {}) } };
             }
             saveSourceState();
             const chosenSpare = source.spare ? normalizeJellyfinUrl(source.spare) : '';
             const spare = [source.url, source.spare].filter(Boolean).map(normalizeJellyfinUrl).find((u) => u !== url && (/^https:\/\//i.test(u) || u === chosenSpare)) || '';
-            if (spare) {
-                spareUrls = { ...spareUrls, [server.id]: spare };
-                await db.settings.set(SPARE_KEY, spareUrls).catch(() => {});
-            }
-            await newRowMusic(server);
+            if (!byHand) await newRowMusic(server);
             await db.servers.add(server);
             servers = named(await db.servers.list());
             connect(server);
             emit('servers');
+            if (spare) askAddress(server, { spare: plainAddress(spare, 'jellyfin') });
             // This device's other rows of that user on that server (by its known
             // Id) lost their session to this sign-in: they take the new one.
             for (const s of rowsOfSession(server.id, { key, user: auth.user })) await applyAddress(s, { token: auth.token, salt: auth.userId });
@@ -971,7 +1037,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // cet appareil » (setDeclined) stops it too. While the code waits, it is
     // shown here ('jellyfin-code', app.js): the approving device's question
     // gives its last 3 digits to compare. Not while the account's sources
-    // sync (an address it adopts may be that source): run again at its end
+    // sync (an address it offers may be that source): run again at its end
     // (syncSources).
     const AUTO_TRIED_KEY = 'jellyfin:autoTried'; // account source id -> { at, ids, backoffUntil, misses }
     const AUTO_AGAIN_MS = 24 * 60 * 60 * 1000;
@@ -981,7 +1047,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const autoStopped = new Set(); // account source ids not tried again this session
     const autoChecked = new Map(); // account source id -> devices online when maybeHere said « maybe here »
     let relayRefused = false; // kaona-api does not know the order: nothing more this session
-    let syncingSources = 0; // syncSources running (adoptAccountAddresses not done yet)
+    let syncingSources = 0; // syncSources running (offerAccountAddresses not done yet)
     let autoRun = null;
     let autoAgain = null; // the options of a call that came while busy
     const NOBODY = Symbol('nobody');
@@ -1028,6 +1094,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             if (offlineNow() || !kaona.isSignedIn() || syncingSources || relayRefused) break;
             if (src.local || src.kind !== 'jellyfin' || !src.url || d.has(src.id) || autoStopped.has(src.id)) continue;
             if (servers.some((x) => isAccountSource(x, src))) continue;
+            // An address asked about, or refused, for a server of this device: that server, not one to add.
+            const at = plainAddress(src.url, 'jellyfin');
+            if (at && servers.some((x) => (askedOf(x.id) || {}).spare === at || keptOut(x.id, at))) continue;
             const ids = onlineIds();
             if (!ids.length) break;
             const was = (await loadAutoTried())[src.id] || null;
@@ -1096,7 +1165,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // here (asked of its own address first, kept once known). An unknown one
     // may be that server or any other: nothing proves which, so nothing is
     // asked for (the source stays on offer in Sources). The same server shown
-    // by its covers is taken already (adoptAccountAddresses, sameLibraryAt).
+    // by its covers is offered already (offerAccountAddresses, sameLibraryAt).
     async function maybeHere(src) {
         const mates = servers.filter((s) => s.kind === 'jellyfin' && sameUser(s.username, src.username));
         const has = () => !!src.key && mates.some((s) => knownJellyfinId(s) === src.key);
@@ -1276,6 +1345,13 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const probe = createPlex({ url: clean, token, clientId, fetchImpl: platform.fetchImpl });
         await probe.ping();
         const dup = servers.find((x) => x.kind === 'plex' && ((machineId && srcState.keys[x.id] === machineId) || x.url === clean));
+        // The same server and person (or one plex.tv did not name): that source, at the address that answers now (its
+        // songs, its downloads stay).
+        if (dup && machineId && srcState.keys[dup.id] === machineId && (!user || !dup.username || sameUser(dup.username, user))) {
+            await applyAddress(dup, { url: clean, token });
+            await loadServerAlbums(dup.id);
+            return serverById(dup.id);
+        }
         if (dup) await removeServer(dup.id, { sync: false });
         const server = {
             id: 's' + hash(clean + '|plex|' + Date.now()),
@@ -1332,7 +1408,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             const same = jellyfin.Id && servers.find((x) => x.kind === 'jellyfin' && srcState.keys[x.id] === jellyfin.Id && String(x.username || '') === String(username || ''));
             if (same) {
                 forgetKeptAddress(same.id);
+                setAsked(same.id, null);
                 await applyAddress(same, { url: normalizeJellyfinUrl(clean), token: auth.token, salt: auth.userId });
+                await setServerMusic(same.id, true); // added by hand
                 pushSourceChange(serverById(same.id));
                 return serverById(same.id);
             }
@@ -1367,7 +1445,6 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const twin = account || accountSources.find((src) => isAccountSource(server, src));
         srcState.ids[server.id] = twin ? twin.id : derivedSourceId(server);
         saveSourceState();
-        await newRowMusic(server);
         await db.servers.add(server);
         servers = named(await db.servers.list());
         connect(server);
@@ -1408,20 +1485,22 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return server;
     }
 
-    // The demonstration catalogue: once, when the app has no music at all and an address was given by the
-    // configuration, a read-only source named « Catalogue Upwind ». Switched off like any server (Réglages ›
-    // Sources › « Musique de ce serveur »); removed, it does not come back.
+    // The demonstration catalogue: once, on a first installation (no server, no local song yet; the iPhone's own
+    // folder of the app, empty, does not count) and when an address was given by the configuration, a read-only
+    // source named « Catalogue Uppwind ». An app that already has music of its own never gets it, an update included.
+    // Hidden in one gesture (Réglages › Sources, or its row in the sidebar: setServerMusic off, kept on this device);
+    // removed, it does not come back.
     const DEMO_MUSIC_KEY = 'demo:music';
     async function ensureDemoCatalogue(url) {
         const base = String(url || '').trim();
         if (!base) return null;
         const done = await db.settings.get(DEMO_MUSIC_KEY, null).catch(() => null);
         if (done) return null;
-        if (servers.some((x) => x.kind === 'uppwind')) { await db.settings.set(DEMO_MUSIC_KEY, { id: '' }); return null; }
+        if (servers.length || local.size) { await db.settings.set(DEMO_MUSIC_KEY, { id: '' }); return null; }
         const clean = normalizeUppwindUrl(base);
         const probe = createUppwindCatalog({ url: clean, artists: [], fetchImpl: platform.fetchImpl });
         await probe.ping();
-        const server = { id: 'u' + hash(clean + '|demo'), kind: 'uppwind', name: 'Catalogue Upwind', url: clean, username: '', token: '', salt: '', addedAt: Date.now() };
+        const server = { id: 'u' + hash(clean + '|demo'), kind: 'uppwind', name: 'Catalogue Uppwind', url: clean, username: '', token: '', salt: '', addedAt: Date.now() };
         demoId = server.id;
         await db.settings.set(DEMO_MUSIC_KEY, { id: server.id });
         await db.servers.add(server);
@@ -1445,13 +1524,16 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // the account id of each row, the Jellyfin servers' own ids, the account's
     // last change applied to each row, the account's ids seen last time, and
     // the account's own addresses of a row kept at another one (accountAddr:
-    // row id -> { url, spare }, toAccountSource).
+    // row id -> { url, spare }, toAccountSource), the account's addresses
+    // waiting for a yes (asked: row id -> { url, spare }, askAddress), and the
+    // spare ones refused (refused: row id -> addresses).
     const SOURCE_STATE = 'sources:state';
-    let srcState = { ids: {}, keys: {}, applied: {}, seen: null, accountAddr: {} };
+    const noSourceState = () => ({ ids: {}, keys: {}, applied: {}, seen: null, accountAddr: {}, asked: {}, refused: {} });
+    let srcState = noSourceState();
     async function loadSourceState() {
         demoId = String((await db.settings.get(DEMO_MUSIC_KEY, null).catch(() => null))?.id || '');
-        srcState = { ids: {}, keys: {}, applied: {}, seen: null, accountAddr: {}, ...((await db.settings.get(SOURCE_STATE, null).catch(() => null)) || {}) };
-        if (!srcState.accountAddr || typeof srcState.accountAddr !== 'object') srcState.accountAddr = {};
+        srcState = { ...noSourceState(), ...((await db.settings.get(SOURCE_STATE, null).catch(() => null)) || {}) };
+        for (const k of ['accountAddr', 'asked', 'refused']) if (!srcState[k] || typeof srcState[k] !== 'object') srcState[k] = {};
         let pinned = false;
         for (const s of servers) if (!srcState.ids[s.id]) { srcState.ids[s.id] = derivedSourceId(s); pinned = true; }
         if (pinned) saveSourceState();
@@ -1483,12 +1565,13 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return null;
     }
 
-    // A Jellyfin row kept at another address of its account source than the
-    // account's own (quickConnectAt: the https spare, tried first) reports the
+    // A row kept at another address than its account source's own (a Jellyfin
+    // added at the https spare, tried first: quickConnectAt; an address of the
+    // account waiting for a yes here, or refused: followAddress) reports the
     // account's addresses, not its own: a push from here (a sign-in, a spare)
     // never moves the other devices. Until its address is changed on this
     // device (changeServerAddress).
-    const keptAddress = (s) => (s && s.kind === 'jellyfin' && srcState.accountAddr && srcState.accountAddr[s.id]) || null;
+    const keptAddress = (s) => (s && srcState.accountAddr && srcState.accountAddr[s.id]) || null;
     const toAccountSource = (s) => {
         const kept = keptAddress(s);
         return { id: accountSourceId(s), kind: s.kind || 'subsonic', name: s.name, url: kept ? kept.url : s.url, username: s.username || '', addedAt: s.addedAt || Date.now(), ...(s.kind === 'jellyfin' ? { key: srcState.keys[s.id] || '', spare: kept ? kept.spare || '' : spareUrls[s.id] || '' } : {}) };
@@ -1598,24 +1681,38 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     /// A new address for a server (Réglages › Sources): the same source, its
-    /// songs and downloads kept, the new address on every device.
+    /// songs and downloads kept, the new address on every device (an Emby is on this one only). A Jellyfin's or an
+    /// Emby's that leads to another host is refused, before anything is kept or sent.
     async function changeServerAddress(id, url) {
         const s = serverById(id);
-        if (!s || (s.kind !== 'jellyfin' && s.kind !== 'subsonic')) throw new Error(tr('library.address.notServer'));
+        if (!s || !['jellyfin', 'emby', 'subsonic'].includes(s.kind)) throw new Error(tr('library.address.notServer'));
         if (s.kind === 'jellyfin') {
             const clean = normalizeJellyfinUrl(String(url || '').trim());
-            const info = await probeJellyfin(clean, platform.fetchImpl).catch(() => null);
+            const info = await probeJellyfin(clean, platform.fetchImpl, { own: true });
             if (!info) throw new Error(tr('library.address.unreachable'));
-            if (srcState.keys[id] && info.Id && info.Id !== srcState.keys[id]) throw new Error(tr('library.address.notSame'));
-            if (info.Id) srcState.keys[id] = info.Id;
-            // Its address chosen here: from now on the one the account gets.
-            forgetKeptAddress(id);
-            await applyAddress(s, { url: clean });
+            await loadJfIds();
+            if (!knownJellyfinId(s)) await localJellyfinId(s); // asked at the address it leaves
+            await refuseOtherJellyfin(s, info);
+            // Nothing here tells it is the same server: the session stays behind, and is signed in again there.
+            const own = await ownServerAt(s, clean);
+            if (info.Id) await keepJellyfinId(id, String(info.Id));
+            await applyAddress(s, { url: clean, ...(own ? {} : { token: '' }) });
+        } else if (s.kind === 'emby') {
+            const clean = normalizeJellyfinUrl(String(url || '').trim());
+            const info = await probeEmby(clean, platform.fetchImpl, { own: true });
+            if (!info) throw new Error(tr('library.emby.notFound'));
+            const known = srcState.keys[id] || '';
+            if (known && String(info.Id) !== String(known)) throw new Error(tr('library.address.otherEmby'));
+            // Its Id not known here: the session stays behind, and is signed in again there (reconnectServer).
+            await applyAddress(s, { url: clean, ...(known ? {} : { token: '' }) });
         } else {
             const clean = normalizeUrl(url);
             await createSubsonic({ url: clean, username: s.username, token: s.token, salt: s.salt, fetchImpl: platform.fetchImpl }).ping();
             await applyAddress(s, { url: clean });
         }
+        // Its address chosen here: from now on the one the account gets.
+        forgetKeptAddress(id);
+        setAsked(id, null);
         pushSourceChange(serverById(id));
         return serverById(id);
     }
@@ -1623,9 +1720,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function applyAddress(s, { url, name, token, salt } = {}) {
         await db.servers.update(s.id, { url, name, token, salt });
         servers = named(await db.servers.list());
+        if (token) setExpired(s.id, false);
         const now = serverById(s.id);
         if (!now) return;
-        if (url && url !== s.url) switchedAddress(s.id, url);
+        if (url && url !== s.url) { switchedAddress(s.id, url); moved.delete(s.id); }
         connect(now);
         if (url && url !== s.url && !offlineNow()) loadServerAlbums(s.id).catch(() => {});
         emit('servers');
@@ -1635,8 +1733,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (!s || !kaona.isSignedIn() || deviceOnly(s)) return;
         kaona.putSource(toAccountSource(s)).then(() => syncSources({ auto: false })).catch((e) => console.warn('[sources]', e));
     }
-    // The account's changes made on another device, here: a new address, a
-    // name, a spare address; a source removed there goes here too. Only what
+    // The account's changes made on another device, here: a name; a new address
+    // or a spare one, asked about first (askAddress: this row's session would
+    // go there); a source removed there goes here too. Only what
     // changed after this device last looked (a device's own address is not
     // overwritten the first time), and only a source this device saw on the
     // account before (one added here and not sent yet stays).
@@ -1654,33 +1753,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             }
             const at = Number(src.updatedAt) || 0;
             const was = srcState.applied[row.id] || 0;
-            if (was && at > was && keptAddress(row)) {
-                if (await followKeptAddress(row, src)) changed.push(src.name || row.name);
-            } else if (was && at > was) {
-                let did = false;
-                // A new address is followed only to the same server: a Jellyfin
-                // must answer there with the Id it has here (its token goes
-                // there), else the row stays put and only the name follows.
-                let url = src.url && src.url !== row.url ? src.url : '';
-                if (url && row.kind === 'jellyfin' && !(await sameJellyfinAt(row, url))) {
-                    console.warn('[sources] adresse du compte non suivie (autre serveur ou injoignable) :', row.name);
-                    url = '';
-                }
-                if (url || (src.name && src.name !== row.name)) { await applyAddress(row, { url: url || undefined, name: src.name }); did = true; }
-                const spare = src.spare || '';
-                // A spare address gets the token too when the main one is away:
-                // taken only if it is the same server (its Id), or to remove one.
-                const spareOk = !spare || (row.kind === 'jellyfin' && (await sameJellyfinAt(row, spare)));
-                if (spare && !spareOk) console.warn('[sources] adresse de secours du compte non suivie (autre serveur ou injoignable) :', row.name);
-                if (row.kind === 'jellyfin' && src.spare !== undefined && spare !== (spareUrls[row.id] || '') && spareOk) {
-                    spareUrls = { ...spareUrls };
-                    if (spare) spareUrls[row.id] = spare; else delete spareUrls[row.id];
-                    await db.settings.set(SPARE_KEY, spareUrls).catch(() => {});
-                    const c = client(row.id);
-                    if (c && typeof c.setFallback === 'function') c.setFallback(spare);
-                    did = true;
-                }
-                if (did) changed.push(src.name || row.name);
+            if (was && at > was) {
+                if (row.kind === 'uppwind') {
+                    // No session of its own: its address and its name follow.
+                    const url = src.url && src.url !== row.url ? src.url : '';
+                    if (url || (src.name && src.name !== row.name)) { await applyAddress(row, { url: url || undefined, name: src.name }); changed.push(src.name || row.name); }
+                } else if (await followAddress(row, src)) changed.push(src.name || row.name);
             }
             srcState.applied[row.id] = Math.max(at, was);
         }
@@ -1695,65 +1773,148 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         srcState.accountAddr = rest;
         saveSourceState();
     }
-    // A row kept at another address than its account source's own (see
-    // keptAddress), when another device changed that source: its name, and
-    // the account's new pair kept for it; the row itself goes only to an
-    // https address of the source (its own when still one of them, else the
-    // first https one), or to an http one, as the automatic add would have
-    // chosen; to any new address only when this server answers there with
-    // its own Id (else it stays as it is, its spare too: never from https to
-    // an http address that does not answer, nor to another server). Its
-    // spare: the account's other address when https. At the account's own
-    // address again, nothing is kept aside
-    // any more. Nothing is sent to the account from here. True when the row
-    // changed.
-    async function followKeptAddress(row, src) {
-        const kept = keptAddress(row);
+    // An address of the account as it is shown, compared and used: http(s), without a user name in it. '' otherwise.
+    function plainAddress(url, kind) {
+        if (!String(url || '').trim()) return '';
+        try {
+            const u = new URL(kind === 'jellyfin' ? normalizeJellyfinUrl(url) : normalizeUrl(url));
+            if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash) return '';
+            return u.href.replace(/\/+$/, '');
+        } catch { return ''; }
+    }
+    // The addresses of the account this device was not told to use: kept (srcState.asked) until the user says yes
+    // (acceptAddress) or no (keepAddress), on the server's row in Sources. The row's session goes to none before.
+    const askedOf = (id) => (srcState.asked && srcState.asked[id]) || null;
+    const keptOut = (id, url) => !!url && ((srcState.refused && srcState.refused[id]) || []).includes(url);
+    function setAsked(id, what) {
+        const { url = '', spare = '' } = what || {};
+        const { [id]: had, ...rest } = srcState.asked || {};
+        if (!had && !url && !spare) return;
+        srcState.asked = url || spare ? { ...rest, [id]: { url, spare } } : rest;
+        saveSourceState();
+        emit('account-sources');
+    }
+    function askAddress(row, what) {
+        if (!what.url && !what.spare) return;
+        const had = askedOf(row.id) || {};
+        setAsked(row.id, what);
+        if ((had.url || '') !== (what.url || '') || (had.spare || '') !== (what.spare || '')) emit('address-asked', { serverId: row.id });
+    }
+    /// { url, spare } waiting for a yes on this row ('' for the one that does not change), or null.
+    const askedAddress = (id) => { const a = askedOf(id); return a ? { ...a } : null; };
+    async function saveSpare(id, spare) {
+        spareUrls = { ...spareUrls };
+        if (spare) spareUrls[id] = spare; else delete spareUrls[id];
+        await db.settings.set(SPARE_KEY, spareUrls).catch(() => {});
+        const c = client(id);
+        if (c && typeof c.setFallback === 'function') c.setFallback(spare);
+    }
+    /// Yes: the row goes to the address asked about, `shown` being what the user read (askedAddress): another one
+    /// come meanwhile is asked again. Nothing is sent to the account, which has it already.
+    async function acceptAddress(id, shown) {
+        const row = serverById(id);
+        const asked = askedOf(id);
+        if (!row || !asked || !shown || asked.url !== (shown.url || '') || asked.spare !== (shown.spare || '')) throw new Error(tr('library.address.changedSince'));
+        const jellyfin = row.kind === 'jellyfin';
+        if (asked.url && jellyfin) {
+            const info = await probeJellyfin(asked.url, platform.fetchImpl, { own: true });
+            if (!info) throw new Error(tr('library.address.unreachable'));
+            await refuseOtherJellyfin(row, info);
+        } else if (asked.url) {
+            await createSubsonic({ url: asked.url, username: row.username, token: row.token, salt: row.salt, fetchImpl: platform.fetchImpl }).ping();
+        }
+        if (asked.spare) await refuseOtherJellyfin(row, await within(probeJellyfin(asked.spare, platform.fetchImpl), 8000, null));
+        // Another one asked about, or the row gone, while the server answered.
+        if (askedOf(id) !== asked || !serverById(id)) throw new Error(tr('library.address.changedSince'));
+        const before = [row.url, spareUrls[id]].map((u) => plainAddress(u, row.kind));
+        if (asked.url) await applyAddress(serverById(id), { url: asked.url });
+        const now = serverById(id);
+        // With it, the spare the account has: the one asked about, none, or the address this row leaves.
+        const kept = srcState.accountAddr[id];
+        const pair = kept && plainAddress(kept.url, row.kind) === plainAddress(now.url, row.kind) ? plainAddress(kept.spare, row.kind) : null;
+        const spare = asked.spare || (jellyfin && asked.url && pair !== null && (!pair || before.includes(pair)) ? pair : before[1]);
+        if (spare !== before[1]) await saveSpare(id, spare);
+        // With the account's own addresses again: nothing kept aside any more.
+        if (pair !== null && pair === spare) forgetKeptAddress(id);
+        setAsked(id, null);
+        markLocal();
+        emit('servers');
+        // Asked again, through the spare if its own address is away.
+        if (!asked.url && !offlineNow()) loadServerAlbums(id).catch(() => {});
+        return now;
+    }
+    /// No: the row stays where it is, and the same address is not asked about again. The account keeps its own.
+    async function keepAddress(id) {
+        const asked = askedOf(id);
+        if (!asked) return;
+        if (asked.spare) srcState.refused = { ...srcState.refused, [id]: [...new Set([...(srcState.refused[id] || []), asked.spare])].slice(-20) };
+        const kept = srcState.accountAddr[id];
+        if (kept && kept.direct) srcState.accountAddr = { ...srcState.accountAddr, [id]: { url: kept.url, spare: kept.spare } };
+        setAsked(id, null);
+    }
+    // Another device changed this row's source on the account: its name is
+    // taken; its addresses are compared. The account's new pair is kept for the
+    // row (accountAddr) and is what this device reports of it, until the row has it.
+    // Where the row would go: the account's address; for one kept at another
+    // address of its source (quickConnectAt), its own when still one of them,
+    // else the first https one, or an http one, as the automatic add would have
+    // chosen. A Jellyfin only where this server answers with its own Id (never
+    // from https to an http address that does not answer, nor to another
+    // server): else the row stays as it is, its spare too. A new address is
+    // asked about in every case (askAddress), only one the row uses already is
+    // taken at once. Its spare: the account's other address when https. Nothing
+    // is sent to the account from here. True when the row changed.
+    async function followAddress(row, src) {
+        const kind = row.kind;
+        const jellyfin = kind === 'jellyfin';
+        const aside = keptAddress(row);
+        const kept = aside || { url: row.url, spare: spareUrls[row.id] || '', direct: true };
         let did = false;
         if (src.name && src.name !== row.name) { await applyAddress(row, { name: src.name }); did = true; }
-        const next = { url: String(src.url || ''), spare: String(src.spare || '') };
+        const next = { url: String(src.url || ''), spare: jellyfin ? String((src.spare === undefined ? kept.spare : src.spare) || '') : '', ...(kept.direct ? { direct: true } : {}) };
         // The same pair (a name changed, a device's own push of it): the row stays as it is.
         if (!next.url || (next.url === String(kept.url || '') && next.spare === String(kept.spare || ''))) return did;
-        srcState.accountAddr = { ...srcState.accountAddr, [row.id]: next };
+        // What waited for a yes is the account's no more.
+        setAsked(row.id, null);
+        const left = (what) => console.warn(`[sources] ${what} du compte non suivie (autre serveur ou injoignable) :`, row.name);
+        const plain = (u) => plainAddress(u, kind);
+        const same = async (u) => !jellyfin || within(sameJellyfinAt(row, u), 10000, false);
         const isHttps = (u) => /^https:\/\//i.test(u);
-        const addrs = [next.url, next.spare].filter(Boolean).map(normalizeJellyfinUrl).filter((u, i, all) => all.indexOf(u) === i);
-        const here = normalizeJellyfinUrl(row.url);
-        let to = addrs.includes(here) ? here : addrs.find(isHttps) || normalizeJellyfinUrl(next.url);
-        // Wherever it would go (an https address included), the same server
-        // must answer there with this row's own Id (sameJellyfinAt): its token
-        // goes there. Not proven (another server, nothing answering, its Id
-        // unknown): the row stays as it is, its spare too.
-        let stays = false;
-        if (to !== here && !(await within(sameJellyfinAt(row, to), 10000, false))) {
-            console.warn('[sources] adresse du compte non suivie (autre serveur ou injoignable) :', row.name);
-            to = here;
-            stays = true;
+        const here = plain(row.url);
+        const had = plain(spareUrls[row.id]);
+        const addrs = [next.url, next.spare].map(plain).filter((u, i, all) => u && all.indexOf(u) === i);
+        let to = kept.direct ? plain(next.url) : addrs.includes(here) ? here : addrs.find(isHttps) || plain(next.url);
+        const stays = !to || (to !== here && !(await same(to)));
+        if (stays) { left('adresse'); to = here; }
+        const home = to === plain(next.url);
+        let spare = stays ? had : home ? plain(next.spare) : addrs.find((u) => u !== to && isHttps(u)) || '';
+        if (spare && spare !== had && spare !== here && !(await same(spare))) { left('adresse de secours'); spare = had; }
+        if (spare === to) spare = '';
+        const ownAddress = (u) => u === here || u === had;
+        const newSpare = ownAddress(spare) ? '' : spare;
+        const ask = to !== here && !ownAddress(to) ? { url: to, spare: newSpare } : newSpare ? { spare: newSpare } : null;
+        if (ask || aside) srcState.accountAddr = { ...srcState.accountAddr, [row.id]: next };
+        if (home && !ask) forgetKeptAddress(row.id);
+        if (!ask || !ask.url) {
+            // Gone from the account, or one of the two it had: taken at once. A new one waits.
+            const now = ask ? '' : spare;
+            if (now !== had) { await saveSpare(row.id, now); did = true; }
+            if (to !== here) { await applyAddress(serverById(row.id) || row, { url: to }); did = true; }
         }
-        const home = to === normalizeJellyfinUrl(next.url);
-        let spare = stays ? spareUrls[row.id] || '' : home ? (next.spare ? normalizeJellyfinUrl(next.spare) : '') : addrs.find((u) => u !== to && isHttps(u)) || '';
-        // The spare gets the token when the main address is away: the same
-        // server only (its Id), else the one it had stays.
-        if (spare && spare !== (spareUrls[row.id] || '') && !(await within(sameJellyfinAt(row, spare), 10000, false))) {
-            console.warn('[sources] adresse de secours du compte non suivie (autre serveur ou injoignable) :', row.name);
-            spare = spareUrls[row.id] || '';
-        }
-        if (home) forgetKeptAddress(row.id);
-        if (spare !== (spareUrls[row.id] || '')) {
-            spareUrls = { ...spareUrls };
-            if (spare) spareUrls[row.id] = spare; else delete spareUrls[row.id];
-            await db.settings.set(SPARE_KEY, spareUrls).catch(() => {});
-            const c = client(row.id);
-            if (c && typeof c.setFallback === 'function') c.setFallback(spare);
-            did = true;
-        }
-        if (to !== here) { await applyAddress(serverById(row.id) || row, { url: to }); did = true; }
         saveSourceState();
+        if (ask) askAddress(row, ask);
         return did;
     }
 
     // Pulls the account's list and marks what this device already has. With
     // `push`, the device's own sources go up first: for the sign-in of a
     // device that already had some.
+    // SoundCloud and Spotify are the account's own links: a row whose link this account does not have is not told to it.
+    async function isAccounts(s) {
+        if (s.kind !== 'soundcloud' && s.kind !== 'spotify') return true;
+        try { return !!(await service(s.kind).status()).linked; } catch { return false; }
+    }
+
     async function syncSources({ push = false, auto = true } = {}) {
         if (!kaona.isSignedIn()) {
             if (accountSources.length) { accountSources = []; emit('account-sources'); }
@@ -1761,18 +1922,18 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         }
         syncingSources++;
         try {
-            if (push) for (const s of servers.filter((x) => !deviceOnly(x))) await kaona.putSource(toAccountSource(s));
+            if (push) for (const s of servers.filter((x) => !deviceOnly(x))) if (await isAccounts(s)) await kaona.putSource(toAccountSource(s));
             accountSources = await kaona.listSources();
             await followAccount();
             markLocal();
             if (auto) await autoAddFromAccount();
-            await adoptAccountAddresses().catch((e) => console.warn('[sources] adresse du compte :', e.message || e));
+            await offerAccountAddresses().catch((e) => console.warn('[sources] adresse du compte :', e.message || e));
         } finally {
             syncingSources--;
         }
         // The sources are known: the playlists' songs can be resolved.
         schedulePlaylistSync(300);
-        // Done, the addresses adopted: the account's Jellyfin missing here can be
+        // Done, the addresses offered: the account's Jellyfin missing here can be
         // asked for (autoConnectAccountJellyfin; main.js listens here).
         if (!syncingSources) {
             if (autoAgain && !autoRun) { const again = autoAgain; autoAgain = null; autoConnectAccountJellyfin(again).catch(() => {}); }
@@ -1893,6 +2054,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     async function removeServer(id, { sync = true } = {}) {
+        // Spotify leaving a strict account (here or on another device): what this device kept of it goes too
+        // (spotify-purge.js). Never for the administrator (spotifyStrictOn is false for him).
+        const gone = serverById(id);
+        if (gone && gone.kind === 'spotify' && spotifyStrictOn()) await purgeSpotifyOf(gone).catch(() => {});
         await db.servers.remove(id);
         servers = named(await db.servers.list());
         clients.delete(id);
@@ -1901,12 +2066,32 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         dropServerMusic(id);
         clearSongIndex(id).catch(() => {});
         if (musicOff.has(id)) { const next = new Set(musicOff); next.delete(id); await saveMusicOff(next).catch(() => {}); }
+        moved.delete(id);
         delete srcState.ids[id]; delete srcState.keys[id]; delete srcState.applied[id];
-        if (srcState.accountAddr) delete srcState.accountAddr[id];
+        for (const k of ['accountAddr', 'asked', 'refused']) if (srcState[k]) delete srcState[k][id];
         saveSourceState();
         emit('servers');
         emit('tracks');
         if (sync) syncSources().catch(() => {});
+    }
+
+    // The ids of a Spotify source's playlists: those read, else those of the list kept on the device.
+    // A source gone this way is not written again by the player's queue (host-common.js isTransient).
+    const goneSpotify = new Set();
+    const spotifyGone = (...keys) => [...goneSpotify].some((id) => keys.some((k) => `${k || ''}:`.includes(`:${id}:`)));
+    async function purgeSpotifyOf(server) {
+        goneSpotify.add(server.id);
+        emit('spotify-leaving', server.id); // the player lets its songs go first (app.js)
+        const ids = new Set(serverPlaylists().filter((p) => p.serverId === server.id).map((p) => p.id));
+        const raw = await db.settings.get('playlists:kept:' + server.id, null).catch(() => null);
+        if (Array.isArray(raw)) for (const p of raw) if (p && p.id) ids.add(serverPlaylistId(server.id, p.id));
+        spCache = {};
+        clearTimeout(spCacheTimer);
+        choices = Object.fromEntries(Object.entries(choices || {}).filter(([k, c]) => !String(k).startsWith(`sub:${server.id}:`) && !(c && c.snapshot && (c.snapshot.service === 'spotify' || String(c.snapshot.id || '').startsWith(`sub:${server.id}:`)))));
+        altCache.clear();
+        for (const id of [...unsent.keys()]) if (id.startsWith(`sub:${server.id}:`)) unsent.delete(id);
+        forgetJournal(); // its lines name songs
+        return purgeSpotifyDevice({ db, serverId: server.id, accountIds: accountIdsOf(server), playlistIds: [...ids], log: (m) => console.info(m) });
     }
 
     // What the library holds of a server's music, in memory (removed, or its music off).
@@ -2117,9 +2302,143 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const albumsCacheKey = (serverId) => 'cache:albums:' + serverId;
     const pendingServers = new Set(); // servers whose albums have not come yet, at start
 
+    // A session the server no longer accepts (401): said as such, not as a
+    // server that does not answer; « Se reconnecter » signs in again on the same row (reconnectServer).
+    const expired = new Set();
+    function setExpired(id, on) {
+        if (on === expired.has(id)) return;
+        if (on) { expired.add(id); heard.delete(id); } else expired.delete(id);
+        changed();
+        if (on) emit('server-expired', { serverId: id });
+    }
+    // A server that refuses its library for now (403: the account's hours, remote access, something in front of
+    // it). The session holds: said, and asked again by itself, a minute later then less and less often.
+    const denied = new Map(); // server id -> { timer, delay }
+    const DENIED_FIRST_MS = 60000;
+    const DENIED_MOST_MS = 10 * 60000;
+    function setDenied(id, on) {
+        const had = denied.get(id);
+        if (!on) {
+            if (!had) return;
+            clearTimeout(had.timer);
+            denied.delete(id);
+            emit('server-up', { serverId: id });
+            return;
+        }
+        if (had && had.timer) return; // asked again soon already
+        const note = { delay: had ? Math.min(DENIED_MOST_MS, had.delay * 2) : DENIED_FIRST_MS, timer: null };
+        note.timer = setTimeout(() => {
+            note.timer = null;
+            if (!client(id)) { denied.delete(id); return; }
+            if (offlineNow()) { setDenied(id, true); return; }
+            loadServerAlbums(id).then(() => serverUp(id)).catch(() => { if (denied.get(id) === note) setDenied(id, true); });
+        }, note.delay);
+        if (note.timer && note.timer.unref) note.timer.unref();
+        denied.set(id, note);
+        heard.delete(id);
+        if (!had) emit('server-denied', { serverId: id });
+    }
+    // A server whose address leads to another host: its session stays here (player/own-host.js) and nothing of it
+    // comes. Said on its row with that address, and asked again by itself like one that is away (watchDown).
+    const moved = new Map(); // server id -> the address it leads to
+    function setMoved(id, to) {
+        if ((moved.get(id) || '') === to) return;
+        if (!to) { moved.delete(id); emit('server-up', { serverId: id }); return; }
+        moved.set(id, to);
+        heard.delete(id);
+        emit('server-moved', { serverId: id });
+    }
+    /// What to do about it, or ''. Plex gives its servers' addresses itself: it is there that one is changed.
+    function movedNote(id) {
+        const to = moved.get(id);
+        if (!to) return '';
+        const s = serverById(id);
+        return s && s.kind === 'plex' ? `${tr('plex.addressMoved', { to })} ${tr('plex.addAgain')}` : addressMoved(to);
+    }
+    const jellyfinLike = (s) => !!s && (s.kind === 'jellyfin' || s.kind === 'emby');
+    async function reconnectServer(id, password) {
+        const s = serverById(id);
+        if (!jellyfinLike(s)) return;
+        await ensureDeviceId();
+        const home = normalizeJellyfinUrl(s.url);
+        let url = (client(id) && client(id).base) || home;
+        // Its spare address in use: still this server's when the password goes there.
+        if (s.kind === 'jellyfin' && url !== home && !(await ownServerAt(s, url))) url = home;
+        const probe = createJellyfin({ url, deviceId, fetchImpl: platform.fetchImpl, ...(s.kind === 'emby' ? { flavor: 'emby' } : {}) });
+        const auth = await probe.authenticate(s.username, password);
+        if (s.kind === 'jellyfin') {
+            // The server that took the password at the row's own address is this row's: its Id now.
+            const info = url === home ? await within(probeJellyfin(url, platform.fetchImpl), 5000, null) : null;
+            if (info && info.Id) await keepJellyfinId(id, String(info.Id));
+            await takeSession(s, { key: knownJellyfinId(s), auth });
+        } else {
+            const info = await within(probeEmby(url, platform.fetchImpl), 5000, null);
+            if (info) { srcState.keys[id] = String(info.Id); saveSourceState(); }
+            await applyAddress(s, { token: auth.token, salt: auth.userId });
+        }
+        pushSourceChange(serverById(id));
+        await loadServerAlbums(id);
+        serverUp(id);
+    }
+
     async function loadServerAlbums(serverId) {
+        try {
+            await fetchServerAlbums(serverId);
+        } catch (e) {
+            refused(serverId, e);
+            if (isNetworkError(e) || (e && e.movedTo)) { listMissing.add(serverId); watchDown(serverId); }
+            throw e;
+        }
+        listMissing.delete(serverId);
+        const first = !!client(serverId) && !heard.has(serverId);
+        if (first) { heard.add(serverId); learnJellyfinId(serverId).catch(() => {}); }
+        setDenied(serverId, false);
+        setMoved(serverId, '');
+        if (client(serverId)) setExpired(serverId, false);
+        if (first) emit('server-heard', { serverId });
+    }
+    // A Jellyfin session is signed in again (« Se reconnecter »); elsewhere the account's own words are asked again.
+    function refused(id, e) {
+        const s = serverById(id);
+        if (!s || !OWN_KINDS.includes(s.kind) || !e) return;
+        if (e.movedTo) {
+            setExpired(id, false);
+            setDenied(id, false);
+            setMoved(id, e.movedTo);
+            return;
+        }
+        if (e.status !== 401 && e.status !== 403) return;
+        setMoved(id, '');
+        const over = e.status === 401 && jellyfinLike(s);
+        setExpired(id, over);
+        setDenied(id, !over);
+    }
+
+    // Whether a server answers and lets in: its list came, or a small question did (a long list is not waited for).
+    // Not known yet, it is asked, once a minute at most; 'server-heard' tells when it does.
+    const heard = new Set();
+    const askedAt = new Map(); // server id -> when
+    function hears(id) {
+        if (heard.has(id)) return;
+        heard.add(id);
+        emit('server-heard', { serverId: id });
+    }
+    function serverAnswers(id) {
+        if (downServers.has(id) || denied.has(id) || expired.has(id) || moved.has(id) || offlineNow()) return false;
+        const s = serverById(id);
+        const c = client(id);
+        if (heard.has(id) || !c || !s || !OWN_KINDS.includes(s.kind)) return true;
+        if (!(Date.now() - askedAt.get(id) < 60000)) {
+            askedAt.set(id, Date.now());
+            c.ping().then(() => { if (client(id) === c) hears(id); }, (e) => { refused(id, e); serverDown(id, e); });
+        }
+        return false;
+    }
+
+    async function fetchServerAlbums(serverId) {
         const c = client(serverId);
         if (!c) return;
+        askDownloadRight(serverId).catch(() => {}); // beside the albums, never holding them
         const raw = await c.allAlbums();
         await applyServerAlbums(serverId, raw);
         pendingServers.delete(serverId);
@@ -2202,6 +2521,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         try {
             if (offlineNow()) { raw = await keptList(); if (!Array.isArray(raw)) return; } else {
                 raw = reuse ? await c.playlists({ reuse: true }) : await c.playlists();
+                if (c.likedMissing) {
+                    const had = new Set(raw.map((p) => p.id));
+                    raw = [...raw, ...((await keptList()) || []).filter((p) => p && p.liked && !had.has(p.id))];
+                }
                 db.settings.set('playlists:kept:' + serverId, raw).catch(() => {});
             }
         } catch (e) {
@@ -2448,6 +2771,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // not asked of the server (nor of Spotify's rate limit) every time.
     const PLAYLIST_TTL_MS = 10 * 60 * 1000;
     const playlistCache = new Map(); // id -> { at, list }
+    // A copy without `wholeAt` was read whole, when it was kept.
+    const adoptKeptLikes = (c, kept) => { if (kept && Array.isArray(kept.entry)) c.adoptLikes(kept.entry, kept.wholeAt || kept.at || 0); };
     async function serverPlaylistTracks(id, { fresh = false } = {}) {
         // Offline: its titles on the device, in its order.
         if (offlineNow()) return offlineListTracks(id);
@@ -2461,13 +2786,15 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         try {
             // Kept up to 6000 songs (thousands of SoundCloud likes: the page opens
             // at once on the copy kept here, then the server is read behind).
+            // SoundCloud's likes: what is kept here is given to its client, which then asks only for the new ones.
+            if (typeof c.adoptLikes === 'function' && isLikesList(p) && !c.likesKnown) adoptKeptLikes(c, await db.settings.get('playlist:kept:' + id, null).catch(() => null));
             full = p.folder ? await c.album(p.subId) : await c.playlist(p.subId);
             // The likes come as an album (`song`), the playlists as `entry`: both kept
             // (keeping only `entry` had the likes read again every time).
             const songs = full && (full.entry || full.song);
-            if (keepsLists(p.serverId) && Array.isArray(songs) && songs.length && songs.length <= 6000) db.settings.set('playlist:kept:' + id, { entry: songs, at: Date.now() }).catch(() => {});
+            if (keepsLists(p.serverId) && Array.isArray(songs) && songs.length && songs.length <= 6000) db.settings.set('playlist:kept:' + id, { entry: songs, at: Date.now(), ...(full.wholeAt ? { wholeAt: full.wholeAt } : {}) }).catch(() => {});
         } catch (e) {
-            const kept = keepsLists(p.serverId) ? await db.settings.get('playlist:kept:' + id, null).catch(() => null) : null;
+            const kept = keepsLists(p.serverId) ? keptForStrict(p.serverId, await db.settings.get('playlist:kept:' + id, null).catch(() => null)) : null;
             if (!kept || !Array.isArray(kept.entry)) throw e;
             full = kept;
         }
@@ -2507,14 +2834,23 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// device; `fresh` false when the server is due a read (views.js). Null
     /// when nothing was read yet.
     const KEPT_FRESH_MS = 6 * 3600 * 1000;
+    // The songs of a Spotify playlist kept on the device of a strict account: a day at most (SPOTIFY_STRICT_CACHE_MS),
+    // older is not used (read again from Spotify).
+    function keptForStrict(serverId, kept) {
+        const s = serverById(serverId);
+        if (!kept || !s || s.kind !== 'spotify' || !spotifyStrictOn()) return kept;
+        return Number(kept.at) > 0 && Date.now() - Number(kept.at) < SPOTIFY_STRICT_CACHE_MS ? kept : null;
+    }
     async function keptPlaylistTracks(id) {
         if (offlineNow()) return { list: await offlineListTracks(id), fresh: true };
         const p = serverPlaylistById(id);
         if (!p) return null;
         const hit = playlistCache.get(id);
         if (hit) return { list: hit.list.slice(), fresh: Date.now() - hit.at < PLAYLIST_TTL_MS };
-        const kept = await db.settings.get('playlist:kept:' + id, null).catch(() => null);
+        const kept = keptForStrict(p.serverId, await db.settings.get('playlist:kept:' + id, null).catch(() => null));
         if (!kept || !Array.isArray(kept.entry) || !kept.entry.length) return null;
+        const c = client(p.serverId);
+        if (c && typeof c.adoptLikes === 'function' && isLikesList(p)) adoptKeptLikes(c, kept);
         // Read from the service less than six hours ago: not read again at each start (thousands of likes read page
         // after page at each start bring SoundCloud's « Rate Limit Exceeded »).
         // Spotify's likes have their own watch (spotify-watch.js), a SoundCloud like given here is added at once.
@@ -2722,6 +3058,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     async function lyricsFor(id) {
         const t = getTrackSync(id);
+        if (strictSpotify(t)) return null; // strict Spotify: no lookup of any kind for a Spotify song
         if (t && t.lyrics) { const local = fromText(t.lyrics, tr('library.lyrics.fromFile')); if (local) return local; }
         const key = 'lyrics:' + id;
         const cached = await db.settings.get(key, undefined);
@@ -2733,12 +3070,14 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     // ----- Statistics --------------------------------------------------------
+    // Strict Spotify: the listens of Spotify's songs are left out of what is counted and shown.
+    const countable = (rows) => (spotifyStrictOn() ? rows.filter((r) => !strictSpotify(getTrackSync(r.trackId))) : rows);
     async function stats(opts = {}) {
-        return computeStats((await db.playLog.all()).map(hereListen), getTrackSync, { sourceLabel, ...opts });
+        return computeStats(countable((await db.playLog.all()).map(hereListen)), getTrackSync, { sourceLabel, ...opts });
     }
     // Réglages › Bilan d'écoute: since a moment (today, the month).
     async function report(opts = {}) {
-        return listeningReport((await db.playLog.all()).map(hereListen), getTrackSync, { sourceLabel, ...opts });
+        return listeningReport(countable((await db.playLog.all()).map(hereListen)), getTrackSync, { sourceLabel, ...opts });
     }
 
     // Every album and every artist, sorted: asked all the time (each screen, each artist of
@@ -2759,7 +3098,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             // A server album with no picture of its own: the one found online.
             const found = a.source === 'sub' && a.coverGuess ? foundCovers[a.id] : null;
             const b = found && found !== 'none' ? { ...a, cover: found } : a;
-            all[i] = albumEdits.size ? editedAlbum(b, albumEdits.get(b.id), artistId) : b;
+            // A strict account's Spotify album keeps what Spotify gives (title, artist, cover): his corrections stay kept, unused.
+            all[i] = albumEdits.size && !strictSpotifyAlbum(b) ? editedAlbum(b, albumEdits.get(b.id), artistId) : b;
         }
         all.sort((a, b) => compare(a.title, b.title));
         const byId = new Map();
@@ -2819,6 +3159,16 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // its album has not been loaded in this session.
 
     let playlists = []; // { id, title, updatedAt, count }
+
+    // A change reads a playlist, alters it and writes it whole: one at a time per playlist, each reading what
+    // the one before wrote.
+    const playlistWrites = new Map(); // id -> the last change: the next one waits for it
+    function inPlaylistTurn(id, change) {
+        const run = (playlistWrites.get(id) || Promise.resolve()).catch(() => {}).then(change);
+        playlistWrites.set(id, run);
+        run.catch(() => {}).finally(() => { if (playlistWrites.get(id) === run) playlistWrites.delete(id); });
+        return run;
+    }
 
     async function loadPlaylists() {
         playlists = await db.playlists.list();
@@ -2909,10 +3259,19 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     async function removePlaylist(id) {
-        // Known to the account: its deletion goes up at the next sync.
-        const state = await db.settings.get(PL_SYNC_KEY, {});
-        if (state[id]) { state[id] = { gone: Date.now() }; await db.settings.set(PL_SYNC_KEY, state); }
-        await db.playlists.remove(id);
+        // Known to the account, or about to be (a sync may be sending it): its deletion goes up at the next
+        // sync. Noted before anything else, so that a sync under way does not write it again.
+        const p = playlistById(id);
+        plRemoving.add(id);
+        try {
+            const state = await playlistSyncState();
+            if (state[id] || canSyncPlaylists()) {
+                state[id] = { gone: Math.max(Date.now(), ((p && p.updatedAt) || 0) + 1) };
+                await savePlaylistSyncState();
+                await db.settings.set(PL_BASE_KEY + id, null);
+            }
+            await inPlaylistTurn(id, () => db.playlists.remove(id));
+        } finally { plRemoving.delete(id); }
         playlists = await db.playlists.list();
         emit('playlists');
         schedulePlaylistSync();
@@ -2978,11 +3337,17 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // Appends what the playlist does not hold yet (at `at`, an index, when given); says how many went in.
     // A Kaona copy of a Spotify playlist tells its mirror (spotify-mirror.js), which adds them at Spotify too,
     // later and without holding this up; `quiet`: the mirror's own adds, that came from Spotify.
-    async function addToPlaylist(id, trackIds, { at: index, quiet = false } = {}) {
+    function addToPlaylist(id, trackIds, options) {
+        return inPlaylistTurn(id, () => addInTurn(id, trackIds, options));
+    }
+    async function addInTurn(id, wanted, { at: index, quiet = false } = {}) {
+        const trackIds = keepable(wanted);
+        if (wanted.length && !trackIds.length) throw new Error(tr('library.playlist.spotifyOnly'));
         const items = await db.playlists.items(id);
         const have = new Set(items.map((it) => it.trackId));
         const fresh = [...new Set(trackIds)].filter((tid) => !have.has(tid));
         if (fresh.length) {
+            if (!(await db.playlists.list()).some((p) => p.id === id)) throw new Error(tr('library.playlist.notFound'));
             // When each came in (« Date d'ajout », Lucas, 18 Nov.): kept in its snapshot, the stored part of an item.
             const at = Date.now();
             const added = fresh.map((tid) => { const snap = snapshotOf(tid); return { trackId: tid, snapshot: snap ? { ...snap, inListAt: at } : null }; });
@@ -3001,8 +3366,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function setPlaylistTracks(id, trackIds) {
         if (!playlistById(id)) throw new Error(tr('library.playlist.notFound'));
         const at = Date.now();
-        const items = [...new Set(trackIds)].map((tid) => { const snap = snapshotOf(tid); return { trackId: tid, snapshot: snap ? { ...snap, inListAt: at } : null }; });
-        await db.playlists.setItems(id, items);
+        const items = [...new Set(keepable(trackIds))].map((tid) => { const snap = snapshotOf(tid); return { trackId: tid, snapshot: snap ? { ...snap, inListAt: at } : null }; });
+        await inPlaylistTurn(id, () => db.playlists.setItems(id, items));
         playlists = await db.playlists.list();
         emit('playlists', { id });
         schedulePlaylistSync();
@@ -3012,14 +3377,17 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// his sources): `pairs` [[oldId, newId]], one write, each new song where the old one was, its date of entry kept;
     /// a new song the list holds already only takes the old one out. Spotify's mirror is not told (a name was never
     /// at Spotify). Says how many were replaced.
-    async function replacePlaylistItems(id, pairs) {
+    function replacePlaylistItems(id, pairs) {
+        return inPlaylistTurn(id, () => replaceInTurn(id, pairs));
+    }
+    async function replaceInTurn(id, pairs) {
         if (!playlistById(id)) throw new Error(tr('library.playlist.notFound'));
         const items = await db.playlists.items(id);
         const have = new Set(items.map((it) => it.trackId));
         let n = 0;
         for (const [from, to] of pairs || []) {
             const at = items.findIndex((it) => it.trackId === from);
-            if (at < 0 || !to || from === to) continue;
+            if (at < 0 || !to || from === to || strictSpotifyId(to)) continue;
             if (have.has(to)) { items.splice(at, 1); have.delete(from); n++; continue; }
             const snap = snapshotOf(to);
             const inListAt = (items[at].snapshot && items[at].snapshot.inListAt) || Date.now();
@@ -3065,6 +3433,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function copyServerPlaylist(id, { title } = {}) {
         const p = serverPlaylistById(id);
         if (!p) throw new Error(tr('library.playlist.notFound'));
+        if (p.service === 'spotify' && spotifyStrictOn()) throw new Error(tr('library.playlist.spotifyOnly'));
         const list = await serverPlaylistTracks(id);
         if (!list.length) throw new Error(tr(p.locked ? 'library.copy.locked' : 'library.copy.empty'));
         const created = await createPlaylist(title || p.title);
@@ -3073,9 +3442,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     async function removeFromPlaylist(id, position) {
-        const items = await db.playlists.items(id);
-        const [gone] = items.splice(position, 1);
-        await db.playlists.setItems(id, items);
+        const gone = await inPlaylistTurn(id, async () => {
+            const items = await db.playlists.items(id);
+            const [out] = items.splice(position, 1);
+            await db.playlists.setItems(id, items);
+            return out;
+        });
         playlists = await db.playlists.list();
         emit('playlists', { id });
         schedulePlaylistSync();
@@ -3157,15 +3529,18 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
     /// Takes every copy of `trackId` out of a Kaona playlist; says how many went.
     async function removeTrackFromPlaylist(id, trackId) {
-        const items = await db.playlists.items(id);
-        const left = items.filter((it) => it.trackId !== trackId);
-        if (left.length === items.length) return 0;
-        await db.playlists.setItems(id, left);
+        const went = await inPlaylistTurn(id, async () => {
+            const items = await db.playlists.items(id);
+            const left = items.filter((it) => it.trackId !== trackId);
+            if (left.length < items.length) await db.playlists.setItems(id, left);
+            return items.length - left.length;
+        });
+        if (!went) return 0;
         playlists = await db.playlists.list();
         emit('playlists', { id });
         schedulePlaylistSync();
         await removeAtSpotify(id, [trackId]);
-        return items.length - left.length;
+        return went;
     }
 
     // ----- Duplicates of a Kaona playlist (Lucas, 4 Dec. 2026) -----
@@ -3197,15 +3572,18 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// false leaves Spotify's own duplicates. `onProgress({ step: 'spotify', done, total })`. → { removed, spotify }.
     async function cleanPlaylistDuplicates(id, { spotify = true, onProgress = () => {} } = {}) {
         if (!playlistById(id)) throw new Error(tr('library.playlist.notFound'));
-        const items = await db.playlists.items(id);
-        const tracks = items.map((it) => itemTrack(it) || { id: it.trackId, title: '', artist: '', unavailable: true });
-        const report = findDuplicates(tracks, { strict: true });
-        const gone = new Set(report.removeIndices);
-        let removed = 0;
-        if (gone.size) {
+        const { report, gone, kept, out } = await inPlaylistTurn(id, async () => {
+            const items = await db.playlists.items(id);
+            const tracks = items.map((it) => itemTrack(it) || { id: it.trackId, title: '', artist: '', unavailable: true });
+            const report = findDuplicates(tracks, { strict: true });
+            const gone = new Set(report.removeIndices);
             const kept = items.filter((_, i) => !gone.has(i));
             const out = items.filter((_, i) => gone.has(i)).map((it) => it.trackId);
-            await db.playlists.setItems(id, kept);
+            if (gone.size) await db.playlists.setItems(id, kept);
+            return { report, gone, kept, out };
+        });
+        let removed = 0;
+        if (gone.size) {
             playlists = await db.playlists.list();
             emit('playlists', { id });
             schedulePlaylistSync();
@@ -3230,7 +3608,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         }
         let atSpotify = null;
         const c = spotify ? spotifyOfCopy(id) : null;
-        if (c && !spotifyBlocked() && !spotifyDedupeBusy) {
+        if (c && !spotifyBlocked('playlists') && !spotifyDedupeBusy) {
             const subId = String(id).slice(3);
             spotifyDedupeBusy = true;
             try {
@@ -3239,7 +3617,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                     remove: (ids) => c.removeFromPlaylist(subId, ids),
                     add: (ids, position) => c.addToPlaylist(subId, ids, { position }),
                     onProgress: (p) => onProgress({ step: 'spotify', ...p }),
-                    stop: () => spotifyBlocked(),
+                    stop: () => spotifyBlocked('playlists'),
                 });
             } finally { spotifyDedupeBusy = false; }
         }
@@ -3250,14 +3628,14 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function resumeSpotifyDedupes() {
         const journals = dedupeJournals();
         const pending = journals.pending();
-        if (!pending.length || spotifyDedupeBusy || spotifyBlocked()) return 0;
+        if (!pending.length || spotifyDedupeBusy || spotifyBlocked('playlists')) return 0;
         const c = spotifyOfCopy('sp_' + pending[0]);
         if (!c) return 0;
         spotifyDedupeBusy = true;
         let n = 0;
         try {
             for (const subId of pending) {
-                if (spotifyBlocked()) break;
+                if (spotifyBlocked('playlists')) break;
                 const rows = await spotifyRowsOf(c, subId)();
                 n += await resumeSpotifyDedupe({ playlistId: subId, rows, journal: journals.of(subId), add: (ids, position) => c.addToPlaylist(subId, ids, { position }) });
             }
@@ -3266,11 +3644,15 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     async function movePlaylistItem(id, from, to) {
-        const items = await db.playlists.items(id);
-        if (from === to || from < 0 || from >= items.length) return;
-        const [moved] = items.splice(from, 1);
-        items.splice(Math.max(0, Math.min(items.length, to)), 0, moved);
-        await db.playlists.setItems(id, items);
+        const moved = await inPlaylistTurn(id, async () => {
+            const items = await db.playlists.items(id);
+            if (from === to || from < 0 || from >= items.length) return null;
+            const [one] = items.splice(from, 1);
+            items.splice(Math.max(0, Math.min(items.length, to)), 0, one);
+            await db.playlists.setItems(id, items);
+            return one;
+        });
+        if (!moved) return;
         emit('playlists', { id });
         schedulePlaylistSync();
         toldMirror({ id, op: 'move', trackIds: [moved.trackId] });
@@ -3284,7 +3666,19 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // changed only here → sent; only there → taken; both → the newest wins;
     // deleted on one side and untouched on the other → deleted on both.
 
+    // What this device and the account last agreed on, per playlist: { r, l } the account's date and this
+    // device's, `b` when the version itself is kept (PL_BASE_KEY + id: its title and its songs' references, the
+    // starting point of a merge), or { gone } the date it was deleted here. Read once, then shared by the sync
+    // and by a deletion made meanwhile. On this device only.
     const PL_SYNC_KEY = 'playlists:sync';
+    const PL_BASE_KEY = 'playlists:base:';
+    let plState = null;
+    const plRemoving = new Set(); // being deleted right now
+    async function playlistSyncState() {
+        if (!plState) { const read = await db.settings.get(PL_SYNC_KEY, {}); if (!plState) plState = read && typeof read === 'object' ? { ...read } : {}; }
+        return plState;
+    }
+    const savePlaylistSyncState = () => db.settings.set(PL_SYNC_KEY, plState);
     const ACCOUNT_SNAPSHOT = ['title', 'artist', 'album', 'albumArtist', 'service', 'access', 'isrc', 'uploader', 'genre', 'permalinkUrl', 'uploaderUrl', 'durationMs', 'year', 'trackNo', 'discNo', 'ytVideo'];
     // A cover address the account may keep: http(s), no credentials in it (a Subsonic cover URL carries the
     // token, a Plex one too: dropped). One rule for all that goes to the account: share-card.js accountCover.
@@ -3326,47 +3720,112 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return plSyncing;
     }
 
-    async function pushPlaylist(p, state) {
-        const items = await db.playlists.items(p.id);
+    const playlistHere = async (id) => (await db.playlists.list()).find((x) => x.id === id) || null;
+    /// The version this device and the account now share. `was`: the note the sync started from; another one
+    /// there (deleted meanwhile) stays, and the next pass compares again.
+    async function noteSynced(id, state, was, dates, version) {
+        if (state[id] === was) await db.settings.set(PL_BASE_KEY + id, version);
+        if (state[id] !== was) { plAgain = true; return false; }
+        state[id] = { ...dates, b: 1 };
+        return true;
+    }
+
+    /// This device's version sent: 'sent', 'newer' (the account holds a newer one) or 'gone' (no longer here).
+    async function pushPlaylist(id, state) {
+        const was = state[id];
+        const { p, items } = await inPlaylistTurn(id, async () => ({ p: await playlistHere(id), items: await db.playlists.items(id) }));
+        if (!p) return 'gone';
         const body = {
-            id: p.id, title: p.title, updatedAt: p.updatedAt,
+            id, title: p.title, updatedAt: p.updatedAt,
             items: items.map((it) => {
                 const snap = accountSnapshot(it.snapshot || getTrackSync(it.trackId));
                 return snap ? { ref: refOf(it.trackId), s: snap } : { ref: refOf(it.trackId) };
             }),
         };
-        try {
-            const r = await kaona.putPlaylist(body);
-            state[p.id] = { r: (r && r.updatedAt) || p.updatedAt, l: p.updatedAt };
-            return true;
-        } catch (e) {
-            if (e && e.status === 409) return false; // newer on the account: taken instead
+        let r;
+        try { r = await kaona.putPlaylist(body); } catch (e) {
+            if (e && e.status === 409) return 'newer';
             throw e;
         }
+        await noteSynced(id, state, was, { r: (r && r.updatedAt) || p.updatedAt, l: p.updatedAt }, { title: p.title, refs: body.items.map((it) => it.ref) });
+        return 'sent';
     }
 
-    async function pullPlaylist(id, state) {
+    // A reference of the account as this device names it: a local song under the id it had before the iPhone's
+    // ids changed (local-ids.js) is today's.
+    const fromAccountRef = (ref) => (String(ref).startsWith('src:') && idFromRef(ref)) || idAliases[ref] || String(ref);
+    const playlistItemKey = (it) => refOf(fromAccountRef(it.trackId));
+    /// The account's version, its songs named as here; null when the answer holds no list of songs.
+    async function readAccountPlaylist(id) {
         const r = await kaona.getPlaylist(id);
-        const have = (await db.playlists.list()).some((x) => x.id === id);
-        if (!have) await db.playlists.create({ id, title: r.title });
-        else await db.playlists.rename(id, r.title);
-        await db.playlists.setItems(id, (r.items || []).map((it) => ({
-            // A local song under the id it had before the iPhone's ids changed (local-ids.js): today's.
-            trackId: (String(it.ref).startsWith('src:') && idFromRef(it.ref)) || idAliases[it.ref] || String(it.ref),
-            snapshot: it.s || null,
-        })));
-        const now = (await db.playlists.list()).find((x) => x.id === id);
-        state[id] = { r: r.updatedAt, l: now ? now.updatedAt : 0 };
-        for (const it of await db.playlists.items(id)) itemTrack(it);
+        if (!r || !Array.isArray(r.items)) { console.warn('[playlists]', 'no songs in the answer', id); return null; }
+        return {
+            title: r.title, updatedAt: r.updatedAt,
+            items: r.items.map((it) => ({ trackId: fromAccountRef(it.ref), snapshot: it.s || null })),
+            version: { title: r.title, refs: r.items.map((it) => String(it.ref)) },
+        };
+    }
+
+    /// The account's version written whole here, with its date. `seen`: the local date the sync decided on
+    /// (null: not here); a playlist changed or deleted since then is left alone, for the next pass to compare
+    /// again.
+    async function pullPlaylist(id, state, seen) {
+        const was = state[id];
+        const r = await readAccountPlaylist(id);
+        if (!r) return false;
+        const taken = await inPlaylistTurn(id, async () => {
+            const there = await playlistHere(id);
+            if (state[id] !== was || (there ? there.updatedAt : null) !== seen) return false;
+            await db.playlists.replace(id, r);
+            return true;
+        });
+        if (!taken) { plAgain = true; return false; }
+        const now = await playlistHere(id);
+        await noteSynced(id, state, was, { r: r.updatedAt, l: now ? now.updatedAt : 0 }, r.version);
+        for (const it of r.items) itemTrack(it);
+        return true;
+    }
+
+    /// Changed here and on the account: both changes in one version (playlist-merge.js), written here, then sent.
+    /// The list written here comes first, the common version after it: stopped in between, the next sync merges
+    /// again to the same result.
+    async function mergePlaylist(id, state, out) {
+        const was = state[id];
+        const r = await readAccountPlaylist(id);
+        if (!r) return;
+        const base = await db.settings.get(PL_BASE_KEY + id, null);
+        const merged = await inPlaylistTurn(id, async () => {
+            const there = await playlistHere(id);
+            if (!there || state[id] !== was) return null;
+            const m = mergePlaylists({ base, mine: { ...there, items: await db.playlists.items(id) }, theirs: r, key: playlistItemKey });
+            // The account's version as it is keeps its date; another one is newer than both.
+            const updatedAt = m.sameAsTheirs ? r.updatedAt : Math.max(Date.now(), there.updatedAt + 1, (Number(r.updatedAt) || 0) + 1);
+            await db.playlists.replace(id, { title: m.title, items: m.items, updatedAt });
+            return m;
+        });
+        if (!merged) { plAgain = true; return; }
+        if (!merged.sameAsMine) { out.taken++; for (const it of merged.items) itemTrack(it); }
+        if (!(await noteSynced(id, state, was, { r: r.updatedAt, l: merged.sameAsTheirs ? r.updatedAt : 0 }, r.version)) || merged.sameAsTheirs) return;
+        const sent = await pushPlaylist(id, state);
+        if (sent === 'sent') out.sent++;
+        else if (sent === 'newer') schedulePlaylistSync(); // changed again elsewhere meanwhile
     }
 
     async function syncPlaylistsOnce() {
         if (!canSyncPlaylists()) return { sent: 0, taken: 0, removed: 0 };
-        const state = await db.settings.get(PL_SYNC_KEY, {});
+        const state = await playlistSyncState();
+        const out = { sent: 0, taken: 0, removed: 0 };
+        try { await syncPlaylistsWith(state, out); } finally { await savePlaylistSyncState(); }
+        if (out.taken || out.removed) {
+            playlists = await db.playlists.list();
+            emit('playlists');
+        }
+        return out;
+    }
+    async function syncPlaylistsWith(state, out) {
         const remote = new Map((await kaona.listPlaylists()).map((r) => [r.id, r]));
         const mine = await db.playlists.list();
         const here = new Map(mine.map((p) => [p.id, p]));
-        const out = { sent: 0, taken: 0, removed: 0 };
 
         // Deleted here since the last sync: the account learns it.
         for (const [id, st] of Object.entries(state)) {
@@ -3380,39 +3839,50 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 }
                 remote.set(id, { ...r, deleted: true });
             }
-            delete state[id];
-            out.removed++;
+            if (state[id] === st) delete state[id];
+            if (r) out.removed++;
         }
 
         for (const p of mine) {
+            if (plRemoving.has(p.id)) continue;
             const st = state[p.id];
             const r = remote.get(p.id);
+            const again = !!(st && st.gone); // deleted here, then made again under the same id: this one
             const localChanged = !st || st.l !== p.updatedAt;
             const remoteChanged = !!r && (!st || st.r !== r.updatedAt);
             if (r && r.deleted && st && !localChanged) {
-                await db.playlists.remove(p.id);
-                delete state[p.id];
+                const erased = await inPlaylistTurn(p.id, async () => {
+                    const there = await playlistHere(p.id);
+                    if (there && there.updatedAt !== p.updatedAt) return false; // changed meanwhile: kept
+                    if (there) await db.playlists.remove(p.id);
+                    return true;
+                });
+                if (!erased) { plAgain = true; continue; }
+                await db.settings.set(PL_BASE_KEY + p.id, null);
+                if (state[p.id] === st) delete state[p.id];
                 out.removed++;
-                continue;
+            } else if (localChanged && remoteChanged && !r.deleted && !again) {
+                await mergePlaylist(p.id, state, out);
+            } else if (localChanged) {
+                const sent = await pushPlaylist(p.id, state);
+                if (sent === 'sent') out.sent++;
+                else if (sent === 'newer' && r && !r.deleted) await mergePlaylist(p.id, state, out);
+            } else if (remoteChanged && !r.deleted) {
+                if (await pullPlaylist(p.id, state, p.updatedAt)) out.taken++;
+            } else if (r && !r.deleted && !st.b) {
+                // The same on both sides, its version not kept yet.
+                const version = await inPlaylistTurn(p.id, async () => {
+                    const there = await playlistHere(p.id);
+                    return there && there.updatedAt === p.updatedAt ? { title: there.title, refs: (await db.playlists.items(p.id)).map((it) => refOf(it.trackId)) } : null;
+                });
+                if (version) await noteSynced(p.id, state, st, { r: st.r, l: st.l }, version);
             }
-            if (localChanged && (!r || r.deleted || !remoteChanged || p.updatedAt >= r.updatedAt)) {
-                if (await pushPlaylist(p, state)) { out.sent++; continue; }
-            }
-            if (r && !r.deleted && (remoteChanged || localChanged)) { await pullPlaylist(p.id, state); out.taken++; }
         }
 
         for (const r of remote.values()) {
             if (r.deleted || here.has(r.id) || (state[r.id] && state[r.id].gone)) continue;
-            await pullPlaylist(r.id, state);
-            out.taken++;
+            if (await pullPlaylist(r.id, state, null)) out.taken++;
         }
-
-        await db.settings.set(PL_SYNC_KEY, state);
-        if (out.taken || out.removed) {
-            playlists = await db.playlists.list();
-            emit('playlists');
-        }
-        return out;
     }
 
     // ----- Offline listening --------------------------------------------------
@@ -3459,6 +3929,38 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     // Downloads what is not there yet, one file after the other; says how
     // many went in and which failed. Covers are fetched once per album.
+    // The server's own right to download (Jellyfin, Emby). A « no » is remembered, offline too; a server that
+    // has not answered yet is taken for a yes, and asked again before anything is fetched.
+    const NO_DOWNLOAD_KEY = 'servers:noDownload';
+    let noDownload = new Set();
+    async function askDownloadRight(serverId) {
+        const c = client(serverId);
+        if (!c || typeof c.canDownload !== 'function') return true;
+        let may;
+        try { may = await c.canDownload(); } catch { return !noDownload.has(serverId); }
+        if (may === noDownload.has(serverId)) {
+            if (may) noDownload.delete(serverId); else noDownload.add(serverId);
+            await db.settings.set(NO_DOWNLOAD_KEY, [...noDownload]).catch(() => {});
+            emit('servers');
+        }
+        return may;
+    }
+    const mayDownload = (id) => { const p = parseId(String(id || '')); return !(p.kind === 'sub' && noDownload.has(p.serverId)); };
+    // `ids` without those of a server that says no, each server asked once.
+    async function allowedDownloads(ids) {
+        const asked = new Map();
+        const out = [];
+        for (const id of ids) {
+            const p = parseId(String(id || ''));
+            if (p.kind === 'sub') {
+                if (!asked.has(p.serverId)) asked.set(p.serverId, await askDownloadRight(p.serverId));
+                if (!asked.get(p.serverId)) continue;
+            }
+            out.push(id);
+        }
+        return out;
+    }
+
     // Where a title's file comes from, at the download quality (stream-quality.js).
     function downloadSource(c, t) {
         const suffix = String(t.suffix || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'mp3';
@@ -3472,7 +3974,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // it becomes (as downloadTracks names it), its cover and its snapshot.
     async function planDownloads(ids) {
         const out = [];
-        for (const id of [...new Set(ids)].filter((x) => !offline.has(x))) {
+        for (const id of await allowedDownloads([...new Set(ids)].filter((x) => !offline.has(x)))) {
             let t = getTrackSync(id);
             if (!t) { try { await playerTrack(id); } catch { /* gone */ } t = getTrackSync(id); }
             if (!t || t.source !== 'sub' || t.service) continue;
@@ -3504,7 +4006,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     async function downloadTracks(ids, { onProgress } = {}) {
         if (!platform.canDownload || typeof platform.downloadFile !== 'function') throw new Error(tr('library.download.needsApp'));
-        const todo = [...new Set(ids)].filter((id) => !offline.has(id));
+        const wanted = [...new Set(ids)].filter((id) => !offline.has(id));
+        const todo = await allowedDownloads(wanted);
+        const refused = wanted.length - todo.length; // the server does not let this user download them
         // One file per picture (its address), not per album: a Jellyfin folder
         // of singles is one « album » whose songs each have their own cover.
         const covers = new Map();
@@ -3557,7 +4061,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             }
         }
         emit('offline');
-        return { done, failed, skipped: ids.length - todo.length };
+        return { done, failed, skipped: ids.length - todo.length - refused, ...(refused ? { refused } : {}) };
     }
 
     // Deletes the files (and a cover no other track needs) and the rows.
@@ -3728,9 +4232,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     function modeChanged(was) {
         if (offlineNow() === was) return;
         playlistCache.clear();
+        if (!offlineNow()) forgetFailures(() => true); // back online: the network was why
         changed();
         emit('offline-mode', { on: offlineNow() });
-        if (!offlineNow()) connectServers();
+        if (!offlineNow()) { connectServers(); syncPending().catch(() => {}); }
         else countOwnOffline().catch(() => {});
     }
     // Kaona's own playlists: how many of their titles play offline.
@@ -3893,6 +4398,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     };
     const albumsOfArtist = (artistKey) => albums().filter((a) => a.artistKey === artistKey).sort((a, b) => (a.year || 0) - (b.year || 0) || compare(a.title, b.title));
 
+    const albumAsks = new Map(); // album id -> the server's answer on its way
     async function albumTracks(albumId) {
         if (offlineNow() && !albumId.startsWith('album:local:')) {
             return offlineTracks().filter((t) => t.albumKey === albumId).map((t) => ({ ...t, cover: offlineCover(t.id) || t.cover })).sort(trackSort);
@@ -3906,7 +4412,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             if (!m) return [];
             const c = client(m[1]);
             if (!c) return [];
-            const raw = await c.album(m[2]);
+            // Two pages that want the same album at once: one request.
+            let asked = albumAsks.get(albumId);
+            if (!asked) { asked = c.album(m[2]).finally(() => albumAsks.delete(albumId)); albumAsks.set(albumId, asked); }
+            const raw = await asked;
             tracks = (raw.song || []).map((s) => normalizeSong(m[1], s));
             for (const t of tracks) subTracks.set(t.id, t);
             tracks.sort(trackSort);
@@ -3924,7 +4433,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // A song of an album he corrected (album-edits.js): shown with the album's new title and artist, a copy made
     // at each call (what is written on the song afterwards, its quality or its length, is in the next one).
     function withAlbumEdit(t) {
-        if (!t || !albumEdits.size || !t.albumKey) return t;
+        if (!t || !albumEdits.size || !t.albumKey || strictSpotify(t)) return t;
         const edit = albumEdits.get(t.albumKey);
         if (!edit) return t;
         const a = sortedAlbums().byId.get(t.albumKey);
@@ -4202,7 +4711,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // are counted) gives the player a placeholder; the host's audio element
     // turns it into the real stream (src/hosts/stream-element.js).
     // Spotify songs: played by Spotify itself (src/app/spotify-engine.js), for
-    // the administrator account only (spotify-admin.js); the engine says when it can. Kaona gets a silent
+    // the administrator account and the accounts where Spotify is strict (spotify-admin.js); the engine says
+    // when it can. Kaona gets a silent
     // clock of the song's length, as for YouTube.
     let spotifyCan = null;
     // The engine of the computers and the web (spotify-engine.js) starts each song by the Web API
@@ -4211,12 +4721,15 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // channel's playlist) goes to the other sources at once (Lucas, 26 Nov.: « Suivant », the toast,
     // and the playback stopped). The iPhone's Spotify app (spotify-app.js) is not that engine.
     let spotifyViaApi = false;
-    const spotifyOk = (t) => !!t && t.service === 'spotify' && !!spotifyCan && spotifyCan() && !failed.has(t.id) && !(spotifyViaApi && spotifyBlocked());
+    const spotifyOk = (t) => !!t && t.service === 'spotify' && !!spotifyCan && spotifyCan() && !failed.has(t.id) && !(spotifyViaApi && spotifyBlocked('player'));
     function setSpotifyPlayable(fn, { webApi = false } = {}) { spotifyCan = fn || null; spotifyViaApi = !!(fn && webApi); changed(); }
+    // The Spotify account linked is not Premium (said by Spotify): it plays nothing in Kaona.
+    let spotifyNeedsPremium = false;
+    function setSpotifyNeedsPremium(v) { if (spotifyNeedsPremium !== !!v) { spotifyNeedsPremium = !!v; changed(); } }
     // The pause begun or over: what stands for each song is worked out again (altCache), and said.
     let spotifyBlockSeen = false;
     function syncSpotifyBlock() {
-        const b = spotifyViaApi && spotifyBlocked();
+        const b = spotifyViaApi && spotifyBlocked('player');
         if (b === spotifyBlockSeen) return;
         spotifyBlockSeen = b;
         changed();
@@ -4229,7 +4742,28 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     function setSpotifyHere(fn) { spotifyHere = fn || null; changed(); }
     // Spotify plays only in its own app (the iPhone, spotify-app.js): another copy of a song comes first (sourceRank).
     let spotifyOutside = false;
-    function setSpotifyOutside(v) { spotifyOutside = !!v; if (likedMemo) likedMemo.at = 0; }
+    function setSpotifyOutside(v) { spotifyOutside = !!v; altCache.clear(); if (likedMemo) likedMemo.at = 0; }
+    // There, a Spotify song standing for another song would be Kaona's silent clock alone: the Spotify app is handed
+    // the song asked for, never what stands for it. So it stands for nothing, one remembered before included.
+    const muteStandIn = (a) => spotifyOutside && !!a && a.service === 'spotify';
+    // Strict Spotify (spotify-admin.js spotifyStrictDecision): a Spotify song plays by Spotify or not at all. No
+    // other source stands for it (the fallback, the own copy, the preferred format), and no other source is looked
+    // for it. Read at each use: what was chosen or remembered before stays as it is, unused. Unset: not strict.
+    // Nor does a Spotify song stand for another source's song.
+    let spotifyStrictFn = null;
+    const spotifyStrictOn = () => !!spotifyStrictFn && spotifyStrictFn() === true;
+    const strictSpotify = (t) => !!t && t.service === 'spotify' && spotifyStrictOn();
+    // The same, from an id alone (a heart or a playlist's row, its song not read yet; the account's `src:` ids too).
+    const strictSpotifyId = (id) => spotifyStrictOn() && (!!spotifySongId(id) || strictSpotify(getTrackSync(id)));
+    /// The ids a Kaona playlist may hold: for a strict account, a Spotify song stays at Spotify.
+    const keepable = (ids) => (spotifyStrictOn() ? (ids || []).filter((id) => !strictSpotifyId(id)) : ids || []);
+    // The page on Spotify of a Spotify song that only Spotify may play, for a strict account ('' for any other song).
+    // A Spotify album (its tracks come from Spotify's own server) shown to a strict account.
+    const strictSpotifyAlbum = (a) => !!a && spotifyStrictOn() && (a.service === 'spotify' || (!!a.serverId && (serverById(a.serverId) || {}).kind === 'spotify'));
+    const spotifyOnlyLink = (id) => { const t = getTrackSync(id); return strictSpotify(t) ? spotifyItemUrl(t, 'track') : ''; };
+    // Whether a Spotify item (a song, or a cover's address) is shown intact for the account signed in now.
+    const spotifyStrictNow = () => spotifyStrictOn();
+    function setSpotifyStrict(fn) { spotifyStrictFn = typeof fn === 'function' ? fn : null; setStrictRule(spotifyStrictFn); altCache.clear(); changed(); }
 
     function streamFor(t) {
         if (t.source === 'local') return platform.fileUrl(t.path);
@@ -4258,7 +4792,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (t.access === 'blocked' && t.source === 'local') return tr('localMusic.format', { format: t.codec || String(t.path || '').split('.').pop().toUpperCase() });
         if (t.access === 'blocked') return tr('library.unplayable.soundcloudBlocked');
         if (t.access === 'elsewhere') return t.service === 'spotify'
-            ? tr('library.unplayable.spotify')
+            ? tr(strictSpotify(t) ? (spotifyNeedsPremium ? 'spotifyEngine.premium' : 'library.unplayable.spotifyOnly') : 'library.unplayable.spotify')
             : tr('library.unplayable.elsewhere');
         return null;
     }
@@ -4311,7 +4845,15 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (needsSearch(t)) return { ...toPlayer(t), streamUrl: '', previewUrl: '', audio: '', access: t.access };
         return toPlayer(t);
     }
-    async function playerTrack(id) {
+    // The same song asked by several parts at once (the bar, the queue, the lyrics…): one request, one answer for all.
+    const songAsked = new Map(); // id -> the request on its way
+    function playerTrack(id) {
+        if (songAsked.has(id)) return songAsked.get(id);
+        const p = readPlayerTrack(id).finally(() => songAsked.delete(id));
+        songAsked.set(id, p);
+        return p;
+    }
+    async function readPlayerTrack(id) {
         const t = getTrackSync(id);
         if (t) return playerTrackSync(id);
         const p = parseId(id);
@@ -4415,13 +4957,56 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const saveChoices = () => db.settings.set(CHOICES_KEY, choices).then(() => localChanged(CHOICES_KEY)).catch((e) => console.warn('[fallback]', e));
     const changed = () => { fallbackVersion++; altCache.clear(); };
 
-    const isNetworkError = (e) => e instanceof TypeError || /Failed to fetch|NetworkError|Load failed|ECONNREFUSED|timed? ?out|délai|error sending request/i.test(String(e && e.message));
+    const isNetworkError = (e) => e instanceof TypeError || !!(e && e.late) || /Failed to fetch|NetworkError|Load failed|ECONNREFUSED|timed? ?out|délai|error sending request/i.test(String(e && e.message));
     function serverDown(id, e) {
+        if (e && e.status === 401 && jellyfinLike(serverById(id))) setExpired(id, true);
+        if (e && e.movedTo) refused(id, e);
         if (e && !isNetworkError(e)) return;
-        if (!downServers.has(id)) { downServers.add(id); changed(); emit('server-down', { serverId: id }); }
+        if (downServers.has(id) || checkingDown.has(id)) return;
+        // One request that failed or took too long does not make it down: it is asked whether it is there.
+        const c = client(id);
+        checkingDown.add(id);
+        Promise.resolve(c && typeof c.present === 'function' && !(e && e.absent) && !offlineNow() ? c.present() : false).catch(() => false).then((there) => {
+            checkingDown.delete(id);
+            if (there || (c && client(id) !== c)) return;
+            downServers.add(id);
+            heard.delete(id);
+            changed();
+            emit('server-down', { serverId: id });
+            watchDown(id);
+        });
     }
+    const checkingDown = new Set(); // servers being asked whether they are there
     function serverUp(id) {
-        if (downServers.delete(id)) { changed(); emit('server-up', { serverId: id }); }
+        if (downServers.delete(id)) { askedAt.delete(id); forgetFailures((t) => t.serverId === id); changed(); emit('server-up', { serverId: id }); }
+    }
+    // A server of his own that does not answer (it starts after the computer, it restarts) is asked again:
+    // 30 s later, then twice as long each time, 5 minutes at most (downDelay). Its songs come back on their own.
+    const OWN_KINDS = ['subsonic', 'jellyfin', 'emby', 'plex'];
+    // One that is there but whose list did not come (the connection lost on the way) is asked for it the same way.
+    const downChecks = new Map(); // server id -> timer
+    const listMissing = new Set();
+    const toAsk = (id) => downServers.has(id) || listMissing.has(id);
+    function watchDown(id, delay = downDelay.first) {
+        const s = serverById(id);
+        if (downChecks.has(id) || !s || !OWN_KINDS.includes(s.kind)) return;
+        const timer = setTimeout(async () => {
+            const c = client(id);
+            if (c && toAsk(id) && !offlineNow()) {
+                // There again: its songs at once, its list behind (it can be long to make).
+                if (await c.present().catch(() => false)) { serverUp(id); await loadServerAlbums(id).catch((e) => serverDown(id, e)); }
+            }
+            downChecks.delete(id);
+            if (c && toAsk(id)) watchDown(id, Math.min(downDelay.most, delay * 2));
+        }, delay);
+        if (timer && timer.unref) timer.unref();
+        downChecks.set(id, timer);
+    }
+    /// Songs that would not play are offered again. Spotify's follow their own rule (forgetSpotifyFailures).
+    function forgetFailures(which) {
+        let n = 0;
+        for (const id of [...failed]) { const t = getTrackSync(id); if (t && t.serverId && t.service !== 'spotify' && which(t)) { failed.delete(id); n++; } }
+        return n;
     }
 
     /// Whether `t` can play from its own source right now.
@@ -4442,8 +5027,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const needsSearch = (t) => !offlineNow() && (fallbackOn || ytOn) && !!t.access && t.access !== 'playable' && !spotifyOk(t)
         && !searched.has(t.id) && !(choices[t.id] && choices[t.id].none);
 
-    /// The player reports a track (or the alternative standing for it) that
-    /// would not play: it is not offered again in this session.
+    /// The player reports a track (or the alternative standing for it) that would not play: it is not
+    /// offered again in this session; a server's song, for ten minutes only (its server may only have restarted).
     function markFailed(id) {
         if (!id || failed.has(id)) return;
         failed.add(id);
@@ -4451,7 +5036,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // A Spotify song that would not start (Spotify still waking up, a device asleep) is tried by
         // Spotify again ten minutes later, not given to YouTube for the whole session (Lucas, 17 Nov.).
         const t = getTrackSync(id);
-        if (t && t.service === 'spotify') setTimeout(() => { if (failed.delete(id)) changed(); }, 10 * 60000);
+        if (t && (t.service === 'spotify' || t.serverId)) {
+            const again = setTimeout(() => { if (failed.delete(id)) changed(); }, 10 * 60000);
+            if (again && again.unref) again.unref();
+        }
     }
     /// Spotify ready (spotify-engine.js): its songs that failed before play from Spotify again.
     function forgetSpotifyFailures() {
@@ -4509,11 +5097,11 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     /// The other copies of `track` the library already holds, best first.
     function findAlternativesSync(track) {
-        if (!track) return [];
+        if (!track || strictSpotify(track)) return [];
         // A name of Découvrir on the phones: never a Spotify song (it would leave Kaona).
-        const candidates = (titleIndex().get(titleKey(track)) || []).filter((c) => c.id !== track.id && isPlayable(c) && !(c.service === 'spotify' && phoneApp && isNamed(track.id))
+        const candidates = (titleIndex().get(titleKey(track)) || []).filter((c) => c.id !== track.id && isPlayable(c) && !muteStandIn(c) && !(c.service === 'spotify' && phoneApp && isNamed(track.id))
             // Another source's song standing for this one: Spotify only where it plays here.
-            && !(c.service === 'spotify' && track.service !== 'spotify' && !spotifyHereOk()));
+            && !(c.service === 'spotify' && track.service !== 'spotify' && (!spotifyHereOk() || spotifyStrictOn())));
         const refused = (choices[track.id] && choices[track.id].refused) || [];
         return rankAlternatives(track, candidates, { refused, sourceRank, sourceKey })
             .map((r) => ({ ...r, kind: 'source', label: sourceLabel(r.track) }));
@@ -4521,20 +5109,21 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     const withTimeout = (p, ms) => {
         let t;
-        return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(tr('library.alternatives.timeout'))), ms); })]).finally(() => clearTimeout(t));
+        return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(tr('library.alternatives.timeout')), { late: true })), ms); })]).finally(() => clearTimeout(t));
     };
 
     /// The same song in every other source: what is loaded, plus what each
     /// server's search finds for the title (a server that is down is skipped).
-    async function findAlternatives(track, { remote = true, spotify = false, ownOnly = false } = {}) {
-        if (!track) return [];
+    async function findAlternatives(track, { remote = true, spotify = false, ownOnly = false, onMissed = null } = {}) {
+        if (!track || strictSpotify(track)) return [];
         const q = cleanTitle(track.title);
         if (remote && q) {
             await Promise.all(servers.map(async (s) => {
                 const c = client(s.id);
-                if (!c || typeof c.search !== 'function' || downServers.has(s.id) || s.kind === 'spotify') return;
-                // His own servers only: SoundCloud's (his likes, loaded first: up to 8 s) gives songs not kept anyway.
+                if (!c || typeof c.search !== 'function' || s.kind === 'spotify') return;
+                // His own servers only: SoundCloud's (the likes and playlists read already) gives songs not kept anyway.
                 if (ownOnly && s.kind === 'soundcloud') return;
+                if (downServers.has(s.id)) { if (onMissed) onMissed(s.id); return; }
                 try {
                     const r = await withTimeout(c.search(q, { artistCount: 0, albumCount: 1, songCount: 30 }), 8000);
                     for (const song of (r && r.songs) || []) {
@@ -4542,7 +5131,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                         if (!subTracks.has(nt.id)) subTracks.set(nt.id, nt);
                     }
                     serverUp(s.id);
-                } catch (e) { console.warn('[fallback]', s.name, e); serverDown(s.id, e); }
+                } catch (e) { console.warn('[fallback]', s.name, e); if (onMissed) onMissed(s.id); serverDown(s.id, e); }
             }));
             if (spotify) await searchSpotify(track);
         }
@@ -4554,7 +5143,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // release there. One search, at play time, not while Spotify pauses
     // Kaona's requests (a 429). Its songs join the loaded ones.
     const spotifyCatalogue = () => { const sp = servers.find((s) => s.kind === 'spotify'); const c = sp && client(sp.id); return c && typeof c.catalogSearch === 'function' ? { sp, c } : null; };
-    const spotifySearchable = () => !!spotifyCatalogue() && !!spotifyCan && !!spotifyCan() && !spotifyBlocked() && spotifyHereOk();
+    // A search closed, or (where the Web API plays the songs) the player: nothing to look for.
+    const spotifySearchGroups = () => (spotifyViaApi ? ['search', 'player'] : ['search']);
+    const spotifySearchable = () => !!spotifyCatalogue() && !!spotifyCan && !!spotifyCan() && !spotifyBlocked(...spotifySearchGroups()) && spotifyHereOk() && !spotifyStrictOn();
     // A name as an upload gives it (« Song.m4a », « Song [Label] », « Artist
     // (@handle) »): what a catalogue search can find.
     const searchTitle = (title) => cleanTitle(String(title || '').replace(/\.(m4a|mp3|wav|flac|aiff?|ogg)$/i, '').replace(/\s*\[[^\]]*\]\s*/g, ' '));
@@ -4564,7 +5155,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const spTopMemo = new Map();
     async function spotifyArtistTop(name) {
         const cat = spotifyCatalogue();
-        if (!cat || typeof cat.c.artistTop !== 'function' || offlineNow() || spotifyBlocked()) return [];
+        if (!cat || typeof cat.c.artistTop !== 'function' || offlineNow() || spotifyBlocked('search', 'catalog')) return [];
         const key = String(name || '').toLowerCase();
         const hit = spTopMemo.get(key);
         if (hit && Date.now() - hit.at < 6 * 3600000) return hit.list;
@@ -4577,7 +5168,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // An artist's photo on Spotify, when his account is linked (artist-photos.js): '' when there is none or no Spotify.
     async function spotifyArtistImage(name) {
         const cat = spotifyCatalogue();
-        if (!cat || typeof cat.c.artistImage !== 'function' || offlineNow() || spotifyBlocked()) return '';
+        if (!cat || typeof cat.c.artistImage !== 'function' || offlineNow() || spotifyBlocked('search')) return '';
         return (await withTimeout(cat.c.artistImage(name), 8000)) || '';
     }
 
@@ -4592,6 +5183,9 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const SP_HIT_MS = 30 * 86400000;
     const SP_NONE_MS = 14 * 86400000;
     const SP_CACHE_MAX = 1000;
+    // A strict account (spotify-admin.js) keeps Spotify's answers a day at most, found or not: a short technical
+    // cache, never a copy of the catalogue.
+    const spKeepMs = (v) => (spotifyStrictOn() ? SPOTIFY_STRICT_CACHE_MS : v && v.songs && v.songs.length ? SP_HIT_MS : SP_NONE_MS);
     let spCache = null;
     let spCacheLoad = null;
     let spCacheTimer = 0;
@@ -4609,7 +5203,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         clearTimeout(spCacheTimer);
         spCacheTimer = setTimeout(() => {
             const now = Date.now();
-            const rows = Object.entries(spCache).filter(([, v]) => v && now - v.at < (v.songs && v.songs.length ? SP_HIT_MS : SP_NONE_MS));
+            const rows = Object.entries(spCache).filter(([, v]) => v && now - v.at < spKeepMs(v));
             rows.sort((a, b) => b[1].at - a[1].at);
             spCache = Object.fromEntries(rows.slice(0, SP_CACHE_MAX));
             db.settings.set(SP_CACHE_KEY, spCache).catch(() => {});
@@ -4631,7 +5225,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (!q) return false;
         const artist = searchArtist(track.artist);
         const kept = (await spotifyCache())[(artist ? `track:${q} artist:${artist}` : q).toLowerCase()];
-        return !!kept && Date.now() - kept.at < (kept.songs && kept.songs.length ? SP_HIT_MS : SP_NONE_MS);
+        return !!kept && Date.now() - kept.at < spKeepMs(kept);
     }
     /// Where a catalogue search stands for a long task (source-prep.js), without a request: `can` (Spotify plays
     /// here and its catalogue is linked), `pausedUntil` (Spotify pauses Kaona's app: a 429), `waitMs` (the bursts
@@ -4644,7 +5238,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (spAsked.length >= SPOTIFY_SEARCH_PER_WINDOW) waitMs = spAsked[0] + SPOTIFY_SEARCH_WINDOW_MS - now;
         const burst = spAsked.filter((at) => now - at < SPOTIFY_SEARCH_BURST_MS);
         if (burst.length >= SPOTIFY_SEARCH_BURST) waitMs = Math.max(waitMs, burst[0] + SPOTIFY_SEARCH_BURST_MS - now);
-        return { can, pausedUntil: spotifyPausedUntil(), waitMs: Math.max(0, waitMs) };
+        return { can, pausedUntil: spotifyPausedUntil(...spotifySearchGroups()), waitMs: Math.max(0, waitMs) };
     }
     /// What the device asked Spotify's catalogue lately, for a look from outside (DevTools, tests).
     const spotifySearchStats = () => ({ recent: spAsked.filter((at) => Date.now() - at < SPOTIFY_SEARCH_WINDOW_MS).length, kept: spCache ? Object.keys(spCache).length : 0 });
@@ -4686,7 +5280,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// YouTube videos for `track`: from the cache, or one search (101 units).
     /// `strict` keeps those whose duration agrees (the automatic choice).
     async function youtubeAlternatives(track, { strict = true, force = false } = {}) {
-        if (!track) return [];
+        if (!track || strictSpotify(track)) return [];
         const videos = await youtube.search(track, { force });
         const refused = (choices[track.id] && choices[track.id].refused) || [];
         const gone = videos.filter((v) => failed.has('yt:' + v.videoId)).map((v) => 'yt:' + v.videoId);
@@ -4754,7 +5348,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // The alternative in force for `t`, or null; cached until something
     // playable changes, since the engine asks at every repaint.
     function activeAlternative(t) {
-        if (!t) return null;
+        if (!t || strictSpotify(t)) return null;
         syncSpotifyBlock();
         titleIndex();
         if (altCache.has(t.id)) return altCache.get(t.id);
@@ -4765,7 +5359,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     function computeAlternative(t) {
         const choice = choices[t.id];
         if (choice && choice.none) return null;
-        const usable = (a) => a && isPlayable(a) && (a.source !== 'youtube' || ytOn);
+        const usable = (a) => a && isPlayable(a) && !muteStandIn(a) && (a.source !== 'youtube' || ytOn);
         if (choice && choice.id && !choice.auto) {
             const a = altTrack(choice.id);
             if (usable(a)) return a;
@@ -4810,7 +5404,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // A song known by its name only: its own rules (below, matchNamed).
         if (isNamed(id)) return resolveNamed(id, { withYoutube: youtube });
         const t = getTrackSync(id);
-        if (!t) return null;
+        if (!t || strictSpotify(t)) return null;
         const choice = choices[id];
         if (choice && choice.none) return null;
         const now = activeAlternative(t);
@@ -4864,7 +5458,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const t = getTrackSync(id);
         // A Spotify song, or any song that does not play from its own source
         // (a SoundCloud preview, a source absent from this device).
-        if (!t || (t.service !== 'spotify' && isPlayable(t))) return null;
+        if (!t || (t.service !== 'spotify' && isPlayable(t)) || strictSpotify(t)) return null;
         const now = activeAlternative(t);
         if (now && now.source !== 'youtube') return now;
         if (!fallbackOn || ownSearched.has(id) || (await noneKnown(id))) return null;
@@ -4885,6 +5479,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// `items`: [{ title, artist }] → [{ item, track }] (track null when none).
     const NAMED_KEY = 'kaona:named-matches';
     const NAMED_MS = 7 * 24 * 3600 * 1000;
+    const NAMED_MISSED_MS = 3600 * 1000; // a « none » while one of his servers did not answer
     let namedMatches = null;
     let namedTimer = 0;
     async function matchNamed(items, { signal, onProgress } = {}) {
@@ -4912,12 +5507,13 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             }
             const own = (c) => c && c.source !== 'youtube' && c.service !== 'spotify' && c.service !== 'soundcloud' && isPlayable(c);
             let best = findAlternativesSync(ghost).find((r) => own(r.track));
+            let missed = false;
             if (!best) {
-                await findAlternatives(ghost, { remote: true, ownOnly: true }).catch(() => []);
+                await findAlternatives(ghost, { remote: true, ownOnly: true, onMissed: () => { missed = true; } }).catch(() => { missed = true; });
                 best = findAlternativesSync(ghost).find((r) => own(r.track));
             }
             track = best ? best.track : null;
-            namedMatches[key] = { id: track ? track.id : '', at: Date.now() };
+            namedMatches[key] = { id: track ? track.id : '', at: Date.now() - (!track && missed ? NAMED_MS - NAMED_MISSED_MS : 0) };
             dirty = true;
             out[k] = { item: it, track };
         };
@@ -5134,6 +5730,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     /// The user's own pick ("Remplacer par…"): used from now on, playable or not.
     function chooseAlternative(id, altId) {
+        if (strictSpotify(getTrackSync(id))) return; // strict Spotify: nothing stands for a Spotify song
         const alt = altTrack(altId);
         if (!alt) throw new Error(tr('library.alternatives.unknown'));
         remember(id, alt, { auto: false });
@@ -5204,7 +5801,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const c = p && client(p.serverId);
         return !!c && ((c.kind === 'soundcloud' && p.subId === LIKES_ALBUM_ID) || (c.kind === 'spotify' && p.subId === SPOTIFY_LIKED_ID));
     }
-    const saveUnliked = () => db.settings.set(UNLIKED_KEY, Object.fromEntries(unliked)).catch(() => {});
+    const saveUnliked = () => db.settings.set(UNLIKED_KEY, Object.fromEntries([...unliked].filter(([id]) => !strictSpotifyId(id)))).catch(() => {});
     /// A heart given or taken in Kaona goes to the song's platform too (Spotify,
     /// SoundCloud, Jellyfin, Subsonic); an unliked song leaves its platform's
     /// likes kept here at once. The platform's refusal is said (`likeError`).
@@ -5219,6 +5816,66 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         emit('likes', { id, liked });
         return liked;
     }
+    let unsentDue = false; // a burst of hearts, written once; one write after the other
+    let unsentSaved = Promise.resolve();
+    const saveUnsent = () => {
+        if (unsentDue) return;
+        unsentDue = true;
+        unsentSaved = unsentSaved.then(() => { unsentDue = false; return db.settings.set(UNSENT_KEY, Object.fromEntries([...unsent].map(([id, w]) => [id, w.liked]))); }).catch(() => {});
+    };
+    const likeTold = (id, word) => { if (unsent.get(id) === word) { unsent.delete(id); saveUnsent(); } };
+    /// A heart given or taken, told to the Kaona ID; kept to be sent again until the account has it.
+    function tellLike(id, liked, snapshot = null) {
+        const word = { liked };
+        unsent.set(id, word);
+        saveUnsent();
+        word.going = kaona.syncLike(id, liked, snapshot).then((r) => { if (r && r.sent) likeTold(id, word); }).catch(() => {});
+    }
+    /// The hearts the account does not have, one after the other (no name goes with them: a friend is not told late).
+    /// It rejects when one could not go; one the account refuses for good is given up.
+    const refusedForGood = (e) => { const s = (e && e.status) || 0; return s >= 400 && s < 500 && ![401, 408, 429].includes(s); };
+    let sendingLikes = null;
+    function sendLikes() {
+        if (!sendingLikes) sendingLikes = (async () => {
+            for (const [id, word] of [...unsent]) {
+                await word.going;
+                if (!kaona.isSignedIn()) return;
+                if (unsent.get(id) !== word) continue; // it went, or a newer word is on its way
+                try { if (!(await kaona.syncLike(id, word.liked) || {}).sent) return; } catch (e) { if (!refusedForGood(e)) throw e; }
+                likeTold(id, word);
+            }
+        })().finally(() => { sendingLikes = null; });
+        return sendingLikes;
+    }
+    /// A strict account's heart on a Spotify song: sent to Spotify, whose « Titres likés » (kept a day at most)
+    /// says it at the next start. Refused there, it goes back to what it was.
+    function heartAtSpotify(p, id, liked) {
+        const c = client(p.serverId);
+        const list = serverPlaylists().find((l) => l.serverId === p.serverId && isLikesList(l));
+        (c ? (liked ? c.star(p.songId) : c.unstar(p.songId)) : Promise.reject(new Error(tr('library.playlist.notFound')))).then(async () => {
+            if (!list) return;
+            const key = 'playlist:kept:' + list.id;
+            const songs = typeof c.likedSongs === 'function' ? c.likedSongs() : null;
+            const kept = await db.settings.get(key, null).catch(() => null);
+            if (kept) await db.settings.set(key, songs && songs.length ? { ...kept, entry: songs } : null);
+        }).catch((e) => {
+            console.warn('[like]', e);
+            if (likes.has(id) !== liked) return; // changed again meanwhile
+            if (liked) likes.delete(id); else { likes.add(id); unliked.delete(id); }
+            if (likedMemo) likedMemo.at = 0;
+            emit('likes', { id, liked: !liked });
+            emit('likeError', { id, liked, kind: 'spotify', status: e && e.status, message: (e && e.message) || String(e) });
+        });
+    }
+    /// The hearts kept before on a strict account's Spotify songs leave this device and the account: Spotify has them.
+    async function dropStrictHearts() {
+        if (!spotifyStrictOn()) return;
+        const old = ((await db.likes.list().catch(() => [])) || []).map((l) => l.trackId).filter(strictSpotifyId);
+        for (const id of old) await db.likes.set(id, false);
+        const due = [...new Set([...old, ...[...unsent].filter(([id, w]) => w.liked && strictSpotifyId(id)).map(([id]) => id)])];
+        for (const id of due) unsent.set(id, { liked: false });
+        if (due.length) saveUnsent();
+    }
     function setLike(id, liked, snapshot = null) {
         const p = parseId(id);
         if (liked) {
@@ -5227,8 +5884,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             // Its platform's likes list is read again when next opened (the song back in it).
             if (p.kind === 'sub') for (const l of serverPlaylists()) if (l.serverId === p.serverId && isLikesList(l)) playlistCache.delete(l.id);
         } else { likes.delete(id); unliked.set(id, Date.now()); saveUnliked(); dropFromLikesLists(id); }
+        // Strict Spotify: the heart is Spotify's alone, neither kept in Kaona nor told to the account.
+        if (strictSpotifyId(id)) { heartAtSpotify(id.startsWith('src:') ? parseId(idFromRef(id) || id) : p, id, liked); return; }
         db.likes.set(id, liked).catch(console.error);
-        kaona.syncLike(id, liked, snapshot).catch(() => {});
+        tellLike(id, liked, snapshot);
         if (p.kind !== 'sub') return;
         const c = client(p.serverId);
         if (c) (liked ? c.star(p.songId) : c.unstar(p.songId)).catch((e) => {
@@ -5245,7 +5904,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function refreshSpotifyLikes() {
         const sp = serviceServer('spotify');
         const c = sp && client(sp.id);
-        if (!c || typeof c.checkLiked !== 'function' || offlineNow() || spotifyBlocked()) return null;
+        if (!c || typeof c.checkLiked !== 'function' || offlineNow() || spotifyBlocked('library')) return null;
         const r = await c.checkLiked();
         if (!r || (!r.added.length && !r.removed.length)) return r ? { added: 0, removed: 0 } : null;
         let unlikedChanged = false;
@@ -5268,7 +5927,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         for (const id of removedIds) {
             likes.delete(id);
             // A heart given in Kaona (and sent to Spotify) taken off on Spotify: off in Kaona too.
-            if (hearts.has(id)) { db.likes.set(id, false).catch(() => {}); kaona.syncLike(id, false).catch(() => {}); }
+            if (hearts.has(id)) { db.likes.set(id, false).catch(() => {}); tellLike(id, false); }
             // Made again below from the client's list; else taken out of what is kept.
             if (!(list && songs)) dropFromLikesLists(id);
         }
@@ -5293,7 +5952,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     async function refreshSpotifyPlaylists({ deep = false } = {}) {
         const sp = serviceServer('spotify');
         const c = sp && client(sp.id);
-        if (!c || typeof c.checkPlaylists !== 'function' || offlineNow() || spotifyBlocked()) return false;
+        if (!c || typeof c.checkPlaylists !== 'function' || offlineNow() || spotifyBlocked('playlists')) return false;
         if (!(await c.checkPlaylists({ deep }))) return false;
         await loadServerPlaylists(sp.id, { reuse: true });
         return true;
@@ -5310,11 +5969,13 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 const songs = kept && (kept.entry || kept.song);
                 if (!Array.isArray(songs)) return;
                 const left = songs.filter((s) => s && normalizeSong(p.serverId, s).id !== id);
-                if (left.length !== songs.length) return db.settings.set(key, { entry: left });
+                if (left.length !== songs.length) return db.settings.set(key, { ...kept, entry: left }); // its dates kept: not due a read for that
             }).catch(() => {});
         }
     }
-    const likedTracks = () => [...likes].map(getTrackSync).filter(Boolean);
+    /// Kaona's liked songs. For a strict account a Spotify song is not one of them: its heart is on, its place is
+    /// Spotify's own « Titres likés », in the Spotify section.
+    const likedTracks = () => [...likes].map(getTrackSync).filter((t) => t && !strictSpotify(t));
 
     /// « Kaona Playlist » (Lucas, 4 nov.): the songs liked anywhere, in one list:
     /// Kaona's hearts, Spotify's « Titres likés », SoundCloud's likes and the
@@ -5323,16 +5984,19 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // « Titres likés » kept in memory (Lucas, 17 Nov.: 3 149 songs, too long to open from Home): the list
     // made last is given at once, and made again behind when it is over two minutes old or a heart
     // changed; `liked-everywhere` says when the new one differs. Warmed after the start (app.js).
-    let likedMemo = null; // { at, list, sig }
+    let likedMemo = null; // { at, list, sig, strict }
+    // Made under the other rule (the account known since): not used.
+    const likedMemoOk = () => !!likedMemo && likedMemo.strict === spotifyStrictOn();
     let likedRun = null;
     const likedSig = (list) => list.map((t) => t.id).join(',');
     function refreshLikedEverywhere({ again = false } = {}) {
         if (likedRun && again) return likedRun.catch(() => {}).then(() => refreshLikedEverywhere());
         if (!likedRun) {
+            const strict = spotifyStrictOn();
             likedRun = makeLikedEverywhere().then((list) => {
                 const sig = likedSig(list);
                 const changed = !likedMemo || likedMemo.sig !== sig;
-                likedMemo = { at: Date.now(), list, sig };
+                likedMemo = { at: Date.now(), list, sig, strict };
                 if (changed) emit('liked-everywhere', { n: list.length });
                 return list;
             }).finally(() => { likedRun = null; });
@@ -5340,7 +6004,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return likedRun;
     }
     async function likedEverywhere({ fresh = false } = {}) {
-        if (likedMemo && !fresh) {
+        if (likedMemoOk() && !fresh) {
             if (Date.now() - likedMemo.at > 120000) refreshLikedEverywhere().catch(() => {});
             // A heart taken off since: not shown (the list made again behind brings the new ones).
             return likedMemo.list.filter((t) => !unliked.has(t.id));
@@ -5348,7 +6012,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return refreshLikedEverywhere();
     }
     /// The kept list, at once (null before the first one is made).
-    const likedEverywhereKept = () => (likedMemo ? likedMemo.list.filter((t) => !unliked.has(t.id)) : null);
+    const likedEverywhereKept = () => (likedMemoOk() ? likedMemo.list.filter((t) => !unliked.has(t.id)) : null);
     // A server whose likes make « Titres likés » (Spotify, SoundCloud), its albums or its playlists still being
     // read: the list waits for it (20 s at most), else it would be only Kaona's hearts.
     function likesComing() {
@@ -5390,6 +6054,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         for (const list of lists) {
             for (const t of list) {
                 if (!t || !t.id || t.access === 'blocked') continue;
+                if (strictSpotify(t)) continue; // never listed with, nor folded into, another source's song
                 const key = namedKey(t);
                 const had = byKey.get(key);
                 if (!had || sourceRank(t) > sourceRank(had)) byKey.set(key, t);
@@ -5402,6 +6067,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const idsOf = new Map();
         for (const list of lists) for (const t of list) {
             if (!t || !t.id || unliked.has(t.id)) continue;
+            if (strictSpotify(t)) { likes.add(t.id); continue; } // its heart alone
             const key = namedKey(t);
             if (!idsOf.has(key)) idsOf.set(key, new Set());
             idsOf.get(key).add(t.id);
@@ -5421,6 +6087,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // ----- Listens ---------------------------------------------------------
 
     async function logPlay(listen) {
+        // Strict Spotify: a listen played by Spotify is neither kept, counted nor sent anywhere.
+        if (listen && strictSpotify(getTrackSync(listen.trackId))) return;
         await db.playLog.add(listen);
         const p = parseId(listen.trackId);
         if (p.kind === 'local') {
@@ -5439,8 +6107,16 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     async function syncPending() {
         if (!kaona.isSignedIn()) return;
-        const pending = await db.playLog.unsynced(200);
+        await dropStrictHearts().catch(() => {});
+        await sendLikes().catch(() => {}); // kept for the next time
+        let pending = await db.playLog.unsynced(200);
         if (!pending.length) return;
+        // Strict Spotify: what Spotify played is not sent (nor read again at the next sync).
+        if (spotifyStrictOn()) {
+            const own = pending.filter((l) => strictSpotify(getTrackSync(l.trackId)));
+            if (own.length) { await db.playLog.markSynced(own.map((e) => e.id)); pending = pending.filter((l) => !own.includes(l)); }
+            if (!pending.length) return;
+        }
         // Each listen with what it was (the account scrobbles it): known here when it was played.
         const described = pending.map((l) => {
             const t = getTrackSync(l.trackId);
@@ -5454,12 +6130,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     /// Every listen, latest first, its track when this device knows it (else
     /// null: a server's or SoundCloud's song not loaded in this session).
     async function recentListens(limit = 60) {
-        const rows = (await db.playLog.recent(limit)).map(hereListen);
+        const rows = countable((await db.playLog.recent(limit)).map(hereListen));
         return rows.map((r) => ({ ...r, track: getTrackSync(r.trackId) }));
     }
 
     async function recentPlays(limit = 30) {
-        const rows = (await db.playLog.recent(limit)).map(hereListen);
+        const rows = countable((await db.playLog.recent(limit)).map(hereListen));
         // Offline: the cover on the device, not the server's (a broken picture).
         const cover = (t) => (t && offlineNow() && offlineCover(t.id) ? { ...t, cover: offlineCover(t.id) } : t);
         return rows.map((r) => ({ ...r, track: cover(getTrackSync(r.trackId)) })).filter((r) => r.track);
@@ -5492,14 +6168,24 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
     async function likeState() {
         const liked = ((await db.likes.list().catch(() => [])) || []).map((l) => ({ id: l.trackId, at: l.createdAt || 0 }));
-        return { liked, unliked: [...unliked].map(([id, at]) => ({ id, at })) };
+        return { liked: liked.filter((l) => !strictSpotifyId(l.id)), unliked: [...unliked].filter(([id]) => !strictSpotifyId(id)).map(([id, at]) => ({ id, at })) };
     }
     /// `add`: [{ id, at }] hearts of the account that are not here; `remove`: ids unliked on another device since.
-    async function adoptAccountLikes({ add = [], remove = [] } = {}) {
+    async function adoptAccountLikes({ add: offered = [], remove = [] } = {}) {
+        // Strict Spotify: one the account still holds is not taken, it is taken off there (sendLikes).
+        const add = offered.filter((l) => !strictSpotifyId(l.id));
+        if (add.length < offered.length) { for (const l of offered) if (strictSpotifyId(l.id)) unsent.set(l.id, { liked: false }); saveUnsent(); }
         for (const { id, at } of add) { await db.likes.set(id, true, at || undefined); likes.add(id); }
         for (const id of remove) { await db.likes.set(id, false); likes.delete(id); dropFromLikesLists(id); }
         if (add.length || remove.length) { if (likedMemo) likedMemo.at = 0; emit('likes', {}); }
         return add.length + remove.length;
+    }
+    /// The hearts and the play counts put back in the database (account-switch.js), shown at once.
+    async function readBack() {
+        for (const l of await db.likes.list()) likes.add(l.trackId);
+        await reloadLocal();
+        if (likedMemo) likedMemo.at = 0;
+        emit('likes', {});
     }
     /// Listens of the account this device does not have: into its log, already counted and sent.
     async function adoptAccountListens(rows) {
@@ -5510,10 +6196,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     return {
         load, onChange, exportData, addUppwind, ensureDemoCatalogue,
+        // The demonstration catalogue's row ('' when there is none).
+        demoSourceId: () => (demoId && servers.some((x) => x.id === demoId) ? demoId : ''),
         albumEdit, editAlbum, reloadAlbumEdits,
         // How long each step of load() took: [name, ms] (main.js tells the slow ones).
         get loadTimes() { return loadTimes.slice(); },
-        syncSources, forgetAccountSource, addFromAccount, accountSourceId, portableRef, idFromRef, removeEverywhere, changeServerAddress,
+        syncSources, forgetAccountSource, addFromAccount, accountSourceId, portableRef, idFromRef, removeEverywhere, changeServerAddress, askedAddress, acceptAddress, keepAddress,
         // « Ne pas ajouter sur cet appareil » on a source of the account (not added here by itself).
         isDeclined: async (id) => (await declinedIds()).has(id), setDeclined,
         get deviceId() { return deviceId; },
@@ -5546,11 +6234,11 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         indexSongs,
         trackSnapshot: snapshotOf, adoptSnapshot: (id, snapshot) => itemTrack({ trackId: id, snapshot }),
         spotifyArtistTop, spotifyArtistImage,
-        playlistById, createPlaylist, createPlaylistWithId, playlistItemIds, membershipOf, serverPlaylistsOf: (serverId) => (subPlaylists.get(serverId) || []).slice(), renamePlaylist, removePlaylist, renameServerPlaylist, removeServerPlaylist, createServerPlaylist, canCreateServerPlaylist, playlistTracks, playlistCovers, addToPlaylist, setPlaylistTracks, replacePlaylistItems, playlistsWith, removeTrackFromPlaylist, removeFromPlaylist, playlistDuplicates, cleanPlaylistDuplicates, resumeSpotifyDedupes, movePlaylistItem, copyServerPlaylist, syncPlaylists, setPlaylistMirror, mirrorSpotifyIdOf, spotifySongId,
-        logPlay, recentPlays, syncPending,
-        likeState, adoptAccountLikes, adoptAccountListens, setAccountRows, playLogTimes: async () => (await db.playLog.all()).map((r) => r.startedAt),
+        playlistById, createPlaylist, createPlaylistWithId, playlistItemIds, keepable, membershipOf, serverPlaylistsOf: (serverId) => (subPlaylists.get(serverId) || []).slice(), renamePlaylist, removePlaylist, renameServerPlaylist, removeServerPlaylist, createServerPlaylist, canCreateServerPlaylist, playlistTracks, playlistCovers, addToPlaylist, setPlaylistTracks, replacePlaylistItems, playlistsWith, removeTrackFromPlaylist, removeFromPlaylist, playlistDuplicates, cleanPlaylistDuplicates, resumeSpotifyDedupes, movePlaylistItem, copyServerPlaylist, syncPlaylists, setPlaylistMirror, mirrorSpotifyIdOf, spotifySongId,
+        logPlay, recentPlays, syncPending, sendLikes, unsentLikes: () => unsent.size, readBack,
+        likeState, adoptAccountLikes, adoptAccountListens, setAccountRows, playLogTimes: async () => countable(await db.playLog.all()).map((r) => r.startedAt),
         requestCovers, requestSongCovers, findPublicCover, instantMix, relatedTracks, soundcloudArtist, soundcloudFeed, spotifyReleases, lyricsFor, stats, report,
-        isOffline, offlineInfo, offlineTracks, downloadTracks, planDownloads, adoptDownloads, removeOffline, offlineUsage,
+        isOffline, offlineInfo, offlineTracks, downloadTracks, mayDownload, planDownloads, adoptDownloads, removeOffline, offlineUsage,
         get offlineNow() { return offlineNow(); },
         get offlineMode() { return offlineMode; },
         get networkDown() { return netDown; },
@@ -5558,7 +6246,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         get canDownload() { return !!platform.canDownload; },
         trackGain: (id) => { const t = getTrackSync(id); return t && Number.isFinite(t.gainDb) ? t.gainDb : null; },
         // Fallback
-        setSpotifyPlayable, setSpotifyHere, setSpotifyOutside, forgetSpotifyFailures, clientOf: (id) => client(id), adoptSongs, isPlayable, markFailed, sourceLabel, likedEverywhere, likedEverywhereKept, refreshLikedEverywhere, spotifyTwin, refreshSpotifyLikes, refreshSpotifyPlaylists, findAlternatives, findAlternativesSync, youtubeAlternatives,
+        spotifyGone, setSpotifyNeedsPremium, get spotifyNeedsPremium() { return spotifyNeedsPremium; },
+        setSpotifyPlayable, setSpotifyHere, setSpotifyOutside, setSpotifyStrict, spotifyStrictOn, strictSpotify, spotifyOnlyLink, spotifyStrictNow, strictSpotifyAlbum, forgetSpotifyFailures, clientOf: (id) => client(id), adoptSongs, isPlayable, markFailed, sourceLabel, likedEverywhere, likedEverywhereKept, refreshLikedEverywhere, spotifyTwin, refreshSpotifyLikes, refreshSpotifyPlaylists, findAlternatives, findAlternativesSync, youtubeAlternatives,
         recentListens, resolveFallback, findHomes, activeAlternative, chooseAlternative, keepOriginal, clearChoice, refuseAlternative,
         forgetChoices, choiceFor, setYoutube, setFallbackSources, reloadFallbackSettings, reloadChoices, altTrack,
         setPreferFormat, losslessTwin, get preferFormat() { return preferFormat; },
@@ -5578,5 +6267,10 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         get choiceCount() { return Object.values(choices).filter((c) => c && (c.id || c.none)).length; },
         youtube,
         isServerDown: (id) => downServers.has(id),
+        isAccessExpired: (id) => expired.has(id),
+        isAccessDenied: (id) => denied.has(id),
+        movedNote,
+        serverAnswers,
+        reconnectServer,
     };
 }

@@ -45,6 +45,7 @@
 //                                  Deezer, then iTunes, cached on the device
 
 import { localChanged } from './prefs-bus.js';
+import { t } from './i18n.js';
 
 // v3 (8 Dec.): the photos found by a name alone are forgotten, every artist confirmed again by his songs.
 const KEY = 'kaona:artist-photos-v3';
@@ -435,7 +436,7 @@ export async function artistPhotoChoices(name) {
     }).catch(() => []));
     const picked = choices()[fold(name)];
     const now = (picked !== HIDDEN_PHOTO && picked) || (load()[fold(name)] || {}).url;
-    if (now) add(now, 'Actuelle');
+    if (now) add(now, t('views.photo.current'));
     for (const list of await Promise.all(jobs)) for (const [from, url] of list) add(url, from);
     return out;
 }

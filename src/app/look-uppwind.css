@@ -61,6 +61,8 @@
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-np__t { flex: 0 1 auto; min-width: 0; font-size: 15px; font-weight: 600; }
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-np__a { flex: 0 1000 auto; min-width: 0; font-size: 12.5px; }
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-np__txt :is(.k-via, .k-reco) { display: none; }
+    /* a service's logo: centred on the line, out of the baseline the title and the artist share (it pushed them down) */
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-np__txt > .bar-credit { align-self: center; flex: none; margin-top: 0; }
     /* the time passing, in the middle: the line, then « 1:17 / 3:15 » (one box, so that the hover bubble keeps its place) */
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-prog {
         grid-column: 6; grid-row: 1; align-self: center;
@@ -92,14 +94,25 @@
 @media (min-width: 1600px) {
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .np-fmt--bar:not([hidden]) { display: inline-flex; }
 }
+/* A narrow window: the title and the line give way, no button goes over another. */
+@media (min-width: 1001px) and (max-width: 1240px) {
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar.mu-bar:not(.is-remote-desk) { grid-template-columns: auto auto auto auto minmax(0, auto) minmax(150px, 1fr) auto auto auto auto; }
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) :is(.mu-np__acts, .mu-extra) { gap: 2px; margin-inline-start: 6px; }
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-extra { min-width: min-content; }
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-ctl__sh { margin-inline-end: 2px; }
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-range--vol { flex-basis: 56px; width: 56px; }
+}
 
 /* ── The bar's light (computer): the line that glows, Play that glows, the cover's colours ─────── */
 @media (min-width: 1001px) {
     html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mp-accent) 70%, transparent)); }
-    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.1) var(--p)); }
-    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-moz-range-track { height: 3px; background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.1) var(--p)); }
-    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-webkit-slider-thumb { margin-top: -4.5px; box-shadow: 0 0 8px color-mix(in srgb, var(--mp-accent) 70%, transparent); }
-    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-play:not(:focus-visible) {
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.1) var(--p)); }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-moz-range-track { height: 4px; background: linear-gradient(to right, var(--mp-accent) var(--p), rgba(255, 255, 255, 0.1) var(--p)); }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek::-webkit-slider-thumb { margin-top: -4px; box-shadow: 0 0 8px color-mix(in srgb, var(--mp-accent) 70%, transparent); }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek:hover::-webkit-slider-runnable-track { height: 6px; }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek:hover::-moz-range-track { height: 6px; }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) .kaona__bar .mu-range--seek:hover::-webkit-slider-thumb { margin-top: -3px; }
+    html[data-look="uppwind"]:not([data-look-off~="glow"]):not(.is-tv) :is(.kaona__bar .mu-play, .artist-acts .artist-acts__play):not(:focus-visible) {
         /* inside the disc, so the light never leaves the controls' pill */
         box-shadow: inset 0 0 9px rgba(255, 255, 255, 0.32), inset 0 0 16px color-mix(in srgb, var(--mp-accent) 38%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     }
@@ -152,12 +165,12 @@ html[data-look="uppwind"]:not([data-look-off~="doze"]).lk-live .kaona__bar.lk-as
 }
 .lk-next__art { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: rgba(255, 255, 255, 0.08); }
 .lk-next__txt { display: flex; flex-direction: column; min-width: 0; }
-.lk-next__k { color: var(--k-accent); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.lk-next__k { color: var(--k-accent-ink, var(--k-accent)); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .lk-next__t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .lk-next__t small { color: var(--k-muted); font-weight: 400; }
 
 /* ── The playing row: its number becomes a ring that fills with the song (look-uppwind.js: --lk-p) ── */
-html[data-look="uppwind"]:not([data-look-off~="ring"]).lk-live .row.is-playing .row__n { position: relative; color: var(--k-accent); }
+html[data-look="uppwind"]:not([data-look-off~="ring"]).lk-live .row.is-playing .row__n { position: relative; color: var(--k-accent-ink, var(--k-accent)); }
 html[data-look="uppwind"]:not([data-look-off~="ring"]).lk-live .row.is-playing .row__n::before {
     content: '';
     position: absolute;
@@ -194,13 +207,15 @@ html[data-look="uppwind"]:not([data-look-off~="ring"]).lk-live .row__n { text-al
         background: rgba(255, 255, 255, 0.09);
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     }
+    /* the tabs of the bar at the top (desk-layout a, b): text only, the line under the active one, as Kaona Video's */
+    html[data-look="uppwind"]:not([data-look-off~="glass"]):is([data-desk-layout="a"], [data-desk-layout="b"]):not(.is-tv) .kaona__side > .nav > .nav__item.is-active { background: none; box-shadow: none; }
     /* « Liked songs »: its own row, tinted, its heart in pink (the sidebar and the playlists panel) */
     html[data-look="uppwind"]:not([data-look-off~="glass"]):not(.is-tv) .nav__item[data-path="/liked"] {
         background: linear-gradient(90deg, rgba(255, 92, 160, 0.14), rgba(255, 92, 160, 0.03));
         box-shadow: inset 0 0 0 1px rgba(255, 92, 160, 0.12);
     }
     html[data-look="uppwind"]:not([data-look-off~="glass"]):not(.is-tv) .nav__item[data-path="/liked"] .nav__icon { color: #ff6fae; filter: drop-shadow(0 0 5px rgba(255, 92, 160, 0.55)); }
-    html[data-look="uppwind"]:not([data-look-off~="glass"]):not(.is-tv) .kaona__side .nav__item.is-active .nav__icon { color: var(--k-accent); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-accent) 70%, transparent)); }
+    html[data-look="uppwind"]:not([data-look-off~="glass"]):not(.is-tv) .kaona__side .nav__item.is-active .nav__icon { color: var(--k-accent-ink, var(--k-accent)); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-accent) 70%, transparent)); }
     html[data-look="uppwind"]:not([data-look-off~="glass"]):not([data-desk-layout]):not(.is-tv) .side-resize { left: calc(var(--side-w, 256px) + 4px); }
     /* the playlists panel of the computer's layout: the same card, more rounded */
     html[data-look="uppwind"]:not([data-look-off~="glass"]):not(.is-tv) .plpanel {
@@ -292,8 +307,8 @@ html[data-look="uppwind"].kaona-calm .card.lk-halo::before, html[data-look="uppw
     html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side :is(.nav > .nav__item, .side__foot .nav__item):hover { background: rgba(255, 255, 255, 0.08); }
     html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__icon { display: grid; place-items: center; width: 20px; height: 20px; line-height: 0; }
     html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__icon svg { display: block; width: 20px; height: 20px; }
-    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__item.is-active { color: var(--k-accent); }
-    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__item.is-active .nav__icon { color: var(--k-accent); opacity: 1; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-accent) 70%, transparent)); }
+    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__item.is-active { color: var(--k-accent-ink, var(--k-accent)); }
+    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__item.is-active .nav__icon { color: var(--k-accent-ink, var(--k-accent)); opacity: 1; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-accent) 70%, transparent)); }
     /* the mark of the page shown, on the pill's edge */
     html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-siderail.lk-folded:not(.is-tv) .kaona__side .nav__item.is-active::before {
         content: ''; position: absolute; inset-inline-start: -6px; top: 50%; width: 3px; height: 16px; margin-top: -8px;
@@ -308,7 +323,7 @@ html[data-look="uppwind"].kaona-calm .card.lk-halo::before, html[data-look="uppw
     }
 
     /* tabs at the top (the computer's layouts a and b): a pill on the left while the playlists panel is not pinned */
-    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-rail-panel:not(.has-plpanel):not(.is-tv) .lk-rail {
+    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-rail-panel:not(.has-plpanel):not(.is-tv):not(.is-settings-route) .lk-rail {
         position: fixed; z-index: 38; top: var(--fpanel-top, 112px); inset-inline-start: 12px;
         display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px;
         border-radius: 32px;
@@ -317,7 +332,7 @@ html[data-look="uppwind"].kaona-calm .card.lk-halo::before, html[data-look="uppw
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     }
     html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-rail-panel:not(.has-plpanel):not(.is-tv) .plpanel-tab { display: none; }
-    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-rail-panel:not(.has-plpanel):not(.is-tv) .kaona__main { margin-inline-start: 72px; }
+    html[data-look="uppwind"]:not([data-look-off~="rail"]).lk-rail-panel:not(.has-plpanel):not(.is-tv):not(.is-settings-route) .kaona__main { margin-inline-start: 72px; }
     .lk-rail__b {
         position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
         border: 0; border-radius: 50%; background: transparent; color: var(--k-muted); cursor: pointer;
@@ -329,7 +344,7 @@ html[data-look="uppwind"].kaona-calm .card.lk-halo::before, html[data-look="uppw
     .lk-rail__b:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 1px; }
     .lk-rail__b--lib { margin-bottom: 8px; }
     .lk-rail__b--lib::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 1px; background: rgba(255, 255, 255, 0.1); }
-    .lk-rail__b[aria-current="page"] { color: var(--k-accent); }
+    .lk-rail__b[aria-current="page"] { color: var(--k-accent-ink, var(--k-accent)); }
     .lk-rail__b[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k-accent) 70%, transparent)); }
     .lk-rail__b[aria-current="page"]::before {
         content: ''; position: absolute; inset-inline-start: -6px; top: 50%; width: 3px; height: 16px; margin-top: -8px;
@@ -361,29 +376,50 @@ html[data-look="uppwind"]:not([data-look-off~="topbar"]) .kaona__side > .lk-sear
     html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side > .lk-search.is-compact > .lk-search__t { display: none; }
     /* the places: text only, a line under the page shown (the tabs of theme.css), never a pill or an icon alone */
     html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side > .nav > .nav__item[data-path="/search"] { display: none; }
-    /* the round buttons on the right: the same glass */
-    html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right > .desk-icon {
-        background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+/* The round buttons on the right of that bar (the bell, Messages, the friends, Réglages), at every width: one circle
+   of the search's glass, one hover, and one state while what a button opens is on screen. */
+@media (min-width: 861px) {
+    html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item) {
+        border-radius: 50%; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item):is(:hover, :focus-visible) {
+        background: rgba(255, 255, 255, 0.1); color: var(--k-fg);
+    }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item):is(.is-active, .is-on, [aria-expanded="true"]) {
+        background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); color: var(--k-accent-ink, var(--k-accent));
+    }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right .side__foot .nav__item .nav__icon { color: inherit; filter: none; }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"])[data-theme="light"]:not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item) {
+        background: rgba(255, 255, 255, 0.4); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, 0.08);
+    }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"])[data-theme="light"]:not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item):is(:hover, :focus-visible, .is-active, .is-on, [aria-expanded="true"]) {
+        background: rgba(20, 24, 34, 0.07);
+    }
+    html[data-look="uppwind"]:not([data-look-off~="topbar"])[data-theme="light"]:not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__side .desk-right :is(.desk-icon, .side__foot .nav__item):is(.is-active, .is-on, [aria-expanded="true"]) { color: color-mix(in srgb, var(--k-accent) 62%, black); }
 }
 
 /* ── The content pane (computer, layouts a and b): the page in a rounded glass pane beside the playlists panel ── */
 @media (min-width: 861px) {
     html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__main {
-        margin-block-end: 8px; margin-inline-start: 12px; border-radius: 22px;
+        margin-block: 8px; margin-inline-start: 12px; border-radius: 22px;
         background: rgba(255, 255, 255, 0.035);
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075), 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     }
-    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):not(.has-fpanel):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__main { margin-inline-end: 12px; }
-    /* The side bars (playlists, friends): the page pane's own height, tint and opacity. */
+    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):is(:not(.has-fpanel), .is-settings-route):is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__main { margin-inline-end: 12px; }
+    /* Air between the bar's tabs and the pane; Réglages keeps Kaona Video's own top (theme.css). */
+    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv).is-settings-route:is([data-desk-layout="a"], [data-desk-layout="b"]) .kaona__main { margin-block-start: 0; }
+    /* The side bars (playlists, friends) and the small rail: the page pane's own height, tint and opacity. */
+    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) { --fpanel-top: 102px; }
     html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]) :is(.plpanel, .fpanel) {
-        top: 94px; bottom: calc(var(--k-bar-h, 88px) + 8px);
+        top: var(--fpanel-top); bottom: calc(var(--k-bar-h, 88px) + 8px);
         border: 0; border-radius: 22px;
         background: rgba(255, 255, 255, 0.035);
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075), 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     }
-    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]).has-plpanel .kaona__main { margin-left: 304px; /* the panel's own side, as theme.css */ }
-    html[data-look="uppwind"]:not([data-look-off~="pane"]):not([data-look-off~="rail"]):not(.is-tv):is([data-desk-layout="a"], [data-desk-layout="b"]).lk-rail-panel:not(.has-plpanel) .kaona__main { margin-inline-start: 84px; }
+    html[data-look="uppwind"]:not([data-look-off~="pane"]):not(.is-tv):not(.is-settings-route):is([data-desk-layout="a"], [data-desk-layout="b"]).has-plpanel .kaona__main { margin-inline-start: 304px; }
+    html[data-look="uppwind"]:not([data-look-off~="pane"]):not([data-look-off~="rail"]):not(.is-tv):not(.is-settings-route):is([data-desk-layout="a"], [data-desk-layout="b"]).lk-rail-panel:not(.has-plpanel) .kaona__main { margin-inline-start: 84px; }
 }
 
 

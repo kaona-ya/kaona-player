@@ -65,8 +65,7 @@ import java.util.concurrent.Executors
  *
  * Les titres viennent de l'appli (src/app/app.js, syncHomeItems → home.json).
  *
- * Pour qu'il remplace l'accueil de Google (fait le 06/11, voir KaonaHomeLauncher dans le manifeste) :
- *   adb shell am start -n fr.lucasmoreau.kaona.video.android/.KaonaHome --ez enable_home true
+ * Pour qu'il remplace l'accueil de Google (voir KaonaHomeLauncher dans le manifeste) :
  *   adb shell cmd package set-home-activity fr.lucasmoreau.kaona.video.android/.KaonaHomeLauncher
  *   adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
  *   adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
@@ -152,9 +151,6 @@ class KaonaHome : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Ouvert avec --ez enable_home true|false (adb) : devient l'accueil, ou ne l'est plus. adb ne peut
-        // pas activer le composant d'une appli publiée ; l'appli le peut pour elle-même.
-        if (intent?.hasExtra(EXTRA_ENABLE) == true) setAsHome(this, intent.getBooleanExtra(EXTRA_ENABLE, false))
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         prefs = getSharedPreferences("kaona_home", Context.MODE_PRIVATE)
 
@@ -1316,7 +1312,6 @@ class KaonaHome : Activity() {
             val h = shown ?: return
             h.runOnUiThread { if (shown === h) h.loadItems() }
         }
-        const val EXTRA_ENABLE = "enable_home"
 
         // Les rangées, dans l'ordre ; chacune se cache dans les réglages de l'accueil.
         private val SECTIONS = listOf(

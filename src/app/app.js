@@ -3,6 +3,7 @@
 
 import { spotifyAllowed } from './spotify-allowed.js';
 import { showTermsGate } from './terms-gate.js';
+import { emailSignIn } from './email-sign-in.js';
 import { mirroredIds } from './spotify-mirror.js';
 import { loadPlaylistArt, onPlaylistArt, playlistArt } from './playlist-art.js';
 import { loadAlbumLikes } from './album-likes.js';
@@ -17,7 +18,7 @@ import { setupInbox } from './inbox.js';
 import { setupDuo } from './duo-ui.js';
 import { setupShared, viewShared, sharedNavItems, sharedChooserRows } from './shared-playlist-view.js';
 import { createLiveRadios, viewLive, openRadioMenu, openRadioEditor, nowLine } from './live-view.js';
-import { stationCover, groupStations, mergeOrder } from './live-radios.js';
+import { stationCover, groupStations, mergeOrder, siteOf } from './live-radios.js';
 import { h, clear, lastSegment, thumb } from './dom.js';
 import * as views from './views.js';
 import { viewMissing } from './missing-view.js';
@@ -59,11 +60,12 @@ import { createSimilarPanel } from './similar-panel.js';
 import { setupCoverZoom } from './cover-zoom.js';
 import { createResume } from './resume.js';
 import { createRecentContexts } from './recent-contexts.js';
-import { createNowPlayingCredit, setAttributionPlatform, spotifyMark, soundcloudMark, jellyfinMark } from './attribution.js';
+import { createNowPlayingCredit, setAttributionPlatform, spotifyMark, spotifyName, soundcloudMark, jellyfinMark, openExternal } from './attribution.js';
+import { setStrictProbe, strictCover } from './spotify-brand.js';
 import { createFallback } from './fallback.js';
 import { createYouTubeDock } from './youtube-dock.js';
 import { createSpotifyEngine } from './spotify-engine.js';
-import { createSpotifyAdmin, createAccountAdmin } from './spotify-admin.js';
+import { createSpotifyAdmin, createAccountAdmin, createSpotifyStrict } from './spotify-admin.js';
 import { setupDrop } from './drop.js';
 import { createOpenedFiles } from './opened-files.js';
 import { viewTopLastfm, forgottenClassics, matchTop } from './top-view.js';
@@ -104,6 +106,7 @@ import { setupSoundPopover } from './sound-popover.js';
 import { setupDragToPlaylist } from './drag-to-playlist.js';
 import { icon, hasIcon, iconPath } from './icons.js';
 import { openReplaceSheet } from './replace-sheet.js';
+import { createQueueFill, serverSilentFor } from './queue-fill.js';
 import { setupMobile, haptic, syncNowPlaying, openQueueTab, refreshQueueTab, setupDevices, setupSpotifyRemote, openActionSheet, openWhySheet, openRemoteNowPlaying, openQualitySheet, openTrackInfoSheet } from './mobile.js';
 import { setTrackInfoExtra } from './mobile.js';
 import { trackSamplesBlock, personWorksSection } from './music-links-view.js';
@@ -132,7 +135,7 @@ import { playlistGesture, enhanceView } from './kit-gestures.js';
 import { setPlaylistShell, radioPlaylistId } from './library-playlists-ui.js';
 import { createLivingRadios } from './living-radio.js';
 
-export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim = null, root = null, bar = null, library, platform, kaona, db }) {
+export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim = null, root = null, bar = null, library, platform, kaona, db, listenRule = null }) {
     let player = null;
     let route = parseHash();
     let renderTimer = null;
@@ -223,7 +226,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // The fallback: another source, or YouTube's official player, for a track
     // that will not play (fallback.js, youtube-dock.js, replace-sheet.js).
     const replace = (id) => openReplaceSheet({ id, library, toast, getPlayer: () => player, restart: (tid) => fallback.restart(tid) });
-    const fallback = createFallback({ library, toast, getPlayer: () => player, chooseFor: replace });
+    const fallback = createFallback({ library, toast, getPlayer: () => player, chooseFor: replace, openUrl: (u) => openExternal(platform, u),
+        radioOf: (id) => { const st = liveRadios.byId(id); return st ? { name: st.name, site: siteOf(st), retired: !!st.retired } : null; } });
     const ytDock = createYouTubeDock({
         platform, toast,
         onFail: ({ trackId, message }) => {
@@ -233,18 +237,52 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         },
     });
     // Spotify songs are played by Spotify itself, through its official SDK or
-    // Spotify Connect, for the administrator account only (spotify-admin.js);
-    // a song it will not play, and every Spotify song of another account, goes
-    // to the fallback. The iPhone hands Spotify's songs to its Spotify app
-    // instead (spotify-app.js), which goes on with the screen locked.
+    // Spotify Connect. For the administrator account (spotify-admin.js), a song
+    // it will not play goes to the fallback. For an account where Spotify is
+    // strict (spotifyStrictDecision), a Spotify song plays by Spotify or not at
+    // all. An account not known yet: as before (no Spotify, the fallback). The
+    // iPhone hands Spotify's songs to its Spotify app instead (spotify-app.js),
+    // which goes on with the screen locked.
     const spotifyForAdmin = createSpotifyAdmin({ kaona });
+    const spotifyStrict = createSpotifyStrict({ kaona });
+    const spotifyPlays = () => spotifyForAdmin() || spotifyStrict();
+    if (typeof library.setSpotifyStrict === 'function') library.setSpotifyStrict(spotifyStrict);
+    // What shows a Spotify cover intact for a strict account (spotify-brand.js, attribution.css): a mark on the page.
+    setStrictProbe(spotifyStrict);
+    // Home's « récents » let go of Spotify's songs as soon as the account is known strict, and when a source arrives.
+    let strictWas = false;
+    const markStrict = (what) => {
+        const on = spotifyStrict() === true;
+        document.documentElement.toggleAttribute('data-sp-strict', on);
+        if (on && (!strictWas || what === 'servers')) recent.leaveSpotify().catch(() => {});
+        strictWas = on;
+    };
+    markStrict();
+    library.onChange(markStrict);
     const spotify = createSpotifyEngine({
         library, kaona, platform, toast,
         enabled: !(platform.mobile && platform.os === 'ios'),
-        allowed: spotifyForAdmin,
+        allowed: spotifyPlays,
         onFail: ({ trackId, message }) => fallback.onError({ trackId, track: player ? player.state().trackData : null, reason: 'spotify', message: t('app.engine.spotify', { msg: message }) }),
     });
     library.onChange((what) => { if (what === 'servers' || what === 'account-sources') spotify.start().catch(() => {}); });
+    // A server that no longer accepts this device's session: said once, with the way to sign in again.
+    const sayExpired = (id) => {
+        const s = library.serverById(id);
+        if (s) toast(t('sources.expiredToast', { name: s.name }), 8000, { label: t('sources.reconnect'), onclick: () => go('/sources') });
+    };
+    library.onChange((what, d) => { if (what === 'server-expired' && d) sayExpired(d.serverId); });
+    // One that refuses for now: said once, asked again by the library.
+    const sayDenied = (id) => { const s = library.serverById(id); if (s) toast(t('sources.deniedToast', { name: s.name }), 6000); };
+    library.onChange((what, d) => { if (what === 'server-denied' && d) sayDenied(d.serverId); });
+    // One whose address leads to another host: said once, its row in Sources has that address and what to do.
+    const sayMoved = (id) => { const s = library.serverById(id); if (s) toast(`${s.name} · ${t('sources.moved')}`, 8000, { label: t('views.summary.manage'), onclick: () => go('/sources') }); };
+    library.onChange((what, d) => { if (what === 'server-moved' && d) sayMoved(d.serverId); });
+    // An address of the account waiting for a yes on this device: said, answered on its row in Sources.
+    const sayAsked = (id) => { const s = library.serverById(id); if (s) toast(t('sources.askedToast', { name: s.name }), 8000, { label: t('views.summary.manage'), onclick: () => go('/sources') }); };
+    library.onChange((what, d) => { if (what === 'address-asked' && d) sayAsked(d.serverId); });
+    for (const s of library.allServers || []) if (library.askedAddress(s.id)) sayAsked(s.id);
+    for (const s of library.allServers || []) { if (library.movedNote(s.id)) sayMoved(s.id); else if (library.isAccessExpired(s.id)) sayExpired(s.id); else if (library.isAccessDenied(s.id)) sayDenied(s.id); }
     // A source changed or removed on another device of the account (library.js followAccount).
     library.onChange((what, d) => {
         if (what !== 'sources-followed' || !d) return;
@@ -259,16 +297,29 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A song's radio and the mixes of the day (radio.js), played at once.
     // What he knows already, the same on every device (known.js, kaona-api): radios and discoveries leave it out.
     const known = createKnown({ library, kaona, db });
-    let demoSeeded = false;
     library.onChange((what) => {
         if (what !== 'ready') return;
         known.load().then(() => known.push()).catch(() => {});
-        // The demonstration catalogue, once, a little after the first screen (demo-sources.js).
-        if (!demoSeeded) { demoSeeded = true; afterStartup(() => seedDemoMusic({ library, fetchImpl: platform.fetchImpl }), 3000); }
     });
+    // The demonstration catalogue, once, a little after the first screen (demo-sources.js). Not on 'ready': main.js
+    // loads the library before the app exists, so that first 'ready' has gone by when the app listens.
+    afterStartup(() => seedDemoMusic({ library, fetchImpl: platform.fetchImpl }), 3000);
     // 👍 / 👎 (feedback.js): what the mixes and radios keep or set aside.
     const feedback = createFeedback({ db, library });
     feedback.load().catch(() => {});
+    // Spotify removed (library.js purgeSpotifyOf): its song stops and its songs leave the queue.
+    library.onChange((what, serverId) => {
+        if (what !== 'spotify-leaving' || !player) return;
+        const its = (id) => String(id || '').startsWith(`sub:${serverId}:`);
+        const q = player.queue();
+        const queued = q.queue || [];
+        for (let i = queued.length - 1; i >= 0; i--) if (its(queued[i])) player.removeFromQueue(i);
+        const next = (q.next || []).filter(its);
+        if (next.length && typeof player.dropUpcoming === 'function') player.dropUpcoming(next);
+        if (its(player.state().track)) player.pause();
+    });
+    // A source removed: what the device erased with it (spotify-purge.js) is not written again.
+    library.onChange((what) => { if (what === 'servers') feedback.load().catch(() => {}); });
     // The artist's name in the player bar leads to its page (a SoundCloud
     // song: its uploader's SoundCloud page, sc-artist-view.js).
     // On the document, in the capture phase (18 Nov.: « j'ai cliqué sur le nom d'un artiste qui était dans ma
@@ -293,7 +344,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // (quality-badge.js, the common pill); a click opens the technical sheet. Painted
     // with the bar and at every player change; the engine's word repaints « en cours »
     // too. The phones' bar pill is mobile.js's (barQuality).
-    const qualityBadge = platform.mobile ? null : setupQualityBadge({ bar, getPlayer: () => player, getAudioOut: () => ctx.audioOut, library, openInfo: (t) => openTrackInfoSheet(t), onQuality: () => syncNowPlaying(), marks: { spotify: spotifyMark, soundcloud: soundcloudMark, jellyfin: jellyfinMark } });
+    const qualityBadge = platform.mobile ? null : setupQualityBadge({ bar, getPlayer: () => player, getAudioOut: () => ctx.audioOut, library, openInfo: (t) => openTrackInfoSheet(t), onQuality: () => syncNowPlaying(), marks: { spotify: spotifyName, soundcloud: soundcloudMark, jellyfin: jellyfinMark } });
     // The mixes made at night by kaona-api (its mixes.js), when the account has them.
     const prepared = createPreparedMixes({ kaona, db, library });
     const radioMaker = createRadio({ library, kaona, db, known, feedback, prepared });
@@ -518,6 +569,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         // « Ouvrir un fichier… » de l'ordinateur, sur la page Fichiers locaux (1er déc.) ; null ailleurs.
         get openFile() { return canOpenFile() ? openFilePicker : null; },
     };
+    // The queue kept from the last time: its songs read again from their server (queue-fill.js).
+    const drawQueue = () => { refreshQueueTab(); if (window.__kaonaFriends) window.__kaonaFriends.refreshQueue(); if (route.parts[0] === 'queue') scheduleRender(); };
+    const queueFill = ctx.queueFill = createQueueFill({ known: (id) => !!library.getTrackSync(id) || !!(player && player.getTrack(id)), load: library.playerTrack, skip: serverSilentFor(library), onFound: drawQueue });
+    const fillQueue = () => { if (player) { const q = player.queue(); queueFill.ask([...q.queue, ...q.next]); } };
+    library.onChange((what) => { if (what === 'ready' || what === 'servers' || what === 'server-up' || what === 'server-heard') { if (what === 'server-up') queueFill.again(); fillQueue(); } });
     // The side bar's right-click on a playlist (« Modifier », « Radio »…) works from the first screen (20 Nov.).
     setPlaylistShell(ctx);
     // The moon of « En cours » too: in Kaona Player the timer may change from the Video mode, with no tap here.
@@ -821,13 +877,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // bar and what it changes for the tabs are the player's alone: Kaona Music on its own keeps its
     // tabs exactly as they were.
     const inPlayer = (() => { try { return window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } })();
-    // The cog (window bar, desk bar, the Mac's Réglages…) opens Kaona Player's « Général » first (Lucas, 18 Nov.),
+    // Réglages (the cog, the phone's tab, the account's menu, Ctrl+K…) opens Kaona Player's « Général » first,
     // through the shell so its rubrics follow; Kaona Music alone has no rubrics and opens its settings.
     function openGeneralSettings() {
         if (inPlayer) {
             try {
                 const shell = window.parent.kaonaPlayer;
-                if (shell && typeof shell.openSettings === 'function') { shell.openSettings('general'); return; }
+                if (shell && typeof shell.openSettings === 'function') { setMenu(false); freshNav = true; shell.openSettings('general'); return; }
             } catch { /* the shell is gone */ }
             go('/settings?tab=general');
             return;
@@ -837,12 +893,20 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function selectTab(key, path = TAB_ROOTS[key]) {
         if (!path) return;
         const current = tabOf(route);
+        // Réglages opened from Kaona Video: the other tabs lead back to it.
+        if (inPlayer && current === 'settings' && key !== 'settings') {
+            try {
+                const shell = window.parent.kaonaPlayer;
+                if (shell && typeof shell.leaveSettingsFor === 'function' && shell.leaveSettingsFor(key)) return;
+            } catch { /* the shell is gone */ }
+        }
         if (inPlayer && isFullPlayerOpen() && player && typeof player.closeFullscreen === 'function') player.closeFullscreen();
+        // In the player, Réglages opens on « Général », at the top. Alone, a tab comes back where it was left,
+        // Réglages like the others.
+        if (inPlayer && key === 'settings' && route.raw !== '/settings?tab=general') { openGeneralSettings(); return; }
+        if (inPlayer && key === 'settings') { main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
         if (current !== key) {
-            // In the player, Réglages opens on its rubrics (the shell's bar), at the top. Alone, a tab
-            // comes back where it was left, Réglages like the others.
-            const fresh = inPlayer && key === 'settings';
-            go(fresh ? '/settings' : (lastOfTab[key] || path), { restore: !fresh });
+            go(lastOfTab[key] || path, { restore: true });
             return;
         }
         if (route.raw !== path) goTabRoot(path);
@@ -1231,7 +1295,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // extra.again: what a click does on the item of the screen already shown.
     function navItem(label, path, count, extra = {}) {
         const active = route.path === path || (path !== '/albums' && route.path.startsWith(path + '/')) || (path === '/albums' && route.parts[0] === 'album') || (path === '/tracks' && route.path === '/offline');
-        return h('button', { class: 'nav__item' + (active ? ' is-active' : '') + (extra.sub ? ' nav__item--sub' : ''), 'data-path': path, title: extra.title || null, onclick: () => { if (route.path === path && extra.again) { extra.again(); return; } if (extra.pick) extra.pick(); if (extra.open) { extra.open(); return; } go(path); } },
+        return h('button', { class: 'nav__item' + (active ? ' is-active' : '') + (extra.sub ? ' nav__item--sub' : ''), 'data-path': path, title: extra.title || null, 'aria-label': label, onclick: () => { if (route.path === path && extra.again) { extra.again(); return; } if (extra.pick) extra.pick(); if (extra.open) { extra.open(); return; } go(path); } },
             extra.mark ? extra.mark() : extra.icon ? (hasIcon(extra.icon) ? icon(extra.icon, { cls: 'nav__icon' }) : h('span', { 'aria-hidden': 'true' }, extra.icon)) : null,
             h('span', { class: 'nav__label' }, label),
             extra.pinned ? pinMark() : null,
@@ -1569,6 +1633,41 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A burst of library changes (a server's albums, the playlists' covers, a scan): the sidebar,
     // which holds every playlist, drawn once for the burst rather than once per change.
     let sidebarTimer = 0;
+    // The demonstration catalogue (the label's music, added on a first installation): one discreet row at the
+    // foot of the list while it is shown, with its « Masquer » at hand. Hidden, the row goes too; Réglages › Sources
+    // shows it again. Nothing of it is put forward anywhere else.
+    function demoNavItems() {
+        const id = typeof library.demoSourceId === 'function' ? library.demoSourceId() : '';
+        if (!id || !library.musicOn(id)) return [];
+        const s = (library.allServers || library.servers).find((x) => x.id === id);
+        const hide = async () => {
+            try {
+                await library.setServerMusic(id, false);
+                toast(t('views.demo.hiddenToast'), 5000);
+            } catch (e) { toast(e.message || String(e)); }
+            sidebarSoon();
+        };
+        const menu = (e) => openActionSheet({
+            title: s ? s.name : 'Uppwind', sub: t('views.demo.sub'), className: 'asheet--plmenu',
+            at: e ? { x: e.clientX, y: e.clientY } : undefined,
+            items: [
+                { iconHtml: fline('hide'), label: t('views.demo.hide'), onclick: hide },
+                { iconHtml: fline('settings'), label: t('views.summary.manage'), onclick: () => go('/sources') },
+            ],
+        });
+        // A click opens its menu where it was made (navItem's `open` gets no event: the pointer is kept first).
+        let at = null;
+        // « Uppwind » and its « Démo » tag: the full name does not fit beside them in the sidebar's width.
+        const row = navItem('Uppwind', '/sources', t('views.demo.navTitle'), { mark: markOf('uppwind'), title: t('views.demo.sub'), open: () => menu(at) });
+        row.addEventListener('pointerdown', (e) => { at = e; });
+        row.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menu(e); });
+        const x = h('button', { type: 'button', class: 'nav__demo-hide', title: t('views.demo.hide'), 'aria-label': t('views.demo.hide'), onclick: (e) => { e.stopPropagation(); hide(); } });
+        x.innerHTML = fline('hide');
+        // No title of its own: the last .nav__title is the playlists' (desk-layout.js moves what follows it into
+        // their panel), so the row stays with them in every layout.
+        return [h('div', { class: 'nav__demo' }, row, x)];
+    }
+    library.onChange((what) => { if (what === 'servers') sidebarSoon(); });
     function sidebarSoon() {
         if (!sidebarTimer) sidebarTimer = setTimeout(() => { sidebarTimer = 0; renderSidebar(); }, 0);
     }
@@ -1590,7 +1689,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                         h('div', { class: 'account__sub' }, me ? (me.email || 'Kaona ID') : t('app.account.noId')))),
                 h('div', { class: 'account__items' },
                     // The app's own icons (Lucas, 4 Nov.: the signs looked like special characters).
-                    accItem(icon('settings', { size: 20 }), me ? t('app.account.settings') : t('app.account.signInSettings'), '/settings'),
+                    accItem(icon('settings', { size: 20 }), me ? t('app.account.settings') : t('app.account.signInSettings'), openGeneralSettings),
                     // « Profil » (the Kaona ID: avatar, name, friends, activity) and « Sources & comptes » (Spotify,
                     // Last.fm, YouTube channels, music servers…), two entries told apart.
                     me ? accItem(icon('user', { size: 20 }), t('kp.profile.short'), '/profile') : null,
@@ -1631,7 +1730,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                 navItem(t('hub.title'), '/hub', null, { icon: 'together' }),
                 // « Téléchargés » is a tab of « Titres » now (19 Nov.).
                 h('div', { class: 'nav__title' }, t('common.playlists')),
-                ...playlistFolders()),
+                ...playlistFolders(),
+                ...demoNavItems()),
             h('div', { class: 'side__foot' },
                 // Kaona Player's bar: a round button titled « Réglages », as Kaona Video's (Lucas, 16 Nov.).
                 navItem(t('common.settings'), '/settings', null, { icon: 'settings', open: openGeneralSettings, title: deskLayoutOn ? t('common.settings') : me ? t('app.sidebar.signedInAs', { handle: me.handle }) : t('app.sidebar.signIn') }),
@@ -1671,7 +1771,10 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         } catch (e) { toast(e.message || String(e)); }
     }
     function choosePlaylist(trackIds) {
-        const ids = [...new Set((trackIds || []).filter(Boolean))];
+        const asked = [...new Set((trackIds || []).filter(Boolean))];
+        const ids = library.keepable(asked);
+        // Strict Spotify: its songs stay at Spotify, and it is said.
+        if (ids.length < asked.length) toast(t('library.playlist.spotifyOnly'), 5000);
         if (!ids.length) return;
         const prev = document.activeElement;
         document.querySelectorAll('dialog.sheet').forEach((d) => d.remove());
@@ -1742,7 +1845,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A song dragged onto a playlist of the sidebar (drag-to-playlist.js).
     if (!platform.mobile) setupDragToPlaylist({ library, toast });
     // Quick command palette (Ctrl+K / ⌘K) and keyboard shortcuts (shortcuts-help.js).
-    const palette = !platform.mobile ? setupCommandPalette({ library, getPlayer: () => player, go, radio, sleep, toast }) : null;
+    const palette = !platform.mobile ? setupCommandPalette({ library, getPlayer: () => player, go, openSettings: openGeneralSettings, radio, sleep, toast }) : null;
     if (!platform.mobile) setupShortcuts({ getPlayer: () => player, platform, onOpenPalette: () => palette && palette.toggle() });
     // The shortcuts the user adds (right click › Ajouter un raccourci…, listed in Réglages › Raccourcis).
     if (!platform.mobile) ctx.userShortcuts = createUserShortcuts({ platform, go, toast });
@@ -1845,7 +1948,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         if (what === 'listen') return;
         if (what === 'likes') {
             // The bar's heart follows (a platform's likes read, a heart taken elsewhere).
-            if (player && typeof player.paintBar === 'function') player.paintBar(true);
+            if (player && typeof player.paintBar === 'function') player.paintBar();
             if (likesShown()) scheduleRender();
             return;
         }
@@ -1916,11 +2019,16 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         wake: (m) => iosBridge.spotifyWake(m), log: (t) => iosBridge.log(t),
         release: (type, data) => fallback.onEvent(type, data),
         enabled: iphoneSpotify,
-        allowed: spotifyForAdmin,
+        allowed: spotifyPlays,
         // Lucas, 18 Nov.: « réveille Spotify » (Spotify not running: it opens on the song, then comes back).
         switchApp: iphoneSpotify,
         // The SDK's App Remote, when the host gives one (src/hosts/spotify-remote.js): the Web API stays the fallback.
         appRemote: iphoneSpotify ? platform.spotifyRemote || null : null,
+        // Its songs are listens for the administrator only, as kaona-api said it for this very session: no answer for
+        // it (the value the device keeps for the playback is not one) and any other account count nothing.
+        countsListens: () => typeof kaona.isAdmin === 'function' && kaona.isAdmin() === true,
+        onListen: (listen) => library.logPlay(listen).catch((e) => console.warn('[spotify-app]', e)),
+        releaseListen: (id) => (listenRule ? listenRule.release(id) : null),
     });
     // The iPhone: Spotify only in its own app, so a song's other copy (SoundCloud) comes first (library.js sourceRank).
     if (iphoneSpotify && typeof library.setSpotifyOutside === 'function') library.setSpotifyOutside(true);
@@ -2269,7 +2377,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             if (cover !== lastCover) {
                 lastCover = cover;
                 if (accentOn && !themes.state().livingCover) applyAccentFromCover(cover);
-                themes.onCoverChange(cover).catch(() => {});
+                document.documentElement.toggleAttribute('data-sp-held', strictCover(cover));
+                themes.onCoverChange(strictCover(cover) ? '' : cover).catch(() => {});
                 if (appIcon) appIcon.onCover(cover).catch(() => {});
             }
             // The sidebar count and the queue screen follow the player's queue.
@@ -2277,11 +2386,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             const sig = q.now + '|' + q.queue.join(',') + '|' + q.next.join(',');
             if (sig !== queueSig) {
                 queueSig = sig;
+                fillQueue();
                 renderSidebar();
                 if (window.__kaonaFriends) window.__kaonaFriends.refreshQueue();
                 if (route.parts[0] === 'queue') scheduleRender();
             }
         });
+        fillQueue();
         renderSidebar();
         syncQueueButton();
         render().catch(console.error);
@@ -2362,9 +2473,16 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         const where = window.__kaonaInbox && typeof window.__kaonaInbox.hostRoot === 'function' ? window.__kaonaInbox.hostRoot() : null;
         return showTermsGate({ url, platform, ...(where || {}) });
     });
+    // An action refused for the kind of session (a device code, a media server): signed in by e-mail here, then it goes on.
+    if (typeof kaona.setAccessHook === 'function') kaona.setAccessHook(async ({ text }) => {
+        const where = window.__kaonaInbox && typeof window.__kaonaInbox.hostRoot === 'function' ? window.__kaonaInbox.hostRoot() : null;
+        const r = await emailSignIn({ kaona, device: views.deviceName(platform), text, ...(where || {}) });
+        if (r === 'other') throw new Error(t('access.other'));
+        return r === 'same';
+    });
     // What the account may see (Spotify), read again at each start: kept for the next one (kaona-client features).
     // Its isAdmin opens Digging (canMyDiscover): the side bar and the screen drawn again once it is known.
-    if (typeof kaona.refreshAccount === 'function' && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn()) kaona.refreshAccount().then(() => { sidebarSoon(); scheduleRender(); spotify.start().catch(() => {}); spotifyApp.refresh(); }).catch(() => {});
+    if (typeof kaona.refreshAccount === 'function' && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn()) kaona.refreshAccount().then(() => { markStrict(); sidebarSoon(); scheduleRender(); spotify.start().catch(() => {}); spotifyApp.refresh(); }).catch(() => {});
     if (platform.mobile) { renderTopbar(); if (typeof kaona.onChange === 'function') kaona.onChange(() => renderTopbar()); }
     // Shared playlists and the film night with a friend: on a computer for now (kaona-player-windows).
     if (!platform.mobile) { setupShared({ kaona, library, toast, go, getPlayer: () => player, onChange: () => sidebarSoon() }); setupDuo({ kaona, library, getPlayer: () => player, toast, bar, go, notify: platform.notify }); }
@@ -2473,7 +2591,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         // Another device plays: the computer's bar shows it and drives it (remote-bar.js).
         if (!platform.mobile) remoteBar = setupRemoteBar({ bar, connect: c, getPlayer: () => player, toast });
         // Discord on this computer shows what the phone plays (discord.js, relay), even hidden in the tray.
-        if (platform.desktop && ctx.discord) c.watch((list, at) => ctx.discord.relay(list, at), { background: true });
+        if (platform.desktop && ctx.discord) c.watch((list, at) => ctx.discord.relay((list || []).filter((d) => { const ref = d && d.state && d.state.track && d.state.track.ref; return !ref || library.keepable([ref]).length > 0; }), at), { background: true });
         // The phone's devices button, in the mini-player and « en cours ».
         setupDevices({ connect: c, kind: platform.kind === 'tauri' ? (platform.mobile ? 'mobile' : 'desktop') : 'web' });
     }
@@ -2518,6 +2636,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         // The phone's own downloads, recorded when it says it made some (KaonaDownloads.kt).
         offlineKeeper,
         together,
+        // Home's « récents », when another device's list arrives (main.js, settings-sync.js).
+        recent,
         // The live radios (host-common.js plays their stations as songs of passage).
         liveRadios,
         radioKeep,
@@ -2534,6 +2654,9 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         onEngineAudio: (audio) => { ytDock.setAudio(audio); spotify.setAudio(audio); },
         // The iPhone's Spotify app as the player's clock (spotify-app.js transport(), host-common.js).
         spotifyTransport: () => spotifyApp.transport(),
+        // A server's song cut while it played, held until it goes on (fallback.js).
+        heldTransport: () => fallback.transport(),
+        onTrackLoad: (id) => fallback.onLoad(id),
         spotifyLoadSource: (audio, t, src) => spotifyApp.loadSource(audio, t, src),
         spotifyPlays: (id) => spotifyApp.plays(id),
         onBarPaint: (st) => { fallback.onBarPaint(st); paintSuggested(st); if (qualityBadge) qualityBadge.paint(st); if (platform.bitPerfect) lockBarVolume(bar); },

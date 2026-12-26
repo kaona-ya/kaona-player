@@ -7,11 +7,13 @@
 
 import { h } from './dom.js';
 import { t } from './i18n.js';
+import { askOnce, askedBy } from './ask-once.js';
 import { stillImg } from './friends-panel.js';
 import { joinArtistFriends } from './social-a-core.js';
 import { personPicture, playByName, lastfmMark } from './social-a-ui.js';
 
 const AGAIN_MS = 6000;
+const KEEP_MS = 2 * 60 * 1000; // the page drawn again: the friends it had
 
 /** The block (hidden until someone is in it). */
 export function artistFriendsBlock({ artist, kaona, library = null, player = null, go = () => {} } = {}) {
@@ -41,7 +43,9 @@ export function artistFriendsBlock({ artist, kaona, library = null, player = nul
     }
 
     let first = null;
-    kaona.artistFriends(name).then((r) => {
+    const key = `friends:${askedBy(kaona)}:${name}`;
+    const ask = (which) => askOnce(which, () => kaona.artistFriends(name), { keep: KEEP_MS }).promise;
+    ask(key).then((r) => {
         first = (r && Array.isArray(r.friends)) ? r.friends : [];
         friends = joinArtistFriends(first);
         paint();
@@ -49,7 +53,7 @@ export function artistFriendsBlock({ artist, kaona, library = null, player = nul
         if (r && r.partial) {
             setTimeout(() => {
                 if (!box.isConnected) return;
-                kaona.artistFriends(name).then((again) => {
+                ask(key + ':again').then((again) => {
                     if (!box.isConnected || !again || !Array.isArray(again.friends)) return;
                     friends = joinArtistFriends(first, again.friends);
                     paint();

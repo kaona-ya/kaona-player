@@ -35,6 +35,8 @@ import kit, { KIT_LANGS } from './strings/kit.js';
 // The Microsoft Store package's line in Réglages (15 languages).
 import store, { STORE_LANGS } from './strings/store.js';
 import moderation, { MOD_LANGS } from './strings/moderation.js';
+// What the account's session opens on this device (15 languages).
+import access, { ACCESS_LANGS } from './strings/access.js';
 // The interface's look (Réglages › Apparence, 15 languages).
 import look, { LOOK_LANGS } from './strings/look.js';
 
@@ -50,7 +52,7 @@ export const RTL_LANGS = ['ar'];
 export const isRtl = (code) => RTL_LANGS.includes(code);
 /** The suite's key (localStorage): the setting, a code of LANGS or 'auto'. */
 export const LOCALE_KEY = 'kaona:locale';
-export const AREAS = { common, app, views, mobile, services, desktop, library, share, social, swipe, ytchannels, kit, store, moderation, look };
+export const AREAS = { common, app, views, mobile, services, desktop, library, share, social, swipe, ytchannels, kit, store, moderation, access, look };
 
 function table(i) {
     const out = {};
@@ -82,7 +84,7 @@ export async function ensureLang(code) {
     if (!code || TABLES[code] || !LOADERS[code]) return TABLES[code] || fr;
     if (!inflight.has(code)) {
         inflight.set(code, LOADERS[code]().then((m) => {
-            TABLES[code] = { ...(m.default || m), ...(SHARE_LANGS[code] || {}), ...(SOCIAL_LANGS[code] || {}), ...(SWIPE_LANGS[code] || {}), ...(YTCH_LANGS[code] || {}), ...(KIT_LANGS[code] || {}), ...(STORE_LANGS[code] || {}), ...(MOD_LANGS[code] || {}), ...(LOOK_LANGS[code] || {}) };
+            TABLES[code] = { ...(m.default || m), ...(SHARE_LANGS[code] || {}), ...(SOCIAL_LANGS[code] || {}), ...(SWIPE_LANGS[code] || {}), ...(YTCH_LANGS[code] || {}), ...(KIT_LANGS[code] || {}), ...(STORE_LANGS[code] || {}), ...(MOD_LANGS[code] || {}), ...(ACCESS_LANGS[code] || {}), ...(LOOK_LANGS[code] || {}) };
             return TABLES[code];
         }).finally(() => inflight.delete(code)));
     }
@@ -192,6 +194,14 @@ export function onLangSettingChange(fn) {
 }
 
 const missing = new Set();
+// « {n?titre|titres} »: the first when the number `n` is one (French counts 0 and 1,5 there too), else the second,
+// which may hold {n} itself. A number already written for reading (« 1 234 » and « 1,5 » in French, « 1,000 » in English) is understood.
+const PLURAL = /\{(\w+)\?([^{}|]*)\|((?:[^{}]|\{\w+\})*)\}/g;
+function isOne(value) {
+    const n = Number(String(value).replace(/\s/g, '').replace(/,/g, lang === 'fr' ? '.' : ''));
+    return lang === 'fr' ? n < 2 : n === 1;
+}
+
 export function t(key, vars) {
     const dict = TABLES[lang] || en;
     let v = dict[key];
@@ -202,7 +212,7 @@ export function t(key, vars) {
         return key;
     }
     if (typeof v === 'function') return v(vars || {});
-    return vars ? v.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : v;
+    return vars ? v.replace(PLURAL, (m, k, one, many) => (k in vars ? (isOne(vars[k]) ? one : many) : m)).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : v;
 }
 
 const DATE_LOCALES = {
@@ -210,6 +220,9 @@ const DATE_LOCALES = {
     pt: 'pt-PT', nl: 'nl-NL', pl: 'pl-PL', tr: 'tr-TR', ru: 'ru-RU', ar: 'ar-u-nu-latn',
     sv: 'sv-SE', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN',
 };
+
+/** A big number in few signs, as the language writes it: « 812,3 k », « 40 M ». */
+export const compactCount = (n) => new Intl.NumberFormat(dateLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n) || 0);
 
 /** The locale for dates and numbers (toLocaleDateString, Intl). */
 export function dateLocale() {

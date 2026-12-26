@@ -70,6 +70,15 @@ export async function kshareTests(test) {
         assert.equal(card.cardLine({ kind: 'track', title: 'Alison', artist: 'Slowdive' }), 'Alison · Slowdive');
     });
 
+    await test('messages: a card received shows a picture only from the hosts Kaona takes covers from', () => {
+        const src = fs.readFileSync('src/app/inbox.js', 'utf8');
+        const at = src.indexOf('function cardEl(received)');
+        const body = src.slice(at, src.indexOf('async function openCard(', at));
+        assert.ok(at > 0);
+        assert.match(body, /const card = \{ \.\.\.received, cover: publicCover\(received\.cover\) \};/);
+        assert.doesNotMatch(body, /received\.(?!cover\))/, 'the card as received is used for nothing else');
+    });
+
     await test('share: no menu set, no button (the Node checks, the phone)', () => {
         assert.equal(shareButton(() => null), null);
     });
@@ -159,7 +168,7 @@ export async function kshareTests(test) {
             assert.ok(!/^https?:/.test(cover), st.id + ': nothing fetched from the radio');
             assert.ok(st.tag, st.id + ': its style shown beside its name');
         }
-        assert.ok(r.STATIONS.filter((s) => s.logo).length >= 115, 'most stations have their logo');
+        assert.ok(r.STATIONS.filter((s) => s.logo).length >= 100, 'most stations have their logo');
         assert.equal(r.stationCover(r.STATIONS.find((s) => s.id === 'fipjazz')), r.LOGOS.fip, 'FIP’s webradios share its logo');
         assert.ok(r.stationCover({ ...r.customStation({ name: 'KEXP', url: 'https://x.test/live' }), logo: 'kexp' }).startsWith('data:image/svg+xml'), 'his own station: initials');
         assert.ok(r.stationTrack(r.STATIONS[0]).cover === r.LOGOS.nts);

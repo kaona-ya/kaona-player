@@ -78,7 +78,7 @@
     grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr);
 }
 .kvdash__seen {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .kvdash__dim,
 .kvdash__subtitle {

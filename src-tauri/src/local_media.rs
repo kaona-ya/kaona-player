@@ -26,6 +26,10 @@ use crate::proxy;
 /// Connections being served (local_http.rs, MAX_CONNS).
 static CONNS: AtomicUsize = AtomicUsize::new(0);
 
+/// An answer nobody has read for that long is given up, and its place freed. Long, as a paused song
+/// stops reading too.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
 /// "http://127.0.0.1:<port>/<token>", or None when the server could not start
 /// (the app then keeps the asset: addresses).
 pub fn base() -> Option<String> {
@@ -106,6 +110,7 @@ fn plain(w: &mut impl Write, code: u16, cors: &[(String, String)], msg: &str) ->
 
 fn serve(conn: TcpStream, prefix: &str, port: u16) -> std::io::Result<()> {
     conn.set_read_timeout(Some(Duration::from_secs(30)))?;
+    conn.set_write_timeout(Some(WRITE_TIMEOUT))?;
     let mut reader = BufReader::new(conn.try_clone()?);
     let mut w = conn;
     // No more than 8 KiB of line and headers.
@@ -217,10 +222,11 @@ pub fn allow_offline(dir: PathBuf) {
 
 /// What the page may read (media_scope.rs): `/f/` serves nothing else
 /// (media_rule.rs). Without it, no file is served.
-static SCOPE: OnceLock<tauri::scope::fs::Scope> = OnceLock::new();
+type Allows = Box<dyn Fn(&Path) -> bool + Send + Sync>;
+static SCOPE: OnceLock<Allows> = OnceLock::new();
 
 pub fn use_scope(scope: tauri::scope::fs::Scope) {
-    let _ = SCOPE.set(scope);
+    let _ = SCOPE.set(Box::new(move |p| scope.is_allowed(p)));
 }
 
 fn in_offline(path: &Path) -> bool {
@@ -238,7 +244,7 @@ fn serve_file(w: &mut TcpStream, head: &Head, cors: &[(String, String)], encoded
     // Songs and pictures the page may read (the asset scope), and Kaona's
     // offline files: a token that leaked opens nothing else (media_rule.rs).
     let allowed = crate::media_rule::may_serve(&path, mime_of(&path) != OTHER, in_offline(&path), |p| {
-        SCOPE.get().is_some_and(|s| s.is_allowed(p))
+        SCOPE.get().is_some_and(|allows| allows(p))
     });
     if !allowed {
         return plain(w, 404, cors, "");
@@ -336,6 +342,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("essai son.mp3");
         std::fs::write(&f, b"0123456789").unwrap();
+        // The folder is one the page was given (the asset scope, in the app).
+        let opened = dir.clone();
+        let _ = SCOPE.set(Box::new(move |p| p.starts_with(&opened)));
         let base = base().expect("server");
         let url = |p: &str| format!("{base}/f/{}", p.replace('/', "%2F").replace(' ', "%20"));
         let get = |u: &str, extra: &str| -> String {

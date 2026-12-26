@@ -29,6 +29,7 @@
 // Ce module ne touche ni au DOM ni au stockage au chargement : app.js est aussi lu par les tests de node.
 
 import { h } from './dom.js';
+import { L, dateLocale, getLang } from './i18n.js';
 import { trackName } from './profile.js';
 import { DEFAULT_JELLYFIN_URL } from '../sources/jellyfin.js';
 
@@ -105,7 +106,7 @@ export function readyToStart(state, need) {
 
 export function prepText(ahead, need) {
     const got = Math.max(0, Math.min(need, Math.floor(Number(ahead) || 0)));
-    return `Préparation du mode fluide… ${got} / ${need} s`;
+    return L('Préparation du mode fluide… {got} / {need} s', { got, need });
 }
 
 /**
@@ -113,9 +114,9 @@ export function prepText(ahead, need) {
  * s'est arrêté de lui-même à 120 s d'avance (normal) ; sa vitesse ne dit alors rien, jamais « lent ».
  */
 export function gaugeOf(speed, { paused = false } = {}) {
-    if (paused) return { tone: 'green', label: 'en avance', hint: 'le NAS a pris de l’avance et attend' };
+    if (paused) return { tone: 'green', label: 'en avance', hint: 'le serveur a pris de l’avance et attend' };
     const v = Number(speed);
-    if (speed == null || speed === '' || !Number.isFinite(v) || v <= 0) return { tone: 'none', label: 'mesure…', hint: 'vitesse du NAS en cours de mesure' };
+    if (speed == null || speed === '' || !Number.isFinite(v) || v <= 0) return { tone: 'none', label: 'mesure…', hint: 'vitesse du serveur en cours de mesure' };
     const label = `×${v.toFixed(2).replace('.', ',')}`;
     if (v >= GAUGE_GREEN) return { tone: 'green', label, hint: 'temps réel assuré' };
     if (v >= GAUGE_ORANGE) return { tone: 'orange', label, hint: 'préchargement conseillé' };
@@ -165,7 +166,7 @@ export function localStateOf(status) {
 }
 
 const LOCAL_OPTION = Object.freeze({
-    ready: { label: 'Local (GPU)', disabled: false, note: 'RIFE, 60 i/s', ready: true },
+    ready: { label: 'Local (GPU)', disabled: false, engine: 'RIFE', ready: true },
     prepare: { label: 'Local (GPU)', disabled: false, note: 'à préparer' },
     light: { label: 'Local', disabled: false, note: 'processeur (MVTools)' },
     restart: { label: 'Local', disabled: true, note: 'relancer l’app' },
@@ -183,8 +184,11 @@ export function smoothOptions({ nas = false, local = '', localSoon = false } = {
     const list = [];
     const localReady = loc === 'ready';
     if (nas || localReady) list.push({ id: 'auto', label: 'Auto', disabled: false, note: localReady ? 'ce PC' : 'le serveur Kaona' });
-    if (nas) list.push({ id: 'nas', label: 'Serveur Kaona', disabled: false, note: '1080p, 60 i/s' });
-    if (loc && LOCAL_OPTION[loc]) list.push({ id: 'local', ...LOCAL_OPTION[loc] });
+    if (nas) list.push({ id: 'nas', label: 'Serveur Kaona', disabled: false, note: `1080p, ${perSecond(60)}` });
+    if (loc && LOCAL_OPTION[loc]) {
+        const { engine, ...option } = LOCAL_OPTION[loc];
+        list.push({ id: 'local', ...option, ...(engine ? { note: `${engine}, ${perSecond(60)}` } : {}) });
+    }
     return list;
 }
 
@@ -239,10 +243,88 @@ export function localGaugeOf({ vfFps = 0, target = 60000 / 1001, drops = 0, seco
     const ratio = v / (Number(target) || 60000 / 1001);
     const lost = Math.max(0, Number(drops) || 0);
     const perMin = Number(seconds) > 0 ? (lost * 60) / Number(seconds) : lost;
-    const label = `${v.toFixed(2).replace('.', ',')} i/s`;
+    const label = perSecond(v.toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     if (ratio >= LOCAL_GREEN_RATIO && perMin < 3) return { tone: 'green', label, hint: 'temps réel tenu' };
     if (ratio >= LOCAL_ORANGE_RATIO && perMin < 30) return { tone: 'orange', label, hint: 'quelques images perdues' };
     return { tone: 'red', label, hint: 'trop lent : revenir à la lecture normale ?' };
+}
+
+/**
+ * Les images par seconde vraiment montrées par le filtre local : celles que mpv lui a demandées moins celles qu'il a
+ * perdues, sur les relevés gardés ({ at, asked, drops, generation }, ms). `estimated-vf-fps` ne le dit pas : il se
+ * déduit des dates des images et reste à la cadence visée quand le calcul ne suit pas. null : pas assez de relevés
+ * (2 s au moins, sans saut ni pause entre eux : le pilote repart alors d'une liste vide).
+ */
+export const RATE_MIN_MS = 2000;
+export const RATE_WINDOW_MS = 5000;
+export function obtainedRate(samples) {
+    const list = Array.isArray(samples) ? samples : [];
+    const last = list[list.length - 1];
+    if (!last) return null;
+    const first = list.find((x) => last.at - x.at <= RATE_WINDOW_MS) || list[0];
+    const ms = last.at - first.at;
+    if (!(ms >= RATE_MIN_MS)) return null;
+    return Math.max(0, ((last.asked - first.asked - (last.drops - first.drops)) * 1000) / ms);
+}
+
+/** Les relevés suivants : vides après un saut (le script repart) ou une remise à zéro des images perdues. */
+export function rateSamples(samples, next) {
+    const list = Array.isArray(samples) ? samples : [];
+    const last = list[list.length - 1];
+    if (!last) return [next];
+    if (next.at <= last.at) return list;
+    if (next.generation !== last.generation || next.drops < last.drops || next.asked < last.asked) return [next];
+    const kept = [...list, next];
+    while (kept.length > 2 && next.at - kept[1].at >= RATE_WINDOW_MS) kept.shift();
+    return kept;
+}
+
+/**
+ * La cadence à écrire : la cadence visée quand elle est tenue (à 2 % près, la précision du relevé), sinon celle
+ * mesurée, à l'unité. À vitesse réduite, le film demande moins d'images : la visée baisse avec lui.
+ */
+export function shownRate(measured, target, speed = 1) {
+    const v = Number(measured);
+    if (measured == null || !Number.isFinite(v)) return 0;
+    const aim = (Number(target) || 60000 / 1001) * Math.min(1, Number(speed) || 1);
+    return v >= aim * LOCAL_GREEN_RATIO ? aim : Math.round(v);
+}
+
+// ── L'avance du filtre local : les images déjà calculées après celle que mpv vient de demander, comptées par le
+// script (smooth_local.vpy), jamais estimées. ──
+const HELD_MEMORY = 1;
+const HELD_BATTERY = 2;
+const HELD_FILM = 4; // les images de ce film ne se gardent pas (Dolby Vision, HDR10+, AV1), ou mpv ne le sait pas encore
+const HELD_REST = 8; // l'avance a été rendue pendant une longue pause
+
+/** { images, seconds, maxSeconds, maxBytes, state } d'après le relevé du lecteur (mpv.rs, SmoothLead) ; null sans relevé,
+ *  ou pour un film sans avance : rien n'en est dit à l'écran. */
+export function leadOf(sm, { paused = false, emptied = false } = {}) {
+    if (!sm || !(Number(sm.fps) > 0) || !sm.engine) return null;
+    const images = Math.max(0, Number(sm.lead) || 0);
+    const limit = Math.max(0, Number(sm.limit) || 0);
+    const held = Number(sm.held) || 0;
+    if (held & HELD_FILM) return null;
+    let state = '';
+    if (held & HELD_REST) state = 'rest';
+    else if (!limit) state = 'none';
+    else if (images >= limit) state = 'full';
+    else if (held & HELD_BATTERY) state = 'battery';
+    else if (held & HELD_MEMORY) state = 'memory';
+    else if (emptied) state = 'emptied';
+    else if (paused) state = 'filling';
+    return { images, seconds: images / sm.fps, maxSeconds: limit / sm.fps, maxBytes: limit * (Number(sm.frameBytes) || 0), state };
+}
+
+const oneDecimal = (n) => n.toLocaleString(dateLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** « 11,5 s · 690 images · au maximum ». */
+export function leadText(lead) {
+    if (!lead) return '';
+    if (lead.state === 'none') return L('aucune : pas assez de mémoire libre');
+    if (lead.state === 'rest') return L('mémoire rendue : le calcul reprend à la lecture');
+    const why = { full: 'au maximum', battery: 'batterie faible', memory: 'mémoire presque pleine', emptied: 'vidée par le saut', filling: 'calcul en cours' }[lead.state];
+    return [L('{s} s · {n} images', { s: oneDecimal(lead.seconds), n: lead.images }), why ? L(why) : ''].filter(Boolean).join(' · ');
 }
 
 // ── Le témoin en direct de la fenêtre « 60 » (Lucas, 24 nov. soir) : le moteur, l'image, la cadence réelle, les
@@ -295,12 +377,12 @@ export function fluidityVerdict({ fps = 0, target = 60000 / 1001, drops = 0, sec
     return { ...VERDICTS[Math.max(...ranks)] };
 }
 
-/** Une cadence à la française : « 60 », « 59,94 », « 23,976 ». */
+/** Une cadence, avec la virgule ou le point de la langue : « 60 », « 59,94 », « 23,976 ». */
 export function fmtFps(n) {
     const v = Number(n);
     if (!(v > 0)) return '—';
     if (Math.abs(v - Math.round(v)) < 0.005) return String(Math.round(v));
-    return v.toFixed(3).replace(/0+$/, '').replace('.', ',');
+    return v.toLocaleString(dateLocale(), { maximumFractionDigits: 3 });
 }
 
 /** La définition d'une image, comme la pastille de qualité : « 4K », « 1440p », « 1080p », « 720p »… */
@@ -314,6 +396,10 @@ export function resLabel(w, hgt) {
     if (W >= 1200 || H >= 700) return '720p';
     return `${H || Math.round((W * 9) / 16)}p`;
 }
+
+/** « 60 i/s », « 23,976 → 59,94 i/s », dans la langue. */
+const perSecond = (n) => L('{n} i/s', { n });
+const reduced = (text, yes) => (yes ? L('{text} (réduit en 1080p)', { text }) : text);
 
 /** Une durée écoulée, à la française : « 37 s », « 2 min », « 2 min 10 ». */
 export function fmtElapsed(sec) {
@@ -337,8 +423,8 @@ export function prepareView(p) {
         const exp = Number(st.expectedSec) > 0 ? Number(st.expectedSec) : 0;
         const est = exp ? (el / exp) * 100 : Number(st.percent) || 0;
         const pct = Math.round(Math.max(0, Math.min(95, est)));
-        if (pct < 95) return { text: `Préparation du moteur… ${pct} % · ${fmtElapsed(el)}`, pct, indeterminate: false, running: true };
-        return { text: `Préparation en cours… ${fmtElapsed(el)} — la première fois peut prendre 2 à 4 min`, pct: null, indeterminate: true, running: true };
+        if (pct < 95) return { text: L('Préparation du moteur… {pct} % · {time}', { pct, time: fmtElapsed(el) }), pct, indeterminate: false, running: true };
+        return { text: L('Préparation en cours… {time} — la première fois peut prendre 2 à 4 min', { time: fmtElapsed(el) }), pct: null, indeterminate: true, running: true };
     }
     if (st.error && !st.cancelled) return { text: 'La préparation a échoué : réessayer', pct: null, indeterminate: false, running: false };
     return { text: 'Préparer le moteur RIFE (1 à 4 min, une seule fois)', pct: null, indeterminate: false, running: false };
@@ -404,16 +490,16 @@ export const SMOOTH_ERROR_TEXT = Object.freeze({
     'local-need-rife': 'RIFE est nécessaire pour la 4K : appuie sur Préparer',
     'local-no-4k': 'Mode fluide local impossible en 4K sans carte Nvidia (RIFE) : lecture normale.',
     'local-wait': 'Le moteur RIFE se prépare : lecture normale en attendant, le mode 60 i/s suivra tout seul',
-    occupe: 'Mode fluide occupé : le NAS en prépare déjà pour d’autres. Lecture normale.',
+    occupe: 'Mode fluide occupé : le serveur en prépare déjà pour d’autres. Lecture normale.',
     dv5: 'Mode fluide impossible pour ce film (Dolby Vision 5). Lecture normale.',
     'deja-fluide': 'Ce film est déjà à plus de 30 i/s : pas besoin du mode fluide.',
-    'fichier-absent': 'Le NAS ne trouve pas le fichier de ce film : lecture normale.',
+    'fichier-absent': 'Le serveur ne trouve pas le fichier de ce film : lecture normale.',
     audio: 'Le son de ce film ne passe pas sur cet appareil en mode fluide : lecture normale.',
     refuse: 'Mode fluide refusé pour ce film. Lecture normale.',
     injoignable: 'Kaona ID injoignable : lecture normale.',
-    lent: 'Le NAS prépare trop lentement : lecture normale.',
+    lent: 'Le serveur prépare trop lentement : lecture normale.',
     flux: 'Le flux du mode fluide ne se lit pas : lecture normale.',
-    arret: 'Le NAS a arrêté le mode fluide : lecture normale.',
+    arret: 'Le serveur a arrêté le mode fluide : lecture normale.',
     autre: 'Mode fluide indisponible : lecture normale.',
 });
 
@@ -591,15 +677,17 @@ export function createSmooth(deps) {
         if (!force && localStatus && Date.now() - localStatusAt < 5000) return Promise.resolve(localStatus);
         if (localFetch) return localFetch;
         const before = statusShape(localStatus);
+        const had = !!localStatus;
         const wasReady = localStateOf(localStatus) === 'ready';
         localFetch = platform
             .smoothLocalStatus()
-            .catch(() => null)
+            .catch(() => localStatus) // pas de réponse cette fois : l'état connu reste
             .then((st) => {
                 localFetch = null;
                 localStatus = st;
                 localStatusAt = Date.now();
-                if (statusShape(st) !== before && deps.popoverOpen()) deps.render();
+                // Le bouton « 60 » vient avec le premier état lu : la barre est redessinée, menu ouvert ou non.
+                if ((statusShape(st) !== before && deps.popoverOpen()) || (!had && localStateOf(st))) deps.render();
                 else if (st) paint();
                 // Le moteur vient d'être prêt (ici ou ailleurs) : RIFE prend la place de MVTools, ou se pose.
                 if (!wasReady && localStateOf(st) === 'ready' && !prepTimer) switchToRife();
@@ -675,7 +763,7 @@ export function createSmooth(deps) {
             }
             if (err) {
                 lastIssue = { itemId: s.itemId, kind: 'autre' };
-                if (manual || deps.getSession() === s) deps.toast(`${SMOOTH_ERROR_TEXT['local-filtre']}${err ? ` (${String(err).slice(0, 120)})` : ''}`);
+                if (manual || deps.getSession() === s) deps.toast(`${L(SMOOTH_ERROR_TEXT['local-filtre'])}${err ? ` (${String(err).slice(0, 120)})` : ''}`);
                 return;
             }
         }
@@ -693,10 +781,11 @@ export function createSmooth(deps) {
             s.cropApplied = '';
             platform.mpvSetProperty('video-crop', '').catch(() => {});
         }
+        sampleRate(loc);
         startLocalGauge(loc);
         const what = loc.engine === 'rife' ? 'RIFE sur la carte graphique' : 'MVTools sur le processeur';
         if (switched && loc.engine === 'rife') deps.toast('Mode 60 i/s actif');
-        else deps.toast(`Mode fluide local : ${what}, ${loc.target > 59.95 ? '60' : '59,94'} i/s${downscaled ? ' (réduit en 1080p)' : ''}`);
+        else deps.toast(reduced(L('Mode fluide local : {what}', { what: L(what) }), downscaled));
         deps.render();
         refreshLocal(true);
     }
@@ -718,14 +807,66 @@ export function createSmooth(deps) {
         loc = null;
     }
 
-    function localGauge(c) {
+    // Le relevé du filtre dans l'état du lecteur : undefined quand ce lecteur ne le donne pas, null quand le filtre
+    // n'a encore rien rendu.
+    const filterOf = (c) => (c && c.s.telemetry ? c.s.telemetry.smooth : undefined);
+
+    // Un relevé de plus : la cadence obtenue (en lecture seulement), et le moment où un saut a vidé l'avance.
+    function sampleRate(c) {
+        const sm = filterOf(c);
+        if (!sm) return;
+        if (sm.generation !== c.generation) {
+            if (c.generation) c.emptiedAt = Date.now();
+            c.generation = sm.generation;
+        }
+        if (c.s.paused || (c.s.telemetry && c.s.telemetry.paused)) {
+            c.rates = [];
+            return;
+        }
+        c.rates = rateSamples(c.rates, { at: Number(sm.readMs) || 0, asked: Number(sm.asked) || 0, drops: Number(c.s.telemetry.droppedFrames) || 0, generation: sm.generation });
+        const v = obtainedRate(c.rates);
+        if (v != null) c.rate = v;
+    }
+
+    // Les images par seconde montrées en local : mesurées quand le lecteur donne le relevé du filtre (0 : pas encore),
+    // sinon la cadence que mpv annonce.
+    const localRate = (c) => {
         const tel = (c && c.s.telemetry) || {};
+        return tel.smooth === undefined ? Number(tel.renderedFps) || 0 : shownRate(c.rate, c.target, tel.speed);
+    };
+    const localAim = (c) => c.target * Math.min(1, Number(c.s.telemetry && c.s.telemetry.speed) || 1);
+
+    // Le filtre qui ne calcule pas (son script a échoué, laisse passer l'image telle quelle, ou s'est arrêté) : le mode
+    // est coupé et on le dit, plutôt qu'un bouton allumé sur une lecture normale. Un autre moteur que prévu : son vrai nom.
+    function checkFilter(c, now) {
+        const sm = filterOf(c);
+        if (sm === undefined) return false;
+        if (sm && sm.engine && sm.engine !== c.engine) {
+            c.engine = sm.engine;
+            deps.render();
+        }
+        const pos = Number(c.s.timePos) || 0;
+        const working = sm && sm.engine && (sm.asked !== c.askedSeen || sm.generation !== c.generationSeen);
+        if (working || c.s.paused || !c.stuck) {
+            c.stuck = { at: now, pos };
+            c.askedSeen = sm ? sm.asked : -1;
+            c.generationSeen = sm ? sm.generation : 0;
+            return false;
+        }
+        // Cinq secondes de film passées sans qu'une image soit demandée au filtre.
+        if (now - c.stuck.at < 5000 || pos - c.stuck.pos < 3 || pos > (Number(c.s.duration) || Infinity) - 5) return false;
+        lastIssue = { itemId: c.s.itemId, kind: 'autre' };
+        leaveLocal(SMOOTH_ERROR_TEXT['local-filtre']);
+        return true;
+    }
+
+    function localGauge(c) {
         const sm = c.samples;
         const first = sm[0];
         const last = sm[sm.length - 1];
         const drops = first && last ? Math.max(0, last.drops - first.drops) : 0;
         const seconds = first && last ? (last.t - first.t) / 1000 : 0;
-        return localGaugeOf({ vfFps: tel.renderedFps, target: c.target, drops, seconds });
+        return localGaugeOf({ vfFps: localRate(c), target: localAim(c), drops, seconds });
     }
 
     function startLocalGauge(c) {
@@ -736,6 +877,8 @@ export function createSmooth(deps) {
             const now = Date.now();
             const tel = s.telemetry || {};
             const d = Number(tel.droppedFrames) || 0;
+            sampleRate(c);
+            if (checkFilter(c, now)) return;
             // frame-drop-count repart de zéro à chaque saut : la fenêtre aussi, et la chute en cours.
             if (c.samples.length && d < c.samples[c.samples.length - 1].drops) {
                 c.samples = [];
@@ -744,7 +887,7 @@ export function createSmooth(deps) {
             // Les chutes qui durent (plus de 5 s sous 90 % de la cadence visée) : le conseil, dans le menu et une
             // fois en toast. Les 10 premières secondes, le filtre démarre (TensorRT) : rien.
             const starting = now - c.startedAt < 10000;
-            const slow = localSlowStep(c.slowSince, { vfFps: tel.renderedFps, target: c.target, now, paused: !!s.paused || starting });
+            const slow = localSlowStep(c.slowSince, { vfFps: localRate(c), target: localAim(c), now, paused: !!s.paused || starting });
             c.slowSince = slow.since;
             if (slow.slow !== c.slow) {
                 c.slow = slow.slow;
@@ -793,7 +936,8 @@ export function createSmooth(deps) {
     function paintPrepare(p) {
         const v = prepareView(p);
         const line = byId('smooth-prepare-line');
-        if (line && line.textContent !== v.text) line.textContent = v.text;
+        const said = L(v.text);
+        if (line && line.textContent !== said) line.textContent = said;
         const bar = byId('smooth-prepare-bar');
         if (bar && bar.classList) bar.classList.toggle('is-indeterminate', v.indeterminate);
         const fill = byId('smooth-prepare-fill');
@@ -807,15 +951,16 @@ export function createSmooth(deps) {
         const status = byId('smooth-status');
         if (status) {
             const opts = optionsFor(s);
-            const t = statusText(s, opts.some((o) => !o.disabled), opts);
+            const t = L(statusText(s, opts.some((o) => !o.disabled), opts));
             if (status.textContent !== t) status.textContent = t;
         }
         const g = localOn(s) ? localGauge(loc) : null;
         const el = byId('smooth-gauge');
         if (el && g) {
             el.className = `smooth-gauge is-${g.tone}`;
-            if (el.textContent !== g.label) el.textContent = g.label;
-            el.title = g.hint;
+            const label = L(g.label);
+            if (el.textContent !== label) el.textContent = label;
+            el.title = L(g.hint);
         }
         paintPrepare((localStatus && localStatus.prepare) || {});
         paintLive(s);
@@ -863,12 +1008,29 @@ export function createSmooth(deps) {
         if (live.timer && typeof live.timer.unref === 'function') live.timer.unref();
     }
 
+    // L'avance calculée du mode local sur ce film ; null s'il ne tourne pas ou si le lecteur ne la donne pas.
+    function localLead(s) {
+        if (!localOn(s)) return null;
+        return leadOf(filterOf(loc), { paused: !!s.paused, emptied: !!loc.emptiedAt && Date.now() - loc.emptiedAt < 4000 });
+    }
+
+    // La cadence du film et celle montrée (0 : pas encore mesurée) quand le mode tourne ; null sinon.
+    function rateNow(s) {
+        if (localOn(s)) return { source: loc.srcFps, shown: localRate(loc) };
+        if (!streamOn(s)) return null;
+        const tel = s.telemetry || {};
+        const win = live.s === s ? dropsInWindow(live.samples, Date.now(), 10000) : { drops: 0, seconds: 0 };
+        const lost = win.seconds >= VERDICT_MIN_SECONDS ? win.drops / win.seconds : 0;
+        return { source: Number(cur.sourceFps) || 0, shown: tel.renderedFps > 0 ? shownRate(tel.renderedFps - lost, cur.outFps, tel.speed) : 0 };
+    }
+
     // Ce que fait le mode sur ce film, en clair ; null s'il ne fait rien (ni en marche, ni en attente de RIFE).
     function liveInfo(s) {
         if (!s) return null;
         const tel = s.telemetry || {};
         const win = live.s === s ? dropsInWindow(live.samples, Date.now(), 10000) : { drops: 0, seconds: 0 };
-        const fpsText = (real, target) => `${Number(real) > 0 ? Number(real).toFixed(2).replace('.', ',') : '—'} / ${fmtFps(target)} i/s`;
+        const twoDecimals = (v) => v.toLocaleString(dateLocale(), { minimumFractionDigits: Number.isInteger(Math.round(v * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
+        const fpsText = (real, target) => perSecond(`${Number(real) > 0 ? twoDecimals(Number(real)) : '—'} / ${fmtFps(target)}`);
         const sessionRes = () => (String(s.resolution || '') === '4K UHD' ? '4K' : String(s.resolution || ''));
         if (localOn(s)) {
             // Les 10 premières secondes, le filtre démarre (TensorRT) : pas de verdict (comme la jauge).
@@ -876,22 +1038,24 @@ export function createSmooth(deps) {
             const src = resLabel(loc.srcW, loc.srcH) || sessionRes();
             const out = loc.downscaled ? '1080p' : src;
             const res = src && out && src !== out ? `${src} → ${out}` : src || out;
+            const lead = localLead(s);
+            const rate = localRate(loc);
             return {
                 kind: 'local',
                 engine: loc.engine === 'rife' ? 'RIFE · carte graphique' : 'MVTools · processeur',
-                io: `${res ? `${res}, ` : ''}${fmtFps(loc.srcFps)} → ${fmtFps(loc.target)} i/s`,
-                fps: fpsText(tel.renderedFps, loc.target),
+                io: `${res ? `${res}, ` : ''}${perSecond(`${fmtFps(loc.srcFps)} → ${fmtFps(loc.target)}`)}`,
+                fps: fpsText(rate, loc.target),
                 drops: win,
-                verdict: starting && !s.paused ? { tone: 'none', label: 'Démarrage…' } : fluidityVerdict({ fps: tel.renderedFps, target: loc.target, drops: win.drops, seconds: win.seconds, paused: !!s.paused }),
-                bufLabel: 'Réserve',
-                buf: 'aucune : temps réel',
+                verdict: starting && !s.paused ? { tone: 'none', label: 'Démarrage…' } : fluidityVerdict({ fps: rate, target: localAim(loc), drops: win.drops, seconds: win.seconds, paused: !!s.paused }),
+                bufLabel: lead ? 'Avance calculée' : 'Réserve',
+                buf: lead ? leadText(lead) : 'aucune : temps réel',
             };
         }
         if (mine(s)) {
             const st = cur.lastState || {};
             const src = cur.downscaled ? sessionRes() || '4K' : resLabel(tel.width, tel.height) || sessionRes();
             const res = cur.downscaled ? `${src} → 1080p` : src;
-            const io = `${res ? `${res}, ` : ''}${fmtFps(cur.sourceFps)} → ${fmtFps(cur.outFps)} i/s`;
+            const io = `${res ? `${res}, ` : ''}${perSecond(`${fmtFps(cur.sourceFps)} → ${fmtFps(cur.outFps)}`)}`;
             if (cur.phase !== 'on') {
                 const need = startThreshold(getPrefs());
                 return {
@@ -902,7 +1066,7 @@ export function createSmooth(deps) {
                     drops: { drops: 0, seconds: 0 },
                     verdict: { tone: 'none', label: 'Préparation' },
                     bufLabel: 'Réserve',
-                    buf: `${Math.max(0, Math.floor(Number(st.secondsAhead) || 0))} / ${need} s d’avance`,
+                    buf: L('{n} / {need} s d’avance', { n: Math.max(0, Math.floor(Number(st.secondsAhead) || 0)), need }),
                 };
             }
             const ahead = Number(st.secondsAhead);
@@ -916,7 +1080,7 @@ export function createSmooth(deps) {
                 drops: win,
                 verdict: fluidityVerdict({ fps: tel.renderedFps, target: cur.outFps, drops: win.drops, seconds: win.seconds, speed, paused: !!s.paused }),
                 bufLabel: 'Réserve',
-                buf: `${Number.isFinite(ahead) ? `${Math.round(ahead)} s d’avance` : 'mesure…'} · NAS ${g.label}`,
+                buf: `${Number.isFinite(ahead) ? L('{n} s d’avance', { n: Math.round(ahead) }) : L('mesure…')} · NAS ${L(g.label)}`,
             };
         }
         if (pendingRife === s && getPrefs().on) {
@@ -925,18 +1089,25 @@ export function createSmooth(deps) {
             return {
                 kind: 'wait',
                 engine: p.running ? 'RIFE · moteur en construction' : 'RIFE · moteur à préparer',
-                io: `${res ? `${res}, ` : ''}${fmtFps(tel.fps)} i/s (lecture normale)`,
+                io: `${res ? `${res}, ` : ''}${L('{n} i/s (lecture normale)', { n: fmtFps(tel.fps) })}`,
                 fps: fpsText(0, localTargetFps(tel.fps)),
                 drops: win,
                 verdict: { tone: 'none', label: 'Lecture normale' },
                 bufLabel: 'Moteur',
-                buf: p.running ? `en construction · ${fmtElapsed(p.elapsedSec)}` : 'à préparer (bouton ci-dessous)',
+                buf: p.running ? L('en construction · {time}', { time: fmtElapsed(p.elapsedSec) }) : 'à préparer (bouton ci-dessous)',
             };
         }
         return null;
     }
 
-    const dropsText = (w) => `${w.drops} image${w.drops > 1 ? 's' : ''}${w.seconds > 0 && w.seconds < 9.5 ? ` en ${Math.round(w.seconds)} s` : ''}`;
+    // `timed` : dire aussi les 10 secondes d'une mesure entière, là où le nom de la ligne ne les dit pas.
+    function dropsText(w, timed = false) {
+        const several = getLang() === 'fr' ? w.drops > 1 : w.drops !== 1;
+        const partial = w.seconds > 0 && w.seconds < 9.5;
+        const vars = { n: w.drops, s: partial ? Math.round(w.seconds) : 10 };
+        if (partial || timed) return L(several ? '{n} images en {s} s' : '{n} image en {s} s', vars);
+        return L(several ? '{n} images' : '{n} image', vars);
+    }
 
     function liveNodes(s) {
         const info = liveInfo(s);
@@ -972,7 +1143,8 @@ export function createSmooth(deps) {
         if (!info) return;
         const set = (id, text) => {
             const el = byId(id);
-            if (el && el.textContent !== text) el.textContent = text;
+            const said = L(text);
+            if (el && el.textContent !== said) el.textContent = said;
         };
         const dot = byId('smooth-live-dot');
         if (dot) dot.className = `smooth-dot is-${info.verdict.tone}`;
@@ -990,12 +1162,13 @@ export function createSmooth(deps) {
         if (!s) return [];
         ensureLive();
         const info = liveInfo(s);
-        if (!info) return barState().visible ? [['Smooth 60 i/s', getPrefs().on ? 'activé, pas en marche sur ce film' : 'désactivé']] : [];
+        const mode = `Smooth ${perSecond(60)}`;
+        if (!info) return barState().visible ? [[mode, getPrefs().on ? 'activé, pas en marche sur ce film' : 'désactivé']] : [];
         return [
-            ['Smooth 60 i/s', `${info.engine} · ${info.io}`],
-            ['Smooth · cadence', `${info.fps} · ${info.verdict.label}`],
-            ['Smooth · perdues', `${dropsText(info.drops)} (10 s)`],
-            [`Smooth · ${info.bufLabel.toLowerCase()}`, info.buf],
+            [mode, `${L(info.engine)} · ${info.io}`],
+            ['Smooth · cadence', `${info.fps} · ${L(info.verdict.label)}`],
+            ['Smooth · perdues', dropsText(info.drops, true)],
+            [`Smooth · ${L(info.bufLabel).toLowerCase()}`, info.buf],
         ];
     }
 
@@ -1029,7 +1202,7 @@ export function createSmooth(deps) {
         try {
             await platform.smoothLocalPrepare();
         } catch (err) {
-            deps.toast(`Préparation impossible : ${String(err).slice(0, 160)}`);
+            deps.toast(L('Préparation impossible : {why}', { why: String(err).slice(0, 160) }));
             prepareEnded();
             return;
         }
@@ -1064,7 +1237,7 @@ export function createSmooth(deps) {
                 if (waiting) switchToRife(true);
                 else deps.toast('Moteur RIFE prêt : le mode fluide local passe sur la carte graphique');
             } else {
-                if (p.error && !p.cancelled) deps.toast(`La préparation du moteur a échoué : ${String(p.error).slice(0, 160)}`);
+                if (p.error && !p.cancelled) deps.toast(L('La préparation du moteur a échoué : {why}', { why: String(p.error).slice(0, 160) }));
                 prepareEnded();
             }
             if (deps.popoverOpen()) deps.render();
@@ -1392,7 +1565,7 @@ export function createSmooth(deps) {
             platform.mpvSetProperty('video-crop', '').catch(() => {});
         }
         await playStream(c, film);
-        deps.toast(`Mode fluide : ${c.outFps} i/s depuis le NAS${c.downscaled ? ' (réduit en 1080p)' : ''}`);
+        deps.toast(reduced(L('Mode fluide : {n} i/s depuis le serveur', { n: fmtFps(c.outFps) }), c.downscaled));
         deps.render();
     }
 
@@ -1572,8 +1745,8 @@ export function createSmooth(deps) {
         const el = typeof document !== 'undefined' && document.getElementById ? document.getElementById('smooth-gauge') : null;
         if (el) {
             el.className = `smooth-gauge is-${g.tone}`;
-            el.textContent = g.label;
-            el.title = g.hint;
+            el.textContent = L(g.label);
+            el.title = L(g.hint);
         }
         if (c.phase === 'on' && g.tone !== c.tone) {
             const was = c.tone;
@@ -1620,9 +1793,9 @@ export function createSmooth(deps) {
     // ── Le menu « Vidéo » du lecteur et la fenêtre du bouton « 60 » : l'interrupteur, la source, le préchargement, la jauge ──
     function statusText(s, enabled, opts) {
         if (!enabled) return ((opts || []).find((o) => o.id === 'local') || {}).note || 'bientôt';
-        if (localOn(s)) return `${loc.engine === 'rife' ? 'RIFE' : 'MVTools'} · ${loc.target > 59.95 ? '60' : '59,94'} i/s${loc.downscaled ? ' · 1080p' : ''}`;
+        if (localOn(s)) return `${loc.engine === 'rife' ? 'RIFE' : 'MVTools'}${loc.downscaled ? ' · 1080p' : ''}`;
         if (mine(s) && cur.phase === 'preparing') return 'préparation…';
-        if (streamOn(s)) return `${cur.sourceFps ? `${Math.round(cur.sourceFps)} → ` : ''}${cur.outFps} i/s${cur.downscaled ? ' · 1080p' : ''}`;
+        if (streamOn(s)) return `${perSecond(`${cur.sourceFps ? `${Math.round(cur.sourceFps)} → ` : ''}${fmtFps(cur.outFps)}`)}${cur.downscaled ? ' · 1080p' : ''}`;
         if (lastIssue && lastIssue.itemId === s.itemId && getPrefs().on) return SMOOTH_ISSUE_SHORT[lastIssue.kind] || 'indisponible';
         return getPrefs().on ? 'activé' : 'désactivé';
     }
@@ -1669,6 +1842,8 @@ export function createSmooth(deps) {
             lastIssue && lastIssue.itemId === s.itemId ? lastIssue.kind : '',
             pendingRife === s,
             (liveInfo(s) || {}).kind || '',
+            // La note de l'avance (sa limite), qui peut arriver après le premier dessin.
+            (localLead(s) || {}).maxSeconds || 0,
         ]);
     }
 
@@ -1744,14 +1919,14 @@ export function createSmooth(deps) {
                     type: 'button',
                     'data-tv-key': 'smooth:preload',
                     'aria-pressed': String(p.preload),
-                    title: 'Attendre que le NAS ait de l’avance avant de lancer l’image : moins de risques d’arrêt',
+                    title: 'Attendre que le serveur ait de l’avance avant de lancer l’image : moins de risques d’arrêt',
                     onClick: () => {
                         setPrefs({ preload: !getPrefs().preload });
                         deps.render();
                     },
                 },
                 h('span', null, 'Préchargement'),
-                h('span', { class: 'osd-popover__val' }, p.preload ? `${preloadSeconds(p.level)} s d’avance` : 'désactivé')
+                h('span', { class: 'osd-popover__val' }, p.preload ? L('{n} s d’avance', { n: preloadSeconds(p.level) }) : 'désactivé')
             )
         );
         if (p.preload) {
@@ -1765,10 +1940,13 @@ export function createSmooth(deps) {
                 ))
             );
         }
-        if (gauge && gauge.tone === 'orange' && cur.phase === 'on') {
-            nodes.push(h('div', { class: 'smooth-hint is-orange' }, p.preload ? 'Le NAS suit tout juste : un préchargement plus long aidera' : 'Le NAS suit tout juste : préchargement conseillé'));
+        // Le conseil du serveur : seulement quand c'est son flux qui joue. Le local peut tourner encore un instant ici
+        // (la source vient de changer, ou l'état de l'ordinateur n'est pas lu) : sa jauge n'est pas celle du serveur.
+        const serverTone = gauge && streamOn(s) ? gauge.tone : '';
+        if (serverTone === 'orange') {
+            nodes.push(h('div', { class: 'smooth-hint is-orange' }, p.preload ? 'Le serveur suit tout juste : un préchargement plus long aidera' : 'Le serveur suit tout juste : préchargement conseillé'));
         }
-        if (gauge && gauge.tone === 'red' && cur.phase === 'on') {
+        if (serverTone === 'red') {
             const c = cur;
             nodes.push(
                 h(
@@ -1785,7 +1963,16 @@ export function createSmooth(deps) {
     // Le menu en local : ni préchargement ni avance (le filtre suit la lecture), le moteur à préparer, la jauge.
     // Les nœuds qui bougent ont un id (paint) : la ligne et la barre de préparation, le conseil sous la jauge.
     function localPart(s, { inPopover = false } = {}) {
-        const out = [h('div', { class: 'smooth-note' }, 'En local : temps réel, pas de préchargement')];
+        const lead = localLead(s);
+        const out = [
+            h(
+                'div',
+                { class: 'smooth-note' },
+                lead && lead.maxSeconds > 0
+                    ? L('En pause, les images continuent de se calculer : jusqu’à {s} s d’avance, {go} Go de mémoire au plus', { s: Math.round(lead.maxSeconds), go: oneDecimal(lead.maxBytes / 2 ** 30) })
+                    : 'En local : temps réel, pas de préchargement'
+            ),
+        ];
         const st = localStatus || {};
         const state = localStateOf(st);
         const p = st.prepare || {};
@@ -1925,7 +2112,7 @@ export function createSmooth(deps) {
             'div',
             { class: 'osd-popover' },
             h('div', { class: 'osd-popover__title' }, 'Pistes Audio'),
-            h('div', { class: 'smooth-note' }, 'Mode fluide : le NAS refait le flux avec la piste choisie'),
+            h('div', { class: 'smooth-note' }, 'Mode fluide : le serveur refait le flux avec la piste choisie'),
             ...list.map((a) =>
                 trackRow(Number(a.index) === Number(selIndex), trackName({ lang: a.lang, title: a.title }), a.badge || '', () => {
                     if (Number(a.index) !== Number(selIndex)) restartWithAudio(c, Number(a.index));
@@ -1953,10 +2140,10 @@ export function createSmooth(deps) {
                 return trackRow(
                     Number(x.index) === Number(c.subIndex),
                     trackName({ lang: x.lang, title: x.title, forced: !!x.isForced }),
-                    image ? 'en image : pas en mode fluide' : x.isExternal ? `${x.codec || 'SRT'} · externe` : x.codec || '',
+                    image ? 'en image : pas en mode fluide' : x.isExternal ? L('{codec} · externe', { codec: x.codec || 'SRT' }) : x.codec || '',
                     async () => {
                         await chooseSub(c, Number(x.index));
-                        deps.toast(`Sous-titres : ${trackName({ lang: x.lang, title: x.title, forced: !!x.isForced })}`);
+                        deps.toast(L('Sous-titres : {name}', { name: trackName({ lang: x.lang, title: x.title, forced: !!x.isForced }) }));
                         deps.closePopover();
                     },
                     image
@@ -2050,6 +2237,12 @@ export function createSmooth(deps) {
         // Le témoin en direct, pour le panneau « Signal et diagnostic » (app.js).
         diagRows,
         liveInfo,
+        // La cadence obtenue et l'avance calculée, pour les infos du film et l'écran de pause (app.js).
+        rateNow,
+        leadLine(s) {
+            const lead = localLead(s);
+            return lead && lead.state !== 'none' ? leadText(lead) : '';
+        },
         audioPopover,
         subsPopover,
     };

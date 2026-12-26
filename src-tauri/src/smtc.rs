@@ -68,7 +68,7 @@ fn span(seconds: f64) -> TimeSpan {
 }
 
 fn open(app: &AppHandle) -> windows::core::Result<SystemMediaTransportControls> {
-    let window = app.get_webview_window("main").ok_or_else(windows::core::Error::empty)?;
+    let window = app.get_window("main").ok_or_else(windows::core::Error::empty)?;
     let hwnd = window.hwnd().map_err(|_| windows::core::Error::empty())?;
     let interop = factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
     let smtc: SystemMediaTransportControls = unsafe { interop.GetForWindow(HWND(hwnd.0)) }?;

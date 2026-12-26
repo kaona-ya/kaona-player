@@ -10,8 +10,10 @@
 // that id with the alternative's stream.
 
 import { t as tr, onLangChange } from './i18n.js';
+import { spotifyLinkText } from './spotify-brand.js';
+import { playsOffline, nextOnDevice } from './offline-next.js';
 
-export function createFallback({ library, toast, getPlayer, chooseFor = null }) {
+export function createFallback({ library, toast, getPlayer, chooseFor = null, openUrl = null, radioOf = null, cutWaits = [1500, 6000] }) {
     let wantPlay = false;          // the last play/pause intent the player reported
     const busy = new Set();        // ids being resolved
     const attempts = new Map();    // id -> [timestamps], against loops
@@ -31,6 +33,29 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
         skips.push(now);
         return true;
     }
+    // Offline, a song that is not on the device: on to the next one that is (offline-next.js), or stopped there
+    // when there is none. Said once, until a song has played with the network back.
+    let offlineSaid = false;
+    const cannotPlay = (id) => !!id && !!library.offlineNow && !String(id).startsWith('radio:') && !playsOffline(library, id);
+    let loaded = '';               // the last song the player set, and the one before it
+    let from = '';
+    function passOffline(id) {
+        const p = getPlayer();
+        const st = p && p.state();
+        // `transport`: another app plays it (Spotify, from what it keeps itself), the player only follows.
+        if (!st || st.track !== id || st.transport || !cannotPlay(id)) return false;
+        letGo();
+        // Come back to (« Précédent »): further back, or it would return at once to the song just left.
+        if (from && from !== id && ((p.queue() || {}).next || [])[0] === from) {
+            p.prev();
+            if (p.state().track !== id) return true;
+        }
+        if (!nextOnDevice(library, p)) { p.pause(); offlineSaid = false; }
+        if (!offlineSaid) toast(tr('discover2.offline'), 5000);
+        offlineSaid = true;
+        return true;
+    }
+
     // A quota's pause said once (its message holds when it ends), not at every song.
     let quotaSaid = '';
     const isQuota = (data, err) => !!(err && err.quota) || /quota|limite de cet appareil/i.test(String((data && data.message) || ''));
@@ -42,11 +67,109 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
 
     // The track again, now resolved to its alternative. Through the queue, so
     // the context and the position in it stay as they were.
+    let restarting = false;
     function restart(id) {
         const p = getPlayer();
         if (!p) return;
-        p.playNext([id]);
-        p.next();
+        letGo();
+        restarting = true;
+        try { p.playNext([id]); p.next(); } finally { restarting = false; }
+    }
+
+    // ----- A server's song cut while it played ---------------------------------
+    // (the network, a server that restarts): the same song again, where it was, after a moment. While it is
+    // held, the player takes its clock from here (transport(), host-common.js): « playing, loading » at the
+    // place kept, and every pause and play asked for is heard, whoever asks (the button, a headset, the sleep
+    // timer, another device).
+    let held = null;               // { id, at, duration, paused, timer, go, done }
+    const cuts = new Map();        // id -> { n, at }: the cuts since the song last went forward
+    const FORWARD_S = 10;          // it did when it played that much further than the last cut
+    function letGo() {
+        if (!held) return;
+        clearTimeout(held.timer);
+        const { done } = held;
+        held = null;
+        done();
+    }
+    function hold(id, st, paused) {
+        letGo();
+        held = { id, at: Number(st && st.time) || 0, duration: Number(st && st.duration) || 0, paused, timer: 0, go: null, done: () => {} };
+        return held;
+    }
+    // Only while the player is still on that song.
+    function heldNow() {
+        const p = held && getPlayer();
+        const now = p && typeof p.queue === 'function' ? p.queue().now : undefined;
+        if (now !== undefined && now !== held.id) letGo();
+        return held;
+    }
+    function goOn(h) {
+        if (held !== h) return;
+        if (getPlayer().state().track !== h.id) { letGo(); return; } // something else was asked for meanwhile
+        const counted = cuts.get(h.id);
+        if (counted) counted.at = h.at;
+        restart(h.id);
+        const p = getPlayer();
+        if (h.at > 0 && p && typeof p.seek === 'function' && p.state().track === h.id) p.seek(h.at);
+    }
+    // The player's clock while a song is held; null the rest of the time.
+    function transport() {
+        const h = heldNow();
+        if (!h) return null;
+        return {
+            time: () => h.at,
+            trackTime: () => h.at,
+            duration: () => h.duration,
+            paused: () => h.paused,
+            loading: () => !h.paused,
+            // At once, the wait is not finished first.
+            play() { h.paused = false; if (h.go) h.go(); },
+            pause() { h.paused = true; clearTimeout(h.timer); h.done(); },
+            seek(s) { h.at = Math.max(0, Number(s) || 0); },
+        };
+    }
+    // The player sets a source: nothing is held any more, and a song started by anyone else but this module
+    // starts its count again.
+    function onLoad(id) {
+        letGo();
+        if (!restarting) cuts.delete(id);
+        // Once the player is done setting it, and only if it is to play (a list put back paused stays as it is).
+        from = loaded;
+        loaded = id;
+        if (cannotPlay(id)) queueMicrotask(() => { const p = getPlayer(); if (p && p.state().playing) passOffline(id); });
+    }
+
+    // What the page's <audio> says of the song: could it go back to this place (a stream converted on the way has
+    // no known length, it would start again from zero), null when it does not know; how long it really played.
+    function canGoBack(p, at) {
+        const a = p._audio;
+        if (!a || !(a.readyState >= 1)) return null;
+        if (a.duration === Infinity) return false;
+        const s = a.seekable;
+        if (!s || typeof s.end !== 'function') return null;
+        try { return s.length > 0 && s.end(s.length - 1) >= at - 1; } catch { return null; }
+    }
+    function heard(p) {
+        const r = p._audio && p._audio.played;
+        if (!r || typeof r.end !== 'function') return Infinity;
+        let sum = 0;
+        try { for (let i = 0; i < r.length; i++) sum += r.end(i) - r.start(i); } catch { return Infinity; }
+        return sum;
+    }
+
+    // Twice (cutWaits) without the song going forward, then another source is looked for (null).
+    function resumeCut(id, st, p) {
+        const at = Number(st.time) || 0;
+        const last = cuts.get(id);
+        const n = last && !(at - last.at >= FORWARD_S && heard(p) >= FORWARD_S) ? last.n : 0;
+        if (cutWaits[n] === undefined || canGoBack(p, at) === false) return null;
+        cuts.set(id, { n: n + 1, at });
+        const h = hold(id, st, false);
+        h.go = () => goOn(h);
+        return new Promise((done) => {
+            h.done = done;
+            h.timer = setTimeout(() => goOn(h), cutWaits[n]);
+        });
     }
 
     function tooMany(id) {
@@ -61,13 +184,39 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
         const id = data && data.trackId;
         const p = getPlayer();
         if (!id || !p) return;
-        const wanted = data.reason === 'no-source' || wantPlay;
+        // `wanted`: the Spotify app's module paused the player itself to hand it the song.
+        const wanted = data.reason === 'no-source' || wantPlay || !!data.wanted;
         // The player skips a failed track 350 ms later if it was playing;
         // pausing here keeps it on the track while the search runs.
         // An error of the song before (a quick switch) must not pause the one now playing.
         const now = typeof p.state === 'function' ? p.state() : null;
         if (now && now.track && now.track !== id) return;
+        if (wanted && passOffline(id)) return;
+        const cut = library.getTrackSync(id);
+        const served = data.reason === 'unavailable' && !!now && !!cut && !!cut.serverId && !cut.service && !(data.track && data.track.via);
         if (data.reason !== 'no-source') p.pause();
+        // A live radio has no other source and nothing to skip to: said, with the way to its own site.
+        if (String(id).startsWith('radio:')) {
+            const radio = (radioOf && radioOf(id)) || { name: tr('live.title'), site: '' };
+            if (radio.retired) { toast([radio.name, tr('live.gone')].join(' · '), 8000); return; }
+            const action = radio.site && openUrl ? { label: tr('live.openSite'), onclick: () => openUrl(radio.site) } : undefined;
+            toast(tr('live.unplayable', { name: radio.name }), 8000, action);
+            return;
+        }
+        // Paused while it was still waiting for its server: it stays so, « Lire » asks for it again there.
+        if (served && !wanted) { const h = hold(id, now, true); h.go = () => goOn(h); return; }
+        const resuming = served && (Number(now.time) || 0) >= 2 && !offlineNow() && !busy.has(id) ? resumeCut(id, now, p) : null;
+        if (resuming) { await resuming; return; }
+        // Looked for elsewhere: held too, so that a pause asked for meanwhile is heard.
+        const h = served && !busy.has(id) ? hold(id, now, false) : null;
+        try { await lookElsewhere({ data, id, p, h, wanted }); } finally {
+            // Nowhere, and nothing after it: the song stays there, paused; « Lire » asks for it again.
+            if (h && held === h && !h.go) { h.go = () => goOn(h); p.pause(); }
+        }
+    }
+
+    async function lookElsewhere({ data, id, p, h, wanted }) {
+        const asked = () => wanted && !(h && h.paused);
         // What failed is the alternative when one stood for the track. Not when a quota's pause is why
         // (Spotify asked nothing): that song plays again once the pause is over.
         const via = data.track && data.track.via;
@@ -76,8 +225,17 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
             if (via) library.markFailed(via.id);
             else if (data.reason !== 'no-source') library.markFailed(id);
         }
+        // A Spotify song only Spotify may play (strict account): the button that leads back to it, not another source.
+        const sp = typeof library.spotifyOnlyLink === 'function' ? library.spotifyOnlyLink(id) : '';
+        if (sp && !paused) {
+            // Without Premium the songs after it would be refused too: it stops there and says why.
+            const premium = !!library.spotifyNeedsPremium;
+            toast(tr(premium ? 'spotifyEngine.premium' : 'library.unplayable.spotifyHere'), 6500, { label: spotifyLinkText({ how: 'open' }), onclick: () => { if (typeof openUrl === 'function') openUrl(sp); } });
+            if (premium) p.pause(); else skipOn(id, asked(), p);
+            return;
+        }
         if (busy.has(id)) return;
-        if (tooMany(id)) { toast(tr('fallback.nowhere', { title: titleOf(id) })); skipOn(id, wanted, p); return; }
+        if (tooMany(id)) { toast(tr('fallback.nowhere', { title: titleOf(id) })); skipOn(id, asked(), p); return; }
         // The pause said once: the songs after it play on, or are skipped, without a word.
         let why = data.message ? `${data.message}. ` : '';
         let quiet = false;
@@ -97,7 +255,12 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
             try { alt = await library.resolveFallback(id); } catch (e) { err = e; }
             if (p.state().track !== id) return; // the user moved on meanwhile
             // Played from elsewhere: the pause said once all the same (its end time), the source in the bar.
-            if (alt) { if (paused && !quiet) toast(data.message, 4500); restart(id); return; }
+            if (alt) {
+                if (paused && !quiet) toast(data.message, 4500);
+                if (h && h.paused) h.go = () => restart(id); // paused meanwhile: it waits there for « Lire »
+                else restart(id);
+                return;
+            }
             // Nothing else: a preview plays as a preview (it has a stream now
             // that the search ran), anything else is skipped.
             const again = library.playerTrackSync(id);
@@ -114,7 +277,7 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
                     ? tr('fallback.noOtherYoutube', { why, title: titleOf(id), msg: err.message || err })
                     : tr('fallback.noOther', { why, title: titleOf(id) }), 4500);
             }
-            skipOn(id, wanted, p);
+            skipOn(id, asked(), p);
         } finally {
             busy.delete(id);
         }
@@ -130,7 +293,7 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
     }
 
     function onEvent(type, data) {
-        if (type === 'play') wantPlay = true;
+        if (type === 'play') { wantPlay = true; if (data) passOffline(data.trackId); }
         else if (type === 'pause') wantPlay = false;
         else if (type === 'error') onError(data).catch((e) => console.warn('[fallback]', e));
     }
@@ -138,7 +301,7 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
     // Said once per track and alternative, when it starts to play.
     function onState(st) {
         // A song that plays: the string of skipped ones is over.
-        if (st && st.playing && (Number(st.time) || 0) >= 2 && skips.length) skips = [];
+        if (st && st.playing && !st.loading && (Number(st.time) || 0) >= 2) { skips = []; if (!library.offlineNow) offlineSaid = false; }
         const via = st && st.trackData && st.trackData.via;
         if (!via || !st.playing) return;
         const key = `${st.track}|${via.id}`;
@@ -182,5 +345,5 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null }) 
         }
     }
 
-    return { onEvent, onState, onBarPaint, restart, onError };
+    return { onEvent, onState, onBarPaint, restart, onError, transport, onLoad };
 }

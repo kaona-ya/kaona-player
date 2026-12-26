@@ -29,6 +29,7 @@ export default {
     'library.serverPlaylist.refusedDelete': ['{server} refuse : ton compte n’a pas le droit de supprimer cette playlist', "{server} refused: your account isn't allowed to delete this playlist"],
     'library.playlist.needName': ['Donne un nom à la playlist', 'Give the playlist a name'],
     'library.playlist.notFound': ['playlist introuvable', 'playlist not found'],
+    'library.playlist.spotifyOnly': ['Les titres Spotify restent chez Spotify : ils ne vont pas dans une playlist Kaona', 'Spotify songs stay in Spotify: they can’t go into a Kaona playlist'],
     'library.server.offline': ['serveur hors ligne', 'server offline'],
 
     // library.js › lyrics, playlists, copies, downloads
@@ -36,6 +37,8 @@ export default {
     'library.playlist.unavailableTrack': ['Titre indisponible', 'Song unavailable'],
     'library.spare.notJellyfin': ['Une adresse de secours ne se met que sur un serveur Jellyfin', 'A spare address is only for a Jellyfin server'],
     'library.offlineNoRefresh': ['Hors ligne : les serveurs ne répondent pas', 'Offline: the servers cannot be reached'],
+    'library.serverSilent': ['Le serveur ne répond pas', 'The server is not answering'],
+    'library.addressMoved': ['Cette adresse renvoie vers {to}. Si c’est le bon serveur, c’est cette adresse qu’il faut saisir', 'This address leads to {to}. If that is the right server, enter that address instead'],
     'library.copy.locked': ['Spotify ne donne pas les titres de cette playlist (elle appartient à un autre compte)', "Spotify doesn't share the songs of this playlist (it belongs to another account)"],
     'library.copy.empty': ['playlist vide', 'empty playlist'],
     'library.download.needsApp': ['le téléchargement demande l’application', 'downloading needs the app'],
@@ -43,6 +46,8 @@ export default {
     // library.js › tracks that won't play
     'library.unplayable.soundcloudBlocked': ['Indisponible sur SoundCloud (droits, région ou SoundCloud Go+)', 'Unavailable on SoundCloud (rights, region or SoundCloud Go+)'],
     'library.unplayable.spotify': ['Spotify ne se lit pas dans Kaona, et ce titre n’est dans aucune autre de tes sources', "Spotify doesn't play in Kaona, and this song isn't in any of your other sources"],
+    'library.unplayable.spotifyOnly': ['Spotify n’a pas pu lire ce titre ici. Ouvre-le dans Spotify', "Spotify couldn't play this song here. Open it in Spotify"],
+    'library.unplayable.spotifyHere': ['Spotify n’a pas pu lire ce titre ici', "Spotify couldn't play this song here"],
     'library.unplayable.elsewhere': ['Sa source n’est pas sur cet appareil, et ce titre n’est dans aucune autre de tes sources', "Its source isn't on this device, and this song isn't in any of your other sources"],
     'library.stream.noSource': ['source introuvable pour ce titre', 'no source found for this song'],
 
@@ -62,6 +67,8 @@ export default {
     'plex.pinExpired': ['Le code Plex a expiré : recommence.', 'The Plex code expired: start again.'],
     'plex.refused': ['Plex a refusé ce jeton : reconnecte-toi avec Plex.', 'Plex refused this token: sign in with Plex again.'],
     'plex.noMusic': ['Ce serveur Plex n’a aucune bibliothèque de musique.', 'This Plex server has no music library.'],
+    'plex.addressMoved': ["L’adresse donnée par Plex renvoie vers {to} : vérifie-la dans les réglages réseau de ton serveur Plex.", "The address Plex gives leads to {to}: check it in your Plex server’s network settings."],
+    'plex.addAgain': ["Puis ajoute ce serveur de nouveau avec « Se connecter avec Plex » : ses titres et ses téléchargements restent.", "Then add this server again with “Sign in with Plex”: its songs and downloads stay."],
     'jellyfin.quickConnect.expired': ['code Quick Connect expiré : recommence', 'Quick Connect code expired: start again'],
     'jellyfin.login.refused': ["nom d'utilisateur ou mot de passe refusé par Jellyfin", 'Jellyfin refused the username or password'],
     'jellyfin.quickConnect.incomplete': ['code Quick Connect incomplet', 'incomplete Quick Connect code'],
@@ -79,7 +86,7 @@ export default {
     'soundcloud.noToken': ['SoundCloud : pas de jeton (relie SoundCloud dans Sources)', 'SoundCloud: no token (link SoundCloud in Sources)'],
     'soundcloud.unreachable': ['SoundCloud injoignable : {msg}', "can't reach SoundCloud: {msg}"],
     'soundcloud.tokenRefused': ['SoundCloud refuse le jeton : relie SoundCloud à nouveau dans Sources', 'SoundCloud refused the token: link SoundCloud again in Sources'],
-    'soundcloud.quota.app': ['quota SoundCloud atteint (15 000 lectures par jour pour l’app) : SoundCloud est mis en pause sur cet appareil pour quelques heures', 'SoundCloud quota reached (15,000 plays a day for the app): SoundCloud is paused on this device for a few hours'],
+    'soundcloud.quota.app': ['quota SoundCloud atteint : SoundCloud est mis en pause sur cet appareil pour un moment', 'SoundCloud quota reached: SoundCloud is paused on this device for a while'],
     'soundcloud.notFound': ['introuvable sur SoundCloud', 'not found on SoundCloud'],
     'soundcloud.http': ['SoundCloud {path} : HTTP {status}', 'SoundCloud {path}: HTTP {status}'],
     'soundcloud.blocked': ['titre bloqué par SoundCloud (droits ou région)', 'song blocked by SoundCloud (rights or region)'],
@@ -115,6 +122,7 @@ export default {
     'kaonaClient.http': ['Kaona : HTTP {status}', 'Kaona: HTTP {status}'],
     'kaonaClient.needSession': ['Connecte-toi à Kaona ID : SoundCloud passe par ton compte', 'Sign in to Kaona ID: SoundCloud goes through your account'],
     'kaonaClient.invalidEmail': ['Adresse e-mail invalide', 'Invalid email address'],
+    'kaonaClient.accountKept': ['connexion annulée, rien n’a changé sur cet appareil', 'sign-in cancelled, nothing changed on this device'],
     'kaonaClient.signInFirst': ['Connecte-toi d’abord sur cet appareil', 'Sign in on this device first'],
     // kaona-client/index.js › the demo account (no server)
     'kaonaClient.signInRequired': ['connexion requise', 'sign-in required'],
@@ -150,9 +158,11 @@ export default {
     'hostTauri.thisPhone': ['ce téléphone', 'this phone'],
     'hostTauri.thisComputer': ['cet ordinateur', 'this computer'],
     // Sources that follow the account: a new address, a removal, on every device
-    'library.address.notServer': ["Seule l’adresse d’un serveur Jellyfin ou Subsonic se change", "Only a Jellyfin or Subsonic server’s address can change"],
+    'library.address.notServer': ["Seule l’adresse d’un serveur Jellyfin, Emby ou Subsonic se change", "Only a Jellyfin, Emby or Subsonic server’s address can change"],
     'library.address.unreachable': ["Aucun serveur Jellyfin ne répond à cette adresse", "No Jellyfin server answers at this address"],
     'library.address.notSame': ["Cette adresse mène à un autre serveur Jellyfin", "This address leads to another Jellyfin server"],
+    'library.address.otherEmby': ["Cette adresse mène à un autre serveur Emby", "This address leads to another Emby server"],
+    'library.address.changedSince': ["Cette adresse a changé entre-temps : relis-la avant d’accepter", "This address has changed in the meantime: read it again before accepting"],
     // Local music on the iPhone: folders chosen in the Files app, a file opened from it
     // (host-tauri.js, library.js, views.js viewSources, opened-files.js).
     'localMusic.note': ['Ajoute un dossier de l’app Fichiers (Sur mon iPhone, iCloud Drive…), ou dépose des fichiers audio dans Fichiers › Sur mon iPhone › Kaona Player.', 'Add a folder from the Files app (On My iPhone, iCloud Drive…), or drop audio files into Files › On My iPhone › Kaona Player.'],

@@ -173,7 +173,7 @@ export function setupJamView({ jam, getPlayer, toast = () => {} }) {
             h('h2', null, t('jam.title')),
             s.on ? h('span', { class: 'jam-panel__state' + (s.open ? '' : ' is-paused') },
                 [s.open ? t('jam.live') : t('jam.paused'), s.expiresAt ? t('jam.until', { time: clock(s.expiresAt) }) : ''].filter(Boolean).join(' · ')) : null),
-        h('button', { type: 'button', class: 'jam-btn jam-btn--icon', 'data-tv-key': 'jam:close', 'aria-label': t('common.close'), title: t('common.close'), onclick: close }, '✕'));
+        h('button', { type: 'button', class: 'jam-btn jam-btn--icon', 'data-tv-key': 'jam:close', 'aria-label': t('common.close'), title: t('common.close'), onclick: close }, icon('close', { size: 18 })));
 
     function offView(s) {
         return h('section', { class: 'jam-panel__box' },
@@ -203,9 +203,9 @@ export function setupJamView({ jam, getPlayer, toast = () => {} }) {
             h('div', { class: 'jam-row__txt' },
                 h('b', null, r.title || '…'),
                 h('span', null, [r.artist, r.by ? t('jam.by', { name: r.by }) : ''].filter(Boolean).join(' · '))),
-            btn('up', t('jam.up'), '▲', () => jam.move(i, -1), i === 0),
-            btn('down', t('jam.down'), '▼', () => jam.move(i, 1), i === n - 1),
-            btn('remove', t('jam.remove'), '✕', () => jam.remove(i), false));
+            btn('up', t('jam.up'), icon('up', { size: 16 }), () => jam.move(i, -1), i === 0),
+            btn('down', t('jam.down'), icon('down', { size: 16 }), () => jam.move(i, 1), i === n - 1),
+            btn('remove', t('jam.remove'), icon('close', { size: 16 }), () => jam.remove(i), false));
     }
 
     // Two columns: the code and what to do with it on the left (nothing to select there), and everything

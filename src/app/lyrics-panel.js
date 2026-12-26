@@ -107,7 +107,7 @@ export function createLyricsPanel({ getPlayer, library, toast, storage }) {
         if (custom) {
             current.data = custom;
             render(custom);
-            if (toast) toast(tr('lyricsPanel.customSaved'));
+            if (toast) toast(tr(custom.saved ? 'lyricsPanel.customSaved' : 'lyricsPanel.customNotSaved'), custom.saved ? undefined : 6000);
         } else {
             current = null;
             await load();

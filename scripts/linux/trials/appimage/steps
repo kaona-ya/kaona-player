@@ -1,0 +1,28 @@
+# The AppImage as it is given: its pages play each audio format, with only what it carries (no GStreamer plugin of
+# the system is read, no sound server here). A silent song per format, opened as a file manager opens it.
+# Run with: node scripts/linux-player.mjs --build release, then
+#   node scripts/linux-player.mjs --run appimage --app "/t/release/bundle/appimage/Kaona Player_<version>_amd64.AppImage"
+# Each format: « lu » twice, and the time moving in its screenshot.
+wait 25
+run sh /w/song.sh essai-flac.flac ask
+wait 3
+shot 0-question
+# « Confirmer » (the folder added to the library, as the app asks once).
+xdo mousemove 938 539
+wait 1
+xdo click 1
+wait 6
+shot 1-flac
+run sh /w/song.sh essai-mp3.mp3
+shot 2-mp3
+run sh /w/song.sh essai-aac.m4a
+shot 3-aac
+run sh /w/song.sh essai-alac.m4a
+shot 4-alac
+run sh /w/song.sh essai-vorbis.ogg
+shot 5-vorbis
+run sh /w/song.sh essai-opus.opus
+shot 6-opus
+run sh /w/song.sh essai-wav.wav
+shot 7-wav
+run grep -oE "GStreamer element [a-z0-9]+ not found" /w/out/app.log | sort | uniq -c

@@ -19,6 +19,7 @@
 import { h, cssUrl } from './dom.js';
 import { t, onLangChange } from './i18n.js';
 import { icon } from './icons.js';
+import { strictCover } from './spotify-brand.js';
 
 export const NEXT_LEAD_S = 8;
 export const DOZE_AFTER_MS = 120000;
@@ -155,7 +156,7 @@ export function setupUppwindLook({ bar, side = null, getPlayer, themes, platform
 
     // ── The halo of the covers ────────────────────────────────────────────────────────────────────
     function haloOf(img) {
-        if (!on || !part('halo') || !img || img.tagName !== 'IMG' || !img.currentSrc) return;
+        if (!on || !part('halo') || !img || img.tagName !== 'IMG' || !img.currentSrc || strictCover(img.currentSrc)) return;
         if (img.classList.contains('card__art')) {
             const c = img.closest('.card');
             if (!c || c.classList.contains('card--artist') || c.classList.contains('card--video')) return;

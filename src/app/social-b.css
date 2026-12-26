@@ -13,14 +13,14 @@
 .sb-btn:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 
 /* The conversation's head: two thin icons before « ⋯ ». */
-.kinbox__extra { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.kinbox__extra { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; }
 .sb-head-btn { display: inline-grid; place-items: center; color: var(--k-muted); }
 .sb-head-btn:hover { color: var(--k-fg); }
 
 /* An invitation in a conversation, instead of its text. */
 .sb-invite { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; min-width: 0; padding: 12px 14px; border-radius: 16px; color: var(--k-fg); background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)); border: 1px solid rgba(255, 255, 255, .12); }
 .sb-invite.is-ended { opacity: .7; }
-.sb-invite__ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--k-accent); background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
+.sb-invite__ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--k-accent-ink, var(--k-accent)); background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
 .sb-invite__txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sb-invite__txt small { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--k-dim); }
 .sb-invite__txt b { font-size: 13.5px; font-weight: 650; line-height: 1.3; }
@@ -100,7 +100,7 @@ a.sb-shared__with:hover { color: var(--k-fg); }
 
 /* Light glass without blurring the app behind it: translucent only. */
 .sb-filmpill { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05)), rgba(22, 24, 34, .62); padding-left: 12px; }
-.sb-filmpill__ico { display: inline-grid; place-items: center; color: var(--k-accent); }
+.sb-filmpill__ico { display: inline-grid; place-items: center; color: var(--k-accent-ink, var(--k-accent)); }
 .sb-filmpill__x { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer; color: var(--k-muted); background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .12); }
 .sb-filmpill__x:hover { color: var(--k-fg); background: rgba(255, 255, 255, .1); }
 .sb-filmpill__x:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }

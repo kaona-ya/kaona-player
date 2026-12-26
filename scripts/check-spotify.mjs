@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { createSpotify, LIKED_ID, LIKED_TITLE } from '../src/sources/spotify.js';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createLibrary } from '../src/app/library.js';
+import { createFallback } from '../src/app/fallback.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
 import { createSettingsSync, SHARED_SETTINGS } from '../src/app/settings-sync.js';
 import { createFeedback, mergeFeedback, FEEDBACK_KEY } from '../src/app/feedback.js';
@@ -207,6 +208,44 @@ export async function spotifyTests(test) {
         assert.equal(library.unplayableReason(tracks[1].id), null);
         library.setSpotifyPlayable(null);
         assert.equal(library.playerTrackSync(tracks[0].id).streamUrl, 'file:///m/lever.mp3', 'engine off: the fallback again');
+
+        // Strict Spotify (an account that is not the administrator): a Spotify song plays by Spotify or not at all.
+        let strict = true;
+        library.setSpotifyStrict(() => strict);
+        assert.equal(library.activeAlternative(tracks[0]), null, 'strict: no other source stands for it');
+        assert.equal(library.playerTrackSync(tracks[0].id).via, undefined, 'strict: not the file');
+        assert.notEqual(library.playerTrackSync(tracks[0].id).streamUrl, 'file:///m/lever.mp3');
+        assert.equal(await library.resolveFallback(tracks[0].id), null, 'strict: no fallback');
+        assert.equal(await library.localCopy(tracks[0].id), null, 'strict: no copy of its own');
+        assert.deepEqual(await library.findAlternatives(tracks[0], { remote: true, spotify: true }), [], 'strict: nothing looked for');
+        assert.match(library.unplayableReason(tracks[0].id), /Ouvre-le dans Spotify/);
+        library.setSpotifyPlayable(() => true);
+        const strictPlay = library.playerTrackSync(tracks[0].id);
+        assert.equal(strictPlay.spotify.uri, 'spotify:track:lev', 'strict and the engine ready: Spotify plays it');
+        assert.equal(strictPlay.via, undefined);
+        library.setSpotifyPlayable(null);
+        // Spotify refuses the song (the engine's onFail, the iPhone's release): the fallback finds nothing to play
+        // instead, says so and moves on; nothing is remembered for it.
+        const said = [];
+        const moves = [];
+        const fakePlayer = {
+            pause: () => moves.push('pause'), state: () => ({ track: tracks[0].id }), queue: () => ({ queue: ['next-song'] }),
+            next: () => moves.push('next'), playNext: (ids) => moves.push('playNext:' + ids.join(',')),
+        };
+        const fb = createFallback({ library, toast: (m) => said.push(String(m)), getPlayer: () => fakePlayer });
+        await fb.onError({ trackId: tracks[0].id, track: library.playerTrackSync(tracks[0].id), reason: 'spotify', message: 'Spotify: no device' });
+        assert.ok(!moves.some((m) => m.startsWith('playNext:')), 'strict: not started again from another source');
+        assert.deepEqual(moves, ['pause'], 'paused (the player was not playing: no skip)');
+        assert.equal(said.length, 1);
+        assert.equal(library.activeAlternative(tracks[0]), null);
+        library.chooseAlternative(tracks[0].id, 'local:lever');
+        assert.equal(library.activeAlternative(tracks[0]), null, 'strict: a choice is not taken');
+        assert.deepEqual(await library.youtubeAlternatives(tracks[0]), [], 'strict: YouTube not asked');
+        // The answer changes (the administrator signs in): read again at once, nothing was lost.
+        strict = false;
+        assert.equal(library.playerTrackSync(tracks[0].id).streamUrl, 'file:///m/lever.mp3', 'not strict: the file again');
+        library.setSpotifyStrict(null);
+        assert.equal(library.playerTrackSync(tracks[0].id).streamUrl, 'file:///m/lever.mp3', 'unset: as before');
 
         // Copied into Kaona: a playlist of its own, which mixes sources.
         const copy = await library.copyServerPlaylist(liked.id);

@@ -10,6 +10,7 @@ import { h, art } from './dom.js';
 import { trackRows } from './views.js';
 import { fetchArtistCatalog, renderArtistCatalogSection } from './artist-catalog.js';
 import { t } from './i18n.js';
+import { lineIcon } from './library-playlists-ui.js';
 
 /// Where a song's artist leads: its SoundCloud uploader's page for a
 /// SoundCloud song, the library's artist page otherwise (its key, or its name
@@ -54,12 +55,12 @@ export async function viewScArtist(url, { library, player, toast, platform, go, 
     const all = [...data.top, ...data.recent.filter((x) => !data.top.some((y) => y.id === x.id))];
     const sub = [
         t('scArtist.followers', { n: data.followers.toLocaleString() }),
-        t('scArtist.tracks', { n: data.trackCount }),
+        t('common.trackCount', { n: data.trackCount }),
         data.city,
     ].filter(Boolean).join(' · ');
     const section = (title, list, key) => (list.length ? h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, title),
-        trackRows({ tracks: list, ctx: { key, title: `${data.name} · ${title}` }, library, player, toast, showAlbum: false, covers: true })) : null);
+        trackRows({ tracks: list, ctx: { key, title: `${data.name} · ${title}` }, library, player, toast, showAlbum: false, covers: true })) : ''); // replaceChildren écrirait « null »
     const catalogSlot = h('div', { class: 'artist-catalog-slot' });
     pageEl.replaceChildren(
         h('div', { class: 'hero' },
@@ -68,23 +69,25 @@ export async function viewScArtist(url, { library, player, toast, platform, go, 
                 h('div', { class: 'hero__kind' }, t('scArtist.kind')),
                 h('h1', { class: 'hero__title' }, data.name),
                 h('div', { class: 'hero__sub' }, sub),
-                h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', disabled: !player || !all.length, onclick: play(all, 'sc-artist:' + url, data.name) }, '▶ ' + t('views.playAll')),
+                h('div', { class: 'hero__actions artist-acts' },
+                    h('button', { type: 'button', class: 'hero__play artist-acts__play', 'aria-label': t('views.playAll'), title: t('views.playAll'), disabled: !player || !all.length, onclick: play(all, 'sc-artist:' + url, data.name) }, lineIcon('play', 18)),
                     h('a', { class: 'btn sc-artist__open', href: data.permalinkUrl, onclick: open }, t('scArtist.open'))))),
         section(t('scArtist.top'), data.top, 'sc-artist-top:' + url),
         section(t('scArtist.recent'), data.recent, 'sc-artist-recent:' + url),
         catalogSlot,
-        all.length ? null : h('p', { class: 'muted' }, t('scArtist.empty')));
+        all.length ? '' : h('p', { class: 'muted' }, t('scArtist.empty')));
+    let sec = null;
+    const show = (catalog, loading) => {
+        if (sec) sec.update(catalog, { loading });
+        else if (catalog) { sec = renderArtistCatalogSection({ catalog, library, player, toast, go, trackRows, art, loading }); if (sec) catalogSlot.replaceChildren(sec); }
+    };
     fetchArtistCatalog({
         artistName: data.name,
         scUserId: url,
         library,
         kaona,
         fetchImpl: platform && platform.fetchImpl,
-    }).then((catalog) => {
-        if (!catalogSlot.isConnected && !catalogSlot.parentNode) return;
-        const sec = renderArtistCatalogSection({ catalog, library, player, toast, go, trackRows, art });
-        if (sec) catalogSlot.replaceChildren(sec);
-    }).catch(() => {});
+        onUpdate: (catalog) => show(catalog, true),
+    }).then((catalog) => show(catalog, false)).catch(() => show(null, false));
     return pageEl;
 }

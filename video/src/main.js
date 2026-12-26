@@ -46,7 +46,8 @@ import { createApp } from './app/app.js';
 import { applyTvViewport, detectTvPanel } from './app/tv.js';
 import { installDragScroll } from './app/drag-scroll.js';
 import { installScrollReveal } from './app/scroll-reveal.js';
-import { startLang } from './app/i18n.js';
+import { startLang, L } from './app/i18n.js';
+import { bootErrorView } from './app/boot-error.js';
 import { installSelects } from './app/kaona-select.js';
 
 async function boot() {
@@ -64,6 +65,8 @@ async function boot() {
         import('./app/passerelle.js').then((m) => m.showPasserelle({ platform })).catch((e) => console.error(e));
     }
     if (platform.os) document.documentElement.classList.add('os-' + platform.os);
+    // Dans un navigateur, la page commence sous sa barre d'adresse : pas de marge d'encoche à inventer (theme.css).
+    if (platform.name === 'web') document.documentElement.classList.add('is-browser');
     if (platform.tv) {
         document.documentElement.classList.add('is-tv');
         // Box à 2 Go : les garde-fous du Kaona Kit (transitions et gestes coupés) valent aussi dans ce cadre, qui est
@@ -101,4 +104,8 @@ async function boot() {
     window.kaonaVideo = app;
 }
 
-boot();
+boot().catch((err) => {
+    console.error(err);
+    const el = document.getElementById('app');
+    if (el) el.replaceChildren(bootErrorView(err, { title: L('Kaona n’a pas pu démarrer'), help: L('Rien n’a été effacé. Réessayez ; si cela recommence, redémarrez l’appareil.'), retry: L('Réessayer'), details: L('Détails techniques') }));
+});

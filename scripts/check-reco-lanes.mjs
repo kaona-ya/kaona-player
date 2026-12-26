@@ -253,6 +253,20 @@ export async function recoLanesTests(test) {
         };
     };
 
+    await test('suites au choix: a song he took out of the list is not offered again, by a lane nor by its count', async () => {
+        const engine = createEngine({ host, options: { storageKey: '', mediaSession: false } });
+        const reco = fakeReco([{ mix: ['m1', 'own1', 'm2'], deezer: ['own1', 'd1'] }]);
+        const autoplay = createAutoplay({ player: engine, recommender: reco, db: memoryDb(), library: lib });
+        engine.playTracks(['own0', 'own1', 'own2'], 0, 'album:x', 'X');
+        engine.removeFromNext(0); // own1
+        engine.next();
+        await until(() => engine.queue().next.length > 1);
+        assert.ok(reco.asked[0].opts.avoid.has('own1'));
+        assert.deepEqual(engine.queue().next, ['m1', 'm2']);
+        assert.deepEqual(autoplay.choices().lanes.map((x) => [x.key, x.count]), [['mix', 2], ['deezer', 1]]);
+        autoplay.stop();
+    });
+
     await test('suites au choix: choose() puts another lane in place of the suite’s songs only (the song playing, the queue by hand, the list’s own songs stay), it goes on with it, a list started again goes back to the mix', async () => {
         const engine = createEngine({ host, options: { storageKey: '', mediaSession: false } });
         const book = createSuggestionBook({ db: memoryDb() });

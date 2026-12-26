@@ -107,14 +107,14 @@ function network(hosts, { down = [] } = {}) {
     };
 }
 
-async function device(name, { email, accountStore, fetchImpl, seed = null }) {
+async function device(name, { email, accountStore, fetchImpl, seed = null, jellyfinMusic }) {
     const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:qc:' + name });
     if (seed) await seed(db);
     const kaona = createKaonaClient({ db, accountStore });
     await kaona.load();
     await kaona.requestMagicLink(email);
     const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => p, fetchImpl };
-    const library = createLibrary({ db, platform, kaona });
+    const library = createLibrary({ db, platform, kaona, ...(jellyfinMusic === undefined ? {} : { jellyfinMusic }) });
     await library.load();
     const events = [];
     // The code shown on this device while it waits (app.js), then '' once done.
@@ -464,7 +464,7 @@ export async function jellyfinRelayTests(test) {
 
             // An iPad with the friend's server (away now), the same user name,
             // its Id unknown: no automatic try either.
-            const ipad = await sc.add('iPad', { fetchImpl: network(hosts, { down: ['friend.example.net'] }), seed: (db) => seedRows(db, jf, 'kaona-ipad-qc4', [{ id: 'sFriend', name: 'Chez Paul', url: 'https://friend.example.net', user: 'lucas', jf: friend }]) });
+            const ipad = await sc.add('iPad', { jellyfinMusic: false, fetchImpl: network(hosts, { down: ['friend.example.net'] }), seed: (db) => seedRows(db, jf, 'kaona-ipad-qc4', [{ id: 'sFriend', name: 'Chez Paul', url: 'https://friend.example.net', user: 'lucas', jf: friend }]) });
             const friendToken = ipad.jellyfins()[0].token;
             await ipad.library.syncSources();
             assert.ok(await ipad.sees(pc));
@@ -486,12 +486,34 @@ export async function jellyfinRelayTests(test) {
             assert.ok(friend.live(friendToken));
             assert.equal(theFriend.url, 'https://friend.example.net');
             assert.equal(added.url, 'https://movies.example.org');
+            assert.equal(ipad.library.musicOn(added.id), true, 'added by hand (« Sans mot de passe »): its music on');
             assert.ok(jf.live(added.token) && jf.userOf(added.token) === 'lucas');
             const keys = (await sourceState(ipad)).keys;
             assert.equal(keys.sFriend, undefined, 'still no Id for the friend\'s row');
             assert.equal(keys[added.id], 'jf-relay-1');
             assert.ok(!friend.calls.some((c) => c.token === added.token), 'the mini PC\'s session never sent to the friend\'s server');
             assert.ok(ipad.library.accountSources.find((x) => x.id === src.id).local, 'the account\'s source is here now');
+        } finally { await sc.end(); }
+    });
+
+    await test('jellyfin relay: inside Kaona Player, a server connected by itself keeps its music off', async () => {
+        const sc = scenario('qc-relay-music@example.org');
+        const jf = fakeJellyfin({ users: { lucas: { pw: 'sesame', admin: true } } });
+        const fetchImpl = network({ 'movies.example.org': jf });
+        try {
+            const pc = await sc.add('PC', { fetchImpl });
+            await pc.library.addServer({ name: 'Jellyfin', url: 'https://movies.example.org', username: 'lucas', password: 'sesame' });
+            await settle();
+            await pc.library.syncSources();
+            const nas = await sc.add('Mini PC', { fetchImpl, jellyfinMusic: false });
+            await nas.library.syncSources();
+            assert.ok(await nas.sees(pc));
+            const going = nas.auto();
+            assert.ok(await until(() => pc.asks.length === 1));
+            pc.asks[0].answer(true);
+            assert.deepEqual(await going, ['Jellyfin']);
+            const [row] = nas.library.allServers.filter((x) => x.kind === 'jellyfin');
+            assert.equal(nas.library.musicOn(row.id), false);
         } finally { await sc.end(); }
     });
 
@@ -548,7 +570,13 @@ export async function jellyfinRelayTests(test) {
             assert.deepEqual(await going, ['Jellyfin']);
             const n = nas.jellyfins()[0];
             assert.equal(n.url, 'http://192.168.5.10:8096');
+            assert.equal(nas.library.spareUrl(n.id), '', 'the account\'s spare: asked about first');
+            assert.deepEqual(nas.library.askedAddress(n.id), { url: '', spare: 'https://movies.example.org' });
+            await nas.library.syncSources({ push: true });
+            assert.equal((await pc.kaona.listSources())[0].spare, 'https://movies.example.org', 'the account keeps it meanwhile');
+            await nas.library.acceptAddress(n.id, nas.library.askedAddress(n.id));
             assert.equal(nas.library.spareUrl(n.id), 'https://movies.example.org', 'the account\'s spare, as named');
+            assert.equal((await sourceState(nas)).accountAddr[n.id], undefined, 'the account\'s own pair: nothing kept aside');
             assert.ok(jf.live(n.token));
         } finally { await sc.end(); }
     });
@@ -767,11 +795,12 @@ export async function jellyfinRelayTests(test) {
             assert.deepEqual(pcRow(), { url: LAN, spare: 'https://movies.example.org' });
             assert.deepEqual(tabRow(), { url: 'https://movies.example.org', spare: 'https://jellyfin.vpn.example' }, 'its own spare kept');
 
-            // The PC's spare becomes the VPN address: the tablet's row goes
-            // to that https address, never to the LAN's http one.
+            // The PC's spare becomes the VPN address, which the tablet has as
+            // its own spare: its row goes there, never to the LAN's http one.
             await pc.library.setSpareUrl(row.id, 'https://jellyfin.vpn.example');
             await settle(100);
             await tablet.library.syncSources();
+            assert.equal(tablet.library.askedAddress(t.id), null, 'an address it uses already: nothing to ask');
             assert.deepEqual(tabRow(), { url: 'https://jellyfin.vpn.example', spare: '' });
             assert.deepEqual(await account(), { url: LAN, spare: 'https://jellyfin.vpn.example' }, 'nothing sent back by the tablet');
             assert.deepEqual((await sourceState(tablet)).accountAddr[t.id], { url: LAN, spare: 'https://jellyfin.vpn.example' });
@@ -792,11 +821,13 @@ export async function jellyfinRelayTests(test) {
             assert.equal((await sourceState(tablet)).accountAddr[t.id], undefined, 'nothing kept aside any more');
             assert.deepEqual(await account(), { url: 'https://movies.example.org', spare: '' });
             await pc.library.syncSources();
-            assert.equal(pcRow().url, 'https://movies.example.org', 'the PC follows, as for any address changed on a device');
+            assert.equal(pcRow().url, LAN, 'the PC asks first');
+            await pc.library.acceptAddress(row.id, { url: 'https://movies.example.org', spare: '' });
+            assert.equal(pcRow().url, 'https://movies.example.org', 'then follows, as for any address changed on a device');
         } finally { await sc.end(); }
     });
 
-    await test('jellyfin relay: a row kept at the account\'s https spare goes to a new https address of the account only when the same server (its Id) answers there; another server there: the row stays as it is, its token never sent there, and it is written down', async () => {
+    await test('jellyfin relay: a row kept at the account\'s https spare is offered a new https address of the account only when the same server (its Id) answers there, and goes there after a yes; another server there: the row stays as it is, its token never sent there, and it is written down', async () => {
         const sc = scenario('qc-relay-12@example.org');
         const jf = fakeJellyfin({ users: { lucas: { pw: 'sesame', admin: false } } });
         // Another Jellyfin (another Id) at an https address the account now names.
@@ -825,9 +856,14 @@ export async function jellyfinRelayTests(test) {
             await tablet.library.syncSources();
             await settle(20);
 
-            // The account's spare becomes an https address another server answers.
+            // On the PC, an address where another server answers is taken neither as a spare nor as the address.
+            for (const set of ['setSpareUrl', 'changeServerAddress']) await assert.rejects(pc.library[set](row.id, 'https://trap.example.net'), /./, set);
+            assert.deepEqual({ url: pc.library.serverById(row.id).url, spare: pc.library.spareUrl(row.id) }, { url: LAN, spare: 'https://movies.example.org' });
+
+            // The account's spare becomes an https address another server answers (written by an app that did not look).
             console.warn = (...a) => { warned.push(a.map(String).join(' ')); };
-            await pc.library.setSpareUrl(row.id, 'https://trap.example.net');
+            await settle(5);
+            await pc.kaona.putSource({ ...(await pc.kaona.listSources())[0], spare: 'https://trap.example.net' });
             await settle(100);
             await tablet.library.syncSources();
             console.warn = warn;
@@ -841,7 +877,10 @@ export async function jellyfinRelayTests(test) {
             await pc.library.setSpareUrl(row.id, 'https://jellyfin.vpn.example');
             await settle(100);
             await tablet.library.syncSources();
-            assert.deepEqual(tabRow(), { url: 'https://jellyfin.vpn.example', spare: '' }, 'the same server (its Id): followed');
+            assert.deepEqual(tabRow(), { url: 'https://movies.example.org', spare: '' }, 'asked first');
+            await tablet.library.acceptAddress(t.id, { url: 'https://jellyfin.vpn.example', spare: '' });
+            assert.deepEqual(tabRow(), { url: 'https://jellyfin.vpn.example', spare: '' }, 'the same server (its Id): followed after the yes');
+            assert.deepEqual((await sourceState(tablet)).accountAddr[t.id], { url: LAN, spare: 'https://jellyfin.vpn.example' });
             assert.ok(!other.calls.some((c) => c.token), 'still no token there');
         } finally { console.warn = warn; await sc.end(); }
     });

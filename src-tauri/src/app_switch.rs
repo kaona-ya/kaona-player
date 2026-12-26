@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, Url, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, Url, Window};
 use tauri_plugin_opener::OpenerExt;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -89,7 +89,7 @@ struct Place {
 }
 
 impl Place {
-    fn of<R: Runtime>(w: &WebviewWindow<R>) -> Option<Place> {
+    fn of<R: Runtime>(w: &Window<R>) -> Option<Place> {
         let (at, size) = (w.inner_position().ok()?, w.inner_size().ok()?);
         Some(Place { x: at.x, y: at.y, w: size.width, h: size.height, max: w.is_maximized().unwrap_or(false) })
     }
@@ -130,7 +130,7 @@ fn holds(m: &Monitor, (x, y): (i32, i32)) -> bool {
 
 /// The invisible frame at the window's left and top: how far its inside
 /// starts from its outside (the outside is what set_position moves).
-fn frame<R: Runtime>(w: &WebviewWindow<R>) -> (i32, i32) {
+fn frame<R: Runtime>(w: &Window<R>) -> (i32, i32) {
     match (w.inner_position(), w.outer_position()) {
         (Ok(inside), Ok(outside)) => (inside.x - outside.x, inside.y - outside.y),
         _ => (0, 0),
@@ -139,7 +139,7 @@ fn frame<R: Runtime>(w: &WebviewWindow<R>) -> (i32, i32) {
 
 /// The window where Kaona Video was. A place off every screen (one unplugged
 /// since) or a window in full screen: left as it is.
-fn put<R: Runtime>(w: &WebviewWindow<R>, p: Place) {
+fn put<R: Runtime>(w: &Window<R>, p: Place) {
     if w.is_fullscreen().unwrap_or(false) {
         return;
     }
@@ -166,7 +166,7 @@ fn put<R: Runtime>(w: &WebviewWindow<R>, p: Place) {
     // Placed, sized, placed again: a window moved to a screen of another
     // scale is resized by Windows on its way (as window_places.rs), and its
     // frame changes with the scale.
-    let place = |w: &WebviewWindow<R>| {
+    let place = |w: &Window<R>| {
         let (left, top) = frame(w);
         let _ = w.set_position(PhysicalPosition::new(p.x - left, p.y - top));
     };
@@ -180,7 +180,7 @@ fn put<R: Runtime>(w: &WebviewWindow<R>, p: Place) {
 /// was one.
 pub fn incoming<R: Runtime>(app: &AppHandle<R>, links: &[String]) -> bool {
     let Some(link) = links.iter().find(|l| crate::open_url::is_switch(l)) else { return false };
-    if let (Some(w), Some(place)) = (app.get_webview_window("main"), Place::parse(link)) {
+    if let (Some(w), Some(place)) = (app.get_window("main"), Place::parse(link)) {
         put(&w, place);
     }
     crate::tray::show_main(app);
@@ -225,7 +225,7 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
 /// On the main thread, at start (lib.rs setup), before the links are read.
 pub fn setup(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let Some(window) = app.get_webview_window("main") else { return };
+    let Some(window) = app.get_window("main") else { return };
     let Ok(hwnd) = window.hwnd() else { return };
     message();
     unsafe {
@@ -258,7 +258,7 @@ pub fn app_switch_go(app: AppHandle) -> Result<(), String> {
     if !app_switch_available() {
         return Err("Kaona Video n'est pas installé".into());
     }
-    let window = app.get_webview_window("main").ok_or("pas de fenêtre")?;
+    let window = app.get_window("main").ok_or("pas de fenêtre")?;
     let place = Place::of(&window).ok_or("place de la fenêtre illisible")?;
     let n = NEXT.fetch_add(1, Ordering::SeqCst);
     WAITING.store(n, Ordering::SeqCst);

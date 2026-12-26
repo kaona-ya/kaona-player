@@ -629,7 +629,7 @@ pub fn detach() {
 
 /// The screen's frequency (mpv.rs's display info on Linux): GDK's, of the screen
 /// showing the film once there is one, read on the main thread, remembered for the
-/// other threads; 60 Hz until known.
+/// other threads; 0 until known.
 pub fn refresh_hz() -> f64 {
     if gtk::is_initialized_main_thread() {
         let area = RENDERER.with(|cell| cell.try_borrow().ok().and_then(|r| r.as_ref().map(|r| r.area.clone())));
@@ -637,6 +637,6 @@ pub fn refresh_hz() -> f64 {
     }
     match REFRESH_MHZ.load(Ordering::Relaxed) {
         mhz if mhz > 0 => (mhz as f64 / 10.0).round() / 100.0,
-        _ => 60.0,
+        _ => 0.0,
     }
 }

@@ -8,6 +8,7 @@
 
 import { h, fmtBytes } from './dom.js';
 import { icon } from './icons.js';
+import { L } from './i18n.js';
 import {
     readFile, newPlan, addFileToPlan, removeFileFromPlan, setDefault, keepTrack, movePlan, checkPlan, mergeArgs,
     outputPathFor, dirOf, trackSummary, langLabel, fmtDuration, TYPE_LABEL, estimateBytes, isMergeSource,
@@ -239,7 +240,7 @@ function view(ctx) {
             h(
                 'div',
                 { class: 'atelier-merge__file' },
-                h('span', { class: 'atelier-merge__tag' + (i === 0 ? ' is-base' : '') }, i === 0 ? 'Film de base' : `Fichier ${i + 1}`),
+                h('span', { class: 'atelier-merge__tag' + (i === 0 ? ' is-base' : '') }, i === 0 ? 'Film de base' : L('Fichier {n}', { n: i + 1 })),
                 h('div', { class: 'atelier-merge__file-main' }, h('div', { class: 'atelier-merge__file-name' }, f.name), h('div', { class: 'atelier__dim atelier-merge__file-sub' }, [fmtDuration(f.durationSec), f.size ? fmtBytes(f.size) : '', f.tracks.length > 1 ? `${f.tracks.length} pistes` : '1 piste', f.chapters ? `${f.chapters} chapitres` : ''].filter(Boolean).join(' · '))),
                 nas ? null : h('button', { class: 'btn btn--ghost', type: 'button', title: 'Infos techniques', 'aria-label': 'Infos techniques', onClick: () => ctx.openInfo({ path: f.path }) }, icon('info', { size: 16 })),
                 i === 0 && files.length > 1
@@ -262,15 +263,15 @@ function view(ctx) {
     if (!files.length) return [head, intro, fileList];
 
     const checksBox = h('div', { class: 'atelier-merge__checks' });
-    const goBtn = h('button', { class: 'btn btn--primary atelier-merge__go', type: 'button', onClick: () => start(ctx) }, icon('filmStack', { size: 16 }), ' Assembler');
+    const goBtn = h('button', { class: 'btn btn--primary atelier-merge__go', type: 'button', onClick: () => start(ctx) }, icon('filmStack', { size: 16 }), ` ${L('Assembler')}`);
     const sizeLine = h('span', { class: 'atelier__status' });
     const refreshChecks = () => {
         const checks = checkPlan(files, state.plan, { free: state.free });
         checksBox.replaceChildren(
-            ...checks.map((c) => h('p', { class: `atelier-merge__check is-${c.level}` }, c.level === 'error' ? '⚠ ' : 'ℹ ', c.text))
+            ...checks.map((c) => h('p', { class: `atelier-merge__check is-${c.level}` }, icon('info', { size: 15 }), h('span', null, c.text)))
         );
         goBtn.disabled = running || !state.output || checks.some((c) => c.level === 'error');
-        sizeLine.textContent = `Environ ${fmtBytes(estimateBytes(files, state.plan))}` + (state.free != null ? ` · ${fmtBytes(state.free)} libres` : '');
+        sizeLine.textContent = L('Environ {taille}', { taille: fmtBytes(estimateBytes(files, state.plan)) }) + (state.free != null ? ` · ${L('{taille} libres', { taille: fmtBytes(state.free) })}` : '');
     };
 
     const rows = plan.map((e, idx) => {
@@ -297,7 +298,7 @@ function view(ctx) {
                 'div',
                 { class: 'atelier-merge__track-main' },
                 h('div', { class: 'atelier-merge__track-title' }, h('span', { class: 'atelier-merge__type' }, TYPE_LABEL[e.type]), ' ', trackSummary(t), t.lang ? ` · ${langLabel(t.lang)}` : ''),
-                h('div', { class: 'atelier__dim atelier-merge__file-sub' }, `${e.file === 0 ? 'Film de base' : `Fichier ${e.file + 1}`} · ${f.name}`)
+                h('div', { class: 'atelier__dim atelier-merge__file-sub' }, `${e.file === 0 ? 'Film de base' : L('Fichier {n}', { n: e.file + 1 })} · ${f.name}`)
             ),
             h(
                 'div',
@@ -358,21 +359,21 @@ function view(ctx) {
             ? h(
                   'div',
                   { class: 'atelier-merge__done' },
-                  h('p', null, '✓ Nouveau film rangé dans l’Atelier du NAS : ', h('strong', null, out)),
+                  h('p', null, icon('check', { size: 15 }), ' ', L('Nouveau film rangé dans l’Atelier du NAS :'), ' ', h('strong', null, out)),
                   h('p', { class: 'atelier__dim' }, 'Jellyfin l’ajoute aux films (quelques minutes au plus) ; il se lit ensuite partout, la box comprise.'),
-                  warnings.length ? h('p', { class: 'atelier__dim' }, `mkvmerge a signalé : ${warnings.slice(0, 3).join(' · ')}`) : null,
+                  warnings.length ? h('p', { class: 'atelier__dim' }, L('mkvmerge a signalé : {e}', { e: warnings.slice(0, 3).join(' · ') })) : null,
                   h('div', { class: 'atelier__actions' }, h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => { reset(); redraw(); } }, 'Nouvel assemblage'))
               )
             : h(
             'div',
             { class: 'atelier-merge__done' },
-            h('p', null, '✓ Nouveau fichier écrit : ', h('strong', null, out.split(/[\\/]/).pop())),
-            warnings.length ? h('p', { class: 'atelier__dim' }, `mkvmerge a signalé : ${warnings.slice(0, 3).join(' · ')}`) : null,
+            h('p', null, icon('check', { size: 15 }), ' ', L('Nouveau fichier écrit :'), ' ', h('strong', null, out.split(/[\\/]/).pop())),
+            warnings.length ? h('p', { class: 'atelier__dim' }, L('mkvmerge a signalé : {e}', { e: warnings.slice(0, 3).join(' · ') })) : null,
             h(
                 'div',
                 { class: 'atelier__actions' },
                 h('button', { class: 'btn btn--primary', type: 'button', onClick: () => ctx.play(out) }, icon('play', { size: 16 }), ' Lire'),
-                h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => ctx.openInfo({ path: out }) }, icon('info', { size: 16 }), ' Infos techniques'),
+                h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => ctx.openInfo({ path: out }) }, icon('info', { size: 16 }), ` ${L('Infos techniques')}`),
                 h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => ctx.platform.atelierReveal(out).catch((err) => ctx.toast(err.message || String(err))) }, icon('folder', { size: 16 }), ' Afficher dans le dossier'),
                 h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => { reset(); redraw(); } }, 'Nouvel assemblage')
             )
@@ -384,7 +385,7 @@ function view(ctx) {
             goBtn,
             sizeLine,
             state.result && state.result.cancelled ? h('span', { class: 'atelier__status' }, 'Annulé : le fichier incomplet a été effacé.') : null,
-            state.result && !state.result.ok && !state.result.cancelled ? h('p', { class: 'atelier-merge__check is-error' }, '⚠ ', state.result.errors.slice(0, 3).join(' · ') || 'Échec') : null
+            state.result && !state.result.ok && !state.result.cancelled ? h('p', { class: 'atelier-merge__check is-error' }, icon('info', { size: 15 }), h('span', null, state.result.errors.slice(0, 3).join(' · ') || 'Échec')) : null
         );
     }
 

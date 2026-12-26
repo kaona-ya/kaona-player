@@ -79,8 +79,9 @@ export async function lot4Tests(test) {
         const want = { title: 'Nightcall', artist: 'Kavinsky', album: 'OutRun' };
         assert.deepEqual(sent, [[tr.id, true, want], [tr.id, false, want]], 'four keys at most, no local cover');
         const src = (await import('node:fs')).readFileSync(new URL('../src/app/library.js', import.meta.url), 'utf8');
-        assert.match(src, /kaona\.syncLike\(id, false\)\.catch/, 'refreshSpotifyLikes: no snapshot');
-        assert.equal((src.match(/kaona\.syncLike\(/g) || []).length, 2, 'only setLike and the Spotify refresh call it');
+        assert.match(src, /db\.likes\.set\(id, false\)\.catch\(\(\) => \{\}\); tellLike\(id, false\);/, 'refreshSpotifyLikes: no snapshot');
+        assert.equal((src.match(/tellLike\(/g) || []).length, 3, 'only setLike and the Spotify refresh call it');
+        assert.deepEqual(src.match(/kaona\.syncLike\([^)]*\)/g), ['kaona.syncLike(id, liked, snapshot)', 'kaona.syncLike(id, word.liked)'], 'sent again later: no snapshot either');
     });
 
     await test('lot 4: compatibility cleaned; the pill only for something in common', () => {

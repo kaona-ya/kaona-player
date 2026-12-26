@@ -56,22 +56,43 @@ function trackToValues(t) {
     ];
 }
 
-// A value written into a statement's text (rekeyLocal): SQLite's own quoting.
-const lit = (v) => (v == null ? 'null' : "'" + String(v).replace(/'/g, "''") + "'");
+// A value written into a statement's text (transaction): SQLite's own quoting. A NUL would cut the text short.
+const lit = (v) => (v == null ? 'null' : "'" + String(v).replace(/\0/g, '').replace(/'/g, "''") + "'");
 // What rekeyLocal itself keeps in the settings: never rewritten.
 const REKEY_OWN = /^local:(roots|ids:)/;
 
 export function createSqlDb(conn) {
     const json = (v) => JSON.stringify(v);
 
+    // Statements written whole or not at all. Sent as ONE list: the plugin's pool gives no connection of one's
+    // own from a call to the next, so « begin » and « commit » must travel together. `params`: the values, $1,
+    // $2 … shared by the whole list.
+    async function transaction(sql, params = []) {
+        try {
+            await conn.execute('begin immediate;\n' + sql.join(';\n') + ';\ncommit;', params);
+        } catch (e) {
+            // The connection that failed sits somewhere in the pool with its transaction open:
+            // each idle one is told to give up (those without a transaction refuse, unheard).
+            for (let i = 0; i < 12; i++) { try { await conn.execute('rollback'); } catch { /* none open there */ } }
+            throw e;
+        }
+    }
+    // A playlist's rows replaced: $1 its id, $2 its items (itemsJson). One text for every playlist, whatever it
+    // holds: sqlx keeps the statements it has prepared, by their text. « or rollback »: a row that is refused
+    // closes the transaction on the very connection it was opened on. The playlist's id is read from its own
+    // row, so that a playlist that is not there is refused this way too.
+    const REPLACE_ITEMS = [
+        'delete from local_playlist_items where playlist_id = $1',
+        "insert or rollback into local_playlist_items (playlist_id, position, track_id, snapshot) select (select id from local_playlists where id = $1), key, json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each($2)",
+    ];
+    const itemsJson = (items) => json(items.map((it) => [it.trackId ?? null, it.snapshot ? json(it.snapshot) : null]));
+
     return {
         kind: 'sqlite',
 
         // Local ids and paths that changed (the iPhone, src/app/local-ids.js): the tracks' rows, the
         // folders, and everything that names a track (likes, play log, playlist items and their
-        // snapshots, offline rows, settings whose key or value holds an id). One transaction, sent
-        // as ONE list of statements without parameters: the plugin's pool gives no connection of
-        // one's own from a call to the next, so « begin » and « commit » must travel together.
+        // snapshots, offline rows, settings whose key or value holds an id). One transaction.
         // `marker` ([key, value]) is written with it. Says how many statements ran.
         async rekeyLocal({ tracks = [], folders = [], ids = [], pairs = [], marker = null } = {}) {
             const map = new Map(ids);
@@ -109,15 +130,21 @@ export function createSqlDb(conn) {
             }
             if (!sql.length) return 0;
             if (marker) sql.push(`insert or replace into settings (key, value) values (${lit(marker[0])}, ${lit(json(marker[1]))})`);
-            try {
-                await conn.execute('begin immediate;\n' + sql.join(';\n') + ';\ncommit;');
-            } catch (e) {
-                // The connection that failed sits somewhere in the pool with its transaction open:
-                // each idle one is told to give up (those without a transaction refuse, unheard).
-                for (let i = 0; i < 12; i++) { try { await conn.execute('rollback'); } catch { /* none open there */ } }
-                throw e;
-            }
+            await transaction(sql);
             return sql.length;
+        },
+
+        /// All a person left here (account-switch.js), in one transaction: what stays is the folders, their songs
+        /// without their play counts, and the settings `keepsSetting` keeps. `put`: settings written with it.
+        async clearPerson({ keepsSetting, put = [] }) {
+            const keys = (await conn.select('select key from settings')).map((r) => r.key).filter((k) => !keepsSetting(k));
+            const sql = ['delete from servers', 'delete from likes', 'delete from play_log', 'delete from local_playlist_items', 'delete from local_playlists',
+                'update local_tracks set play_count = 0, last_played_at = null'];
+            // (made by a migration: a database from before it has none)
+            if ((await conn.select("select name from sqlite_master where type = 'table' and name = 'offline_tracks'")).length) sql.push('delete from offline_tracks');
+            sql.push('delete from settings where key in (select value from json_each($1))');
+            for (const [k, v] of put) sql.push(`insert or replace into settings (key, value) values (${lit(k)}, ${lit(json(v))})`);
+            await transaction(sql, [JSON.stringify(keys)]);
         },
 
         tracks: {
@@ -160,15 +187,19 @@ export function createSqlDb(conn) {
                 await conn.execute('delete from local_tracks where folder = $1', [folder]);
             },
             async removeMissing(folder, keepIds) {
-                // Called after a rescan: drop rows of files that are gone.
-                const rows = await conn.select('select id from local_tracks where folder = $1', [folder]);
-                const keep = new Set(keepIds);
-                for (const r of rows) {
-                    if (!keep.has(r.id)) await conn.execute('delete from local_tracks where id = $1', [r.id]);
-                }
+                // Called after a rescan: drop rows of files that are gone, in one statement.
+                await conn.execute('delete from local_tracks where folder = $1 and id not in (select value from json_each($2))', [folder, JSON.stringify(keepIds)]);
             },
             async incrementPlay(id, at = now()) {
                 await conn.execute('update local_tracks set play_count = play_count + 1, last_played_at = $2 where id = $1', [id, at]);
+            },
+            /// Play counts put back (account-switch.js): [[id, count, last played]], never lower than those here.
+            async restorePlays(rows) {
+                await conn.execute(
+                    'update local_tracks set play_count = max(local_tracks.play_count, k.plays), last_played_at = nullif(max(coalesce(local_tracks.last_played_at, 0), k.at), 0) ' +
+                    "from (select json_extract(value, '$[0]') as id, json_extract(value, '$[1]') as plays, json_extract(value, '$[2]') as at from json_each($1)) as k where local_tracks.id = k.id",
+                    [json(rows.map(([id, count, at]) => [String(id), Number(count) || 0, Number(at) || 0]))],
+                );
             },
             async setDuration(id, durationMs) {
                 await conn.execute('update local_tracks set duration_ms = $2 where id = $1 and (duration_ms is null or duration_ms = 0)', [id, durationMs]);
@@ -210,9 +241,8 @@ export function createSqlDb(conn) {
             },
             // A new address (and name) for the same server: its id, its songs stay.
             async update(id, { url, name, token, salt } = {}) {
-                const s = (await conn.select('select * from servers where id = $1', [id]))[0];
-                if (!s) return;
-                await conn.execute('update servers set url = $2, name = $3, token = $4, salt = $5 where id = $1', [id, url ?? s.url, name ?? s.name, token ?? s.token, salt ?? s.salt]);
+                await conn.execute('update servers set url = coalesce($2, url), name = coalesce($3, name), token = coalesce($4, token), salt = coalesce($5, salt) where id = $1',
+                    [id, url ?? null, name ?? null, token ?? null, salt ?? null]);
             },
         },
 
@@ -229,7 +259,7 @@ export function createSqlDb(conn) {
                 );
             },
             async remove(ids) {
-                for (const id of ids) await conn.execute('delete from offline_tracks where track_id = $1', [id]);
+                if (ids.length) await conn.execute('delete from offline_tracks where track_id in (select value from json_each($1))', [JSON.stringify(ids)]);
             },
         },
 
@@ -257,7 +287,13 @@ export function createSqlDb(conn) {
                 return rows.map((r) => ({ id: r.id, trackId: r.track_id, ctxKey: r.ctx_key, startedAt: r.started_at, msPlayed: r.ms_played, durationMs: r.duration_ms }));
             },
             async markSynced(ids) {
-                for (const id of ids) await conn.execute('update play_log set synced = 1 where id = $1', [id]);
+                if (ids.length) await conn.execute('update play_log set synced = 1 where id in (select value from json_each($1))', [JSON.stringify(ids)]);
+            },
+            /// The listens of the songs whose id starts with `prefix` (a source taken away).
+            async removeByPrefix(prefix) {
+                const p = String(prefix || '');
+                if (!p) return;
+                await conn.execute('delete from play_log where substr(track_id, 1, $1) = $2', [p.length, p]);
             },
             async all() {
                 const rows = await conn.select('select * from play_log order by started_at');
@@ -298,11 +334,10 @@ export function createSqlDb(conn) {
                 await conn.execute('insert into local_playlists (id, title, updated_at) values ($1, $2, $3)', [id, title, now()]);
             },
             async rename(id, title) {
-                await conn.execute('update local_playlists set title = $1, updated_at = $2 where id = $3', [title, now(), id]);
+                await conn.execute('update local_playlists set title = $1, updated_at = max($2, updated_at + 1) where id = $3', [title, now(), id]);
             },
             async remove(id) {
-                await conn.execute('delete from local_playlist_items where playlist_id = $1', [id]);
-                await conn.execute('delete from local_playlists where id = $1', [id]);
+                await transaction(['delete from local_playlist_items where playlist_id = $1', 'delete from local_playlists where id = $1'], [id]);
             },
             async items(id) {
                 const rows = await conn.select('select position, track_id, snapshot from local_playlist_items where playlist_id = $1 order by position', [id]);
@@ -322,11 +357,16 @@ export function createSqlDb(conn) {
                 return out;
             },
             async setItems(id, items) {
-                await conn.execute('delete from local_playlist_items where playlist_id = $1', [id]);
-                for (let i = 0; i < items.length; i++) {
-                    await conn.execute('insert into local_playlist_items (playlist_id, position, track_id, snapshot) values ($1, $2, $3, $4)', [id, i, items[i].trackId, items[i].snapshot ? json(items[i].snapshot) : null]);
-                }
-                await conn.execute('update local_playlists set updated_at = $1 where id = $2', [now(), id]);
+                // A change made here is newer than what was there, whatever this device's clock says.
+                await transaction([...REPLACE_ITEMS, 'update local_playlists set updated_at = max($3, updated_at + 1) where id = $1'], [id, itemsJson(items), now()]);
+            },
+            // A whole version of a playlist (the account's): its title, songs and date, made if missing.
+            async replace(id, { title, items, updatedAt }) {
+                const at = Number.isFinite(updatedAt) ? updatedAt : now();
+                await transaction([
+                    'insert or rollback into local_playlists (id, title, updated_at) values ($1, $3, $4) on conflict(id) do update set title = excluded.title, updated_at = excluded.updated_at',
+                    ...REPLACE_ITEMS,
+                ], [id, itemsJson(items), title, at]);
             },
         },
 

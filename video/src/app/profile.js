@@ -168,7 +168,8 @@ export function pickTracksForProfile(audioTracks = [], subtitleTracks = [], pref
     if (prefs.forcedOnly) {
         sub = forcedIn(prefs.subtitleLang || heard);
     } else if (prefs.subtitleLang) {
-        sub = sameLang(heard, prefs.subtitleLang)
+        // subAsked: these subtitles were chosen in the previous episode, even in the language that is heard.
+        sub = sameLang(heard, prefs.subtitleLang) && !prefs.subAsked
             ? forcedIn(prefs.subtitleLang)
             : best(subs.filter((s) => !s.isForced && sameLang(s.lang, prefs.subtitleLang))) || forcedIn(prefs.subtitleLang);
     }

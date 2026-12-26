@@ -325,6 +325,7 @@ export async function runFallbackTests(run) {
             const subLever = sub[0].track;
             await mock.close();
             await library.findAlternatives(library.getTrackSync('local:brume')); // the search finds the server down
+            for (let i = 0; i < 100 && !library.isServerDown(nas.id); i++) await new Promise((r) => setTimeout(r, 10)); // asked whether it is there
             assert.equal(library.isServerDown(nas.id), true);
             assert.equal(library.isPlayable(subLever), false);
             const back = library.playerTrackSync(subLever.id);
@@ -411,6 +412,47 @@ export async function runFallbackTests(run) {
         engine.destroy();
     });
 
+    await test('fallback: a radio that does not play is said, with its site, and nothing else is tried', async () => {
+        const said = [];
+        const opened = [];
+        const done = [];
+        const state = { track: 'radio:nts1' };
+        const player = { state: () => state, pause: () => done.push('pause'), next: () => done.push('next'), playNext: () => done.push('playNext'), queue: () => ({ queue: ['local:next'] }) };
+        const library = { markFailed: () => done.push('markFailed'), resolveFallback: async () => { done.push('resolve'); return null; }, getTrackSync: () => null };
+        const radios = { 'radio:nts1': { name: 'NTS 1', site: 'https://www.nts.live/' }, 'radio:somalush': { name: 'SomaFM Lush', site: '', retired: true }, 'radio:mine': { name: 'La mienne', site: '' } };
+        const fallback = createFallback({ library, toast: (m, ms, action) => said.push({ m, action }), getPlayer: () => player, openUrl: (u) => opened.push(u), radioOf: (id) => radios[id] });
+        fallback.onEvent('play');
+        await fallback.onError({ trackId: 'radio:nts1' });
+        assert.deepEqual(done, ['pause'], 'no skip, no other source, nothing marked');
+        assert.equal(said.length, 1);
+        assert.match(said[0].m, /NTS 1/);
+        said[0].action.onclick();
+        assert.deepEqual(opened, ['https://www.nts.live/']);
+        state.track = 'radio:mine';
+        await fallback.onError({ trackId: 'radio:mine' });
+        assert.match(said[1].m, /La mienne/);
+        assert.equal(said[1].action, undefined, 'no site known: no button');
+        state.track = 'radio:somalush';
+        await fallback.onError({ trackId: 'radio:somalush', reason: 'no-source' });
+        assert.match(said[2].m, /SomaFM Lush · Cette radio n’est plus dans la liste/);
+        assert.ok(!done.includes('resolve') && !done.includes('next'));
+    });
+
+    await test('fallback: without Premium, a Spotify song says why and the songs after it are not tried', async () => {
+        const said = [];
+        const done = [];
+        const player = { state: () => ({ track: 'sub:sp:a' }), pause: () => done.push('pause'), next: () => done.push('next'), queue: () => ({ queue: ['sub:sp:b'] }) };
+        const library = { spotifyNeedsPremium: true, spotifyOnlyLink: () => 'https://open.spotify.com/track/a', markFailed: () => {}, getTrackSync: () => null, resolveFallback: async () => { done.push('resolve'); return null; } };
+        const fallback = createFallback({ library, toast: (m) => said.push(m), getPlayer: () => player });
+        fallback.onEvent('play');
+        await fallback.onError({ trackId: 'sub:sp:a', reason: 'no-source' });
+        assert.match(said[0], /Premium/);
+        assert.deepEqual(done, ['pause']);
+        library.spotifyNeedsPremium = false;
+        await fallback.onError({ trackId: 'sub:sp:a', reason: 'no-source' });
+        assert.ok(!/Premium/.test(said[1]) && done.includes('next'), 'any other refusal: the next song, as before');
+    });
+
     await test('public covers: Deezer, its album, then Apple at once; a failed lookup is asked again, a miss is kept', async () => {
         const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:covers-test' });
         const calls = [];
@@ -445,5 +487,30 @@ export async function runFallbackTests(run) {
         const n = calls.length;
         assert.equal(await library.findPublicCover({ id: 'named:2', title: 'Aube', artist: 'Lumière', album: 'Matin' }), 'https://a/600x600bb.jpg');
         assert.equal(calls.length, n, 'remembered');
+    });
+
+    // The iPhone: Spotify plays in its own app only. A song it could not play was « played » by its twin on another
+    // Spotify album: a silent clock, the bar moving with no sound.
+    await test('fallback: where Spotify plays in its own app, a Spotify song stands for no other song', async () => {
+        const db = createLocalDb({ storage: memoryStorage(), storageKey: 'kaona:outside-test' });
+        await db.tracks.upsertMany([{ id: 'local:gone', path: '/m/gone.mp3', folder: '/m', title: 'Brume', artist: 'Lumière', album: 'Disque', durationMs: 200000 }]);
+        const platform = { kind: 'test', canScanFolders: false, pickFolders: async () => [], scanFolders: async () => ({ tracks: [], errors: [] }), fileUrl: (p) => 'file://' + p, fetchImpl: async () => { throw new Error('offline'); } };
+        const kaona = createKaonaClient({ db });
+        await kaona.load();
+        const library = createLibrary({ db, platform, kaona });
+        await library.load();
+        const song = (id, album) => ({ id, title: 'Brume', artist: 'Lumière', album, duration: 200, service: 'spotify', access: 'elsewhere' });
+        const [one, two] = library.adoptSongs('sp', [song('a', 'Aurore'), song('b', 'Aurore (Deluxe)')]);
+        library.setSpotifyPlayable(() => true);
+        library.markFailed(one);
+        library.markFailed('local:gone');
+        assert.equal((library.activeAlternative(library.getTrackSync(one)) || {}).id, two, 'elsewhere: the twin stands for it');
+        assert.equal((library.activeAlternative(library.getTrackSync('local:gone')) || {}).id, two);
+        await new Promise((r) => setTimeout(r, 20)); // remembered
+        library.setSpotifyOutside(true);
+        assert.equal(library.activeAlternative(library.getTrackSync(one)), null, 'the one remembered included');
+        assert.equal(library.activeAlternative(library.getTrackSync('local:gone')), null);
+        assert.equal(await library.resolveFallback(one), null);
+        assert.ok(library.isPlayable(library.getTrackSync(two)), 'the twin asked for itself still goes to the Spotify app');
     });
 }

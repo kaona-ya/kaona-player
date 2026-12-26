@@ -27,10 +27,12 @@ import {
 import { clubParams, clean as cleanFx } from '../src/app/native-fx.js';
 import { clubImpulse } from '../src/app/reverb.js';
 import { skipId3v2, alignMp3Frame, isLikelyMp3, fetchRangeSlice } from '../src/app/fetch-whole.js';
-import { clampSquareSize, windowSizeForMini, MINI_BAR_SIZE } from '../src/mini.js';
+import { clampSquareSize, windowSizeForMini, windowLimitsForMini, MINI_BAR_SIZE } from '../src/mini.js';
+import { MINI_STATE, MINI_CMD } from '../src/mini-events.js';
 import { equalPowerGains, isConsecutiveAlbumTransition } from '../src/app/crossfade.js';
 import { hasNonLatinScript, romanizeLine, groupBilingualSynced, createLyricsPrefs } from '../src/sources/lyrics.js';
-import { classifyTrackKind, classifyReleaseKind, mergeArtistCatalog, fetchArtistCatalog } from '../src/app/artist-catalog.js';
+import { classifyTrackKind, classifyReleaseKind, mergeArtistCatalog, fetchArtistCatalog, deezerNumbers } from '../src/app/artist-catalog.js';
+import { askOnce, askedBy, forgetAsks } from '../src/app/ask-once.js';
 import { computeBlendAffinity, encodeSocialCapsule, decodeSocialCapsule, generateInviteCode } from '../src/app/social.js';
 import { defaultPaletteActions } from '../src/app/command-palette.js';
 
@@ -130,6 +132,32 @@ export async function suite30OctTests(test) {
         const miniCap = JSON.parse(fs.readFileSync(new URL('../src-tauri/capabilities/mini.json', import.meta.url), 'utf8'));
         assert.ok(miniCap.permissions.includes('core:window:allow-set-size'));
         assert.ok(miniCap.permissions.includes('core:window:allow-start-resize-dragging'));
+        // The window may take each size it is asked for.
+        for (const [mode, size] of [['bar', 240], ['square', 160], ['square', 420]]) {
+            const { width, height } = windowSizeForMini(mode, size);
+            const l = windowLimitsForMini(mode, size);
+            assert.ok(l.minWidth <= width && width <= (l.maxWidth ?? Infinity) && l.minHeight <= height && height <= l.maxHeight, `${mode} ${size}`);
+        }
+    });
+
+    await test('B6 Mini-player: both windows use the same event names, and it may do all it asks of its window', () => {
+        const src = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+        const [mini, host] = [src('src/mini.js'), src('src/hosts/host-tauri.js')];
+        assert.notEqual(MINI_STATE, MINI_CMD);
+        for (const s of [mini, host]) {
+            assert.match(s, /import \{ MINI_STATE, MINI_CMD \} from '[./]+mini-events\.js'/);
+            assert.doesNotMatch(s, /['"`](?:kaona:)?mini[:-](?:state|cmd)['"`]/);
+        }
+        assert.match(host, /emitTo\('mini', MINI_STATE,/);
+        assert.match(host, /listen\(MINI_CMD,/);
+        assert.match(mini, /listen\(MINI_STATE,/);
+        assert.match(mini, /emit\(MINI_CMD,/);
+        const allowed = JSON.parse(src('src-tauri/capabilities/mini.json')).permissions;
+        const READS = new Set(['innerSize', 'scaleFactor']); // core:default
+        for (const [, call] of mini.matchAll(/tauriWin\.(\w+)\(/g)) {
+            if (READS.has(call)) continue;
+            assert.ok(allowed.includes('core:window:allow-' + call.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())), call);
+        }
     });
 
     await test('D13 Smart Crossfade / Automix: equal-power cos/sin curve and consecutive album gapless preservation', () => {
@@ -192,6 +220,9 @@ export async function suite30OctTests(test) {
         assert.equal(classifyReleaseKind({ title: 'Human After All (Remixes)', recordType: 'album', trackCount: 10 }), 'remix');
         assert.equal(classifyReleaseKind({ title: 'Get Lucky - Single', trackCount: 2 }), 'single');
 
+        const signs = mergeArtistCatalog('Artiste inventé', { deezer: { tracks: [], releases: [{ title: '÷', year: 2017 }, { title: '+', year: 2011 }, { title: ' ' }] }, apple: { tracks: [], releases: [{ title: '÷', year: 2017 }] } });
+        assert.deepEqual([...signs.albums, ...signs.singles.releases].map((r) => r.title).sort(), ['+', '÷'], 'an album named with a sign is shown, once');
+
         const merged = mergeArtistCatalog('Daft Punk', {
             library: {
                 tracks: [{ id: 'loc:1', title: 'One More Time', artist: 'Daft Punk', popularity: 900 }],
@@ -245,6 +276,71 @@ export async function suite30OctTests(test) {
         });
         assert.ok(cat.popular.some((t) => t.title === 'Glue'));
         assert.ok(cat.albums.some((a) => a.title === 'Isles'));
+    });
+
+    await test('An artist\'s discography: the library\'s albums at once, each service as it answers, nothing asked twice', async () => {
+        const asked = [];
+        const wait = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+        const deezer = { '/search/artist': [{ id: 5, name: 'Noé', nb_fan: 1200, nb_album: 1 }], '/artist/5/top': [], '/artist/5/albums': [{ title: 'Sable', release_date: '2020-03-06', record_type: 'album', nb_tracks: 9 }] };
+        const fetchImpl = async (url) => {
+            const u = new URL(url);
+            asked.push(u.host + u.pathname);
+            const data = u.host === 'api.deezer.com' ? deezer[u.pathname] : null;
+            return data ? { ok: true, json: () => wait(20, { data }) } : { ok: false, json: async () => ({}) };
+        };
+        const songs = { a1: [{ id: 't1', title: 'Marée', artist: 'Noé', album: 'Rives' }, { id: 't2', title: 'Marée (Iris Remix)', artist: 'Noé', album: 'Rives' }] };
+        let known = [];
+        const library = {
+            albumsOfArtist: () => [{ id: 'a1', title: 'Rives', artist: 'Noé', year: 2023, trackCount: 8 }],
+            allLocalTracks: () => known,
+        };
+        const seen = [];
+        let read;
+        const reading = new Promise((r) => { read = r; });
+        const run = () => fetchArtistCatalog({ artistName: 'Noé', artistId: 'noe', library, fetchImpl, reading, onUpdate: (c) => seen.push(c.albums.map((a) => a.title).join('+')) });
+        const first = run();
+        assert.deepEqual(seen, ['Rives'], 'the library is shown before any service answers');
+        const numbers = deezerNumbers('Noé', fetchImpl);
+        const all = await first;
+        assert.deepEqual(all.albums.map((a) => a.title).sort(), ['Rives', 'Sable']);
+        assert.deepEqual(await numbers, { fans: 1200, albums: 1 });
+        assert.equal(asked.filter((x) => x === 'api.deezer.com/search/artist').length, 1, 'the numbers and the discography share one search');
+        const before = asked.filter((x) => x.startsWith('api.deezer.com')).length;
+        seen.length = 0;
+        await run();
+        assert.equal(seen[0].split('+').sort().join('+'), 'Rives+Sable', 'the page drawn again shows all of it at once');
+        assert.equal(asked.filter((x) => x.startsWith('api.deezer.com')).length, before, 'and asks nothing again');
+        // The library's albums read meanwhile: their songs join.
+        known = songs.a1;
+        let last = null;
+        const again = fetchArtistCatalog({ artistName: 'Noé', artistId: 'noe', library, fetchImpl, reading, onUpdate: (c) => { last = c; } });
+        await again;
+        read();
+        await wait(0);
+        assert.ok(last.remixes.some((x) => /Remix/.test(x.title)), 'a remix of the library in its tab');
+    });
+
+    await test('askOnce: one question for the same key while it is fresh, a failure is an empty answer', async () => {
+        forgetAsks();
+        let at = 0, n = 0;
+        const ask = (key, fn, keep) => askOnce(key, fn, { now: () => at, ...(keep ? { keep } : {}) });
+        const one = ask('a', async () => { n += 1; return 'oui'; });
+        assert.equal(one.done, false);
+        assert.equal(ask('a', () => { throw new Error('never'); }), one, 'shared while it waits');
+        assert.equal(await one.promise, 'oui');
+        assert.equal(ask('a', () => { n += 1; }).value, 'oui', 'known at once afterwards');
+        at = 11 * 60000;
+        await ask('a', async () => { n += 1; return 'non'; }).promise;
+        assert.equal(n, 2, 'asked again once old');
+        const bad = ask('b', () => { throw new Error('absent'); });
+        assert.equal(await bad.promise, null);
+        at += 30000;
+        assert.equal(ask('b', async () => 'x'), bad, 'a failure is not asked again at once');
+        at += 60000;
+        assert.equal(await ask('b', async () => 'x').promise, 'x');
+        assert.equal(askedBy({ isSignedIn: () => false, me: () => ({ id: 'u1' }) }), '');
+        assert.equal(askedBy({ isSignedIn: () => true, me: () => ({ id: 'u1' }) }), 'u1');
+        forgetAsks();
     });
 
     await test('C10 Collaborative playlists & 2-user Blend: affinity %, common artists, interleaved tracks & capsule round-trip', () => {

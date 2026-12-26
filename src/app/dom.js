@@ -63,12 +63,14 @@ export function fmtDuration(ms) {
 // `ahead`: asked well before it scrolls in (loadAhead, on its row): the
 // phone's own lazy loading waits until it is almost on screen, and a quick
 // scroll down a playlist showed empty squares (Lucas, 6 Nov.).
+import { isSpotifyCover, strictCover } from './spotify-brand.js';
+
 export function art(url, { cls = 'card__art', alt = '', eager = false, ahead = false } = {}) {
     const empty = () => h('div', { class: cls + ' art--empty', 'aria-hidden': 'true' }, '♪');
     if (!url) return empty();
     // A cover that no longer loads (gone from the server, offline) shows the ♪, not a hole.
     const later = ahead && typeof IntersectionObserver === 'function';
-    const img = h('img', { class: cls, alt, decoding: 'async', ...(later ? { 'data-src': url } : { src: url, loading: eager ? 'eager' : 'lazy' }) });
+    const img = h('img', { class: cls, alt, decoding: 'async', ...(isSpotifyCover(url) ? { 'data-svc': 'spotify' } : {}), ...(later ? { 'data-src': url } : { src: url, loading: eager ? 'eager' : 'lazy' }) });
     img.addEventListener('error', () => { if (img.parentNode) img.replaceWith(empty()); }, { once: true });
     fadeInLate(img);
     return img;
@@ -113,7 +115,8 @@ export function loadAhead(el) {
 // than four: the first one alone.
 export function mosaic(urls, { cls = 'card__art', size = 0 } = {}) {
     const list = (urls || []).filter(Boolean);
-    if (list.length < 4) return art(thumb(list[0], size), { cls });
+    // A strict account's Spotify covers are never cut into a collage: the first one, whole.
+    if (list.length < 4 || list.some(strictCover)) return art(thumb(list[0], size), { cls });
     return h('div', { class: cls + ' art-mosaic', 'aria-hidden': 'true' },
         ...list.slice(0, 4).map((u) => art(thumb(u, size ? Math.round(size / 2) : 0), { cls: 'art-mosaic__cell' })));
 }

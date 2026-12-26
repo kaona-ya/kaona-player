@@ -64,6 +64,12 @@ export function shortNotes(text, { count = 4, max = 90 } = {}) {
     });
 }
 const HOUR = 3600000;
+/** How long « À jour » stands on a check: past it, Réglages › Mises à jour asks again on its own. */
+export const UP_TO_DATE_FOR_MS = 10 * 60000;
+// What update.rs answers when the server sends nothing any more (STALLED).
+const STALLED = /^rien reçu depuis 60 secondes/;
+// What Android answers when the user did not let the app install apps (KaonaPlugin.kt, code « permission »).
+const NOT_ALLOWED = /^\[permission\]/;
 
 // `appName`: the name the banner gives (Kaona Player in its Music mode, app.js's APP_NAME).
 // The first quiet check starts UPDATE_CHECK_AFTER_MS after the launch (after-startup.js). The user's own « Rechercher » is at once.
@@ -75,13 +81,15 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
     let upToDate = null;
     let installing = false;
     let banner = null;
+    let askedAt = 0; // the last check that started, answered or not
 
     function showBanner() {
         if (!available || banner) return;
         banner = h('div', { class: 'update-banner', role: 'status' },
             h('span', null, t('updates.available', { app: appName, version: available.version })),
-            h('button', { class: 'btn btn--primary', onclick: () => install() }, platform.desktop ? t('updates.installRestart') : t('updates.install')),
-            h('button', { class: 'btn', onclick: () => hideBanner(), 'aria-label': t('updates.later') }, t('updates.later')));
+            h('div', { class: 'update-banner__acts' },
+                h('button', { class: 'btn btn--primary', onclick: () => install() }, platform.desktop ? t('updates.installRestart') : t('updates.install')),
+                h('button', { class: 'btn', onclick: () => hideBanner(), 'aria-label': t('updates.later') }, t('updates.later'))));
         document.body.append(banner);
     }
     function hideBanner() { if (banner) { banner.remove(); banner = null; } }
@@ -91,6 +99,7 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
     // `quiet`: no message when there is nothing new or the server is away.
     async function check({ quiet = false } = {}) {
         if (!platform.canUpdate || typeof platform.checkUpdate !== 'function') return null;
+        askedAt = Date.now();
         try {
             const found = await platform.checkUpdate();
             const current = (found && found.current) || (typeof platform.appVersion === 'function' ? await platform.appVersion().catch(() => '') : '');
@@ -117,17 +126,26 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
         hideBanner();
         toast(t('updates.downloading'), 4000);
         let off = null;
+        let failed = false;
         try {
+            // Android may close the app while the user is in its settings: the next start offers this version again.
+            if (!platform.desktop && available) await db.settings.set('updates:pending', String(available.version));
             off = await platform.onUpdateProgress(({ received, total }) => {
                 if (total) toast(t('updates.progress', { pct: Math.round((received / total) * 100) }), 1500);
             });
             // The desktop restarts at the end; Android shows its installer.
             await platform.installUpdate();
         } catch (e) {
-            toast(t('updates.failed', { msg: e.message || e }), 6000);
+            failed = true;
+            const msg = String(e.message || e);
+            const why = STALLED.test(msg) ? t('updates.stalled') : NOT_ALLOWED.test(msg) ? t('updates.notAllowed') : msg;
+            toast(t('updates.failed', { msg: why }), 6000);
         } finally {
             installing = false;
             if (off) off();
+            if (!platform.desktop) await db.settings.set('updates:pending', '').catch(() => {});
+            // Not installed: the banner comes back.
+            if (failed) showBanner();
         }
     }
 
@@ -139,6 +157,17 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
         if (Date.now() - last < DAY) return false;
         await check({ quiet: true });
         return true;
+    }
+
+    // Réglages › Mises à jour on screen: a quiet check when the last one no longer stands (UP_TO_DATE_FOR_MS), unless the
+    // user turned the automatic ones off. True when it answered. A server that does not is asked again after a minute.
+    async function refresh() {
+        if (!platform.canUpdate || available || installing || Date.now() - askedAt < 60000) return false;
+        if (!(await db.settings.get('updates:auto', true))) return false;
+        const last = await db.settings.get('updates:lastCheck', 0);
+        if (Date.now() - last < UP_TO_DATE_FOR_MS) return false;
+        await check({ quiet: true });
+        return !!(available || upToDate);
     }
 
     // At start, then every hour while the desktop app runs: it stays open for
@@ -157,11 +186,20 @@ export function createUpdates({ platform, db, toast, appName = 'Kaona Player', e
                 try { onAvailable(available); } catch { /* the bar only */ }
             }
         }
+        // An installation that was under way when the app closed: offered again, without waiting for the next check.
+        const pending = String(await db.settings.get('updates:pending', '') || '');
+        if (pending) {
+            const current = typeof platform.appVersion === 'function' ? await platform.appVersion().catch(() => '') : '';
+            if (current && compareVersions(pending, current) > 0) {
+                available = available || { version: pending, current };
+                showBanner();
+            } else await db.settings.set('updates:pending', '');
+        }
         if (!(await db.settings.get('updates:auto', true))) return;
         const last = await db.settings.get('updates:lastCheck', 0);
         if (Date.now() - last < DAY) return;
         afterStartup(() => check({ quiet: true }), UPDATE_CHECK_AFTER_MS);
     }
 
-    return { check, install, startup, due, get available() { return available; }, get upToDate() { return upToDate; } };
+    return { check, install, startup, due, refresh, get available() { return available; }, get upToDate() { return upToDate; } };
 }

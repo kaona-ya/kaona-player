@@ -43,7 +43,7 @@
 .kvmn-chips { display: flex; align-items: center; gap: 6px; flex: 1; flex-wrap: wrap; min-width: 0; }
 .kvmn-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .kvmn-chip:hover { background: rgba(255, 255, 255, .07); }
-.kvmn-chip.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); background: color-mix(in srgb, var(--k-accent) 12%, transparent); }
+.kvmn-chip.is-on { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); background: color-mix(in srgb, var(--k-accent) 12%, transparent); }
 .kvmn-when { margin: 0; color: rgba(255, 255, 255, .75); font-size: 12.5px; }
 .kvmn-when.is-bad, .kvmn-mine.is-bad { color: #ffb4a8; }
 

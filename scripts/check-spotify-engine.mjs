@@ -83,6 +83,34 @@ export async function spotifyEngineTests(test) {
         assert.equal(touched, false);
     });
 
+    await test('spotify without Premium: the refusal is known as such, said, and forgotten once a song plays', async () => {
+        const sp = fakeSpotify();
+        let refuse = true;
+        const fetchImpl = async (url, init) => (refuse && /\/me\/player\/play/.test(String(url))
+            ? { ok: false, status: 403, text: async () => '', json: async () => ({ error: { status: 403, reason: 'PREMIUM_REQUIRED' } }) }
+            : sp.fetchImpl(url, init));
+        const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl });
+        const needs = [];
+        const said = [];
+        const fails = [];
+        const library = { spotifyServer: { id: 'sp' }, clientOf: () => client, setSpotifyPlayable: () => {}, setSpotifyNeedsPremium: (v) => needs.push(v) };
+        const kaona = { isSignedIn: () => true, spotifyStatus: async () => ({ linked: true, canPlay: true, canStream: false }) };
+        const engine = createSpotifyEngine({ library, kaona, platform: { kind: 'tauri', mobile: false }, toast: (m) => said.push(m), onFail: (e) => fails.push(e), pollMs: 40, tickMs: 10 });
+        const player = fakePlayer();
+        engine.setAudio(player.audio);
+        engine.attach(player);
+        await engine.start();
+        player.set({ track: 'a', trackData: { spotify: { id: 'a', uri: 'spotify:track:a' } }, playing: true });
+        assert.ok(await until(() => fails.length === 1));
+        assert.deepEqual(needs, [true]);
+        assert.match(said[0], /Premium/);
+        refuse = false;
+        player.set({ track: 'b', trackData: { spotify: { id: 'b', uri: 'spotify:track:b' } }, playing: true });
+        assert.ok(await until(() => needs.length === 2));
+        assert.equal(needs[1], false, 'a song plays: Premium after all');
+        engine.stop();
+    });
+
     await test('spotify played by Spotify: the right device, the clock follows, pause and next stop it, no device → fallback', async () => {
         const sp = fakeSpotify();
         const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl: sp.fetchImpl });

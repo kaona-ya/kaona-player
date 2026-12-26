@@ -1,5 +1,5 @@
 /* The app's buttons, dressed with aura-g.css by aura-bind.js: the app's own sizes and colours give way to the shared ones. */
-:root { --kg-tint: #e0609c; --kg-font: var(--k-font, inherit); }
+:root { --kg-tint: #c4a8ff; --kg-font: var(--k-font, inherit); }
 
 /* The font is not Helvetica Neue: the label sits on the line without the offset. */
 .k-aura > .k-lab, .k-aura-lab { transform: none; }
@@ -27,7 +27,7 @@
 .btn.k-liquid.k-liquid > svg, .btn.k-liquid.k-liquid > .icon { margin-top: -1px; }
 .fpanel .btn.k-liquid.k-liquid { height: 32px; padding: 2px 12px 0; font-size: 12.5px; border-radius: 9px; }
 .fpanel .k-liquid, dialog .k-liquid, .sheet .k-liquid, .asheet .k-liquid { -webkit-backdrop-filter: none; backdrop-filter: none; }
-@media (max-width: 860px) { .btn.k-liquid { padding: 0 16px; } .btn.k-liquid.k-liquid--sm { padding: 0 12px; } }
+@media (max-width: 860px) { .btn.k-liquid { padding: 0 16px; } .btn.k-liquid.k-liquid--sm { padding: 2px 12px 0; } }
 
 /* A state is a 6 px dot and a word, without a fill; a count is a quiet figure. */
 .pf-badge, .artist-cat__badge, .collab-badge, .sc-badge {
@@ -44,10 +44,10 @@
 
 /* The filter chips, as a segmented selector: a glass pastille under the one chosen (it slides when the row hosts
    the kit's pastille), with a tinted line under it instead of a frame. */
-.chips .chip { background: transparent; border-color: transparent; color: var(--k-muted); font-weight: 500; }
+.chips .chip { background: transparent; border-color: transparent; box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-muted); font-weight: 500; }
 .chips .chip:hover { color: var(--k-fg); background: var(--kg-hover); }
 .chips .chip.is-on, .chips .chip[aria-selected="true"] {
-    color: var(--k-fg); font-weight: 500; background: var(--kg-panel-2); border-color: transparent;
+    color: var(--k-fg); font-weight: 500; background: var(--kg-panel-2); border-color: transparent; box-shadow: inset 0 0 0 1px var(--k-line);
 }
 .chips.kpill-host {
     --kpill-bg: var(--kg-panel-2);
@@ -71,6 +71,7 @@
 
 /* Switches: tinted glass when on, not a solid fill. */
 .ktoggle { --ktg-on: color-mix(in srgb, var(--kg-tint) 55%, rgba(255, 255, 255, 0.1)); }
+html[data-theme="light"] .ktoggle { --ktg-on: var(--k-accent-fill); --ktg-off: rgba(20, 24, 34, .2); }
 
 /* Exclusive choices: the glass bubble selector (aura-g.css .k-seg), set up by aura-bind.js on these groups. */
 .k-seg.k-seg > button, .k-seg.k-seg > button.is-on { padding: 2px 14px 0; border: 0; border-radius: 9px; background: none; box-shadow: none; font-weight: 500; font-size: 12.5px; color: var(--kg-muted); }
@@ -103,13 +104,13 @@
 .sc-sub { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--kg-muted); }
 .sc-empty { margin: 4px 0; }
 
-/* The player bar's Play: translucent (the bar is already the glass), not a solid disc. */
-.kaona__bar .mu-play { background: rgba(255, 255, 255, .14); color: var(--kg-fg);
+/* The player bar's Play, and an artist's « Tout lire »: translucent (the bar is already the glass), not a solid disc. */
+.kaona__bar .mu-play, .artist-acts .artist-acts__play { background: rgba(255, 255, 255, .14); color: var(--kg-fg);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .1); }
-.kaona__bar .mu-play:hover { background: rgba(255, 255, 255, .22); }
-html[data-theme="light"] .kaona__bar .mu-play { background: rgba(28, 30, 36, .12); color: #1c1e24;
+.kaona__bar .mu-play:hover, .artist-acts .artist-acts__play:hover:not([disabled]) { background: rgba(255, 255, 255, .22); }
+html[data-theme="light"] :is(.kaona__bar .mu-play, .artist-acts .artist-acts__play) { background: rgba(28, 30, 36, .12); color: #1c1e24;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 1px rgba(28, 30, 36, .1); }
-html[data-theme="light"] .kaona__bar .mu-play:hover { background: rgba(28, 30, 36, .2); }
+html[data-theme="light"] :is(.kaona__bar .mu-play, .artist-acts .artist-acts__play):hover { background: rgba(28, 30, 36, .2); }
 
 /* A group too wide for its place scrolls, with a fade at the edge that hides something. */
 .k-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -138,15 +139,16 @@ html[data-theme="light"] .theme-tile__demo { box-shadow: inset 0 0 0 1px rgba(20
 html .kselect.k-sel .kselect__menu { background: var(--kg-menu, rgba(30, 32, 40, .66));
     -webkit-backdrop-filter: var(--kg-menu-blur, blur(24px) saturate(1.5)); backdrop-filter: var(--kg-menu-blur, blur(24px) saturate(1.5)); box-shadow: var(--kg-menu-edge); border: 0; }
 
-/* Sliders: a thin glass track, a small round thumb, no vivid colour. */
-input[type="range"]:not([class*="mu-"]):not(.eq__range) { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
-input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .25); }
-input[type="range"]:not([class*="mu-"]):not(.eq__range)::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
-input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0;
+/* Sliders: a thin glass track, a small round thumb, no vivid colour. Not the « now playing » screens' own (mobile.css):
+   the first lies over the line it moves, a track of its own would show as a second line. */
+input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek) { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
+input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .25); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0;
     background: rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-input[type="range"]:not([class*="mu-"]):not(.eq__range)::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-runnable-track { background: rgba(20, 24, 34, .16); }
-html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range)::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(20, 24, 34, .4); }
+input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-webkit-slider-runnable-track { background: rgba(20, 24, 34, .16); }
+html[data-theme="light"] input[type="range"]:not([class*="mu-"]):not(.eq__range, .npfs__seek, .k-rnp__seek)::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(20, 24, 34, .4); }
 
 /* Tick boxes: glass, tinted glass when ticked. */
 .check input[type="checkbox"] { -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 6px; cursor: pointer;
@@ -167,7 +169,7 @@ html .jam-panel { background: rgba(8, 8, 14, .72); -webkit-backdrop-filter: blur
 html[data-theme="light"] .jam-panel { background: rgba(240, 241, 245, .72); }
 
 /* The folder chevron is drawn, not a character: it stays centred whatever the font. */
-.nav__chev { font-size: 0; display: inline-grid; place-items: center; height: 16px; }
+.nav__chev { font-size: 0; display: inline-grid; place-items: center; align-content: center; height: 16px; }
 .nav__chev::before { content: ""; width: 5px; height: 5px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: rotate(45deg); }
 
 /* Floating windows, popovers, menus and sheets: frosted glass. What lies behind is blurred past reading yet the
@@ -183,6 +185,8 @@ html .lyr-card-modal {
     box-shadow: var(--kg-menu-edge);
 }
 html .fpanel-tip::after, html .fpanel__tip::after { background: var(--kg-float); }
+/* The passing notices: their glass is light in the light theme, their words are dark there. */
+html[data-theme="light"] .toast { color: var(--k-fg); text-shadow: none; }
 
 /* No button, tab or selector is cut by the edge of its container, at any width the window allows:
    a page header and its action row wrap onto a second line; buttons of one row keep at least 6 px between them. */
@@ -202,7 +206,7 @@ html .k-seg.k-seg.fpanel__tabs > button { padding-left: 8px; padding-right: 8px;
    and only a counter keeps a badge. */
 html .lf-chip, html .pf-edit-pill, html .jam-chip { height: 32px; border-radius: 9px; padding-top: 0; padding-bottom: 0; }
 html .row__pill:not(.row__pill--logo), html .np-fmt, html .sw-tag:not(.sw-tag--keep) { border: 0; border-radius: 0; background: none; padding: 0; height: auto; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--k-muted); box-shadow: none; }
-html .row__pill--hi:not(.row__pill--logo) { color: var(--k-accent); }
+html .row__pill--hi:not(.row__pill--logo) { color: var(--k-accent-ink, var(--k-accent)); }
 html .np-fmt::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
 html .np-fmt--mini::before, html .np-fmt--bar::before { margin-inline-end: 5px; }
 html .ytch__beta { padding: 0; border: 0; border-radius: 0; background: none; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--k-muted); }

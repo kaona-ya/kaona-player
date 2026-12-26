@@ -8,7 +8,7 @@
 // Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
-import { createJam, JAM_PROBE_TOKEN } from '../src/app/jam.js';
+import { createJam } from '../src/app/jam.js';
 import { jamQrSegments, jamQrText, jamQrMatrix } from '../src/app/jam-qr.js';
 
 const id = (n) => n.toString(16).padStart(32, '0');
@@ -19,7 +19,7 @@ const PIC = id(0xa1b);
 const LINK = 'https://api.example.com/jam#CP2JGWJ6IB276BCHNE';
 
 // A library with two Jellyfin servers (a friend's, then kaona-api's) and a SoundCloud song.
-function setup({ kept = null, nas = null } = {}) {
+function setup({ kept = null, nasId = 'nas-id' } = {}) {
     const tracks = {
         ['sub:nas:' + A]: { id: 'sub:nas:' + A, source: 'sub', serverId: 'nas', subId: A, title: 'Lever du jour', artist: 'Lumière', album: 'Aube', durationMs: 200000, cover: `https://jf.example/Items/${PIC}/Images/Primary?maxWidth=600&tag=x` },
         'sub:sc:1': { id: 'sub:sc:1', source: 'sub', serverId: 'sc', subId: '1', service: 'soundcloud', title: 'Nuage', artist: 'X', durationMs: 100000, cover: 'https://i1.sndcdn.com/a.jpg' },
@@ -78,14 +78,12 @@ function setup({ kept = null, nas = null } = {}) {
     const timers = [];
     const memory = new Map(kept ? [['kaona:jam:room', kept]] : []);
     const store = { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => memory.set(k, String(v)), removeItem: (k) => memory.delete(k) };
-    const kept2 = new Map(nas ? [['kaona:jam:nas', nas]] : []);
-    const device = { getItem: (k) => (kept2.has(k) ? kept2.get(k) : null), setItem: (k, v) => kept2.set(k, String(v)), removeItem: (k) => kept2.delete(k) };
     const jam = createJam({
         library, kaona, getPlayer: () => player, toast: (m) => toasts.push(m),
-        setTimer: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimer: () => {}, store, device,
+        setTimer: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimer: () => {}, store, nasId,
     });
     const syncs = () => calls.filter((c) => c[0] === 'sync').map((c) => c[3]);
-    return { jam, player, library, kaona, calls, syncs, toasts, timers, memory, device: kept2, fetched, setAnswer: (f) => { answer = f; } };
+    return { jam, player, library, kaona, calls, syncs, toasts, timers, memory, fetched, setAnswer: (f) => { answer = f; } };
 }
 
 export async function jamTests(test) {
@@ -107,10 +105,8 @@ export async function jamTests(test) {
         player.setNext(['sub:nas:' + A]);
         const s = await jam.start();
         assert.deepEqual(calls.filter((c) => c[0] === 'open').map((c) => c[1]), [
-            { serverId: 'friend-id', token: JAM_PROBE_TOKEN },
-            { serverId: 'nas-id', token: JAM_PROBE_TOKEN },
             { serverId: 'nas-id', token: 'nas-jellyfin-key' },
-        ], 'each server asked about with a made-up token; the real one to kaona-api’s only');
+        ], 'kaona-api’s own server only');
         assert.ok(!JSON.stringify(calls).includes('friend-jellyfin-key'), 'a friend’s Jellyfin token never leaves');
         assert.equal(s.on, true);
         assert.equal(s.link, LINK);
@@ -131,28 +127,29 @@ export async function jamTests(test) {
         assert.match(old.jam.status.error, /mettre à jour sur son serveur/);
     });
 
-    await test('jam: kaona-api’s server kept from the last Jam goes alone; an unclear answer sends no token', async () => {
-        // Kept: no question, kaona-api's token only.
-        const k = setup({ nas: 'nas-id' });
-        k.player.play('sub:nas:' + A);
-        await k.jam.start();
-        assert.deepEqual(k.calls.filter((c) => c[0] === 'open').map((c) => c[1]), [{ serverId: 'nas-id', token: 'nas-jellyfin-key' }]);
-        // Found by asking: kept for the next time.
-        const f = setup();
-        f.player.play('sub:nas:' + A);
-        await f.jam.start();
-        assert.equal(f.device.get('kaona:jam:nas'), 'nas-id');
-        // An answer that says neither « not this server » nor « token refused »: no real token sent.
-        const u = setup();
-        u.kaona.jamOpen = async (b) => { u.calls.push(['open', b]); throw Object.assign(new Error('requête invalide'), { status: 400 }); };
-        u.player.play('sub:nas:' + A);
-        await assert.rejects(u.jam.start());
-        assert.ok(u.calls.filter((c) => c[0] === 'open').every((c) => c[1].token === JAM_PROBE_TOKEN), 'only the made-up token');
-        // The kept server no longer kaona-api's (Jellyfin set up again): forgotten.
-        const g = setup({ nas: 'friend-id' });
-        g.player.play('sub:nas:' + A);
-        await assert.rejects(g.jam.start());
-        assert.equal(g.device.has('kaona:jam:nas'), false);
+    await test('jam: only the server the build names has its key sent, whatever kaona-api answers; no Jam without that name', async () => {
+        // A kaona-api that takes any server, and a build that names one this device does not have: nothing asked.
+        const other = setup({ nasId: 'not-here' });
+        other.kaona.jamOpen = async (b) => { other.calls.push(['open', b]); return { roomId: 'r', hostToken: 'h', key: 'k', link: LINK }; };
+        other.player.play('sub:nas:' + A);
+        await assert.rejects(other.jam.start(), /serveur Jellyfin/);
+        assert.deepEqual(other.calls, []);
+        const none = setup({ nasId: '' });
+        none.player.play('sub:nas:' + A);
+        assert.equal(none.jam.supported, false, 'not offered');
+        await assert.rejects(none.jam.start());
+        assert.deepEqual(none.calls, []);
+        // Its Id written otherwise (capitals, dashes): the same server.
+        const same = setup({ nasId: 'NASID' });
+        same.player.play('sub:nas:' + A);
+        await same.jam.start();
+        assert.deepEqual(same.calls.filter((c) => c[0] === 'open').map((c) => c[1].token), ['nas-jellyfin-key']);
+        // Refused by kaona-api: said, no other server tried.
+        const no = setup();
+        no.kaona.jamOpen = async (b) => { no.calls.push(['open', b]); throw Object.assign(new Error('requête invalide'), { status: 400 }); };
+        no.player.play('sub:nas:' + A);
+        await assert.rejects(no.jam.start(), /requête invalide/);
+        assert.deepEqual(no.calls.map((c) => c[1].token), ['nas-jellyfin-key']);
     });
 
     await test('jam: the guests’ songs go to the end of the queue, each once, with who added them', async () => {

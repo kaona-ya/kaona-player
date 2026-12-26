@@ -2,6 +2,9 @@
 // or `npm run check` tests). Note: true Dolby Vision MKV/RPU playback requires the
 // Tauri desktop app (`npm run tauri dev`) with native `libmpv` (`gpu-next`).
 
+import { pageFetch } from '../sources/answer-within.js';
+import { withoutKey } from '../../../player/server-secrets.js';
+
 const STORAGE_KEY = 'kaona:video:db:v1';
 
 export function createWebPlatform(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
@@ -10,15 +13,40 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
     const blobMeta = new Map(); // blobUrl -> { name, size, ext, text }
     let currentOrientation = 'portrait';
 
+    // Le texte d'une base abîmée, tant que sa copie n'est pas écrite à côté : rien ne va sur l'original avant.
+    let damaged = '';
+    const setAside = () => {
+        if (damaged) storage.setItem(STORAGE_KEY + ':abimee', damaged);
+        damaged = '';
+    };
     if (storage) {
-        try {
-            const raw = storage.getItem(STORAGE_KEY);
-            if (raw) mem = { ...mem, ...JSON.parse(raw) };
-        } catch { /* ignore */ }
+        let raw = null;
+        try { raw = storage.getItem(STORAGE_KEY); } catch { /* pas de stockage (navigation privée) */ }
+        if (raw) {
+            // Chaque liste dans sa forme : ce qui n'y est pas garde sa valeur vide, le reste est lu.
+            let whole = true;
+            try {
+                const read = JSON.parse(raw);
+                if (!read || typeof read !== 'object' || Array.isArray(read)) throw new Error('forme');
+                for (const [k, v] of Object.entries(read)) {
+                    if (k in mem && (!v || typeof v !== 'object' || Array.isArray(v) !== Array.isArray(mem[k]))) whole = false;
+                    else mem[k] = v;
+                }
+            } catch { whole = false; }
+            if (!whole) {
+                damaged = raw;
+                try { setAside(); } catch { /* pas la place pour deux : retenté à chaque enregistrement */ }
+            }
+        }
     }
+    let saveFailed = !!damaged;
+    let onSaveFailed = null;
     const persist = () => {
         if (storage) {
-            try { storage.setItem(STORAGE_KEY, JSON.stringify(mem)); } catch { /* ignore */ }
+            try { setAside(); storage.setItem(STORAGE_KEY, JSON.stringify(mem)); saveFailed = false; } catch {
+                if (!saveFailed && onSaveFailed) onSaveFailed();
+                saveFailed = true;
+            }
         }
     };
 
@@ -31,6 +59,8 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
 
     return {
         name: 'web',
+        /** `cb` apprend le premier enregistrement qui échoue (app.js le dit à l'écran). */
+        whenSaveFails(cb) { onSaveFailed = cb; if (saveFailed && cb) cb(); },
         os: isIosUserAgent ? 'ios' : 'web',
         arch: 'wasm',
         mobile: isMobileViewport,
@@ -40,7 +70,7 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
         appVersion: async () => (typeof __KAONA_VERSION__ !== 'undefined' ? __KAONA_VERSION__ : '0.3.25'),
         // Le site se met à jour tout seul : pas de recherche de mise à jour.
         canUpdate: false,
-        fetchImpl: (...args) => fetch(...args),
+        fetchImpl: pageFetch,
         fileUrl: (p) => p,
         getBlobMeta: (url) => blobMeta.get(url) || null,
 
@@ -147,7 +177,7 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
                         server_id: entry.serverId || '',
                         poster_url: entry.posterUrl || '',
                         backdrop_url: entry.backdropUrl || '',
-                        stream_url: entry.streamUrl || '',
+                        stream_url: withoutKey(entry.streamUrl),
                         local_path: entry.localPath || '',
                         dv_profile: entry.dvProfile || '',
                         hdr_type: entry.hdrType || '',
@@ -290,7 +320,7 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
             };
         },
         async mpvDisplayHdr() {
-            return { supported: false, enabled: false, bitsPerChannel: 8, refreshHz: 60 };
+            return { supported: false, enabled: false, bitsPerChannel: 8, refreshHz: 0 };
         },
         async mpvPlay() {},
         async mpvCommand() {},

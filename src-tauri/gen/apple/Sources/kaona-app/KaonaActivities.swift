@@ -37,6 +37,15 @@ final class KaonaActivities: NSObject {
         }
     }
 
+    /// Toutes les activités en direct finies tout de suite, celles de la vidéo et celle de la musique.
+    @available(iOS 16.2, *)
+    static func endAll() {
+        Task {
+            for a in Activity<KaonaActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            for a in Activity<KaonaNowPlayingAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
     @available(iOS 16.2, *)
     private static func date(_ value: Any?) -> Date? {
         guard let ms = value as? Double, ms > 0 else { return nil }

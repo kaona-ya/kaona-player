@@ -18,6 +18,13 @@ pub async fn save_text_file(
     Err("sur téléphone, l'export passe par la feuille de partage".into())
 }
 
+/// « m3u8 » of « Ma liste.m3u8 », when it reads as an ending.
+#[cfg(desktop)]
+pub(crate) fn extension_of(name: &str) -> Option<&str> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    (!stem.is_empty() && (1..=5).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_alphanumeric())).then_some(ext)
+}
+
 /// Opens the save dialog with `suggested_name`, writes `contents` there and
 /// returns the path, or `None` when the user cancels.
 #[cfg(desktop)]
@@ -32,9 +39,12 @@ pub async fn save_text_file(
             .dialog()
             .file()
             .set_title("Enregistrer")
-            .set_file_name(&suggested_name)
-            .add_filter("JSON", &["json"]);
-        if let Some(window) = app.get_webview_window("main") {
+            .set_file_name(&suggested_name);
+        // The file's own kind (a list in .m3u8, an export in .json): the dialog adds no other ending.
+        if let Some(ext) = extension_of(&suggested_name) {
+            dialog = dialog.add_filter(ext.to_uppercase(), &[ext]);
+        }
+        if let Some(window) = app.get_window("main") {
             dialog = dialog.set_parent(&window);
         }
         dialog.blocking_save_file().map(|p| p.into_path())
@@ -48,5 +58,19 @@ pub async fn save_text_file(
             std::fs::write(&path, contents).map_err(|e| e.to_string())?;
             Ok(Some(path.to_string_lossy().into_owned()))
         }
+    }
+}
+
+#[cfg(all(test, desktop))]
+mod tests {
+    use super::extension_of;
+
+    #[test]
+    fn a_file_keeps_its_own_ending() {
+        assert_eq!(extension_of("Ma liste.m3u8"), Some("m3u8"));
+        assert_eq!(extension_of("kaona-2026.12.json"), Some("json"));
+        assert_eq!(extension_of("sans fin"), None);
+        assert_eq!(extension_of(".json"), None);
+        assert_eq!(extension_of("a.b/c"), None);
     }
 }

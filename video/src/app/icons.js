@@ -20,6 +20,9 @@ const PATHS = {
     downloaded: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
     trailer: '<rect x="2.5" y="5" width="19" height="14" rx="2.2"/><path d="M2.5 9.5h19"/><path d="m7 5 2 4.5"/><path d="m13 5 2 4.5"/><path d="m10 12 5 2.6-5 2.6z" fill="currentColor"/>',
     skip: '<path d="m5 6 8 6-8 6V6z" fill="currentColor"/><path d="m13 6 6 6-6 6"/><path d="M19 6v12"/>',
+    // Épisode suivant et précédent : une flèche pleine et sa barre, l'une le miroir de l'autre.
+    nextEpisode: '<path d="M6 5.2v13.6L16.4 12z" fill="currentColor"/><path d="M18.6 5.4v13.2"/>',
+    prevEpisode: '<path d="M18 5.2v13.6L7.6 12z" fill="currentColor"/><path d="M5.4 5.4v13.2"/>',
     chapters: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/><circle cx="18" cy="18" r="2" fill="currentColor"/>',
     pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.2"/><rect x="11.5" y="11" width="8" height="6.5" rx="1.2" fill="currentColor"/>',
     folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
@@ -41,6 +44,8 @@ const PATHS = {
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     trash: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.5 19.5h9L17.5 7"/>',
     check: '<path d="m5 12.5 4.5 4.5 9.5-9.5"/>',
+    star: '<path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
+    external: '<path d="M14 4.5h5.5V10"/><path d="m19.5 4.5-9 9"/><path d="M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4"/>',
     journal: '<path d="M5.5 4.5A1.5 1.5 0 0 1 7 3h11.5v15H7a1.5 1.5 0 0 0-1.5 1.5z"/><path d="M5.5 19.5A1.5 1.5 0 0 0 7 21h11.5v-3"/><path d="m9.5 10 2 2 3.5-3.5"/>',
     // Le film préparé en 60 i/s (prepare60.js) : des traits de mouvement et une flèche.
     fluid: '<path d="M3 8h9"/><path d="M5 12h11"/><path d="M3 16h9"/><path d="m16 8 4 4-4 4"/>',

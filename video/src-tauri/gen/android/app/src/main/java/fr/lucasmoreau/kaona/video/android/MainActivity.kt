@@ -195,6 +195,8 @@ class MainActivity : TauriActivity() {
                 KeyEvent.KEYCODE_MEDIA_PAUSE -> "PAUSE"
                 KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "FF"
                 KeyEvent.KEYCODE_MEDIA_REWIND -> "RW"
+                KeyEvent.KEYCODE_MEDIA_NEXT -> "NEXT"
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "PREV"
                 else -> null
             }
             // OK maintenu : un seul clic, pas une rafale (les flèches, elles, se répètent pour défiler).

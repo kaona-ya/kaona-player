@@ -53,6 +53,10 @@ const VIDEO_COMMANDS: &[&str] = &[
     "session_secret_get",
     "session_secret_set",
     "session_secret_delete",
+    // The tokens of its servers (secret_store.rs server_entry, Video's side only).
+    "video_server_secret_get",
+    "video_server_secret_set",
+    "video_server_secret_delete",
 ];
 
 // What src/video.rs includes of Kaona Video's Rust side, copied by

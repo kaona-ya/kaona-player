@@ -2,14 +2,15 @@
 // Kaona for Linux (Ubuntu 22.04 and later), built in Docker on the Linux host
 // named by KAONA_LINUX_HOST (an ssh name)
 // (scripts/linux/Dockerfile, image kaona-linux-builder) from the commit in
-// HEAD, then signed and published from here: the updater key never leaves
-// this machine. Two builds of the same version:
+// HEAD, then copied back here: this script only builds, signs nothing and
+// publishes nothing (each file is then signed and published by
+// scripts/release-desktop.mjs --artifact, the commands are printed at the end).
+// It refuses to start with the updater's key in the environment. Two builds of the same version:
 //   linux-x86_64       the AppImage (updates itself in place)
 //   linux-x86_64-deb   the .deb (the updater installs the next one with dpkg)
 // Both stay downloadable at kaona-api /v1/updates/files/Kaona_<v>_linux-….
 //
-//   node scripts/release-linux.mjs            build + publish
-//   node scripts/release-linux.mjs --dry-run  build and sign, send nothing
+//   node scripts/release-linux.mjs            build and copy back
 //   node scripts/release-linux.mjs --image    make the image on that host, once
 //                                             (and again when the Dockerfile changes)
 
@@ -17,9 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { signingKeyVarsIn, buildKeyMessage } from './publish-target.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dryRun = process.argv.includes('--dry-run');
+const present = signingKeyVarsIn(process.env);
+if (present.length) { console.error('✗ ' + buildKeyMessage(present)); process.exit(1); }
 const version = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version;
 // The Linux build host: an ssh name, with Docker, given by KAONA_LINUX_HOST.
 const HOST = process.env.KAONA_LINUX_HOST || '';
@@ -64,7 +67,7 @@ const build = ssh(`cd ~/kaona-linux && docker run --rm -v $PWD/src:/src -v $PWD/
 process.stdout.write(build.stdout);
 if (build.status !== 0) fail('le build Linux a échoué (~/kaona-linux/build.log sur ' + HOST + ')');
 
-// 3. Back here, signed and published.
+// 3. Back here, to be signed and published as a separate step.
 const out = path.join(root, 'src-tauri/target/linux');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -73,10 +76,7 @@ for (const f of files) {
     const r = spawnSync('scp', ['-q', `${HOST}:kaona-linux/target/release/bundle/${f}`, out], { stdio: 'inherit' });
     if (r.status !== 0) fail('copie de ' + f);
 }
-const publish = (file, target) => {
-    const r = spawnSync(process.execPath, [path.join(root, 'scripts/release-desktop.mjs'), `--artifact=${file}`, `--target=${target}`, ...(dryRun ? ['--dry-run'] : [])], { cwd: root, stdio: 'inherit', env: process.env });
-    if (r.status !== 0) fail('publication ' + target);
-};
-publish(path.join(out, `Kaona_${version}_amd64.AppImage`), 'linux-x86_64');
-publish(path.join(out, `Kaona_${version}_amd64.deb`), 'linux-x86_64-deb');
-console.log(`✓ Linux ${version} : /v1/updates/files/Kaona_${version}_linux-x86_64-deb.deb`);
+console.log(`✓ Linux ${version} construit, pas publié. Pour signer et publier :`);
+for (const [f, target] of [[files[0], 'linux-x86_64'], [files[1], 'linux-x86_64-deb']]) {
+    console.log(`  node scripts/release-desktop.mjs --artifact="src-tauri/target/linux/${path.basename(f)}" --target=${target}`);
+}

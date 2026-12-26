@@ -28,7 +28,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { localEnv } from './local-config.mjs';
+import { apkUpdateProblem, localEnv } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -92,10 +92,14 @@ const dir = path.join(root, 'src-tauri/gen/android/app/build/outputs/apk/univers
 const apk = path.join(dir, 'app-universal-release.apk');
 if (!fs.existsSync(apk)) fail(fs.existsSync(path.join(dir, 'app-universal-release-unsigned.apk')) ? 'APK non signé : la clé n\'a pas été trouvée par Gradle' : `APK introuvable dans ${dir}`);
 
-// Never an APK without the notices and licence texts (assets/notices/, build.gradle.kts).
+// Never an APK without the notices and licence texts (assets/notices/, build.gradle.kts), nor one that would look for
+// its updates at another address than the one it is published on.
 {
-    const missing = missingInApk([...zipEntries(fs.readFileSync(apk)).keys()]);
+    const entries = zipEntries(fs.readFileSync(apk));
+    const missing = missingInApk([...entries.keys()]);
     if (missing.length) fail(`notices absentes de l'APK, rien n'est publié : ${missing.join(', ')}`);
+    const problem = apkUpdateProblem(entries, api);
+    if (problem) fail(`${problem} ; rien n'est publié`);
 }
 
 // Tried first in an emulator: it must start (R8 strips what debug builds keep).
@@ -117,7 +121,7 @@ console.log(`→ ${path.basename(apk)} (${(data.length / 1e6).toFixed(1)} Mo) �
 if (args.has('--dry-run')) { console.log('(essai : rien n\'est envoyé)'); process.exit(0); }
 
 async function put(pathname, body, type) {
-    const res = await fetch(target.putBase + pathname, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+    const res = await fetch(target.putBase + pathname, { method: 'PUT', redirect: 'error', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
     const text = await res.text();
     if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
     return text;

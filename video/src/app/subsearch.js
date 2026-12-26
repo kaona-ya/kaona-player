@@ -5,6 +5,7 @@
 // trouve « sœur ». Les sous-titres en images (PGS des Blu-ray, VobSub) n'ont pas de texte : pas de recherche.
 // Tests : scripts/check-lecteur.mjs.
 
+import { L } from './i18n.js';
 import { isImageSubtitle } from './offline.js';
 import { sameLang } from './profile.js';
 
@@ -221,5 +222,6 @@ export function subtitleTextSource(track, { demo = false, offline = false } = {}
 /** « 1 842 répliques », « 1 réplique ». */
 export function cueCountLabel(n) {
     const count = Math.max(0, Math.round(Number(n) || 0));
-    return `${String(count).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} réplique${count > 1 ? 's' : ''}`;
+    const nombre = String(count).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return L(count > 1 ? '{n} répliques' : '{n} réplique', { n: nombre });
 }

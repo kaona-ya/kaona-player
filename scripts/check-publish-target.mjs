@@ -5,7 +5,9 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage } from './publish-target.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage, signingKeyVarsIn, withoutPublishSecrets, buildKeyMessage, channelToken, SIGNING_KEY_VARS } from './publish-target.mjs';
 import { signedVersion, signedVersionProblem, signArgs } from './signed-version.mjs';
 
 const ADMIN = 'https://admin.example.net:8443';
@@ -55,6 +57,83 @@ export async function publishTargetTests(test) {
         assert.match(missingKeyMessage(), /TAURI_SIGNING_PRIVATE_KEY, ou KAONA_UPDATE_SIGNING_KEY/);
     });
 
+    await test('publication : construction sans clé, et aucun secret de publication pour un enfant qui ne signe ni n’envoie', () => {
+        for (const name of SIGNING_KEY_VARS) assert.deepEqual(signingKeyVarsIn({ [name]: 'valeur-inventee' }), [name]);
+        assert.deepEqual(signingKeyVarsIn({ tauri_signing_private_key: 'x' }), ['tauri_signing_private_key'], 'quelle que soit la casse');
+        assert.deepEqual(signingKeyVarsIn({ TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '', PATH: '/bin' }), []);
+        assert.ok(!buildKeyMessage(signingKeyVarsIn({ TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'valeur-inventee' })).includes('valeur-inventee'), 'les noms seuls');
+        const env = { PATH: '/bin', KAONA_API: PUBLIC_API, KAONA_UPDATE_SIGNING_KEY: '/k', Kaona_Updates_Token_Root: 't', KAONA_UPDATES_TOKEN_FILE: '/j', KAONA_API_ADMIN_URL_FILE: '/a' };
+        assert.deepEqual(withoutPublishSecrets(env), { PATH: '/bin', KAONA_API: PUBLIC_API });
+    });
+
+    await test('publication : le jeton peut n’être lu qu’au moment d’envoyer, par sa variable ou son fichier', () => {
+        const env = { KAONA_UPDATES_TOKEN_ROOT_FILE: '/run/jeton' };
+        const early = pt({ app: 'root', env, withToken: false, readFile: () => { throw new Error('ne doit pas lire'); } });
+        assert.equal(early.token, '');
+        assert.equal(channelToken({ app: 'root', env, readFile: files({ '/run/jeton': 'racine\n' }) }), 'racine');
+        assert.equal(channelToken({ app: 'root', env: {}, readFile: files({}) }), '');
+    });
+
+    await test('publication : release-desktop ne construit pas avec la clé, ne la donne qu’au signataire, lit le jeton après', () => {
+        const src = fs.readFileSync(new URL('./release-desktop.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+        assert.match(src, /if \(!prebuilt\) \{\n\s+const present = signingKeyVarsIn\(env\);/);
+        assert.match(src, /createUpdaterArtifacts: false \} \}\)\], \{ cwd: root, env: withoutPublishSecrets\(env\)/);
+        assert.equal((src.match(/updaterKeyOrExit\(/g) || []).length, 1);
+        assert.ok(src.indexOf("tokenOrExit('root', env)") > src.indexOf("args.has('--dry-run')) {"), 'le jeton après la sortie de l’essai à blanc');
+        const linux = fs.readFileSync(new URL('./release-linux.mjs', import.meta.url), 'utf8');
+        assert.match(linux, /signingKeyVarsIn\(process\.env\)/);
+        assert.doesNotMatch(linux, /spawnSync\([^\n]*release-desktop/, 'la construction Linux ne signe pas');
+    });
+
+    await test('publication : Kaona Player et Kaona Video se construisent sans la clé, un seul script les signe et les envoie', () => {
+        const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+        // The two that sign: as release-desktop.mjs.
+        for (const [f, app] of [['scripts/release-player.mjs', 'player'], ['video/scripts/release-desktop.mjs', 'video']]) {
+            const src = read(f);
+            assert.match(src, /if \(!prebuilt\) \{\n(?:[^\n]*\n)?\s+const present = signingKeyVarsIn\((?:env|process\.env)\);/, f + ' : refuse la clé pour construire');
+            assert.match(src, /createUpdaterArtifacts: false \}/, f);
+            assert.doesNotMatch(src, /createUpdaterArtifacts: true/, f);
+            assert.doesNotMatch(src, /\benv, stdio/, f + ' : aucun enfant ne reçoit l’environnement entier');
+            assert.equal((src.match(/updaterKeyOrExit\(/g) || []).length, 1, f);
+            assert.match(src, /env: signerEnv, stdio: \['ignore', 'ignore', 'inherit'\]/, f + ' : la clé au signataire seul');
+            assert.ok(src.indexOf(`tokenOrExit('${app}', env)`) > src.indexOf('(essai : rien n’est envoyé)'), f + ' : le jeton après la sortie de l’essai à blanc');
+        }
+        // Kaona Music and Kaona Player share the updater's key: neither channel takes the other's file.
+        const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/TOKEN|SIGNING|KAONA/i.test(k)));
+        for (const [f, name] of [['scripts/release-player.mjs', 'Kaona Music_1.0.0_x64-setup.exe'], ['scripts/release-desktop.mjs', 'Kaona Player_1.0.0_x64-setup.exe']]) {
+            const r = spawnSync(process.execPath, [fileURLToPath(new URL('../' + f, import.meta.url)), `--artifact=${name}`, '--dry-run', '--target=windows-x86_64'], { encoding: 'utf8', timeout: 20000, env: { ...clean, KAONA_API: PUBLIC_API } });
+            assert.equal(r.status, 1, f);
+            assert.match(r.stderr, /n’est pas un fichier de Kaona (Player|Music)/, f);
+        }
+        // The ones that only build: no key, no token, nothing sent.
+        for (const f of ['scripts/release-player-linux.mjs', 'scripts/release-player-macos.mjs', 'scripts/release-player-macos-build.mjs']) {
+            const src = read(f);
+            assert.match(src, /signingKeyVarsIn\(/, f + ' : refuse la clé');
+            assert.match(src, /const env = withoutPublishSecrets\(/, f);
+            assert.doesNotMatch(src, /updaterKeyOrExit|tokenOrExit|targetOrExit|signArgs|createUpdaterArtifacts: true|method: 'PUT'/, f + ' : ni signature ni envoi');
+        }
+        {
+            const guard = read('video/scripts/garde-publication.mjs');
+            assert.match(guard, /const env = withoutPublishSecrets\(process\.env\);/);
+            assert.equal((guard.match(/spawnSync\(/g) || []).length, (guard.match(/encoding: 'utf8', env \}/g) || []).length, 'la garde lance tout sans secret');
+        }
+        const command = read('scripts/release-player-macos.command');
+        for (const name of SIGNING_KEY_VARS) assert.ok(command.includes(` ${name}`), 'le .command connaît ' + name);
+        assert.ok(command.indexOf("unset -m 'KAONA_UPDATES_TOKEN*'") > 0 && command.indexOf("unset -m 'KAONA_UPDATES_TOKEN*'") < command.indexOf('npm ci --no-audit'), 'avant npm ci');
+    });
+
+    // The real scripts, run with an invented key: refused before anything is built.
+    await test('publication : lancés avec une clé dans l’environnement, les scripts refusent de construire', () => {
+        const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/TOKEN|SIGNING|KAONA/i.test(k)));
+        for (const f of ['scripts/release-player.mjs', 'scripts/release-player-linux.mjs', 'scripts/release-player-macos.mjs', 'video/scripts/release-desktop.mjs']) {
+            // Elsewhere than on Windows, the platform check comes first.
+            const r = spawnSync(process.execPath, [fileURLToPath(new URL('../' + f, import.meta.url))], { encoding: 'utf8', timeout: 20000, env: { ...clean, KAONA_API: PUBLIC_API, KAONA_MAC_HOST: 'mac.example', KAONA_MAC_DIR: 'dossier', KAONA_LINUX_HOST: 'linux.example', TAURI_SIGNING_PRIVATE_KEY: 'cle-inventee' } });
+            assert.equal(r.status, 1, f);
+            if (process.platform === 'win32') assert.match(r.stderr, /TAURI_SIGNING_PRIVATE_KEY/, f);
+            assert.ok(!(r.stdout + r.stderr).includes('cle-inventee'), f + ' : jamais sa valeur');
+        }
+    });
+
     await test('publication : KAONA_API_ADMIN_URL envoie par le port admin, la lecture reste publique', () => {
         const t = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN + '/', KAONA_UPDATES_TOKEN: 'commun' }, readFile: files({}) });
         assert.equal(t.putBase, ADMIN);
@@ -84,6 +163,13 @@ export async function publishTargetTests(test) {
         }
     });
 
+    await test('publication : KAONA_API mal écrite arrête le script, comme l’adresse admin', () => {
+        assert.equal(pt({ env: { KAONA_API: PUBLIC_API + '/' }, readFile: files({}) }).readBase, PUBLIC_API);
+        for (const bad of ['http://api.example.com', 'api.example.com', 'https://user:pw@api.example.com', 'https://api.example.com/v1', 'https://api.example.com/?a=1', 'ftp://api.example.com']) {
+            assert.throws(() => pt({ env: { KAONA_API: bad }, readFile: files({}) }), /KAONA_API/, bad);
+        }
+    });
+
     await test('publication : le port admin muet arrête avant la construction, l’adresse publique n’est pas sondée', async () => {
         const admin = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN }, readFile: files({}) });
         const asked = [];
@@ -97,23 +183,25 @@ export async function publishTargetTests(test) {
     await test('publication : PUT par l’adresse d’envoi avec le jeton, l’erreur du serveur rendue', async () => {
         const t = pt({ app: 'player', env: { KAONA_API_ADMIN_URL: ADMIN, KAONA_UPDATES_TOKEN_PLAYER: 'p' }, readFile: files({}) });
         const seen = [];
-        await putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async (u, o) => { seen.push([u, o.method, o.headers.Authorization]); return { ok: true, text: async () => 'ok' }; } });
-        assert.deepEqual(seen, [[ADMIN + '/v1/updates/player/manifest', 'PUT', 'Bearer p']]);
+        await putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async (u, o) => { seen.push([u, o.method, o.redirect, o.headers.Authorization]); return { ok: true, text: async () => 'ok' }; } });
+        assert.deepEqual(seen, [[ADMIN + '/v1/updates/player/manifest', 'PUT', 'error', 'Bearer p']]);
         await assert.rejects(() => putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async () => ({ ok: false, status: 403, text: async () => 'refusé' }) }), /HTTP 403 refusé/);
     });
 
     await test('publication : chaque script envoie par publish-target.mjs, jamais une adresse admin dans un manifeste', () => {
-        const scripts = ['scripts/release-android.mjs', 'scripts/release-desktop.mjs', 'scripts/release-player.mjs', 'scripts/release-player-linux.mjs', 'scripts/release-player-macos-build.mjs', 'video/scripts/release-android.mjs', 'video/scripts/release-desktop.mjs', 'video/scripts/release-macos.mjs'];
+        const scripts = ['scripts/release-android.mjs', 'scripts/release-desktop.mjs', 'scripts/release-player.mjs', 'video/scripts/release-android.mjs', 'video/scripts/release-desktop.mjs', 'video/scripts/release-macos.mjs'];
         for (const f of scripts) {
             const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
             assert.match(src, /import \{ targetOrExit, preflight(?:, [A-Za-z, ]+)? \} from '(\.\/|\.\.\/\.\.\/scripts\/)publish-target\.mjs';/, f);
-            assert.match(src, /= targetOrExit\('(root|player|video)', ((process\.)?env|localEnv\(root\))\);/, f + ' : son canal');
+            assert.match(src, /= targetOrExit\('(root|player|video)', ((process\.)?env|localEnv\(root\))(, \{ withToken: false \})?\);/, f + ' : son canal');
             assert.match(src, /await preflight\(/, f + ' : le port admin sondé avant d’envoyer');
             assert.doesNotMatch(src, /fetch\(api \+ pathname, \{ method: 'PUT'/, f + ' : plus de PUT vers l’adresse de lecture');
             assert.doesNotMatch(src, /KAONA_API_ADMIN_URL \|\|/, f + ' : l’adresse admin ne se lit qu’à un endroit');
             const code = src.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
             assert.doesNotMatch(src, /\.tauri\//, f + ' : aucun emplacement par défaut pour une clé ou un jeton');
             assert.doesNotMatch(code, /os\.homedir\(\)[^\n]*\.(key|password|txt|jks)['"`]/, f + ' : rien lu du dossier personnel');
+            const puts = src.match(/method: 'PUT'/g) || [];
+            assert.equal((src.match(/method: 'PUT',\s+redirect: 'error'/g) || []).length, puts.length, f + ' : aucun envoi ne suit une redirection');
             // Manifests name files only; kaona-api writes their address.
             assert.doesNotMatch(src, /platforms[^\n]*url:/, f);
         }
@@ -131,7 +219,7 @@ export async function publishTargetTests(test) {
     await test('publication : chaque script lit le jeton de son canal (KAONA_UPDATES_TOKEN_PLAYER pour Kaona Player), celui de ses adresses', () => {
         const channelOf = {
             'scripts/release-desktop.mjs': 'root', 'scripts/release-android.mjs': 'root',
-            'scripts/release-player.mjs': 'player', 'scripts/release-player-linux.mjs': 'player', 'scripts/release-player-macos-build.mjs': 'player',
+            'scripts/release-player.mjs': 'player',
             'video/scripts/release-android.mjs': 'video', 'video/scripts/release-desktop.mjs': 'video', 'video/scripts/release-macos.mjs': 'video',
         };
         for (const [f, channel] of Object.entries(channelOf)) {
@@ -146,20 +234,17 @@ export async function publishTargetTests(test) {
                 assert.ok(paths.every((p) => p === channel), `${f} : ${paths.join(', ')}`);
             }
             // The message when no token is found names the channel's own first, and the header comment says so.
-            assert.match(src, new RegExp(`missingTokenMessage\\('${channel}'\\)`), `${f} : message`);
+            assert.match(src, new RegExp(`(missingTokenMessage|tokenOrExit)\\('${channel}'[,)]`), `${f} : message`);
             assert.ok(src.split(/\r?\n/).some((l) => /^\/\//.test(l) && l.includes(env)), `${f} : l’en-tête nomme ${env}`);
             // Never the token of another channel.
             for (const other of ['ROOT', 'PLAYER', 'VIDEO'].filter((o) => o !== channel.toUpperCase())) {
                 assert.doesNotMatch(src, new RegExp(`KAONA_UPDATES_TOKEN_${other}\\b`), `${f} : pas le jeton ${other}`);
             }
         }
-        // The Player scripts give their children no token (the Mac build: tauri and xcrun never need it).
-        const mac = fs.readFileSync(new URL('./release-player-macos-build.mjs', import.meta.url), 'utf8');
-        assert.match(mac, /delete env\.KAONA_UPDATES_TOKEN_PLAYER;/);
-        // The CI publishes Kaona Music's channel only (a v* tag: release-desktop.mjs), with the shared token.
+        // The CI only builds: no updater key, no publication token, no release script, no updater artifacts.
         const ci = fs.readFileSync(new URL('../.github/workflows/build.yml', import.meta.url), 'utf8');
-        assert.doesNotMatch(ci, /release-player/, 'la CI ne publie pas Kaona Player');
-        assert.match(ci, /node scripts\/release-desktop\.mjs --no-build/);
+        assert.doesNotMatch(ci, /TAURI_SIGNING|UPDATE_SIGNING_KEY|KAONA_UPDATES_TOKEN/, 'ni clé ni jeton en CI');
+        assert.doesNotMatch(ci, /release-[a-z-]*\.mjs|tauri\.release\.conf|\/v1\/updates/, 'la CI ne publie rien');
     });
     // The apps refuse a signature that does not name the version announced (requireSignedVersion); the scripts
     // never publish one. A Mac or Linux archive signed without it would be refused.
@@ -181,7 +266,7 @@ QUJD
             const conf = JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
             assert.equal(conf.plugins.updater.requireSignedVersion, true, f);
         }
-        for (const f of ['scripts/release-desktop.mjs', 'scripts/release-player.mjs', 'scripts/release-player-linux.mjs', 'scripts/release-player-macos-build.mjs', 'video/scripts/release-desktop.mjs', 'video/scripts/release-macos.mjs']) {
+        for (const f of ['scripts/release-desktop.mjs', 'scripts/release-player.mjs', 'video/scripts/release-desktop.mjs', 'video/scripts/release-macos.mjs']) {
             const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
             assert.doesNotMatch(src, /'signer', 'sign'/, f + ' : signé par signArgs, donc avec --app-version');
             assert.match(src, /signedVersionProblem\((item\.)?signature, version\)/, f + ' : vérifié avant d’envoyer');

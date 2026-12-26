@@ -8,6 +8,7 @@
 import { h, thumb } from './dom.js';
 import { attachTilt } from './cover-tilt.js';
 import { t as tr } from './i18n.js';
+import { strictNow } from './spotify-brand.js';
 import './playlist-glass.css';
 
 // Not the queue's « now playing » (its own small hero).
@@ -80,6 +81,8 @@ export function setupCoverZoom() {
     document.addEventListener('click', (e) => {
         const art = e.target.closest && e.target.closest(SELECTOR);
         if (!art || e.button !== 0) return;
+        // A strict account's Spotify cover stays as Spotify gives it: no zoom, no lean.
+        if (art.getAttribute('data-svc') === 'spotify' && strictNow()) return;
         // A long press on the artist's photo opened its menu (views.js artistPhotoMenu): not the zoom as well.
         if (document.querySelector('.asheet-wrap')) return;
         e.preventDefault();

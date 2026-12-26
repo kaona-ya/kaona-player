@@ -58,6 +58,7 @@ const PATHS = {
     nope: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
     replace: '<path d="M4 8h14"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H6"/><path d="M9.5 12.5 6 16l3.5 3.5"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/>',
+    dedupe: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 5.2A1.7 1.7 0 0 0 13.8 4H6a2 2 0 0 0-2 2v7.8a1.7 1.7 0 0 0 1.2 1.7"/><path d="M11.5 14.25h5.5"/>',
     trash: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4h5v2.5"/><path d="M6.5 6.5l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>',
     minus: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
     lyrics: '<path d="M4 6h16"/><path d="M4 11h16"/><path d="M4 16h9"/>',
@@ -79,6 +80,9 @@ const PATHS = {
     likedOn: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" fill="currentColor"/>',
     together: '<circle cx="8.5" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.4"/><path d="M2.5 19c.9-3 3.1-4.5 6-4.5s5.1 1.5 6 4.5"/><path d="M16.5 15c2.3 0 4 1.2 5 3.5"/>',
     share: '<path d="M12 15V4"/><path d="m8 7.5 4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/>',
+    up: '<path d="m6 14.5 6-6 6 6"/>',
+    down: '<path d="m6 9.5 6 6 6-6"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
     close: '<path d="m6.5 6.5 11 11"/><path d="m17.5 6.5-11 11"/>',
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
     plus: '<path d="M12 5.5v13"/><path d="M5.5 12h13"/>',
@@ -86,6 +90,9 @@ const PATHS = {
     grip: '<path d="M5 9h14"/><path d="M5 12.5h14"/><path d="M5 16h14"/>',
     // What plays, in the queue: three bars of a level meter.
     playing: '<path d="M6 19v-7"/><path d="M12 19V6"/><path d="M18 19v-10"/>',
+    // « ⋯ » and « ☆ », drawn: the same dots and the same star on every system.
+    dots: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+    star: '<path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
     // A drawn tick (Lucas: never the U+2713 character).
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     // The playlists' side bar, to open (playlists-sidebar.js): a panel on the left, an arrow coming out of it.

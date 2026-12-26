@@ -44,23 +44,64 @@ const upcomingJson = (al) => ({
     url: (al.external_urls && al.external_urls.spotify) || (al.id ? `https://open.spotify.com/album/${al.id}` : ''),
 });
 
-// Spotify limits an app in development mode (Kaona's): past it, Spotify
-// answers 429 with how long to wait, up to hours. The device then asks
-// nothing until that time (kept in localStorage, so every screen and a
-// restart know it), instead of asking again and pushing the wait further.
-const PAUSE_KEY = 'kaona:spotify-pause';
-let memPause = 0; // where localStorage is missing (tests)
-function pauseUntil() {
-    try { if (typeof localStorage !== 'undefined') return Number(localStorage.getItem(PAUSE_KEY)) || 0; } catch { /* private mode */ }
-    return memPause;
+// Spotify answers 429 in two cases, with how long to wait (up to hours):
+//   - too many requests at once (no `reason`): everything waits;
+//   - a quota used up (`reason` QUOTA_EXCEEDED): Spotify counts its endpoints in separate buckets and only
+//     that one is closed. Its buckets are not published: GROUPS below is Kaona's own cut, by what the
+//     requests are for. A song still plays while the playlists' quota is used up.
+// The device asks nothing of what is closed until then (kept in localStorage, so every screen and a restart
+// know it), instead of asking again and pushing the wait further.
+const PAUSE_KEY = 'kaona:spotify-pause'; // { group: until }, `all` for everything (a bare number: an older version's, everything)
+const ALL = 'all';
+const GROUPS = [
+    ['player', /^\/me\/player(?:\/|$)/],
+    ['playlists', /^\/(?:me\/playlists|playlists)(?:\/|$)/],
+    ['library', /^\/me\/(?:tracks|library|albums|following)(?:\/|$)/],
+    ['search', /^\/search$/],
+    ['catalog', /^\/(?:albums|artists|tracks)(?:\/|$)/],
+];
+const pathOf = (pathOrUrl) => String(pathOrUrl || '').replace(/^https?:\/\/[^/]+(?:\/v1)?/i, '').replace(/[?#].*$/, '');
+/// The group of requests a path (or a whole address) belongs to.
+export const spotifyGroupOf = (pathOrUrl) => { const p = pathOf(pathOrUrl); const g = GROUPS.find(([, re]) => re.test(p)); return g ? g[0] : 'account'; };
+
+let memPauses = {}; // where localStorage is missing (tests)
+function pauses() {
+    let raw = null;
+    try { if (typeof localStorage === 'undefined') return memPauses; raw = localStorage.getItem(PAUSE_KEY); } catch { return memPauses; }
+    if (!raw) return {};
+    try {
+        const v = JSON.parse(raw);
+        return typeof v === 'number' ? { [ALL]: v } : (v && typeof v === 'object' ? v : {});
+    } catch { return {}; }
 }
-/// Records Spotify's pause (`ms` from now, 30 s to 24 h). Shared with the iPhone's Spotify app (spotify-app.js).
-export function pauseSpotify(ms) {
-    const until = Date.now() + Math.max(30000, Math.min(ms, 24 * 3600 * 1000));
-    memPause = until;
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(PAUSE_KEY, String(until)); } catch { /* private mode */ }
+/// Records Spotify's pause (`ms` from now, 30 s to 24 h) of one group of requests, or of everything.
+export function pauseSpotify(ms, group = ALL) {
+    const now = Date.now();
+    const next = Object.fromEntries(Object.entries(pauses()).filter(([, until]) => Number(until) > now));
+    next[group] = now + Math.max(30000, Math.min(ms, 24 * 3600 * 1000));
+    memPauses = next;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(PAUSE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
 }
-export const spotifyBlocked = () => pauseUntil() > Date.now();
+/// When these groups can all be asked again (0 when they can now). None named: the pause of everything only.
+export function spotifyPausedUntil(...groups) {
+    const p = pauses();
+    const until = Math.max(...[ALL, ...groups].map((g) => Number(p[g]) || 0));
+    return until > Date.now() ? until : 0;
+}
+export const spotifyBlocked = (...groups) => spotifyPausedUntil(...groups) > 0;
+
+const journal = (msg) => { try { if (typeof window !== 'undefined' && window.kaona && typeof window.kaona.log === 'function') window.kaona.log(msg); } catch { /* no journal */ } };
+/// A 429 answered to `pathOrUrl`: its pause recorded, and what was refused written down (no id, no query).
+/// Shared with the iPhone's Spotify app (spotify-app.js). → the group closed.
+export async function spotifyRefused(res, pathOrUrl) {
+    let reason = '';
+    try { const b = JSON.parse(await res.text()); reason = String((b && b.error && b.error.reason) || (b && b.reason) || ''); } catch { /* no body */ }
+    const group = reason === 'QUOTA_EXCEEDED' ? spotifyGroupOf(pathOrUrl) : ALL;
+    pauseSpotify(retryAfterMs(res.headers), group);
+    const path = pathOf(pathOrUrl).replace(/\/[A-Za-z0-9]{22}(?=\/|$)/g, '/{id}');
+    journal(`spotify : 429 sur ${path} (${reason.replace(/[^A-Z_]/gi, '').slice(0, 40) || 'sans raison'}), en pause : ${group === ALL ? 'tout' : group}, jusqu'à ${new Date(spotifyPausedUntil(group)).toISOString()}`);
+    return group;
+}
 /// How long a 429 asks to wait: Retry-After in seconds or as an HTTP date; half an hour when it is missing
 /// or unreadable (CORS hides it at times).
 export function retryAfterMs(headers, fallback = 30 * 60000) {
@@ -72,11 +113,9 @@ export function retryAfterMs(headers, fallback = 30 * 60000) {
     const at = Date.parse(s);
     return Number.isFinite(at) ? Math.max(0, at - Date.now()) : fallback;
 }
-/// When Spotify can be asked again (0 when it can now).
-export const spotifyPausedUntil = () => (spotifyBlocked() ? pauseUntil() : 0);
 /// For the tests: no pause.
-export function resetSpotifyPause() { memPause = 0; try { if (typeof localStorage !== 'undefined') localStorage.removeItem(PAUSE_KEY); } catch { /* private mode */ } }
-const pausedError = () => Object.assign(new Error(t('spotify.paused', { time: new Date(pauseUntil()).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) })), { quota: true, status: 429 });
+export function resetSpotifyPause() { memPauses = {}; try { if (typeof localStorage !== 'undefined') localStorage.removeItem(PAUSE_KEY); } catch { /* private mode */ } }
+const pausedError = (group) => Object.assign(new Error(t('spotify.paused', { time: new Date(spotifyPausedUntil(group) || Date.now()).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) })), { quota: true, status: 429 });
 
 /**
  * What the first page of « Titres likés » (newest first) tells of what changed since the list was read
@@ -153,7 +192,8 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
     }
 
     async function call(pathOrUrl, { query, method = 'GET', body } = {}) {
-        if (spotifyBlocked()) throw pausedError();
+        const group = spotifyGroupOf(pathOrUrl);
+        if (spotifyBlocked(group)) throw pausedError(group);
         let auth = await authHeader();
         const build = () => {
             const u = new URL(/^https?:/i.test(pathOrUrl) ? pathOrUrl : base + pathOrUrl);
@@ -168,11 +208,16 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
             res = await send();
         }
         if (res.status === 401) throw new Error(t('spotify.tokenRefused'));
-        if (res.status === 403) throw Object.assign(new Error(t('spotify.forbidden')), { status: 403 });
+        if (res.status === 403) {
+            // Spotify's own word for it (PREMIUM_REQUIRED: the account cannot play here).
+            let why = null;
+            try { why = await res.json(); } catch { /* no body */ }
+            throw Object.assign(new Error(t('spotify.forbidden')), { status: 403, reason: (why && why.error && why.error.reason) || '' });
+        }
         if (res.status === 429) {
-            // Spotify says how long to wait (Retry-After): nothing is asked until then.
-            pauseSpotify(retryAfterMs(res.headers));
-            throw pausedError();
+            // Spotify says how long to wait (Retry-After): nothing of that group is asked until then.
+            await spotifyRefused(res, pathOrUrl);
+            throw pausedError(group);
         }
         if (res.status === 404) {
             // On /me/player: no Spotify app awake to play on.

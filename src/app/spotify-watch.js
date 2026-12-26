@@ -17,6 +17,10 @@
 // is heard too (same origin), and the frame shown again by the shell (data-frame-hidden, frame-boot.js).
 // « Titres likés » open: its likes every 20 s (one request each). A frame behind Kaona Video asks nothing.
 
+// Nobody at the window for ten minutes (no key, no click, no wheel, not in front again): his likes and the first
+// page of his playlists every hour only, and one look at once when he is back. A window left open for days
+// would else use up, alone, a quota shared with his other devices.
+
 import { spotifyBlocked } from '../sources/spotify.js';
 
 const shown = () => {
@@ -59,15 +63,37 @@ function listenFront(onFront) {
     return offAll;
 }
 
+/// Where his hand is heard: the frame's window and its parent's (the shell). Returns what takes them off.
+function listenUsed(onUse) {
+    const offs = [];
+    const on = (w) => {
+        try {
+            for (const type of ['pointerdown', 'keydown', 'wheel']) {
+                w.addEventListener(type, onUse, { capture: true, passive: true });
+                offs.push(() => { try { w.removeEventListener(type, onUse, { capture: true }); } catch { /* gone */ } });
+            }
+        } catch { /* another origin */ }
+    };
+    const offAll = () => { for (const off of offs.splice(0)) off(); };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        on(window);
+        try { if (window.parent && window.parent !== window && window.parent.document) on(window.parent); } catch { /* another origin */ }
+        window.addEventListener('pagehide', offAll, { once: true });
+    }
+    return offAll;
+}
+
 export function createSpotifyWatch({
     library, onPlaylists = null, log = () => {}, now = () => Date.now(), visible = shown, fast = likesOpen,
     likesEvery = 5 * 60000, likesFast = 60000, listsEvery = 10 * 60000, deepEvery = 60 * 60000, minGap = 2 * 60000, tick = 5000,
-    stuckAfter = 60000, listen = listenFront,
+    idleAfter = 10 * 60000, idleEvery = 60 * 60000, stuckAfter = 60000, listen = listenFront, listenUse = listenUsed,
 }) {
     let busy = null;
     let busyAt = 0;
     let timer = null;
     let unlisten = null;
+    let unuse = null;
+    let lastUse = now();
     let lastLikes = now();
     let lastLists = now();
     let lastDeep = now();
@@ -76,21 +102,22 @@ export function createSpotifyWatch({
     function check({ front = false } = {}) {
         // A request that never answers would stop the watch for good: after a minute, another one.
         if (busy && now() - busyAt < stuckAfter) return busy;
-        if (!visible() || spotifyBlocked() || !library.spotifyServer) return Promise.resolve(null);
+        if (!visible() || (spotifyBlocked('library') && spotifyBlocked('playlists')) || !library.spotifyServer) return Promise.resolve(null);
         busyAt = now();
         const run = (async () => {
             const t = now();
             const out = { likes: null, lists: false };
-            const every = front ? minGap : fast() ? likesFast : likesEvery;
-            if (t - lastLikes >= every && typeof library.refreshSpotifyLikes === 'function') {
+            const idle = !front && t - lastUse >= idleAfter;
+            const every = front ? minGap : idle ? idleEvery : fast() ? likesFast : likesEvery;
+            if (t - lastLikes >= every && !spotifyBlocked('library') && typeof library.refreshSpotifyLikes === 'function') {
                 lastLikes = t;
                 out.likes = await library.refreshSpotifyLikes().catch((e) => { log('titres likés : ' + (e.message || e)); return null; });
                 if (out.likes && (out.likes.added || out.likes.removed)) log(`titres likés : ${out.likes.added} ajouté(s), ${out.likes.removed} retiré(s) sur Spotify`);
             }
-            if (spotifyBlocked()) return out;
-            if (t - lastLists >= (front ? minGap : listsEvery) && typeof library.refreshSpotifyPlaylists === 'function') {
+            if (spotifyBlocked('playlists')) return out;
+            if (t - lastLists >= (front ? minGap : idle ? idleEvery : listsEvery) && typeof library.refreshSpotifyPlaylists === 'function') {
                 lastLists = t;
-                const deep = t - lastDeep >= deepEvery;
+                const deep = !idle && t - lastDeep >= deepEvery;
                 if (deep) lastDeep = t;
                 out.lists = await library.refreshSpotifyPlaylists({ deep }).catch((e) => { log('playlists : ' + (e.message || e)); return false; });
                 if (out.lists && typeof onPlaylists === 'function') { try { onPlaylists(); } catch (e) { log('erreur : ' + (e.message || e)); } }
@@ -101,13 +128,20 @@ export function createSpotifyWatch({
         return run;
     }
 
-    const onFront = () => { if (visible()) check({ front: true }).catch(() => {}); };
+    const onFront = () => { if (visible()) { lastUse = now(); check({ front: true }).catch(() => {}); } };
+    // Back after a while: as in front again. Else only noted.
+    const onUse = () => {
+        const away = now() - lastUse >= idleAfter;
+        lastUse = now();
+        if (away) onFront();
+    };
 
     function start() {
         if (timer) return;
         timer = setInterval(() => { check().catch(() => {}); }, tick);
         if (timer && timer.unref) timer.unref();
         unlisten = listen(onFront);
+        unuse = listenUse(onUse);
     }
 
     function stop() {
@@ -115,7 +149,9 @@ export function createSpotifyWatch({
         timer = null;
         if (typeof unlisten === 'function') unlisten();
         unlisten = null;
+        if (typeof unuse === 'function') unuse();
+        unuse = null;
     }
 
-    return { check, start, stop, onFront };
+    return { check, start, stop, onFront, onUse };
 }

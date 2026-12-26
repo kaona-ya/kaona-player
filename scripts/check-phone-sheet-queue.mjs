@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SHEET_GROUPS, groupItems, isGrouped } from '../src/app/sheet-groups.js';
-import { queueModel, movedIds, queueSig, canDragClose } from '../src/app/queue-rows.js';
+import { queueModel, goneCount, movedIds, queueSig, canDragClose } from '../src/app/queue-rows.js';
+import { t, setLangSetting } from '../src/app/i18n.js';
 
 const labels = (blocks) => blocks.map((b) => `${b.group}: ${b.items.map((it) => it.label).join(', ')}`);
 
@@ -72,7 +73,13 @@ export async function phoneSheetQueueTests(test) {
         // the player's lists (removeFromQueue(2), removeFromNext(1), jumpTo).
         assert.deepEqual(m.user.map((x) => [x.index, x.t.id]), [[0, 'b'], [2, 'c']]);
         assert.deepEqual(m.next.map((x) => [x.off, x.t.id]), [[1, 'd'], [2, 'a']]);
-        assert.equal(m.gone, 1, 'the context\'s lost songs, as the page says');
+        assert.equal(m.gone, 2, 'the lost songs, queued by hand and of the context, as the page says');
+        const lost = { queue: Array.from({ length: 119 }, (x, i) => `lost${i}`), next: ['lost', 'd'] };
+        assert.equal(goneCount(lost, resolve), 120);
+        assert.equal(goneCount(lost, resolve, (id) => id === 'lost0'), 119, 'one still looked for is not said to be gone');
+        setLangSetting('fr');
+        assert.equal(t('views.queue.gone', { n: 1 }), "1 titre d'une source qui n'est plus là n'est pas affiché.");
+        assert.equal(t('views.queue.gone', { n: 120 }), "120 titres d'une source qui n'est plus là ne sont pas affichés.");
         assert.equal(m.count, 4, '« File d\'attente (4) »: the rows to come, not the one playing');
     });
 

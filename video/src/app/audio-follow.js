@@ -14,6 +14,8 @@
 //   inaudible. L'écart est lissé, pour ne pas suivre chaque à-coup du réseau ;
 // - un grand écart (plus de 0,3 s) se corrige d'un saut.
 
+import { L } from './i18n.js';
+
 const OFFSETS = 60;
 const SEEK_MS = 300;
 const FINE_MS = 20;
@@ -60,7 +62,7 @@ export function createAudioFollower({ platform, toast = () => {}, now = () => pe
         samples = [];
         await platform.mpvCommand(['stop']).catch(() => {});
         await platform.mpvSetProperty('speed', '1').catch(() => {});
-        if (!silent && title) toast(`Son de « ${title} » rendu à la TV`);
+        if (!silent && title) toast(L('Son de « {titre} » rendu à la TV', { titre: title }));
         title = '';
     }
 
@@ -131,7 +133,7 @@ export function createAudioFollower({ platform, toast = () => {}, now = () => pe
             }, 10000);
         };
         timer = setInterval(correct, 250);
-        toast(t ? `Le son de « ${t} » joue sur ce PC` : 'Le son du film joue sur ce PC');
+        toast(t ? L('Le son de « {titre} » joue sur ce PC', { titre: t }) : 'Le son du film joue sur ce PC');
     }
 
     return {

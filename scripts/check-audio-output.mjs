@@ -122,6 +122,24 @@ export async function audioOutputTests(test) {
         for (const [k, p] of Object.entries(EQ_PRESETS)) assert.equal(p.gains.length, EQ_BANDS.length, k);
     });
 
+    await test('equalizer: an address of SomaFM he added is never asked through a relay', () => withDocument(() => {
+        const soma = 'https://ice2.somafm.com/lush-128-mp3';
+        const live = 'http://127.0.0.1:50123/0123abcd';
+        for (const platform of [{ ...desktop(), liveBase: live }, desktop('macos'), { ...desktop('linux'), mediaBase: live }]) {
+            const { Ctx } = fakeAudioCtx();
+            const out = createAudioOutput({ platform, library, AudioCtx: Ctx, isLive: (u) => u === soma });
+            assert.equal(out.routeUrl(soma), soma, platform.os);
+            const audio = fakeAudio(soma);
+            out.attach(audio, { setRoute() {}, usingHls: false });
+            out.ensureGraph();
+            // It refuses: the player hears the error, nothing is asked again through the relay.
+            let stopped = false;
+            for (const f of audio.listeners.error || []) f({ stopImmediatePropagation() { stopped = true; } });
+            assert.equal(audio.getAttribute('src'), soma, platform.os);
+            assert.equal(stopped, false, platform.os);
+        }
+    }));
+
     await test('graph: element and generated audio both through the equalizer, then the direct level', () => withDocument(() => {
         const { Ctx, made } = fakeAudioCtx();
         const out = createAudioOutput({ platform: desktop(), library, AudioCtx: Ctx });

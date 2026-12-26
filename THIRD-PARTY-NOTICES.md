@@ -1,11 +1,12 @@
 # Code tiers dans Kaona Player
 
-Le code de Kaona Player, © Lucas Moreau (Kaonaya), est sous la licence décrite dans le fichier de licence
-du dépôt (voir aussi [`NOTICE`](NOTICE)). Les composants ci-dessous gardent leur propre licence ; les textes
-sont dans [`licenses/`](licenses/). Ce fichier, `NOTICE` et `licenses/` sont joints à chaque application :
-installés avec les applications d'ordinateur (Kaona Player, Kaona Music et le build seul de Kaona Video), dans
-l'APK Android (`assets/notices/`, les deux projets `gen/android`) et dans l'appli iPhone (ressources de l'app,
-une fois le projet Xcode régénéré par `xcodegen generate`).
+Le code de Kaona Player, © Lucas Moreau (Kaonaya), est sous licence GNU GPL 3 ([texte](licenses/GPL-3.0.txt)),
+avec la permission et les exclusions décrites dans [`NOTICE`](NOTICE). Les composants ci-dessous gardent leur
+propre licence ; les textes sont dans [`licenses/`](licenses/). Ce fichier, `NOTICE` et `licenses/` sont joints
+à chaque application : installés avec les applications d'ordinateur (Kaona Player, Kaona Music et le build seul
+de Kaona Video), dans l'APK Android (`assets/notices/`, les deux projets `gen/android`) et dans l'appli iPhone
+(ressources de l'app, une fois le projet Xcode régénéré par `xcodegen generate`). La version web en a sa copie
+dans `notices/` (`scripts/web-notices.mjs`), sans la liste Rust, qui ne concerne que les applications installées.
 `scripts/check-notices.mjs` (lancé par `npm run check`) échoue si l'une de ces configurations en oublie un, et
 `scripts/release-android.mjs` refuse de publier un APK qui ne les contient pas.
 
@@ -22,17 +23,22 @@ une fois le projet Xcode régénéré par `xcodegen generate`).
   de mpv, archive d'origine et adresse des scripts de compilation, versions de FFmpeg comprises).
 - Kaona Player charge la bibliothèque au lancement d'un film (`video/src-tauri/src/mpv.rs`) : vous
   pouvez la remplacer par une autre `libmpv-2.dll`.
-- Sur Mac, la libmpv vient de l'appli IINA, avec les bibliothèques qu'elle charge (FFmpeg et les autres).
-  `video/scripts/setup-mpv.mjs` et `scripts/release-player-macos-build.mjs` les contrôlent une à une
-  (`video/scripts/libmpv-licence.mjs`) et s'arrêtent si l'une d'elles n'est pas distribuable avec Kaona
-  Player (mpv compilée avec `-Dgpl=true`, FFmpeg avec `--enable-gpl` ou `--enable-nonfree`, bibliothèque
-  sous GPL seule ou inconnue) : aucune version Mac ne part sans ce contrôle réussi.
-- Les versions Mac déjà distribuées embarquent la libmpv d'IINA et ses bibliothèques, sous GPL. Leurs
-  sources : IINA (GPL-3.0) sur [github.com/iina/iina](https://github.com/iina/iina) ; les scripts qui
-  construisent sa libmpv et ses dépendances (FFmpeg, libplacebo, libass…), avec l'adresse et la version de
-  chaque source dans `versions.env`, sur [github.com/iina/deps-buildscripts](https://github.com/iina/deps-buildscripts) ;
-  [mpv](https://github.com/mpv-player/mpv) et [FFmpeg](https://ffmpeg.org/download.html). Une libmpv LGPL
-  construite pour Kaona Player la remplacera sur Mac.
+- Sur Mac (Apple Silicon), depuis la version 0.3.11, la libmpv est la version **LGPL** du projet
+  [media-kit/libmpv-darwin-build](https://github.com/media-kit/libmpv-darwin-build) (release v0.7.3, archive
+  `libmpv-libs_v0.7.3_macos-arm64-video-default.tar.gz`) : mpv 0.36 compilée avec `-Dgpl=false`, FFmpeg 6.0
+  sans `--enable-gpl` ni `--enable-nonfree` (licence annoncée par la bibliothèque : « LGPL version 3 or later »).
+  Ses scripts de compilation (Nix) sont publiés à cette adresse, avec la version de chaque bibliothèque incluse
+  (libass, dav1d, mbedtls, HarfBuzz, FriBidi…). La bibliothèque est copiée telle quelle, sans autre
+  modification que son nom (`libmpv.2.dylib`) et ses chemins de chargement (`@loader_path`).
+- `video/scripts/libmpv-licence.mjs` contrôle une à une les bibliothèques de la version Mac
+  (`scripts/release-player-macos-build.mjs`) et arrête la publication si l'une d'elles n'est pas distribuable avec
+  Kaona Player (mpv compilée avec `-Dgpl=true`, FFmpeg avec `--enable-gpl` ou `--enable-nonfree`, bibliothèque
+  sous GPL seule ou inconnue).
+- Les versions Mac antérieures à la 0.3.11 embarquent la libmpv de l'appli IINA et ses bibliothèques, sous GPL.
+  Leurs sources : IINA (GPL-3.0) sur [github.com/iina/iina](https://github.com/iina/iina) ; les scripts qui
+  construisent sa libmpv et ses dépendances, avec l'adresse et la version de chaque source dans `versions.env`,
+  sur [github.com/iina/deps-buildscripts](https://github.com/iina/deps-buildscripts) ;
+  [mpv](https://github.com/mpv-player/mpv) et [FFmpeg](https://ffmpeg.org/download.html).
 - Sous Linux, c'est la libmpv du système, installée par l'utilisateur.
 
 ## mkvmerge (MKVToolNix) — GPL-2.0 ; MediaInfo — BSD-2-Clause
@@ -56,6 +62,21 @@ sont à l'adresse notée dans `TOOLS.txt` (`mkvtoolnix-<version>.tar.xz`).
   pouvez la reconstruire avec une autre version de FFmpeg et la remettre dans l'APK.
 - Ces textes et `SOURCE.txt` sont joints à l'APK (`assets/licenses/media3-ffmpeg/`).
 
+## Son de l'AppImage Linux — GStreamer (LGPL-2.1), gst-libav (LGPL-2.0), FFmpeg (LGPL-2.1)
+
+- L'AppImage contient les modules de [GStreamer](https://gstreamer.freedesktop.org) (LGPL 2.1 ou ultérieure,
+  [texte](licenses/LGPL-2.1.txt)) dont ses pages ont besoin pour lire la musique et les films, pris dans les
+  paquets d'Ubuntu 22.04, avec les bibliothèques qu'ils appellent. Leurs licences sont dans l'AppImage, sous
+  `usr/share/doc/`.
+- Elle contient aussi [FFmpeg](https://ffmpeg.org) (LGPL 2.1 ou ultérieure) et gst-libav (LGPL 2.0 ou
+  ultérieure), en bibliothèques séparées. Ils sont compilés à partir des sources d'Ubuntu par
+  `scripts/linux/Dockerfile` : FFmpeg est configuré sans `--enable-gpl`, sans `--enable-version3` et sans
+  `--enable-nonfree`, décodeurs seulement. `scripts/linux/appimage-sound.sh` relit l'AppImage finie et arrête la
+  construction si ce n'est pas le cas.
+- `usr/share/doc/kaona-sound/SOURCE.txt`, dans l'AppImage, donne la version et l'adresse de ces sources, et la
+  configuration de FFmpeg.
+- Le `.deb` n'est pas concerné : il se sert des modules installés sur le système.
+
 ## Sous-titres ASS sur Android — ass-kt, ass-media (MIT)
 
 [ass-kt et ass-media](https://github.com/peerless2012/libass-android) 0.5.1 (MIT,
@@ -75,7 +96,7 @@ les bibliothèques qu'elle utilise :
 Les textes viennent des sources de ces bibliothèques aux commits que la version 0.5.1 d'ass-kt compile.
 `libass.so` est une bibliothèque séparée de l'APK, chargée au lancement.
 
-## SDK Spotify pour iOS
+## SDK Spotify
 
 Sur iPhone, Kaona Player utilise le [SDK Spotify pour iOS](https://github.com/spotify/ios-sdk)
 (`SpotifyiOS`, 5.0.1) pour ouvrir l'appli Spotify. Il est fourni par Spotify sous ses
@@ -83,6 +104,12 @@ Sur iPhone, Kaona Player utilise le [SDK Spotify pour iOS](https://github.com/sp
 la licence de Kaona Player. Il contient [MPMessagePack](https://github.com/gabriel/MPMessagePack), dont la
 licence (MIT) est fournie avec le SDK (dossier `Licenses` de son dépôt) et jointe à l'appli
 ([texte](licenses/MIT-MPMessagePack.txt)).
+
+Pour jouer Spotify dans l'appli, Kaona Player charge le
+[Web Playback SDK](https://developer.spotify.com/documentation/web-playback-sdk) depuis les serveurs de Spotify.
+Il n'est pas joint à l'appli et reste sous les mêmes conditions.
+
+La permission supplémentaire de [`NOTICE`](NOTICE) couvre ces deux modules.
 
 ## Mozilla Public License 2.0
 
@@ -108,13 +135,21 @@ Les logos de `src/app/radio-logos/` sont des marques qui appartiennent à leurs 
 reconnaître chaque station et **ne sont pas couverts** par la licence de Kaona Player ni par aucune autre
 licence de ce dépôt.
 
-## Autres dépendances
+## Bibliothèques npm et Rust
 
-Sous des licences permissives (MIT, Apache-2.0, BSD, ISC, Zlib), listées dans `package-lock.json` et
-les `Cargo.lock`.
+Chaque bibliothèque npm et Rust, avec sa version, sa licence, son auteur et le texte de sa licence :
+
+- [`licenses/THIRD-PARTY-npm.txt`](licenses/THIRD-PARTY-npm.txt) (Kaona Player et Kaona Video, y compris le code
+  recopié dans `hls.js` et `@tauri-apps/api`) ;
+- [`licenses/THIRD-PARTY-rust.txt`](licenses/THIRD-PARTY-rust.txt) (les deux `Cargo.lock`, toutes plateformes).
+
+`scripts/third-party-licenses.mjs` écrit ces listes ; `scripts/check-notices.mjs` échoue si une bibliothèque des
+fichiers lock y manque.
+
+## Autres dépendances
 
 Sur Android, les bibliothèques déclarées dans les `build.gradle.kts` (AndroidX, Material Components, Media3,
 WorkManager, Kotlin, OkHttp et Okio) sont sous licence Apache 2.0 ([texte](licenses/Apache-2.0.txt)) ;
 la liste des suffixes publics fournie avec OkHttp est sous MPL 2.0 ([texte](licenses/MPL-2.0.txt)). Le SDK
 Google Cast (`play-services-cast-framework`) est fourni par Google sous ses propres conditions et n'est pas
-couvert par la licence de Kaona Player.
+couvert par la licence de Kaona Player ; la permission supplémentaire de [`NOTICE`](NOTICE) le couvre.

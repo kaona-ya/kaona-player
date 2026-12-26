@@ -10,6 +10,8 @@
 //     port (a private address), with the Jellyfin token asked to Jellyfin at every call.
 
 import { hash } from '../app/dom.js';
+import { L } from '../app/i18n.js';
+import { pageFetch } from '../sources/answer-within.js';
 
 // The address of kaona-api comes from the build (VITE_KAONA_API, in a .env.local that git ignores). Without it
 // the client has no server to call and says so.
@@ -236,6 +238,21 @@ export function isSameAccountSource(localSrv, remoteSrc) {
 let termsHook = null;
 export function setVideoTermsHook(fn) { termsHook = typeof fn === 'function' ? fn : null; }
 
+// Refusé pour la sorte de session (ouverte par un code d'appareil, par un serveur Jellyfin, pour une seule appli) : la
+// connexion par e-mail l'ouvre. Un compte sans adresse lit la phrase du serveur, qui nomme son chemin à lui.
+const SCOPE_TEXT = {
+    code_scope: 'Cet appareil a été connecté avec un code : pour cela, connectez-vous par e-mail.',
+    media_scope: 'Cet appareil est connecté par votre serveur Jellyfin : pour cela, connectez-vous par e-mail.',
+    app_scope: 'La connexion de cet appareil est limitée à une appli : pour cela, connectez-vous par e-mail.',
+};
+export const isScopeRefusal = (e) => !!(e && e.data) && Object.hasOwn(SCOPE_TEXT, e.data.code || '');
+// La fenêtre que l'appli pose (email-sign-in.js) : async ({ code, text }) → connecté par e-mail au même compte ?
+let accessHook = null;
+export function setVideoAccessHook(fn) { accessHook = typeof fn === 'function' ? fn : null; }
+
+/** adminAccess d'une réponse de GET /v1/auth/me : cette session ouvre-t-elle l'administration ? null : pas dit. */
+export const adminAccessOf = (r) => (r && typeof r === 'object' && typeof r.adminAccess === 'boolean' ? r.adminAccess : null);
+
 /** isAdmin of a GET /v1/auth/me answer: true, false, or null when it does not say (top level, `user`, `features.admin`). */
 export function adminOf(r) {
     if (!r || typeof r !== 'object') return null;
@@ -309,7 +326,7 @@ export async function resolveAccountAdmin({ kaona, store = defaultAdminStore() }
 export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = DEFAULT_KAONA_ADMIN, fetchImpl } = {}) {
     const base = String(baseUrl || '').replace(/\/+$/, '');
     const adminBase = String(adminUrl || '').replace(/\/+$/, '');
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     // { token, user: { id, email, handle }, expiresAt, signedInAt, jellyfin?: { serverId, userId, name, admin, localServerId } }
     let session = null;
     // Les conditions d'utilisation déjà lues acceptées pour cette session ; par jeton : un autre compte relit.
@@ -340,6 +357,18 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             throw e;
         }
     }
+
+    // Une action demandée ici et refusée pour la sorte de session : la connexion par e-mail, puis la même, une fois.
+    async function withAccess(fn) {
+        try { return await fn(); } catch (e) {
+            if (!isScopeRefusal(e) || !accessHook || !session || !session.user || !session.user.email) throw e;
+            if ((await accessHook({ code: e.data.code, text: e.message })) !== true) throw e;
+            return fn();
+        }
+    }
+
+    // Ce que la dernière réponse du compte dit de cette session (adminAccess), pour ce jeton seulement.
+    let access = { token: '', admin: null };
 
     const persist = async () => {
         if (db && db.settings) await db.settings.set('kaona:session', session).catch(() => {});
@@ -377,7 +406,9 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             if (db && db.settings) await db.settings.set('kaona:session', null).catch(() => {});
         }
         if (!res.ok) {
-            const msg = (data && data.error) || `Erreur HTTP ${res.status}`;
+            const code = (data && data.code) || '';
+            const scoped = Object.hasOwn(SCOPE_TEXT, code) && session && session.user && session.user.email;
+            const msg = scoped ? L(SCOPE_TEXT[code]) : (data && data.error) || `Erreur HTTP ${res.status}`;
             throw Object.assign(new Error(msg), { status: res.status, data });
         }
         return data;
@@ -476,7 +507,9 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             let expiresAt = Date.now() + 5 * 60 * 1000;
             let interval = 2;
             // Un code que kaona-api ne connaît pas ne pourrait jamais être validé : pas de code fabriqué ici.
-            const r = await call('POST', '/v1/auth/device-code', { body: { device }, auth: false });
+            // `app` : la session ouverte est celle de Kaona Player (Vidéo en est une partie ; la liste des applis de
+            // kaona-api ne connaît que ce nom), pas la clé entière du compte.
+            const r = await call('POST', '/v1/auth/device-code', { body: { device, app: 'kaona-player' }, auth: false });
             code = r.code;
             pollToken = r.pollToken;
             expiresAt = r.expiresAt;
@@ -586,10 +619,10 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                 }).catch(() => {});
             }
             try {
-                cloudApproved = await call('POST', '/v1/auth/device-code/approve', {
+                cloudApproved = await withAccess(() => call('POST', '/v1/auth/device-code/approve', {
                     body: { code: clean, bundle: encryptedBundle },
                     auth: !!session,
-                });
+                }));
             } catch (err) {
                 if (err.status === 404) throw new Error('Code inconnu ou expiré : demandez un nouveau code sur l’autre appareil.');
                 throw err;
@@ -665,6 +698,12 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('PUT', '/v1/me/settings', { body: { values } });
         },
 
+        // Whether this Jellyfin is kaona-api's own: the open route asked with a made-up token (nas-probe.js reads the
+        // refusal). Without the session, and none is opened nor changed.
+        async askJellyfin({ serverId, token } = {}) {
+            await call('POST', '/v1/auth/jellyfin', { body: { serverId, token }, auth: false });
+        },
+
         // The profile: the Jellyfin account of the network drive opens its Kaona ID (made the first
         // time, without an e-mail for the family). kaona-api checks the token with its own
         // Jellyfin and never keeps it. Another server's id is refused (400).
@@ -698,8 +737,14 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // `isAdmin` at the top, in `user`, or `features.admin`.
         async accountRole() {
             if (!session) return { isAdmin: null };
-            return { isAdmin: adminOf(await call('GET', '/v1/auth/me')) };
+            const { token } = session;
+            const r = await call('GET', '/v1/auth/me');
+            access = { token, admin: adminAccessOf(r) };
+            return { isAdmin: adminOf(r) };
         },
+        // Whether this session opens the administration, as the last answer said it (adminAccess): true, false, or null
+        // when it did not say (an older kaona-api): the role alone decides then.
+        adminAccess: () => (session && session.token === access.token ? access.admin : null),
         // The administrator role of this account, decided by kaona-api only (resolveAccountAdmin): true or false.
         async accountAdmin(store) {
             return resolveAccountAdmin({ kaona: this, ...(store !== undefined ? { store } : {}) });
@@ -915,7 +960,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         },
         async sendMessage(handle, { text = '', card = null } = {}) {
             if (!session) throw new Error('Connexion Kaona ID requise.');
-            return withTerms(() => call('POST', `/v1/messages/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`, { body: { ...(text ? { text } : {}), ...(card ? { card } : {}) } }));
+            return withAccess(() => withTerms(() => call('POST', `/v1/messages/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`, { body: { ...(text ? { text } : {}), ...(card ? { card } : {}) } })));
         },
         // « À voir » (kaona-api towatch.js) : kind 'film' | 'series'.
         async toWatch() {

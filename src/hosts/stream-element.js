@@ -76,6 +76,7 @@ export function attachStreamElement(audio, {
     let route = null;     // (url, stream) => the address the element really loads
     const routed = (url, stream = null) => { try { return route ? route(url, stream) || url : url; } catch { return url; } };
     let tearing = false;  // hls.js cleaning the element up as it is destroyed
+    let attaching = false; // hls.js putting its own blob: address on the element (attachMedia does it at once)
     let nativeVerdict = null; // null until probed, then true (native HLS plays) or false (hls.js)
 
     function teardown() {
@@ -117,6 +118,9 @@ export function attachStreamElement(audio, {
         // Windows' engine (native-audio.js, bit-perfect) plays files, not HLS:
         // hls.js feeds the page's real element, which the stand-in follows.
         const media = audio.__native && audio.nativeHls === false && typeof audio.pageElement === 'function' ? audio.pageElement(stream.url) : audio;
+        // Wrapped: hls.js attaches again by itself after a decoding error, with another blob: address.
+        const attach = hls.attachMedia.bind(hls);
+        hls.attachMedia = (m) => { attaching = true; try { attach(m); } finally { attaching = false; } };
         hls.attachMedia(media);
         return true;
     }
@@ -164,8 +168,9 @@ export function attachStreamElement(audio, {
         get() { return hls ? nativeGet() : (logical || nativeGet()); },
         set(v) {
             const value = String(v ?? '');
-            // hls.js attaching its MediaSource to this element: let it through.
-            if ((hls || tearing) && value.startsWith('blob:')) { nativeSet(value); return; }
+            // hls.js attaching its MediaSource to this element: let it through. Any other blob: is a new song (the
+            // silent clock of Spotify and YouTube): the stream before it stops, or both would be heard.
+            if ((attaching || tearing) && value.startsWith('blob:')) { nativeSet(value); return; }
             const mine = ++job;
             teardown();
             current = null;

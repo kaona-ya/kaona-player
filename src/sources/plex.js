@@ -12,6 +12,8 @@
 // server, at the user's own token.
 
 import { t } from '../app/i18n.js';
+import { answeredBy } from '../../player/own-host.js';
+import { answering, ANSWER_MS, movedError, pageFetch, presence } from './answering.js';
 
 export const PLEX_PRODUCT = 'Kaona Player';
 export const PLEX_VERSION = '1.0';
@@ -39,7 +41,7 @@ const plexHeaders = (clientId, token = '') => ({
 /// Asks plex.tv for a PIN: { id, code, authUrl }. The user opens `authUrl`
 /// (a page of plex.tv), signs in there and allows Kaona; nothing is typed here.
 export async function startPlexSignIn({ clientId, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     const res = await doFetch(`${PLEX_TV}/api/v2/pins?strong=true`, { method: 'POST', headers: plexHeaders(clientId) });
     if (!res.ok) throw new Error(t('plex.tvHttp', { status: res.status }));
     const r = await res.json();
@@ -50,7 +52,7 @@ export async function startPlexSignIn({ clientId, fetchImpl }) {
 
 /// The access token once the PIN is approved, else ''. Expired: throws.
 export async function pollPlexSignIn({ id, code, clientId, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     const res = await doFetch(`${PLEX_TV}/api/v2/pins/${encodeURIComponent(id)}?code=${encodeURIComponent(code)}`, { headers: plexHeaders(clientId) });
     if (res.status === 404) throw new Error(t('plex.pinExpired'));
     if (!res.ok) throw new Error(t('plex.tvHttp', { status: res.status }));
@@ -60,7 +62,7 @@ export async function pollPlexSignIn({ id, code, clientId, fetchImpl }) {
 
 /// The Plex account behind a token: its name, for the row.
 export async function plexAccountName({ token, clientId, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     try {
         const res = await doFetch(`${PLEX_TV}/api/v2/user`, { headers: plexHeaders(clientId, token) });
         if (!res.ok) return '';
@@ -73,7 +75,7 @@ export async function plexAccountName({ token, clientId, fetchImpl }) {
 /// [{ name, machineId, token, owned, connections: [{ url, local, relay }] }],
 /// the best connection first (https, direct, then local, relay last).
 export async function plexServers({ token, clientId, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     const res = await doFetch(`${PLEX_TV}/api/v2/resources?includeHttps=1&includeRelay=1`, { headers: plexHeaders(clientId, token) });
     if (res.status === 401) throw new Error(t('plex.refused'));
     if (!res.ok) throw new Error(t('plex.tvHttp', { status: res.status }));
@@ -84,7 +86,7 @@ export async function plexServers({ token, clientId, fetchImpl }) {
             name: String(d.name || 'Plex'),
             machineId: String(d.clientIdentifier || ''),
             // A shared server has its own token for the account; an owned one takes the account's.
-            token: String(d.accessToken || token),
+            token: String(d.accessToken || (d.owned ? token : '')),
             owned: !!d.owned,
             connections: d.connections
                 .filter((c) => c && c.uri)
@@ -95,9 +97,13 @@ export async function plexServers({ token, clientId, fetchImpl }) {
 
 const toIso = (s) => (Number.isFinite(Number(s)) && Number(s) > 0 ? new Date(Number(s) * 1000).toISOString() : null);
 
+/// Plex gives its servers' addresses itself: there is nowhere to type another one.
+const addressGiven = (to) => t('plex.addressMoved', { to });
+
 export function createPlex({ url, token = '', clientId = 'kaona', fetchImpl }) {
     const base = normalizePlexUrl(url);
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const present = presence(fetchImpl, () => [`${base}/identity`], { headers: plexHeaders(clientId, token) });
+    const doFetch = answering(fetchImpl, ANSWER_MS, { present });
     const parts = new Map(); // song id -> the file's own path, learnt from the lists
     let sectionsCache = null;
 
@@ -105,12 +111,16 @@ export function createPlex({ url, token = '', clientId = 'kaona', fetchImpl }) {
         const p = new URLSearchParams();
         for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
         const qs = p.toString();
-        const res = await doFetch(`${base}${path}${qs ? (path.includes('?') ? '&' : '?') + qs : ''}`, { method, headers: plexHeaders(clientId, token) });
-        if (res.status === 401) throw new Error(t('plex.refused'));
+        const res = await doFetch(`${base}${path}${qs ? (path.includes('?') ? '&' : '?') + qs : ''}`, { method, headers: plexHeaders(clientId, token) })
+            .catch((e) => { throw e && e.movedTo ? movedError(e.movedTo, addressGiven) : e; });
+        // Another host answered in its place (a redirection): its refusal, its page say nothing of this server.
+        const other = answeredBy(base, res.url);
+        if (other && !res.ok) throw movedError(other, addressGiven);
+        if (res.status === 401) throw Object.assign(new Error(t('plex.refused')), { status: 401 });
         if (!res.ok) throw Object.assign(new Error(`Plex ${path}: HTTP ${res.status}`), { status: res.status });
         if (res.status === 204) return null;
         const text = await res.text();
-        return text ? JSON.parse(text) : null;
+        try { return text ? JSON.parse(text) : null; } catch (e) { throw other ? movedError(other, addressGiven) : e; }
     }
     const container = (r) => (r && r.MediaContainer) || {};
 
@@ -180,6 +190,7 @@ export function createPlex({ url, token = '', clientId = 'kaona', fetchImpl }) {
         get token() { return token; },
         // The server's own id (machineIdentifier).
         async serverId() { return String(container(await call('GET', '/')).machineIdentifier || ''); },
+        present,
         async ping() {
             if (!token) throw new Error(t('plex.refused'));
             await call('GET', '/identity');

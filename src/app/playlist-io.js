@@ -35,8 +35,17 @@ export function formatPlaylistJson({ title = '', tracks = [], portableRef = null
     }, null, 2);
 }
 
+// A list from anywhere: so many songs, so long a name, no more.
+export const IMPORT_MAX = { songs: 10000, chars: 1000, bytes: 16 * 1024 * 1024 };
+
 export function parsePlaylistImport(raw, fallbackTitle = 'Import') {
-    const text = String(raw || '').trim();
+    const { title, items } = parseList(raw, fallbackTitle);
+    const cut = (v) => (typeof v === 'string' ? v.slice(0, IMPORT_MAX.chars) : v);
+    return { title: cut(title), items: items.slice(0, IMPORT_MAX.songs).map((it) => ({ title: cut(it.title), artist: cut(it.artist), ref: cut(it.ref), path: cut(it.path) })) };
+}
+
+function parseList(raw, fallbackTitle) {
+    const text = String(raw || '').slice(0, IMPORT_MAX.bytes).trim();
     if (!text) return { title: fallbackTitle, items: [] };
 
     if (text.startsWith('{') || text.startsWith('[')) {
@@ -62,7 +71,7 @@ export function parsePlaylistImport(raw, fallbackTitle = 'Import') {
     let pendingRef = null;
 
     for (const rawLine of text.split(/\r?\n/)) {
-        const line = rawLine.trim();
+        const line = rawLine.slice(0, 4 * IMPORT_MAX.chars).trim();
         if (!line) continue;
         if (/^#EXTM3U/i.test(line)) continue;
         if (/^#PLAYLIST:/i.test(line)) {
@@ -299,7 +308,7 @@ export function openImportSheet({ library, go, toast, platform = null }) {
             const f = fileInput.files && fileInput.files[0];
             if (!f) return;
             try {
-                textArea.value = await f.text();
+                textArea.value = await f.slice(0, IMPORT_MAX.bytes).text();
                 if (!nameInput.value.trim()) nameInput.value = f.name.replace(/\.(m3u8?|json|txt)$/i, '');
             } catch (e) { if (toast) toast(tr('playlistIo.readFailed', { msg: e.message || e })); }
         },

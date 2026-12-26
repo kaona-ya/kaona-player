@@ -66,7 +66,7 @@ export async function viewMix(which, { library, player, toast, radio }) {
         const ids = tracks.map((t) => t.id);
         const ctx = { key: r.key, title: r.title };
         actions.replaceChildren(
-            h('button', { class: 'btn btn--primary hero__play', 'aria-label': tr('mixView.play'), title: tr('mixView.play'), disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, '▶ ' + tr('mixView.play')),
+            h('button', { class: 'btn btn--primary hero__play', 'aria-label': tr('mixView.play'), title: tr('mixView.play'), disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, icon('play', { size: 15 }), tr('mixView.play')),
             h('button', { class: 'btn hero__mix', 'aria-label': tr('mixView.shuffle'), title: tr('mixView.shuffle'), disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title, { shuffle: true, random: true }) }, icon('shuffle', { size: 22, cls: 'hero__ico' }), h('span', { class: 'hero__label' }, tr('common.shuffle'))),
             // The day's mix only: other artists, other songs (radio.js rerollDaily).
             ...(m.kind === 'mix' && typeof radio.reroll === 'function' ? [h('button', { class: 'btn hero__mix hero__reroll', 'aria-label': tr('mixView.reroll'), title: tr('mixView.rerollTitle'), onclick: (e) => {

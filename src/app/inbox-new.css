@@ -1,6 +1,6 @@
 /* « Nouveau message » in the messages' panel (inbox.js, Lucas, 25 Nov.), and the Hub drawn in Kaona Video
    (inbox-host.js): light glass, translucent buttons, thin line icons, the accent of the app around it. */
-.kinbox__head .kinbox__new { margin-left: auto; }
+.kinbox__head .kinbox__new { margin-inline-start: auto; }
 .kinbox__head .kinbox__new .icon, .kinbox__new-wide .icon { display: inline-grid; place-items: center; }
 .kinbox__new-row { display: flex; justify-content: center; margin: -4px 0 14px; }
 .kinbox__new-wide {
@@ -46,6 +46,7 @@
     backdrop-filter: blur(28px) saturate(1.6);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
 }
+html[data-theme="light"] .kinbox:not(.is-full)::before { background: rgba(240, 241, 245, .74); }
 .kinbox.is-open:not(.is-full) { animation: kinbox-slide .14s ease-out; }
 .kinbox.is-open:not(.is-full) > .kinbox__body { animation: kinbox-fade .14s ease-out; }
 @keyframes kinbox-slide { from { transform: translateY(-4px); } to { transform: none; } }

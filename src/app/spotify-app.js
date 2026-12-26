@@ -37,8 +37,10 @@
 
 import { t as tr, dateLocale } from './i18n.js';
 import { upcomingAll } from './queue-ahead.js';
+import { failureWords } from './offline-next.js';
 import { createLatencyProbe } from './spotify-latency.js';
-import { spotifyBlocked, spotifyPausedUntil, pauseSpotify, retryAfterMs } from '../sources/spotify.js';
+import { createReportedListens } from '../listens/listen-rule.js';
+import { spotifyBlocked, spotifyPausedUntil, spotifyRefused } from '../sources/spotify.js';
 
 const API = 'https://api.spotify.com/v1';
 const DEVICE_KEY = 'kaona:spotify-device';
@@ -96,7 +98,7 @@ export function spotifyTrackId(t) {
     return /^[A-Za-z0-9]{22}$/.test(sub) ? sub : '';
 }
 
-export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toast = () => {}, log = () => {}, fetchImpl, enabled = true, switchApp = false, allowed = () => true, appRemote = null }) {
+export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toast = () => {}, log = () => {}, fetchImpl, enabled = true, switchApp = false, allowed = () => true, appRemote = null, countsListens = () => false, onListen = () => {}, releaseListen = () => null }) {
     const doFetch = fetchImpl || ((...a) => fetch(...a));
     let ready = false;      // linked with the playback scopes
     let clientId = '';
@@ -113,11 +115,13 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
     let awake = false;
     let waking = null;      // the wake going on: songs asked meanwhile wait for it instead of waking Spotify again
     let lastPlaying = 0;
+    let absent = false;     // the last wake: the Spotify app is not on this phone (the SDK's answer)
     const watchers = new Set();
 
     const off = () => { try { return localStorage.getItem(OFF_KEY) === 'off'; } catch { return false; } };
     const probe = createLatencyProbe({ log });
-    // The administrator account only (spotify-admin.js): any other plays Spotify's songs from the fallback.
+    // The administrator account and the accounts where Spotify is strict (spotify-admin.js); an account not known
+    // yet plays Spotify's songs from the fallback.
     const on = () => enabled && allowed() && ready && !off();
 
     // ----- the App Remote (src/hosts/spotify-remote.js, SpotifyBridge.swift) ------------
@@ -163,7 +167,9 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         const since = !s.paused && at > 0 ? Math.min(Math.max(0, now - at), MAX_PUSH_LAG_MS) : 0;
         return {
             fromApp: true,
+            otherAudio: typeof s.otherAudio === 'boolean' ? s.otherAudio : null,
             readAt: now,
+            heard: { positionMs: Math.max(0, Number(s.positionMs) || 0), at: at || now },
             device: { name: (session && session.device && session.device.name) || (phone() || {}).name || '' },
             is_playing: !s.paused,
             progress_ms: Math.max(0, Number(s.positionMs) || 0) + since,
@@ -175,6 +181,27 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
                 album: { name: s.album || '', images: cover ? [{ url: cover }] : [] },
             } : null,
         };
+    }
+    // What Spotify reports, in the app's log, one line at each change and for each way it is read: playing or paused,
+    // whether it is the song shown, on what kind of device (the Web API), whether another app than Kaona sounds on
+    // this phone (the App Remote's state, SpotifyBridge.swift: a report can say « lecture » while nothing is heard).
+    // No title, no address.
+    const traced = new Map();
+    function trace(how, pl) {
+        const it = pl && pl.item;
+        const shown = remote && remote.state && remote.state.track ? remote.state.track.ref : '';
+        const parts = [!pl ? 'aucun lecteur' : pl.is_playing ? 'lecture' : 'pause'];
+        if (pl) {
+            parts.push(!it ? 'aucun titre' : it.uri === shown ? 'titre affiché'
+                : it.linked_from && it.linked_from.uri === shown ? 'titre affiché sous une autre adresse'
+                : sent.uris.includes(it.uri) ? 'autre titre de la liste' : 'autre titre');
+        }
+        if (pl && pl.device && pl.device.type) parts.push(`sur ${pl.device.type}`);
+        if (pl && typeof pl.otherAudio === 'boolean') parts.push(pl.otherAudio ? 'son d’une autre app' : 'aucun son d’une autre app');
+        const line = parts.join(', ') + (session && session.starting ? ' (réveil)' : '');
+        if (traced.get(how) === line) return;
+        traced.set(how, line);
+        log(`spotify : ${how} dit : ${line}`);
     }
     // A command by the App Remote; false when it is not linked or the app refused (the Web API then).
     async function viaRemote(op, args = {}) {
@@ -194,7 +221,13 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         appRemote.disconnect();
     }
     if (appRemote) {
-        appRemote.onState((s) => { if (session && !session.starting && s && !target()) apply(fromRemote(s)); });
+        appRemote.onState((s) => {
+            if (!session || !s || target()) return;
+            const pl = fromRemote(s);
+            trace('App Remote', pl);
+            if (!session.starting) apply(pl);
+        });
+        if (typeof appRemote.onWake === 'function') appRemote.onWake((installed) => { if (!installed) absent = true; });
         // Lost (Kaona in the background, Spotify gone): linked again at once when asked, not after LINK_RETRY_MS.
         appRemote.onLink((up) => { if (!up) { linkTriedAt = 0; log('spotify : App Remote délié'); } });
     }
@@ -219,15 +252,15 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         if (typeof library.setSpotifyPlayable === 'function') library.setSpotifyPlayable(on() ? () => on() : null);
     }
 
-    // Spotify's pause (429, Retry-After) is the one of every Spotify call of the device (sources/spotify.js,
+    // Spotify's pause (429, Retry-After) of its player's requests, or of all of them (sources/spotify.js,
     // kept in localStorage): until then nothing is asked here either (no look every 3 s through it).
     const pausedError = () => {
-        const time = new Date(spotifyPausedUntil() || Date.now()).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+        const time = new Date(spotifyPausedUntil('player') || Date.now()).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
         return Object.assign(new Error(tr('spotify.paused', { time })), { status: 429, reason: 'QUOTA', quota: true });
     };
 
     async function api(method, path, { query, body } = {}) {
-        if (spotifyBlocked()) throw pausedError();
+        if (spotifyBlocked('player')) throw pausedError();
         let tok = await kaona.spotifyToken();
         const send = (tk) => {
             const u = new URL(String(tk.apiBase || API).replace(/\/+$/, '') + path);
@@ -243,7 +276,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         // Spotify's own servers out for a moment (a 502 on a song that plays): once more after a second before
         // it is said.
         if (res.status === 502 || res.status === 503 || res.status === 504) { await sleep(1000); res = await send(tok); }
-        if (res.status === 429) { pauseSpotify(retryAfterMs(res.headers)); throw pausedError(); }
+        if (res.status === 429) { await spotifyRefused(res, path); throw pausedError(); }
         const text = res.status === 204 ? '' : await res.text().catch(() => '');
         if (!res.ok) {
             let e = null;
@@ -290,8 +323,10 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
     }
 
     // Spotify does not run: the SDK opens it on the song, it comes back here.
-    // The phone is then the device that plays that song (or, after a while,
-    // the active smartphone).
+    // The phone is then the device that plays that song. Spotify may play another one there instead: this phone,
+    // known from an earlier wake, seen playing at two looks in a row is enough (the list then sets the song);
+    // a smartphone not known, after a while only. A computer is never taken for the phone: when it plays that song,
+    // the list goes to the phone known, or waits.
     async function wakeUp(uri) {
         // Remote control mode: the phone's Spotify app is never opened.
         if (target()) throw targetGone(target());
@@ -304,21 +339,32 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         if (!visible()) throw new Error(tr('spotifyApp.appClosed'));
         if (!clientId) throw new Error(tr('spotifyApp.noClientId'));
         log('spotify : réveil de l’app Spotify');
+        absent = false;
         wake({ clientId, uri });
         const start = Date.now();
+        const mine = saved();
+        let seen = 0; // looks in a row that would do for the phone known
         while (Date.now() - start < 30000) {
-            await sleep(1000);
+            // Not installed: said at once, nothing to wait for.
+            for (let k = 0; k < 10 && !absent; k++) await sleep(100);
+            if (absent) throw new Error(tr('spotifyApp.notInstalled'));
             if (!visible()) continue; // in Spotify for now
-            if (spotifyBlocked()) throw pausedError(); // Spotify's pause: not asked every second for 30 s
-            const pl = await api('GET', '/me/player').catch(() => null);
+            if (spotifyBlocked('player')) throw pausedError(); // Spotify's pause: not asked every second for 30 s
+            const pl = await api('GET', '/me/player').catch((e) => { log('spotify : lecteur pas lu pendant le réveil (' + ((e && e.message) || e) + ')'); return null; });
+            if (session) trace('Web API', pl);
             const d = pl && pl.device;
             // No player yet (204: Spotify still opening): ask again next second.
             if (!pl) continue;
             const playsIt = (pl.item && pl.item.uri === uri) || (pl.context && pl.context.uri === uri);
-            if (d && d.id && (playsIt || (Date.now() - start > 10000 && d.type === 'Smartphone'))) {
-                save(d);
-                log(`spotify : appareil « ${d.name} » (${d.type})`);
-                return { device: d, progressMs: pl.item && pl.item.uri === uri ? pl.progress_ms || 0 : 0, at: Date.now() };
+            const computer = !!d && d.type === 'Computer';
+            const onMine = !!(d && mine && mine.id && !d.is_restricted && pl.is_playing && (computer ? playsIt : d.type === 'Smartphone' && d.id === mine.id));
+            seen = onMine ? seen + 1 : 0;
+            const late = Date.now() - start > 10000 && !!d && d.type === 'Smartphone';
+            if (d && d.id && ((playsIt && !computer) || seen >= 2 || late)) {
+                const device = computer ? { ...mine, type: 'Smartphone' } : d;
+                save(device);
+                log(`spotify : appareil « ${device.name} » (${device.type}), titre ${computer ? 'en lecture sur un ordinateur, téléphone déjà connu' : playsIt ? 'reconnu' : seen >= 2 ? 'pas reconnu, téléphone déjà connu' : 'pas reconnu après 10 s'}`);
+                return { device, progressMs: pl.item && pl.item.uri === uri ? pl.progress_ms || 0 : 0, at: Date.now() };
             }
         }
         throw new Error(tr('spotifyApp.noAnswer'));
@@ -468,7 +514,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         const chosen = target();
         // The Web API paused (429) but Spotify linked: the song by the App Remote, and a few after it in
         // Spotify's queue (it plays one URI; its queue cannot be emptied, so only a few). This phone only.
-        if (!chosen && spotifyBlocked() && (await link())) return handOffRemote(trackId, uris);
+        if (!chosen && spotifyBlocked('player') && (await link())) return handOffRemote(trackId, uris);
         let device = playTo();
         // Shown at once: the mini-player is Spotify's while Spotify starts.
         show(trackId, uris[0]);
@@ -587,8 +633,11 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
 
     function end(pausing = false) {
         session = null;
+        asking = null;
+        listens.reset();
         modes = null;
         missed = '';
+        traced.clear();
         releaseHeld();
         // Nothing to drive any more: the link goes, Spotify may let its stream go (the SDK's advice);
         // after the pause when one is asked (pauseThere).
@@ -608,24 +657,36 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         if (linked()) {
             try {
                 const s = await appRemote.call('state');
-                if (session && s && typeof s === 'object') { apply(fromRemote(s)); return; }
+                if (session && s && typeof s === 'object') { const pl = fromRemote(s); trace('App Remote', pl); apply(pl); return; }
             } catch (e) { unanswered(e); /* the Web API below */ }
         }
         let pl;
+        const asked = Date.now();
         try { pl = await api('GET', '/me/player', { query: { additional_types: 'track' } }); } catch (e) {
+            // No network: Spotify's song counted to its end, nobody says what comes next. Kaona goes on (fallback.js:
+            // to a song on the device).
+            const p = getPlayer();
+            const ms = remote && remote.state.playing ? remote.state.durationMs || 0 : 0;
+            if (session && library.offlineNow && ms > 0 && positionNow() >= ms && p && transport()) {
+                pauseThere(session.device);
+                end(true);
+                p.next();
+                return;
+            }
             // A failed look must not keep the session alive for ever: ended once idle for IDLE_MS, or at once
             // when Spotify's pause (429) lasts longer than that. A short pause keeps it (nothing is fetched
             // meanwhile: api() refuses before asking) so « en cours » does not go back to Kaona's old song.
-            const longPause = e && e.status === 429 && spotifyPausedUntil() - Date.now() > IDLE_MS;
+            const longPause = e && e.status === 429 && spotifyPausedUntil('player') - Date.now() > IDLE_MS;
             if (session && (longPause || Date.now() - lastPlaying > IDLE_MS)) end();
             return;
         }
-        apply(pl);
+        if (session) trace('Web API', pl);
+        apply(pl, Date.now() - asked);
     }
 
     // Spotify's player as the Web API says it (GET /me/player, or the App Remote's state made alike:
     // fromRemote), into what mobile.js shows.
-    function apply(pl) {
+    function apply(pl, tookMs = 0) {
         if (!session) return;
         const it = pl && pl.item;
         // The touch waiting to be seen done (spotify-latency.js), from the report as it came.
@@ -633,6 +694,8 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         // Spotify has not caught up with the song sent yet: keep what is shown.
         if (expect && Date.now() < expect.until && (!it || it.uri !== expect.uri)) return;
         expect = null;
+        // An answer the page slept through says where Spotify was then, not now.
+        if (tookMs <= MAX_PUSH_LAG_MS) heard(pl);
         // The last song sent was playing to its end: is Spotify past it (stopped on it, nothing, or its
         // autoplay on a song Kaona did not send)?
         const lastUri = sent.uris[sent.uris.length - 1] || '';
@@ -694,6 +757,71 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         if (it.uri === lastUri && pl.is_playing && session) extendSent(session.device).catch(() => {});
     }
 
+    // ----- the listens of the songs the phone's Spotify app plays ----------------------
+    // Counted only for an account countsListens() says yes to (app.js: the administrator, said by kaona-api), asked at
+    // each report; no for any other, and nothing is then kept. From Spotify's own reports, never from what is shown
+    // ahead of them. A Connect device chosen is not this phone; a song Kaona has no id for (a playlist that is not the
+    // user's, Spotify's autoplay) is not counted.
+    const listens = createReportedListens({
+        onListen: (l) => { if (countsListens() === true) onListen(l); },
+        release: releaseListen,
+        contextOf: (id) => {
+            const p = getPlayer();
+            const st = (p && p.state()) || {};
+            return st.track === id && st.from === 'queue' ? 'queue' : (st.ctx && st.ctx.key) || '';
+        },
+        // The screen locked, nothing is reported: the songs of the list sent, from one report's to the other's.
+        between: (from, to) => {
+            const a = from.run;
+            const b = to.run;
+            if (!a || !b || a.list !== b.list || b.index <= a.index) return null;
+            return a.list.uris.slice(a.index + 1, b.index).map((uri) => {
+                const songId = a.list.ids.get(uri) || '';
+                const id = listenId(songId);
+                return { id, songId, durationMs: Number((library.getTrackSync(id) || {}).durationMs) || 0 };
+            });
+        },
+    });
+    const onThisPhone = (pl) => !!(pl && pl.device && pl.device.id && session && session.device && pl.device.id === session.device.id);
+    // Where Spotify is in the list sent, when it plays it in its order on this phone; else null.
+    function runOf(pl) {
+        const index = sent.uris.indexOf(pl.item.uri);
+        return index < 0 || !(pl.fromApp || onThisPhone(pl)) || pl.shuffle_state || pl.repeat_state === 'track' ? null : { list: sent, index };
+    }
+    // A song sent as its Spotify copy is a listen of that copy: the server that has the other one played nothing.
+    function listenId(id) {
+        if (!id || spotifyTrackId(library.getTrackSync(id))) return id || '';
+        return (typeof library.spotifyTwin === 'function' && library.spotifyTwin(id)) || '';
+    }
+    // The App Remote does not name the device that plays: after a silence, the Web API is asked for it, once. The
+    // reports that come meanwhile wait for the answer; without one, or another device, only the song now is followed.
+    let asking = null;
+    async function askDevice(pl, run) {
+        const mine = {};
+        asking = mine;
+        const asked = Date.now();
+        const now = await api('GET', '/me/player', { query: { additional_types: 'track' } }).catch(() => null);
+        if (asking !== mine) return; // the session ended meanwhile
+        asking = null;
+        const sure = Date.now() - asked <= MAX_PUSH_LAG_MS && onThisPhone(now) && !!now.item && now.item.uri === pl.item.uri;
+        tell(pl, sure ? run : null);
+    }
+    function heard(pl) {
+        if (countsListens() !== true || target()) { asking = null; listens.reset(); return; }
+        const it = pl && pl.item;
+        if (!it || asking) return; // Spotify asleep: its next report says where it is
+        const run = runOf(pl);
+        if (pl.fromApp && run && listens.silentUntil(pl.heard.at)) askDevice(pl, run).catch(() => {});
+        else tell(pl, run);
+    }
+    function tell(pl, run) {
+        if (countsListens() !== true || target()) { listens.reset(); return; }
+        const it = pl.item;
+        const songId = sent.ids.get(it.uri) || '';
+        const read = pl.heard || { positionMs: pl.progress_ms || 0, at: Date.now() };
+        listens.report({ id: listenId(songId), songId, positionMs: read.positionMs, at: read.at, durationMs: it.duration_ms || 0, playing: !!pl.is_playing, run });
+    }
+
     let seekHold = null; // { uri, ms, at, until }: the place just asked for
     let seenAt = 0;      // Spotify's last report read (poll)
     // Where Spotify is in the song now (its last report and the time since, while it plays).
@@ -717,7 +845,24 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         });
     }
 
-    function emit() { for (const w of watchers) { try { w(remote); } catch (e) { console.warn('[spotify-app]', e); } } }
+    function emit() {
+        for (const w of watchers) { try { w(remote); } catch (e) { console.warn('[spotify-app]', e); } }
+        tellPlayer();
+    }
+    // The player's screens (its full screen, the widgets, the lock screen) are drawn when the player notifies, and it
+    // hears nothing of Spotify's reports: it notifies again when the song, playing or loading changed on Spotify's clock
+    // since they were last told. Nothing goes to Spotify: a pause stays a pause.
+    let told = '';
+    function tellPlayer() {
+        const T = transport();
+        const now = T ? `${followedId()}|${T.paused()}|${T.loading()}` : '';
+        if (now === told) return;
+        told = now;
+        const notify = () => { const p = getPlayer(); if (p && typeof p.notify === 'function') p.notify(); };
+        // Spotify's clock gone: said once what ends the session is over (another song often starts there).
+        if (T) notify();
+        else setTimeout(() => { if (!told) notify(); }, 0);
+    }
 
     // ----- Kaona's own « en cours » on Spotify's song ----------------------------------
     // While Spotify plays a song of the list Kaona sent, Kaona's player stays on that same song, paused, and
@@ -733,6 +878,8 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         if (!p) return;
         quiet = true;
         try { p.pause(); } finally { quiet = false; }
+        // Its screens were just told « en pause », its own <audio>'s: the next emit() says Spotify's state again.
+        told = '';
     }
     // Spotify moved on by itself (the next song of the list, a song chosen in Spotify): Kaona's player goes to
     // the same song without playing anything. The songs it passes, and that one, get no source while Spotify
@@ -814,7 +961,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
             .finally(() => { decorate(); emit(); setTimeout(poll, 500); });
     }
 
-    const commandError = (e) => toast(tr('mobile.devices.spotifyError', { msg: (e && e.message) || e }), 4000);
+    const commandError = (e) => toast(tr('mobile.devices.spotifyError', { msg: failureWords(e) }), 4000);
     // While Spotify starts (its wake can take a while): the song shown loading, at its start, the buttons idle.
     const starting = () => !!(session && session.starting);
     // The clock the player reads (music-player.js host.transport()): Spotify's place in the song, its play and pause.
@@ -833,9 +980,10 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         const id = followedId();
         return id && playerNow() === id ? clock : null;
     }
-    // Spotify plays this song for Kaona (or is about to): the listen rule leaves it alone (host-common.js), as it
-    // did when Kaona's player stayed paused on it.
-    const plays = (id) => !!id && (busy === id || followed.has(id) || (!!session && followedId() === id));
+    // Spotify plays this song for Kaona (or is about to): the player's listen rule leaves it alone (host-common.js);
+    // `listens` above counts it where it counts. Also the rest of a song counted there, taken back here (takeHere()).
+    let counted = '';
+    const plays = (id) => !!id && (busy === id || counted === id || followed.has(id) || (!!session && followedId() === id));
 
     // ----- the player's events (app.js) ---------------------------------------------
     // True when Spotify takes the track: an error is then not the fallback's.
@@ -848,6 +996,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         // Kaona moving after Spotify (follow()): Spotify plays it already.
         if ((type === 'play' || type === 'error') && followed.has(id)) { followed.delete(id); return true; }
         if (type === 'play' && id !== skip) skip = '';
+        if (type === 'play' && id !== counted) counted = '';
         // Kaona plays something else itself: Spotify stops.
         if (type === 'play' && session && (!sid || id === skip)) {
             const d = session.device;
@@ -856,6 +1005,8 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
             return false;
         }
         if (!on() || !sid || id === skip || (type !== 'play' && type !== 'error')) return false;
+        // No network: Spotify cannot be asked, the fallback goes on with the songs on the device.
+        if (library.offlineNow) return false;
         // The user has it himself (Jellyfin first): Kaona plays that copy, and Spotify, if it played, stops.
         if (ownCopy(t)) {
             if (type === 'play' && session) { const d = session.device; pauseThere(d); end(true); }
@@ -896,17 +1047,18 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
             going = toSpotify();
             if (p && type === 'play') pauseHere();
             // Shown at once on the new song: its <audio> paused, the player's clock is Spotify's already.
-            if (jumped) { busy = ''; emit(); }
+            if (jumped) busy = '';
+            if (session) emit();
         }
         going
             .catch((e) => {
                 log('spotify : ' + (e.message || e));
                 // Spotify closed on the phone: said once, then the songs just play here.
-                if (!e.notOpen || !saidClosed) toast(tr('spotifyApp.playingHere', { msg: e.message || e }), 4500);
+                if (!e.notOpen || !saidClosed) toast(tr('spotifyApp.playingHere', { msg: failureWords(e) }), 4500);
                 if (e.notOpen) saidClosed = true;
                 skip = id;
                 if (session && session.starting) end();
-                if (release) release('error', { trackId: id, track: t, reason: 'spotify', message: tr('spotifyApp.error', { msg: e.message || e }) });
+                if (release) release('error', { trackId: id, track: t, reason: 'spotify', wanted: true, message: tr('spotifyApp.error', { msg: failureWords(e) }) });
             })
             // The player's clock is Spotify's from now on (transport()): its screens are painted again.
             .finally(() => { busy = ''; if (session) emit(); });
@@ -922,7 +1074,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         // Its songs are not Kaona's: nothing of the list sent before is followed any more.
         sent = { uris: [], ids: new Map() };
         // The Web API paused, Spotify linked: the playlist by the App Remote (one URI: it can).
-        if (spotifyBlocked() && (await link())) {
+        if (spotifyBlocked('player') && (await link())) {
             await appRemote.call('play', { uri });
             const d = phone() || { id: '', name: '' };
             log(`spotify : playlist ${uri} par l’App Remote`);
@@ -957,6 +1109,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         actedAt = Date.now();
         const q = { device_id: session.device.id };
         if (cmd === 'pause') awake = false;
+        if (cmd === 'play' || cmd === 'pause') log(`spotify : ${cmd} demandé dans Kaona`);
         if (['play', 'pause', 'seek', 'next', 'prev'].includes(cmd)) {
             probe.start(cmd, { want: cmd === 'seek' ? Math.max(0, Math.round((Number(args.seconds) || 0) * 1000)) : null, fromUri: remote ? remote.state.track.ref : '' });
         }
@@ -993,7 +1146,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
                 } else if (cur >= 0 && i === cur + 1) {
                     // The very next song of the list: Spotify's own « suivant », the list stays as it is.
                     done = await viaRemote('next');
-                } else if (spotifyBlocked()) {
+                } else if (spotifyBlocked('player')) {
                     // The Web API paused: that one song (the list sent cannot be sent again from there).
                     done = await viaRemote('play', { uri: args.ref });
                 }
@@ -1059,12 +1212,14 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
     async function takeHere() {
         const r = remote;
         await command('pause').catch(() => {});
+        const heardSong = listens.current();
         end();
         const p = getPlayer();
         if (!p) return;
         const ids = (() => { const q = p.queue(); return [p.state().track, ...(q.user || []), ...(q.next || [])]; })();
         const id = (r && ids.find((x) => `spotify:track:${sidOf(x)}` === r.state.track.ref)) || p.state().track;
         skip = id;
+        counted = heardSong && heardSong.counted && heardSong.songId === id ? id : '';
         if (typeof library.markFailed === 'function') library.markFailed(id);
         p.playNext([id]);
         p.next();
@@ -1073,7 +1228,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
 
     // ----- remote control mode: Spotify Connect devices ----------------------------
     /// Spotify's Connect devices awake now, for « Écouter sur »: [{ id, name, type, active, restricted, chosen, phone }].
-    /// Empty unless Spotify plays for this account (on(): the administrator account only). Asked when the sheet
+    /// Empty unless Spotify plays for this account (on(): the administrator, or an account where Spotify is strict). Asked when the sheet
     /// opens, never on a timer (Spotify's quota).
     async function devices() {
         if (!on()) return [];

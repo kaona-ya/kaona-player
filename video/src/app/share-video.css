@@ -31,7 +31,7 @@
 .kvshare-send:disabled { opacity: .45; cursor: default; }
 
 /* « À voir » (towatch-video.js) */
-.kvtowatch-btn.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 50%, transparent); }
+.kvtowatch-btn.is-on { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 50%, transparent); }
 .kvtowatch[hidden] { display: none; }
 .kvtowatch__card { cursor: pointer; }
 .kvtowatch__card .poster-card__art-wrap { position: relative; }

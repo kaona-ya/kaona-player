@@ -2,6 +2,7 @@
 // lui-même. Sur Windows, mpv (FFmpeg) décode tout et Windows décrit l'écran ; dans un navigateur
 // ou la WebView, MediaCapabilities ; sur Google TV, le lecteur natif (MediaCodecList) s'il répond.
 
+import { L } from './i18n.js';
 import { AMP_FORMATS } from './audio-output.js';
 
 // [nom, type MIME, largeur, hauteur] : ce qu'on demande à MediaCapabilities.
@@ -21,12 +22,12 @@ export const AUDIO_PROBES = [
 const yesNo = (v) => (v ? 'oui' : 'non');
 // Le son que l'appareil ne décode pas lui-même (DTS, TrueHD, Dolby) : par l'extension FFmpeg de Media3, sinon le lecteur réseau.
 const ffmpegLine = (caps) =>
-    caps && caps.ffmpegExt ? 'oui, par FFmpeg (si la chaîne ne les prend pas tels quels)' : 'non : convertis par le NAS (film du serveur seulement)';
+    caps && caps.ffmpegExt ? 'oui, par FFmpeg (si la chaîne ne les prend pas tels quels)' : 'non : convertis par le serveur (film du serveur seulement)';
 
 // La sortie vers un ampli (Réglages) : les formats qui partent tels quels, le reste décodé ici.
 function ampLine(formats = []) {
     const names = AMP_FORMATS.filter(([id]) => formats.includes(id)).map(([, name]) => name);
-    return names.length ? `ampli : ${names.join(', ')} partent tels quels, le reste est décodé ici` : 'ampli : aucun format coché, tout est décodé ici';
+    return names.length ? L('ampli : {formats} partent tels quels, le reste est décodé ici', { formats: names.join(', ') }) : L('ampli : aucun format coché, tout est décodé ici');
 }
 
 // MediaCapabilities pour chaque format : { kind, label, supported, smooth }.
@@ -51,7 +52,7 @@ export async function probeMedia(mc) {
 /**
  * Les rubriques de la page, en lignes [libellé, valeur].
  * mpv : { available, version, renderer } ; displayHdr : { supported, enabled, bitsPerChannel, refreshHz }
- * (Windows) ; androidCaps : { dolbyVision, hevcMain10, eac3 } (lecteur natif Google TV) ;
+ * (Windows ; ailleurs, 0 : inconnu, et le HDR est celui que dit la page) ; androidCaps : { dolbyVision, hevcMain10, eac3 } (lecteur natif Google TV) ;
  * media : ce que probeMedia a trouvé ; screen : { width, height, dpr, hdr } ; telemetry : la lecture en cours.
  */
 export function deviceSections({ mpv = null, displayHdr = null, androidCaps = null, androidSetup = null, media = [], screen = null, telemetry = null, audioExclusive = false, ampFormats = [] } = {}) {
@@ -74,7 +75,8 @@ export function deviceSections({ mpv = null, displayHdr = null, androidCaps = nu
     const screenRows = [];
     if (screen && screen.width) screenRows.push(['Définition', `${Math.round(screen.width * (screen.dpr || 1))} × ${Math.round(screen.height * (screen.dpr || 1))}`]);
     if (displayHdr) {
-        screenRows.push(['HDR', displayHdr.supported ? (displayHdr.enabled ? 'pris en charge, activé' : 'pris en charge, désactivé dans Windows') : 'non']);
+        if (displayHdr.bitsPerChannel) screenRows.push(['HDR', displayHdr.supported ? (displayHdr.enabled ? 'pris en charge, activé' : 'pris en charge, désactivé dans Windows') : 'non']);
+        else if (screen) screenRows.push(['HDR', yesNo(screen.hdr)]);
         if (displayHdr.bitsPerChannel) screenRows.push(['Couleurs', `${displayHdr.bitsPerChannel} bits par couleur`]);
         if (displayHdr.refreshHz) screenRows.push(['Fréquence', `${Math.round(displayHdr.refreshHz * 100) / 100} Hz`]);
     } else if (screen) {
@@ -106,9 +108,9 @@ export function deviceSections({ mpv = null, displayHdr = null, androidCaps = nu
             rows: [
                 ['Son par HDMI', st.hdmi ? (st.arc ? 'vers un ampli ou une barre de son (ARC/eARC)' : 'vers la télé') : 'pas de sortie HDMI'],
                 ['Formats acceptés', fmts.length ? fmts.join(', ') : 'son en clair seulement'],
-                ['Son en clair (PCM)', st.pcmChannels > 2 || st.maxChannels > 2 ? `jusqu’à ${Math.max(st.pcmChannels || 0, st.maxChannels || 0)} canaux` : 'stéréo seulement'],
+                ['Son en clair (PCM)', st.pcmChannels > 2 || st.maxChannels > 2 ? L('jusqu’à {n} canaux', { n: Math.max(st.pcmChannels || 0, st.maxChannels || 0) }) : 'stéréo seulement'],
                 ['HDR de l’écran', (st.hdrTypes || []).length ? st.hdrTypes.join(', ') : 'non'],
-                ['Interface', st.uiSize ? `${st.uiSize} (la vidéo, elle, sort jusqu’en 4K)` : 'inconnue'],
+                ['Interface', st.uiSize ? L('{taille} (la vidéo, elle, sort jusqu’en 4K)', { taille: st.uiSize }) : 'inconnue'],
                 ['Fréquences', (st.refreshRates || []).length ? [...new Set(st.refreshRates.map((r) => String(Math.round(Number(r) * 1000) / 1000).replace('.', ',')))].map((r) => `${r} Hz`).join(', ') : 'inconnues'],
             ],
         });
@@ -116,7 +118,7 @@ export function deviceSections({ mpv = null, displayHdr = null, androidCaps = nu
         sections.push({
             title: 'Réglé automatiquement',
             rows: [
-                ['Son', passthrough.length ? `transmis tel quel (${passthrough.join(', ')}), décodé ici sinon` : 'décodé ici'],
+                ['Son', passthrough.length ? L('transmis tel quel ({formats}), décodé ici sinon', { formats: passthrough.join(', ') }) : 'décodé ici'],
                 ['Son sans perte', fmts.includes('DTS-HD') || fmts.includes('Dolby TrueHD') ? 'transmis pour ce que la chaîne accepte' : 'impossible ici : seul le cœur DTS ou le Dolby compressé passent'],
                 ['Fréquence auto (Auto-Hz)', st.frameRateSwitch ? 'active quand le réglage est activé' : 'coupée : cet appareil ne change pas de fréquence'],
                 ['Dolby Vision', androidCaps.dolbyVision ? 'décodé par l’appareil' : 'non : l’image HDR10 est lue à la place'],
@@ -134,7 +136,7 @@ export function deviceSections({ mpv = null, displayHdr = null, androidCaps = nu
         sections.push({
             title: 'Audio',
             rows: [
-                ['E-AC3 (Dolby Digital+)', androidCaps.eac3Hardware ? 'oui, par l’appareil' : androidCaps.eac3 ? 'oui, par FFmpeg' : 'non : converti par le NAS'],
+                ['E-AC3 (Dolby Digital+)', androidCaps.eac3Hardware ? 'oui, par l’appareil' : androidCaps.eac3 ? 'oui, par FFmpeg' : 'non : converti par le serveur'],
                 ['DTS, TrueHD', ffmpegLine(androidCaps)],
             ],
         });

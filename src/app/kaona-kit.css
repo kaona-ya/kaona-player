@@ -99,15 +99,8 @@ html[data-perf="low"] *, html[data-perf="low"] *::before, html[data-perf="low"] 
     *, *::before, *::after { transition: none !important; }
 }
 
-/* s2·m4 / s9·a5: Seek bar hover thickness via transform scaleY (never height) */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    html:not(.kaona-calm):not(.kaona-lite):not([data-perf="low"]):not(.is-tv) .mu-bar input[type="range"] {
-        transition: transform 160ms cubic-bezier(0.22, 0.8, 0.22, 1);
-    }
-    html:not(.kaona-calm):not(.kaona-lite):not([data-perf="low"]):not(.is-tv) .mu-bar input[type="range"]:hover {
-        transform: scaleY(1.25);
-    }
-}
+/* s2·m4 / s9·a5: the seek bar thickens under the pointer by its track alone, 4 to 6 px (music-player.css,
+   look-uppwind.css): never a transform on the whole range, which stretched its round thumb too. */
 
 /* s4·a5: Loading indicator on play button ONLY while buffering */
 .mu-play.km-is-loading {
@@ -169,9 +162,10 @@ html .kselect.k-sel .kselect__menu {
 }
 /* Over the settings rows and the dialogs (radio alarm, profile, bug report). */
 html .kselect.k-sel.is-open { z-index: 40; }
-/* A phone's page header: the list takes the row, as the native one did (theme.css, .page__actions .select). */
+/* A phone's page header: the lists share a row, each wide enough for its words; the buttons take the next one. */
 @media (max-width: 860px) {
-    .page__actions .kselect.k-sel { flex: 1; min-width: 0; max-width: none; }
+    html .page__actions:has(> .kselect) { justify-content: flex-start; }
+    .page__actions .kselect.k-sel { flex: 1 1 140px; min-width: 140px; max-width: none; }
 }
 /* The radio alarm's rows and the bug report's field: the full width of their column. */
 .kselect.k-sel--rk-alarm__sel, .kselect.k-sel--bug__input { display: block; max-width: none; }

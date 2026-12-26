@@ -202,7 +202,7 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
 /// On the main thread, at start (lib.rs setup).
 pub fn setup(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let Some(window) = app.get_webview_window("main") else { return };
+    let Some(window) = app.get_window("main") else { return };
     let Ok(hwnd) = window.hwnd() else { return };
     let hwnd = HWND(hwnd.0);
     unsafe {

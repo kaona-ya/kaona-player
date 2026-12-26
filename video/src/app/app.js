@@ -2,13 +2,21 @@
 // Living Cover (Affiche vivante), Kaona Music-style Desktop UX & Native Dolby Vision Theater OSD.
 
 import { isTauri } from '../platform.js';
-import { L, onLangChange } from './i18n.js';
+import { L, getLang, onLangChange, dateLocale } from './i18n.js';
 import { showVideoTermsGate } from './terms-gate.js';
-import { setVideoTermsHook } from '../kaona-client/index.js';
+import { showVideoEmailSignIn, verifyByEmail, restoreSession } from './email-sign-in.js';
+import { createDownloadRight } from './download-right.js';
+import { accessLost, accessDenied, accessMoved, movedRow, noServerAnswers, createDeniedRetry } from './server-access.js';
+import { addressMoved, addressMovedInPlayer } from '../sources/answer-within.js';
+import { createSessionsWatch } from './sessions-watch.js';
+import { createLateStops } from './late-stops.js';
+import { createNasProfile } from './nas-profile.js';
+import { frameSize, sizeLabel, hdrOnText, factsLine, signalRows } from './signal-facts.js';
+import { setVideoTermsHook, setVideoAccessHook } from '../kaona-client/index.js';
 import { shareScreenButton, screenCard } from './share-video.js';
 import { setupVideoInbox } from './inbox-video.js';
 import { toWatchButton, toWatchSection, toWatchRow } from './towatch-video.js';
-import { PILL_RESERVE, fitNavTabs } from './nav-fit.js';
+import { PILL_RESERVE, fitNavTabs, tabletFolds } from './nav-fit.js';
 import { createVideoSwipe } from './swipe-video.js';
 import { heroRing, balancedSample } from './hero-mix.js';
 import { createSeriesNames, cardTitle } from './series-title.js';
@@ -36,7 +44,7 @@ import {
     publicJellyfinUsers,
     startQuickConnect,
     parseTrailerUrl,
-    pollQuickConnect,
+    waitQuickConnect,
     quickConnectValidated,
     quickConnectExchange,
     normalizeJellyfinUrl,
@@ -51,6 +59,7 @@ import {
     posterKey,
 } from '../sources/jellyfin.js';
 import { startRemoteTarget, handleRemoteMessage } from './cast.js';
+import { findNeighbours, hasNeighbours, stepFromKey, createLeftAt, playedAfter, episodeCode, episodeName, resumePoint } from './episode-nav.js';
 import { pairQrSvg, linkQrSvg, pairCodeFrom, scanPairQr } from './pair-qr.js';
 import { bindPairCodeInput } from './pair-code-input.js';
 import { pairCodeNotice, ageMinutes } from './pair-warning.js';
@@ -91,6 +100,7 @@ import {
 } from '../sources/demo.js';
 import { resolveDemoVideoUrl, loadDemoClipSpecs } from '../sources/demo-clips.js';
 import { createMovieRelay, resolveMovieRelayUrl } from '../sources/movie-relay.js';
+import { demoFilmsOn, hideDemoFilms, loadDemoFilms, trailerPage } from '../sources/demo-films.js';
 import { formatLogos } from './logos.js';
 // La recherche (Kaona d'abord, TMDB dessous) et la fiche (logos des formats, boutons en verre) : 25 nov.
 import { createLatest, externalGroups, searchSectionOrder } from './search-core.js';
@@ -146,6 +156,7 @@ import { AUTO_QUALITY, autoLadder, autoStartLevel, autoLevelOf, createAutoState,
 import { AMP_FORMATS, DEFAULT_AMP_FORMATS, LEGACY_AMP_FORMATS, normalizeAmpFormats, audioOutputOptions } from './audio-output.js';
 import { pickArcAudio, needsArcConversion, arcAudioOutput, hlsSubtitlePick, arcPlan, sourceSidFromHls, playSessionOf, arcAudioMeta, ARC_AUDIO_CODECS } from './arc.js';
 import { fallbackPlan, fallbackAudioTrack } from './codec-fallback.js';
+import { openFailureWatch } from './open-failure.js';
 import {
     PROFILE_LANGUAGES,
     BLACK_BARS_MODES,
@@ -186,7 +197,8 @@ import { createPosterSizer } from './poster-size.js';
 import { createAudioFollower } from './audio-follow.js';
 import { TRACKERS } from './services.js';
 import { createPressGuard } from './press-guard.js';
-import { videoRate, fpsBadgeText, hzBadgeText, watchFrameRate } from './frame-rate.js';
+import { androidOrder, hasAndroidOrders } from '../hosts/android-video.js';
+import { videoRate, rateLabel, rateChange, fpsBadgeText, hzBadgeText, watchFrameRate } from './frame-rate.js';
 import { forYouLists, posterOf, letterboxdCsv, readAgoLabel, readLetterboxdExport, letterboxdImportLabel, seenMark, seenTitle, seenDateLabel } from './recos.js';
 import {
     createPlayerGestureController,
@@ -293,6 +305,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     let localVideos = [];
     let historyItems = [];
     let offlineVideos = [];
+    // Le droit de télécharger que donne chaque serveur (download-right.js).
+    const downloadRight = createDownloadRight({
+        settings: () => db.settings,
+        clientOf: (id) => clients.get(id),
+        onChange: () => {
+            if (!activeSession) render();
+        },
+    });
     // Ce que l'appli garde de chaque film hors ligne (son, sous-titres : offlineManifestKey), et ceux qui ne
     // se liront pas (offlineProblem : la liste de lecture gardée par erreur, le fichier disparu).
     let offlineManifests = new Map();
@@ -331,6 +351,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     let kaona = makeKaona();
     // Les conditions d'utilisation avant le premier film envoyé.
     setVideoTermsHook(({ url }) => showVideoTermsGate({ url, open: (u) => (platform.openExternal ? platform.openExternal(u) : window.open(u, '_blank', 'noopener,noreferrer')) }));
+    // Une action que la session de cet appareil n'ouvre pas : la connexion par e-mail, puis l'action continue.
+    setVideoAccessHook(({ text }) => signInByEmail(text));
     // Les films des amis (friends-video.js) : son bouton dans la barre du haut, dans Kaona Player.
     // La session lue (kaona.load(), plus bas dans init) : avant, le panneau des amis attend au lieu de dire « Connecte-toi ».
     let kaonaLoaded = false;
@@ -793,9 +815,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // tout ça », N1 par défaut). Sur le téléphone, la barre d'onglets du bas reste ; ces choix valent pour le PC,
     // la TV et les tablettes.
     const NAV_STYLES = [
-        ['barre', 'N1 · Barre en haut', 'le contenu sur toute la largeur'],
-        ['rail', 'N2 · Rail d’icônes', 'leur nom au passage'],
-        ['capsule', 'N3 · Capsule flottante', 'en verre, au centre'],
+        ['barre', 'Barre en haut', 'le contenu sur toute la largeur'],
+        ['rail', 'Rail d’icônes', 'leur nom au passage'],
+        ['capsule', 'Capsule flottante', 'en verre, au centre'],
         ['laterale', 'Barre latérale', 'l’ancienne, tout le menu à gauche'],
     ];
     // Les noms sans lettre (Lucas, 13 nov. : « juste les titres ») : chaque tuile montre son aperçu (skinPreview).
@@ -859,7 +881,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // `action` : un bouton dans le message ({ label, run }), qui reste alors plus longtemps (pas sur la TV,
     // où le message ne prend pas le focus).
-    function toast(msg, { action = null, ms = 3600 } = {}) {
+    // `toast(message, 9000)` ou `toast(message, { action, ms })`.
+    function toast(msg, options = {}) {
+        const { action = null, ms = 3600 } = typeof options === 'number' ? { ms: options } : options || {};
         let el = document.querySelector('.toast');
         if (!el) {
             el = h('div', { class: 'toast' });
@@ -964,7 +988,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     let tvMotionLinked = { at: 0, ok: false };
     function tvMotionAvailable() {
         const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
-        if (!platform.tv || typeof native?.setTvPicture !== 'function' || typeof native?.getTvInfo !== 'function') return false;
+        if (!platform.tv || !hasAndroidOrders() || typeof native?.getTvInfo !== 'function') return false;
         if (Date.now() - tvMotionLinked.at > 30000) {
             let ok = false;
             try {
@@ -992,7 +1016,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function sendTvMotion(mode, say) {
         if (!tvMotionAvailable() || !TV_MOTION_LEVELS.some(([v]) => v === mode)) return;
         tvMotionPending = { mode, range: tvMotionRange(activeSession), say: !!say };
-        window.KaonaAndroidVideo.setTvPicture(JSON.stringify({ truMotionMode: mode }));
+        androidOrder('setTvPicture', JSON.stringify({ truMotionMode: mode }));
     }
     // La réponse de la box (KaonaVideoPlayer.setTvPicture) : la télé a reçu l'ordre, ou non.
     function onTvPictureAnswer(ok, message) {
@@ -1008,7 +1032,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         if (!p.say) return;
         const label = (TV_MOTION_LEVELS.find(([v]) => v === p.mode) || [])[1] || p.mode;
-        toast(ok ? `TruMotion de la télé : ${label.toLowerCase()}` : `La télé n’a pas pris le réglage${message ? ` (${message})` : ''}`);
+        toast(ok ? L('TruMotion de la télé : {label}', { label: label.toLowerCase() }) : L('La télé n’a pas pris le réglage') + (message ? ` (${message})` : ''));
     }
     async function chooseTvMotion(mode) {
         settings.tvMotion = mode;
@@ -1077,10 +1101,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // choisisse de nouveau entre décoder le son et le passer tel quel.
     // Ce que dit le lecteur quand la barre de son par l'ARC change le chemin du son (arc.js). La conversion du lecteur réseau
     // (ffmpeg) ne sait pas refaire l'Atmos : le son converti est un Dolby Digital Plus 5.1 classique.
-    const ARC_CONVERT_TOAST = 'Barre de son : son converti en Dolby Digital Plus 5.1 par le NAS (sans l’Atmos), image d’origine';
+    const ARC_CONVERT_TOAST = 'Barre de son : son converti en Dolby Digital Plus 5.1 par le serveur (sans l’Atmos), image d’origine';
     const ARC_KEEP_TOASTS = {
         'image-subs': 'Barre de son : sous-titres en image gardés, le son est décodé ici (stéréo par l’ARC)',
-        video: 'Barre de son : le NAS devrait réencoder cette image, le son est donc décodé ici (stéréo par l’ARC)',
+        video: 'Barre de son : le serveur devrait réencoder cette image, le son est donc décodé ici (stéréo par l’ARC)',
     };
     // En mode ARC (arc.js), le Dolby Digital et le Dolby Digital Plus partent tels quels, le reste est décodé.
     const audioOutput = () =>
@@ -1148,17 +1172,6 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return { ...out, ...hdrMetadataToKeep(profilePrefs, session), smoothLocal: !!(session && smooth.keepLocal(session)) };
     }
 
-    // Ce que le lecteur garde des métadonnées HDR du fichier en cours, pour la touche I.
-    function hdrKeptLabel(session) {
-        const keep = hdrMetadataToKeep(profilePrefs, session);
-        return [
-            session.isDolbyVision ? (keep.dolbyVision ? 'Dolby Vision gardé' : 'Dolby Vision retiré (image HDR10 dessous)') : '',
-            session.hasHdr10Plus ? (keep.hdr10Plus ? 'HDR10+ gardé' : 'HDR10+ retiré') : '',
-        ]
-            .filter(Boolean)
-            .join(' · ');
-    }
-
     // Ce que dit le bouton de veille du lecteur : rien, « fin », ou les minutes qui restent.
     const sleepLabel = () =>
         sleepMode === 'off' ? '' : sleepMode === 'end' ? 'fin' : `${Math.max(1, Math.ceil((sleepEndAt - Date.now()) / 60000))} min`;
@@ -1211,7 +1224,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             stop() {
                 if (!activeSession) return false;
                 closePlayback();
-                toast('Minuteur de veille : lecture arrêtée en douceur 🌙');
+                toast('Minuteur de veille : lecture arrêtée en douceur');
                 return true;
             },
             // Ce dont « la fin » serait la fin : l'épisode ou le film ouvert.
@@ -1239,11 +1252,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             } else if (v === 'end') {
                 const label = sleepEndLabel();
                 shared.set({ end: true }, 'video');
-                toast(label === 'Fin du programme' ? 'Minuteur : arrêt automatique à la fin du programme' : `Minuteur : arrêt à la ${label.charAt(0).toLowerCase()}${label.slice(1)}`);
+                toast(label === 'Fin du programme' ? 'Minuteur : arrêt automatique à la fin du programme' : L('Minuteur : {label}', { label: L(label) }));
             } else {
                 const mins = Number(v) || 30;
                 shared.set({ minutes: mins }, 'video');
-                toast(`Minuteur de veille activé : arrêt dans ${mins} min 🌙`);
+                toast(L('Minuteur de veille activé : arrêt dans {mins} min', { mins }));
             }
             renderBottomBar();
             return;
@@ -1269,12 +1282,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             sleepEndAt = 0;
             if (activeSession) {
                 closePlayback();
-                toast('Minuteur de veille : lecture arrêtée en douceur 🌙');
+                toast('Minuteur de veille : lecture arrêtée en douceur');
             }
             renderBottomBar();
         }, mins * 60_000);
         sleepTimeout?.unref?.();
-        toast(`Minuteur de veille activé : arrêt dans ${mins} min 🌙`);
+        toast(L('Minuteur de veille activé : arrêt dans {mins} min', { mins }));
         renderBottomBar();
     }
 
@@ -1397,7 +1410,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const sync = async () => {
             const on = await platform.isWindowMaximized().catch(() => false);
             max.innerHTML = winGlyph(on ? 'restore' : 'max');
-            max.title = on ? 'Restaurer' : 'Agrandir';
+            max.title = on ? L('Restaurer') : L('Agrandir');
             max.setAttribute('aria-label', max.title);
             document.body.classList.toggle('is-fullscreen', await platform.isFullscreen().catch(() => false));
         };
@@ -1483,7 +1496,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 }),
                 quick('Palette de commandes (Ctrl+K)', 'search', () => openCommandPalette()),
                 quick('Raccourcis clavier (?)', 'help', () => openShortcutsModal()),
-                quick('Réglages', 'settings', () => go('#/settings'), route.name === 'settings')
+                quick('Réglages', 'settings', () => goNav('#/settings'), route.name === 'settings')
             )
         );
     }
@@ -1492,6 +1505,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     let demoClipsUrl = '';
     // La base de films par un relais de kaona-api (movie-relay.js) : la clé reste sur le serveur ; sans relais, null.
     let movieRelay = createMovieRelay({});
+    // Les films de la démo d'une première installation (demo-films.js) : la rangée affichée ou non, et ses fiches.
+    let demoFilmsShown = false;
+    let demoFilmsCards = null;
     const kaonaBase = () => String((import.meta.env && import.meta.env.VITE_KAONA_API) || '');
     async function setDemoMode(on) {
         demoMode = !!on;
@@ -1585,6 +1601,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         seerrClient = createSeerrClient({ ...seerrConfig, fetchImpl: platform.fetchImpl });
 
+        if (typeof platform.whenSaveFails === 'function') platform.whenSaveFails(() => toast('Le stockage du navigateur est plein : ce que vous ajoutez maintenant ne sera pas gardé.', 9000));
         mpvInfo = await platform.mpvStatus().catch(() => ({ available: false }));
         // If Window-only mode is active (default) and Windows 11 was left in global HDR by an earlier session,
         // automatically restore SDR on the LG C3 so desktop icons keep their normal brightness.
@@ -1595,6 +1612,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         renderWindowQuickBar();
         await reloadLocalData();
         await reloadServers();
+        // Décidé une fois : la rangée des films de la démo à une première installation seulement (ni serveur, ni vidéo).
+        demoFilmsShown = await demoFilmsOn({ db, firstRun: !servers.length && !localVideos.length && !folders.length }).catch(() => false);
         // Ce que les téléchargements ont fait sans cette page : au démarrage, et quand l'appli revient devant.
         adoptOfflineDownloads().catch(() => {});
         // iPhone : les dossiers de Fichiers relus et rescannés au lancement et au retour de l'appli (syncDeviceFolders).
@@ -1678,6 +1697,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     continue;
                 }
                 const context = p.context;
+                // Demandé sous un autre compte, parti d'ici avec ses serveurs (player/shell.js, clearAccount).
+                const by = context?.account;
+                if (by && by !== accountHere() && !servers.some((s) => s.id === context.row?.serverId)) {
+                    await platform.ackOfflineDownload(p.itemId).catch(() => {});
+                    if (p.result?.path) await platform.removeOfflineFile(p.result.path).catch(() => {});
+                    continue;
+                }
                 const client = context?.row ? clients.get(context.row.serverId) : null;
                 const intro = context?.manifest && client ? await client.getIntroSegments(context.manifest.item.rawId, context.manifest.item.chapters || []).catch(() => []) : [];
                 const record = offlineRecordFromContext(context, p.result, intro);
@@ -1687,7 +1713,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 await platform.ackOfflineDownload(p.itemId).catch(() => {});
                 adopted++;
                 nativeLog(`hors ligne : « ${record.row.title} » fini sans la page ${offlineSpeedText(p.result)}, rangé avec les films hors ligne`);
-                toast(`« ${record.row.title} » est prêt hors ligne`);
+                toast(L('« {titre} » est prêt hors ligne', { titre: record.row.title }));
             }
             const before = stoppedDownloads;
             stoppedDownloads = stopped;
@@ -1716,11 +1742,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const list = ids.map((id) => stoppedDownloads.get(id)).filter((p) => p && !downloadingIds.has(p.itemId));
         if (list.length === 1) {
             const p = list[0];
-            toast(`« ${p.title || 'Un film'} » : téléchargement arrêté à ${Math.floor(p.permille / 10)} % (${stoppedWhy(p)}).`, {
+            toast(L('« {titre} » : téléchargement arrêté à {pct} % ({why}).', { titre: p.title || L('Un film'), pct: Math.floor(p.permille / 10), why: L(stoppedWhy(p)) }), {
                 action: { label: 'Reprendre', run: () => resumeStoppedDownload(p.itemId) },
             });
         } else if (list.length > 1) {
-            toast(`${list.length} téléchargements arrêtés.`, { action: { label: 'Voir', run: () => go('#/offline') } });
+            toast(L('{n} téléchargements arrêtés.', { n: list.length }), { action: { label: 'Voir', run: () => go('#/offline') } });
         }
     }
 
@@ -1874,8 +1900,21 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         };
     }
 
+    // Le compte Kaona ouvert ici (son identifiant), vide sinon.
+    const accountHere = () => {
+        const me = kaona.isSignedIn() ? kaona.me() : null;
+        return String((me && (me.id || me.email)) || '');
+    };
+    let serversRead = null; // les serveurs de la dernière lecture (reloadServers), nul avant la première
+    // La box oublie ce qu'elle garde pour son service natif (setRemoteConfig) : l'adresse et le jeton du serveur, les
+    // titres de l'Accueil Kaona et de l'écran de veille.
+    function forgetRemoteBox() {
+        androidOrder('forgetRemote');
+    }
     async function reloadServers() {
         servers = await db.getServers();
+        // La liste écrite, pas les clients : une clé illisible pour le moment n'est pas un serveur retiré.
+        if (!servers.some((s) => s.kind === 'jellyfin')) forgetRemoteBox();
         clients.clear();
         jfViews = [];
         resumeItems = [];
@@ -1910,6 +1949,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const clips = demoClipsUrl ? (await loadDemoClipSpecs({ url: demoClipsUrl, fetchImpl: platform.fetchImpl })).map(createDemoItem) : [];
             clients.set(DEMO_SERVER_ID, createDemoClient({ clips }));
         }
+        await downloadRight.load();
+        for (const id of clients.keys()) downloadRight.ask(id).catch(() => {});
         startRemoteTargets();
         Promise.all([...clients.values()].map((c) => c.isAdmin?.().catch(() => null))).then((r) => {
             // Jellyfin a vraiment répondu « pas administrateur » (un serveur injoignable ne compte pas), ou aucun
@@ -1923,7 +1964,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         startTvWatch();
         startLgInputWatch();
         startConnect();
-        for (const srv of servers) shareServerToAccount(srv).catch(() => {});
+        // Au compte, seulement un serveur ajouté depuis que cette page est ouverte : les autres y sont déjà, ou
+        // n'ont pas été ajoutés sous ce compte.
+        const added = serversRead ? servers.filter((s) => !serversRead.has(s.id)) : [];
+        serversRead = new Set(servers.map((s) => s.id));
+        for (const srv of added) shareServerToAccount(srv).catch(() => {});
 
         if (clients.size > 0) {
             renderSidebar();
@@ -1974,7 +2019,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Le réseau revient : Jellyfin est relu tout de suite.
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('online', () => {
-            if (serverUnreachable && !activeSession) retryServerNow().catch(() => {});
+            if (activeSession) return;
+            if (serverUnreachable) retryServerNow().catch(() => {});
+            else deniedRetry.retryNow().catch(() => {});
         });
     }
 
@@ -1982,6 +2029,34 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // ne répond (Jellyfin redémarre, pas de réseau), l'accueil le dit et l'appli réessaie seule : 5 s, 10 s,
     // 20 s… jusqu'à une minute entre deux essais, et tout de suite au retour dans l'appli.
     let serverUnreachable = false;
+    let expiredServers = new Set(); // serveurs qui n'acceptent plus la session (server-access.js)
+    let deniedServers = new Set(); // serveurs qui refusent l'accès pour l'instant
+    let movedServers = new Map(); // serveurs dont l'adresse renvoie vers un autre hôte : id → cette adresse
+    let serversAnswered = 0; // serveurs qui ont répondu à la dernière lecture
+    // Dans Kaona Player, l'adresse d'un serveur se change dans les sources de Musique, et Vidéo la reprend.
+    const inPlayer = () => document.documentElement.dataset.inPlayer === '1';
+    const movedNote = (to) => (inPlayer() ? addressMovedInPlayer(to) : addressMoved(to));
+    const openAddresses = () => { if (!inPlayer() || !cross.openInMusic('#/sources')) go('#/sources'); };
+    const serverState = () => JSON.stringify([serverUnreachable, [...expiredServers], [...deniedServers], [...movedServers]]);
+    // Un serveur qui refuse l'accès, ou dont l'adresse renvoie ailleurs, est redemandé seul, sans relire les autres (server-access.js) ; quand il
+    // accepte, l'accueil et le catalogue sont relus une fois.
+    const deniedRetry = createDeniedRetry({
+        ask: async (srvId) => { const client = clients.get(srvId); if (client) await client.getVideoLibraries(); },
+        busy: () => !!activeSession || (typeof document !== 'undefined' && document.hidden),
+        // Un autre serveur répond : une coupure de celui-ci n'est pas une panne.
+        keep: () => serversAnswered > 0,
+        onChange: async (srvId, error) => {
+            deniedServers.delete(srvId);
+            movedServers.delete(srvId);
+            if (accessLost(error)) expiredServers.add(srvId);
+            else {
+                // Une lecture du catalogue commencée pendant le refus n'a pas ses titres : la suivante, après elle.
+                if (catalogPromise) await catalogPromise.catch(() => {});
+                await loadServerData();
+            }
+            if (!activeSession) render();
+        },
+    });
     let serverRetryTimer = null;
     let serverRetryDelay = 5000;
     function scheduleServerRetry() {
@@ -1998,9 +2073,41 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         clearTimeout(serverRetryTimer);
         serverRetryTimer = null;
         serverRetryDelay = 5000;
-        const ok = await loadServerData();
-        if (!activeSession) render();
-        if (!ok) toast('Le serveur ne répond toujours pas');
+        // Un accès refusé ou une adresse qui renvoie ailleurs, pas une panne : seul ce serveur est redemandé.
+        let ok = true;
+        if (!serverUnreachable && deniedServers.size + movedServers.size) await deniedRetry.retryNow();
+        else {
+            ok = await loadServerData();
+            if (!activeSession) render();
+        }
+        const refusing = clients.get([...deniedServers][0]);
+        if (refusing) toast(L('{name} : accès refusé par le serveur', { name: refusing.name }));
+        else if (movedServers.size) toast(movedNote([...movedServers.values()][0]));
+        else if (!ok) toast('Le serveur ne répond toujours pas');
+    }
+
+    // « Se reconnecter » : le mot de passe du même compte, sur la même ligne (ni doublon ni réglage perdu).
+    function openReconnect(srvId) {
+        const row = servers.find((s) => s.id === srvId);
+        if (!row) return;
+        const { show, close } = openAdminModal('Se reconnecter', row.name || 'Jellyfin', '');
+        const field = h('input', { type: 'password', placeholder: 'Mot de passe', 'aria-label': 'Mot de passe', autocomplete: 'current-password' });
+        const status = h('p', { class: 'lib-dim' }, row.username || '');
+        const submit = async (e) => {
+            e.preventDefault();
+            status.textContent = L('Connexion au serveur Jellyfin…');
+            try {
+                const auth = await signInJellyfin({ url: row.url, username: row.username, password: field.value, deviceId: await getDeviceId(), fetchImpl: platform.fetchImpl });
+                await db.saveServer({ ...row, token: auth.token, user_id: auth.userId });
+                close();
+                expiredServers.delete(srvId);
+                await reloadServers();
+                render();
+            } catch (err) {
+                status.textContent = L('Erreur : {message}', { message: err.message });
+            }
+        };
+        show(h('form', { onSubmit: submit }, status, field, h('button', { class: 'btn btn--primary', type: 'submit' }, 'Se reconnecter')));
     }
 
     async function loadServerData() {
@@ -2013,11 +2120,19 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const allLatest = [];
                 const allFavs = [];
                 let answered = 0;
+                const lost = new Set();
+                const denied = new Set();
+                const moved = new Map();
                 // Le catalogue entier (Films, Séries, Animés…) part à côté : l'accueil ne l'attend plus.
                 loadCatalog().catch(() => {});
                 for (const [srvId, client] of clients.entries()) {
                     const [viewsOrNull, resume, nextUp, latest, favs] = await Promise.all([
-                        client.getVideoLibraries().catch(() => null),
+                        client.getVideoLibraries().catch((e) => {
+                            if (accessLost(e)) lost.add(srvId);
+                            if (accessDenied(e)) denied.add(srvId);
+                            if (accessMoved(e)) moved.set(srvId, accessMoved(e));
+                            return null;
+                        }),
                         client.getResumeItems(12).catch(() => []),
                         client.getNextUpItems(12).catch(() => []),
                         client.getLatestItems({ limit: 36 }).catch(() => []),
@@ -2043,15 +2158,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     seriesNames.fix([...resumeItems, ...nextUpItems, ...latestItems, ...favItems]);
                     syncHomeItems();
                 }
-                serverUnreachable = answered === 0;
+                expiredServers = lost;
+                deniedServers = denied;
+                movedServers = moved;
+                serversAnswered = answered;
+                serverUnreachable = noServerAnswers({ servers: clients.size, answered, lost: lost.size, denied: denied.size, moved: moved.size });
                 if (answered > 0) {
                     homeFromSnapshot = false;
                     saveHomeSnapshot();
+                    lateStops.send(clients).catch(() => {});
                 }
             } catch {
                 serverUnreachable = true;
             }
         }
+        // En panne, tout est réessayé ensemble (scheduleServerRetry).
+        deniedRetry.watch(serverUnreachable ? [] : [...deniedServers, ...movedServers.keys()]);
         if (serverUnreachable) scheduleServerRetry();
         else {
             clearTimeout(serverRetryTimer);
@@ -2141,6 +2263,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 retryServerNow().catch(() => {});
                 return;
             }
+            if (!document.hidden && !activeSession) deniedRetry.retryNow({ minGap: 30000 }).catch(() => {});
             if (document.hidden || activeSession || Date.now() - lastContinueRefresh < 30000) return;
             lastContinueRefresh = Date.now();
             refreshContinueWatching().catch(() => {});
@@ -2169,9 +2292,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (Date.now() - lastLibraryRefresh < 9.5 * 60 * 1000) return;
             lastLibraryRefresh = Date.now();
             const sig = () => [...latestItems, ...favItems].map((i) => `${i.id}|${i.title}|${i.posterUrl || ''}`).join(',');
-            const before = sig();
+            const before = sig() + serverState();
             const ok = await loadServerData().catch(() => false);
-            if (ok && sig() !== before && !activeSession && route.name === 'home') render();
+            if (ok && sig() + serverState() !== before && !activeSession && route.name === 'home') render();
         }, 60000);
         if (libraryTimer && typeof libraryTimer.unref === 'function') libraryTimer.unref();
     }
@@ -2179,7 +2302,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function refreshContinueWatching({ quiet = false } = {}) {
         const resume = [];
         const nextUp = [];
-        for (const client of clients.values()) {
+        // Un serveur qui refuse l'accès, ou dont l'adresse renvoie ailleurs, n'est pas redemandé ici (deniedRetry).
+        const asking = [...clients].filter(([srvId]) => !deniedServers.has(srvId) && !movedServers.has(srvId)).map(([, client]) => client);
+        if (!asking.length) return;
+        for (const client of asking) {
             const [r, n] = await Promise.all([client.getResumeItems(12).catch(() => null), client.getNextUpItems(12).catch(() => null)]);
             if (!r || !n) return;
             resume.push(...r);
@@ -2205,7 +2331,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             title: e.title,
             originalTitle: e.title,
             year: e.year,
-            releaseDate: e.date ? `Sortie : ${new Date(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Bientôt',
+            date: e.date,
+            releaseDate: 'Bientôt',
             rating: null,
             genres: [],
             directors: [],
@@ -2252,7 +2379,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         upcomingHome.list = mix.slice(0, 20).map((e) => ({
             route: e.kind === 'movie' ? `#/film/${e.tmdbId}` : '#/hebdo',
             title: e.title,
-            sub: e.date ? `Sortie le ${new Date(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+            sub: e.date ? L('Sortie : {date}', { date: new Date(e.date).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) }) : '',
             image: e.poster,
             backdrop: e.backdrop,
         }));
@@ -2261,9 +2388,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!Object.keys(wallpapersHome).length) setTimeout(() => syncHomeItems(), 125 * 1000);
     }
 
+    // Les rangées de l'Accueil Kaona, données à la box par le canal de l'appli (androidOrder) ; rien sans ce canal.
     function syncHomeItems() {
-        const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
-        if (!platform.tv || typeof native?.setHomeItems !== 'function') return;
+        if (!platform.tv || !hasAndroidOrders()) return;
         refreshUpcomingHome();
         const seen = new Set();
         const items = [];
@@ -2276,7 +2403,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 route: `#/play/${it.serverId}/${it.rawId}`,
                 title: isEp && it.seriesName ? it.seriesName : it.title,
                 sub: isEp
-                    ? [it.seasonNumber || it.episodeNumber ? `S${it.seasonNumber || 1} · É${it.episodeNumber || 1}` : '', it.title].filter(Boolean).join(' · ')
+                    ? [it.seasonNumber || it.episodeNumber ? L('S{s} · É{e}', { s: it.seasonNumber || 1, e: it.episodeNumber || 1 }) : '', it.title].filter(Boolean).join(' · ')
                     : it.year
                     ? String(it.year)
                     : '',
@@ -2303,7 +2430,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     };
                 });
         try {
-            native.setHomeItems(
+            androidOrder(
+                'setHomeItems',
                 JSON.stringify({
                     lang: (document.documentElement.lang || 'fr').slice(0, 2),
                     items,
@@ -2338,34 +2466,36 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         render();
     }
 
+    // Une entrée de la navigation. « Réglages », dans Kaona Player, s'ouvre sur « Général », commun aux deux modes
+    // (la page de Musique, que la coquille montre) ; seul et sur la TV, sur les réglages de Vidéo.
+    function goNav(hash) {
+        if (hash === '#/settings' && !platform.tv) {
+            try {
+                const shell = window.parent !== window ? window.parent.kaonaPlayer : null;
+                if (shell && typeof shell.openSettings === 'function') return void shell.openSettings('general');
+            } catch {
+                /* pas de coquille */
+            }
+        }
+        go(hash);
+    }
+
     // =========================================================================
     // PROFIL KAONA (compte Jellyfin = Kaona ID) & ADMINISTRATION
     // =========================================================================
     const kaonaDevice = () =>
         `Kaona Video (${platform.mobile ? 'mobile' : platform.os === 'macos' ? 'Mac' : platform.os === 'windows' ? 'PC' : platform.os})`;
 
-    // Ouvre le Kaona ID du compte Jellyfin d'un serveur : kaona-api vérifie le jeton auprès de son
-    // propre Jellyfin et refuse (400) un serveur qui n'est pas celui du lecteur réseau.
-    async function signInProfileWith(srv) {
-        const info = await probeJellyfin(srv.url, platform.fetchImpl);
-        if (!info || !info.Id) return false;
-        await kaona.signInWithJellyfin({ serverId: info.Id, token: srv.token, device: kaonaDevice(), localServerId: srv.id });
-        return true;
-    }
+    // Ouvre le Kaona ID du compte Jellyfin d'un serveur (nas-profile.js) : kaona-api dit d'abord si ce serveur est
+    // le sien, sans recevoir son jeton ; le jeton n'est présenté que pour celui-là.
+    const nasProfile = createNasProfile({ getKaona: () => kaona, probe: (url) => probeJellyfin(url, platform.fetchImpl), deviceName: kaonaDevice });
 
     // Le profil de cet appareil : celui du serveur qu'on vient de connecter, sinon (sans session)
     // le premier serveur Jellyfin que kaona-api reconnaît.
     async function ensureProfile(preferred = null) {
         if (!preferred && kaona.isSignedIn()) return true;
         const list = preferred ? [preferred] : servers.filter((s) => s.kind === 'jellyfin' && s.token);
-        for (const srv of list) {
-            try {
-                if (await signInProfileWith(srv)) return true;
-            } catch (err) {
-                if (err.status !== 400) throw err;
-            }
-        }
-        return kaona.isSignedIn();
+        return (await nasProfile.open(list)) || kaona.isSignedIn();
     }
 
     // Pourquoi le profil n'a pas pu s'ouvrir, montré dans « Mon profil » (vide quand tout va bien).
@@ -2377,7 +2507,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             opened = await ensureProfile(preferred);
             profileError = opened || !servers.some((s) => s.kind === 'jellyfin' && s.token)
                 ? ''
-                : 'Kaona ID ne reconnaît aucun de vos serveurs Jellyfin comme celui du NAS.';
+                : 'Kaona ID ne reconnaît aucun de vos serveurs Jellyfin.';
         } catch (err) {
             profileError = err.message || String(err);
             console.warn('[profil]', err);
@@ -2411,7 +2541,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             await saveLocalPrefs({ ...profilePrefs, ...(await kaona.putProfilePrefs(patch)) });
             toast('Préférences du profil enregistrées');
         } catch (err) {
-            toast(`Préférences gardées sur cet appareil seulement : ${err.message}`);
+            toast(L('Préférences gardées sur cet appareil seulement : {e}', { e: err.message }));
         }
     }
 
@@ -2529,9 +2659,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // La phrase puis la question d'iOS (une seule fois : ensuite iOS se souvient de la réponse).
             const missing =
                 key === 'episodes' && !notifServer()
-                    ? 'Connecte d’abord ton serveur Jellyfin dans « Sources ».'
+                    ? 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'
                     : key === 'requests' && !(profileServer() && kaona.isSignedIn())
-                    ? 'Les demandes passent par ton profil du NAS : connecte-le d’abord.'
+                    ? 'Les demandes passent par votre profil Jellyfin : connectez-le d’abord.'
                     : '';
             const st = missing ? null : await notif.ask();
             const refused = missing || (st && st.auth === 'denied' ? 'Les notifications sont coupées pour Kaona Player dans les Réglages de l’iPhone.' : '');
@@ -2621,8 +2751,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Le vrai rôle de ce compte, aperçu ou non : pour montrer la bascule de l'aperçu. Seulement pour le compte dont
     // le rôle a été demandé : une déconnexion ou un autre compte le retirent aussitôt.
     const isRealAdmin = () => accountAdmin === true && !!accountAdminFor && accountAdminFor === currentAccount();
+    // Ce que cette session ouvre de l'administration : adminAccess quand kaona-api le dit, le rôle du compte sinon.
+    // Le tableau de bord, l'Atelier du lecteur réseau, le choix d'une version et la télé du salon le suivent ; ce que
+    // l'appli réserve à l'administrateur sans appeler ces routes suit le rôle (isRealAdmin).
+    const hasAdminAccess = () => isRealAdmin() && kaona.adminAccess() !== false;
+    // Administrateur, mais pas par cette session : on dit pourquoi, et comment l'ouvrir (adminAccessNote).
+    const adminNeedsEmail = () => isRealAdmin() && kaona.adminAccess() === false;
     function applyAdminView() {
-        const accountAdmin = isRealAdmin();
+        const accountAdmin = hasAdminAccess();
         ({ admin: adminState, vip: vipState } = staffView({ adminReal, vipReal, accountAdmin, preview: previewNonAdmin() }));
     }
     const nasAtelierAllowed = () => canUseNasAtelier({ admin: adminState, vip: vipState });
@@ -2630,6 +2766,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // l'appareil pour ce même compte, sinon non. Déconnecté : non, et la réponse gardée s'en va.
     async function loadAccountAdmin() {
         const who = currentAccount();
+        const was = isRealAdmin();
+        const hadAccess = hasAdminAccess();
+        const wasClosed = adminNeedsEmail();
         let allowed = false;
         try {
             allowed = typeof kaona.accountAdmin === 'function' ? (await kaona.accountAdmin()) === true : false;
@@ -2638,11 +2777,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         // Le compte a changé pendant la question : sa réponse ne vaut pas pour le nouveau.
         if (who !== currentAccount()) return;
-        const was = isRealAdmin();
         accountAdmin = allowed;
         accountAdminFor = who;
-        // « Lire sur la TV », la pastille « Admin », la bascule de l'aperçu : redessinés quand le rôle change.
-        if (was !== isRealAdmin()) {
+        // « Lire sur la TV », la pastille « Admin », la bascule de l'aperçu : redessinés quand le rôle ou l'accès change.
+        if (was !== isRealAdmin() || hadAccess !== hasAdminAccess() || wasClosed !== adminNeedsEmail()) {
             refreshStaffSlot();
             render();
         }
@@ -2658,11 +2796,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function syncTvAdmin() {
         if (!platform.tv || accountAdminFor !== currentAccount()) return;
         if (tvGuest && !isRealAdmin()) fixTvViewportForGuest();
-        try {
-            window.KaonaAndroidVideo?.setPcTile?.(isRealAdmin());
-        } catch {
-            /* rien */
-        }
+        androidOrder('setPcTile', isRealAdmin());
     }
     // L'aperçu mis ou ôté (ici ou dans l'onglet Musique) : les écrans de l'administrateur apparaissent ou s'en vont.
     function onAdminViewChanged() {
@@ -2706,7 +2840,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // ne s'affiche entre deux réponses.
         let real = { ok: false, error: '' };
         let vip = false;
-        if (isRealAdmin() && srv) {
+        if (hasAdminAccess() && srv) {
             try {
                 const r = await kaona.admin('/admin/v1/moi', srv.token, { timeoutMs: 4000 });
                 real = { ok: !!(r && r.admin), error: '' };
@@ -2810,21 +2944,63 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Le tableau de bord se lit par le port admin pour l'admin, par le port public pour un VIP.
     const staffGet = (path, srv, opts) => (adminState.ok ? kaona.admin(`/admin/v1${path}`, srv.token, opts) : kaona.vip(path, srv.token, opts));
 
+    // L'administrateur dont la session n'ouvre pas l'administration : pourquoi, et la connexion par e-mail. Un compte
+    // sans adresse passe par « Relier mon e-mail », dans « Mon profil ». Rien pour les autres, ni avec l'aperçu, ni sans
+    // le serveur du profil : l'administration passe par lui.
+    function adminAccessNote() {
+        if (!adminNeedsEmail() || previewNonAdmin() || !profileServer()) return null;
+        const text = L('Votre compte est administrateur, mais l’administration ne s’ouvre qu’après une connexion par e-mail sur cet appareil.');
+        const open = async () => {
+            try {
+                await signInByEmail(text);
+            } catch (err) {
+                toast(err.message);
+            }
+        };
+        return h(
+            'div',
+            { class: 'admin-access' },
+            h('p', { class: 'card-panel__desc' }, text),
+            kaona.me().email
+                ? h('button', { class: 'btn', type: 'button', onClick: open }, 'Se connecter par e-mail')
+                : route.name === 'settings'
+                  ? null
+                  : h('button', { class: 'btn', type: 'button', onClick: () => go('#/settings') }, 'Relier mon e-mail Kaona ID')
+        );
+    }
+
+    // La connexion par e-mail au compte déjà connecté ici (true : faite). Avec le serveur du profil, il y reste relié.
+    async function signInByEmail(text) {
+        const { email } = kaona.me();
+        const done = await showVideoEmailSignIn({
+            email,
+            text,
+            request: (to) => kaona.requestMagicLink(to),
+            submit: async (code) => {
+                if (profileServer()) return linkProfileEmail(email, code);
+                await verifyByEmail({ kaona, email, code, device: kaonaDevice() });
+                return checkAdmin();
+            },
+        });
+        if (done && ['settings', 'admin'].includes(route.name)) render();
+        return done;
+    }
+
     // « Relier mon e-mail » : le Kaona ID à e-mail (celui de Kaona musique) devient le profil, et le
     // compte créé pour l'utilisateur Jellyfin seul s'y fond (kaona-api).
     async function linkProfileEmail(email, code) {
         const srv = profileServer();
         if (!srv) throw new Error('Connectez d’abord votre serveur Jellyfin dans « Sources ».');
-        const info = await probeJellyfin(srv.url, platform.fetchImpl);
-        if (!info || !info.Id) throw new Error('Le serveur Jellyfin ne répond pas, réessayez dans un instant.');
-        const before = kaona.getRawSession();
-        await kaona.verify({ email, code, device: kaonaDevice() });
+        // Le serveur reconnu d'abord : le code reçu par e-mail ne sert qu'une fois.
+        const { answers, id } = await nasProfile.recognize(srv);
+        if (!answers) throw new Error('Le serveur Jellyfin ne répond pas, réessayez dans un instant.');
+        if (!id) throw new Error('Kaona ID ne reconnaît aucun de vos serveurs Jellyfin.');
+        const before = await verifyByEmail({ kaona, email, code, device: kaonaDevice() });
         try {
-            await kaona.linkJellyfin({ serverId: info.Id, token: srv.token, localServerId: srv.id });
+            await nasProfile.link(srv, id);
         } catch (err) {
             // Le profil reste celui d'avant.
-            await kaona.signOut().catch(() => {});
-            if (before) await kaona.setRawSession(before);
+            await restoreSession(kaona, before);
             throw err;
         }
         const remote = await kaona.getProfilePrefs().catch(() => null);
@@ -2963,7 +3139,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             startPlaybackSession({
                 itemId: 'trailer:' + trailer.url,
                 sourceKind: 'local',
-                title: trailer.name || `${title} — Bande-annonce`,
+                title: trailer.name || L('{titre} — Bande-annonce', { titre: title }),
                 subtitle: 'Bande-annonce Direct Play',
                 streamUrl: trailer.url,
                 startSec: 0,
@@ -2994,7 +3170,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'trailer-modal__head' },
-                    h('span', null, trailer.name || `${title} — Bande-annonce`),
+                    h('span', null, trailer.name || L('{titre} — Bande-annonce', { titre: title })),
                     h(
                         'div',
                         { style: { display: 'flex', gap: '8px' } },
@@ -3084,7 +3260,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h('button', { type: 'button', role: 'tab', class: 'kv-offtab' + (which === key ? ' is-on' : ''), 'aria-selected': which === key ? 'true' : 'false', onClick: () => which !== key && go(hash) }, L(label));
         const bar = h(
             'div',
-            { class: 'kv-offtabs', role: 'tablist', 'aria-label': L('Hors-ligne') },
+            { class: 'kv-offtabs', role: 'tablist', 'aria-label': L('Hors ligne') },
             tab('local', 'Sur l’ordinateur', '#/local'),
             tab('offline', 'Téléchargés', '#/offline'),
             adminState.ok || vipState.ok ? tab('admin', adminState.ok ? 'Administration' : 'Espace VIP', '#/admin') : null
@@ -3116,7 +3292,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     entry(`#/library/${v.serverId}/${v.id}`, /anim[ée]/i.test(v.name) ? 'anime' : v.collectionType === 'tvshows' ? 'tv' : 'film', v.name, route.name === 'library' && route.viewId === v.id, { group: 'lib' })
                 ),
                 messages.hubAvailable() ? entry('#/hub', 'together', messages.hubLabel(), route.name === 'hub') : null,
-                entry('#/local', 'download', 'Hors-ligne', offlineTabRoute(), { core: true }),
+                entry('#/local', 'download', 'Hors ligne', offlineTabRoute(), { core: true }),
             ].filter(Boolean);
         }
         return [
@@ -3131,7 +3307,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             signed ? entry('#/a-voir', 'plus', 'À voir', route.name === 'a-voir') : null,
             messages.hubAvailable() ? entry('#/hub', 'together', messages.hubLabel(), route.name === 'hub') : null,
             signedNas ? entry('#/demandes', 'download', 'Mes demandes', route.name === 'demandes') : null,
-            entry('#/offline', 'download', 'Hors-ligne', route.name === 'offline', { count: offlineVideos.length || null }),
+            entry('#/offline', 'download', 'Hors ligne', route.name === 'offline', { count: offlineVideos.length || null }),
             ...extraViews().map((v) =>
                 entry(`#/library/${v.serverId}/${v.id}`, /anim[ée]/i.test(v.name) ? 'anime' : v.collectionType === 'tvshows' ? 'tv' : 'film', v.name, route.name === 'library' && route.viewId === v.id, { group: 'lib' })
             ),
@@ -3187,6 +3363,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const w = sidebar && typeof sidebar.getBoundingClientRect === 'function' ? Math.round(sidebar.getBoundingClientRect().width) : -1;
                 if (w === deskFitWatch.width) return;
                 deskFitWatch.width = w;
+                if (tabletFit) return void fitTabletNav();
                 // Seules la barre et la capsule se plient : le rail s'élargit au survol, sans rien à redessiner.
                 if (deskNav() && ['barre', 'capsule'].includes(navStyleNow()) && !refitDeskNav()) renderSidebar();
             });
@@ -3246,11 +3423,41 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
     }
 
+    // Une tablette couchée, dans Kaona Player : la coquille pose la pilule « Musique | Vidéo » sur la barre, à côté des
+    // boutons ronds, comme sur l'ordinateur. Les derniers onglets qui n'y laissent pas sa place passent en tête de « Plus ».
+    let tabletFit = null; // { items, more, folded }, la barre dessinée en dernier
+    function fitTabletNav() {
+        const { items, more, folded } = tabletFit;
+        for (const it of items) it.el.style.display = '';
+        folded.length = 0;
+        const nav = sidebar.querySelector('.nav-tabs');
+        const actions = sidebar.querySelector('.nav-actions');
+        if (!nav || !actions) return;
+        const widthOf = (el) => el.getBoundingClientRect().width;
+        const widths = items.map((it) => widthOf(it.el));
+        // Pas dessinée (la tablette debout a la barre du bas).
+        if (widths.some((w) => !(w > 0))) return;
+        const hidden = tabletFolds({
+            widths,
+            keep: items.map((it, i) => (i === 0 || it.active ? i : -1)),
+            gap: parseFloat(getComputedStyle(nav).columnGap) || 0,
+            plus: widthOf(more),
+            tabs: nav.getBoundingClientRect(),
+            actions: actions.getBoundingClientRect(),
+        });
+        for (const i of hidden) items[i].el.style.display = 'none';
+        folded.push(...hidden.map((i) => items[i]));
+        try {
+            window.parent.kaonaPlayer.placePill();
+        } catch { /* pas la page du lecteur */ }
+    }
+
     // Le menu « Plus » des navigations N1 à N3 : ce que la barre n'a pas la place de montrer.
-    function openNavMore(btn) {
+    function openNavMore(btn, folded = []) {
         const pc = !(platform.android || platform.os === 'ios');
         const list = [];
         const add = (hash, iconName, label, count = null) => list.push({ label: count ? `${L(label)} (${count})` : label, icon: iconName, onSelect: () => go(hash) });
+        for (const it of folded) add(it.hash, it.icon, it.label);
         add('#/hebdo', 'hebdo', 'Prochainement');
         if (!platform.tv) add('#/en-ligne', 'play', 'Vidéos en ligne');
         if (kaona.isSignedIn()) add('#/pour-vous', 'sparkles', 'Pour vous');
@@ -3260,7 +3467,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (messages.hubAvailable()) add('#/hub', 'together', messages.hubLabel());
         if (kaona.isSignedIn() && profileServer()) add('#/demandes', 'download', 'Mes demandes');
         add('#/resume', 'recent', 'En cours', resumeItems.length + nextUpItems.length || null);
-        add('#/offline', 'download', 'Hors-ligne', offlineVideos.length || null);
+        add('#/offline', 'download', 'Hors ligne', offlineVideos.length || null);
         if (!platform.tv && clients.size) add('#/remote', 'tv', 'Télécommande');
         if (pc) {
             add('#/local', 'folder', 'Fichiers de l’ordinateur', localVideos.length || null);
@@ -3301,7 +3508,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     title: label,
                     'aria-label': label,
                     'aria-current': active ? 'page' : null,
-                    onClick: () => go(hash),
+                    onClick: () => goNav(hash),
                 },
                 icon(iconName, { size: style === 'rail' ? 22 : 18 }),
                 h('span', { class: 'nav__label' }, label)
@@ -3312,8 +3519,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // une colonne, garde les onglets principaux et range les autres dans « Plus ».
         const desk = deskNav() ? { entries: deskNavEntries(), folded: [], items: [] } : null;
         if (desk && style === 'rail') desk.folded.push(...desk.entries.filter((en) => !en.core));
+        const tablet = !desk && !platform.tv && style === 'barre' && typeof document !== 'undefined' && document.documentElement?.dataset?.inPlayer === '1' ? { items: [], folded: [] } : null;
+        const mainTab = (hash, iconName, label, active) => {
+            const el = tab(hash, iconName, label, active);
+            if (tablet) tablet.items.push({ hash, icon: iconName, label, active, el });
+            return el;
+        };
         // Les pages du menu « Plus » : quand on y est, son onglet prend leur nom.
-        const MORE_PAGES = { hebdo: 'Prochainement', 'pour-vous': 'Pour vous', 'a-voir': 'À voir', hub: 'Hub', demandes: 'Mes demandes', resume: 'En cours', offline: 'Hors-ligne', remote: 'Télécommande', local: 'Fichiers', admin: adminState.ok ? 'Administration' : 'Espace VIP' };
+        const MORE_PAGES = { hebdo: 'Prochainement', 'pour-vous': 'Pour vous', 'a-voir': 'À voir', hub: 'Hub', demandes: 'Mes demandes', resume: 'En cours', offline: 'Hors ligne', remote: 'Télécommande', local: 'Fichiers', admin: adminState.ok ? 'Administration' : 'Espace VIP' };
         const lib = route.name === 'library' ? extraViews().find((v) => v.id === route.viewId) : null;
         const moreName = desk ? (desk.folded.find((en) => en.active) || {}).label || '' : lib ? lib.name : MORE_PAGES[route.name] || '';
         const more = h(
@@ -3325,7 +3538,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'aria-label': moreName ? L('Plus : {name}', { name: L(moreName) }) : 'Plus',
                 'aria-haspopup': 'menu',
                 'data-tv-key': 'nav:plus',
-                onClick: (e) => (desk ? openDeskNavMore(e.currentTarget, desk.folded) : openNavMore(e.currentTarget)),
+                onClick: (e) => (desk ? openDeskNavMore(e.currentTarget, desk.folded) : openNavMore(e.currentTarget, tablet ? tablet.folded : [])),
             },
             icon('more', { size: style === 'rail' ? 22 : 18 }),
             h('span', { class: 'nav__label' }, moreName || 'Plus'),
@@ -3341,12 +3554,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ? [style === 'rail' ? search : null, ...desk.items.map((it) => it.el), style !== 'rail' || desk.folded.length ? more : null, style === 'capsule' ? search : null]
             : [
                   style === 'rail' ? search : null,
-                  tab('#/', 'home', 'Accueil', route.name === 'home'),
-                  tab('#/movies', 'film', 'Films', route.name === 'movies'),
-                  tab('#/series', 'tv', 'Séries', route.name === 'series'),
-                  tab('#/animes', 'anime', 'Animés', route.name === 'animes'),
-                  signedNas ? tab('#/decouvrir', 'sparkles', 'Découvrir', route.name === 'decouvrir') : null,
-                  tab('#/favorites', 'heart', 'Mes favoris', ['favorites', 'journal', 'film'].includes(route.name)),
+                  mainTab('#/', 'home', 'Accueil', route.name === 'home'),
+                  mainTab('#/movies', 'film', 'Films', route.name === 'movies'),
+                  mainTab('#/series', 'tv', 'Séries', route.name === 'series'),
+                  mainTab('#/animes', 'anime', 'Animés', route.name === 'animes'),
+                  signedNas ? mainTab('#/decouvrir', 'sparkles', 'Découvrir', route.name === 'decouvrir') : null,
+                  mainTab('#/favorites', 'heart', 'Mes favoris', ['favorites', 'journal', 'film'].includes(route.name)),
                   more,
                   style === 'capsule' ? search : null,
               ];
@@ -3361,7 +3574,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const settingsBtn =
             style === 'rail'
                 ? tab('#/settings', 'settings', 'Réglages', route.name === 'settings')
-                : h('button', { class: 'nav-icon' + (route.name === 'settings' ? ' is-active' : ''), type: 'button', title: 'Réglages', 'aria-label': 'Réglages', onClick: () => go('#/settings') }, icon('settings', { size: 19 }));
+                : h('button', { class: 'nav-icon' + (route.name === 'settings' ? ' is-active' : ''), type: 'button', title: 'Réglages', 'aria-label': 'Réglages', onClick: () => goNav('#/settings') }, icon('settings', { size: 19 }));
         const searchBtn = h('button', { class: 'nav-icon' + (route.name === 'search' ? ' is-active' : ''), type: 'button', title: 'Recherche', 'aria-label': 'Recherche', onClick: () => go('#/search') }, icon('search', { size: 19 }));
         // append() écrirait « null » : seulement ce qui existe.
         sidebar.append(
@@ -3379,6 +3592,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             watchDeskNav();
             fitDeskNav(style, desk.items, more, desk.folded);
         } else deskFitBar = null;
+        tabletFit = tablet && { ...tablet, more };
+        if (tabletFit) {
+            watchDeskNav();
+            fitTabletNav();
+        }
         refreshBellNotes();
     }
 
@@ -3399,7 +3617,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 {
                     class: 'nav__item' + (isActive ? ' is-active' : ''),
                     'data-kv-nav': hashTarget,
-                    onClick: () => go(hashTarget),
+                    onClick: () => goNav(hashTarget),
                 },
                 icon(iconName, { size: 16 }),
                 h('span', { class: 'nav__label' }, label),
@@ -3466,7 +3684,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 navItem(
                     '#/offline',
                     'download',
-                    'Hors-ligne',
+                    'Hors ligne',
                     offlineVideos.length || null,
                     () => route.name === 'offline'
                 ),
@@ -3544,19 +3762,21 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // --- Ce que lit la box du salon, en bas de l'écran (téléphone, iPhone, PC) -----------------------
-    // Relu toutes les 4 secondes ; la barre du bas montre alors le film de la TV, avec lecture/pause et
-    // la télécommande (comme la barre de lecture de Kaona Music).
+    // La barre du bas montre alors le film de la TV, avec lecture/pause et la télécommande (comme la barre de
+    // lecture de Kaona Music). Relu toutes les 4 secondes tant qu'un appareil lit, toutes les 15 secondes sinon, et
+    // de moins en moins souvent auprès d'un serveur qui échoue (sessions-watch.js). Rien n'est demandé pendant une
+    // lecture ici : la barre montre celle-ci.
     let tvNow = null;
     let tvNowKey = '';
     let tvWatchTimer = null;
-    function startTvWatch() {
-        if (tvWatchTimer) return;
-        const tick = async () => {
-            if ((typeof document !== 'undefined' && document.hidden) || !clients.size) return;
+    // Un serveur qui refuse l'accès, n'accepte plus la session ou renvoie ailleurs : deniedRetry et « Se reconnecter » s'en occupent.
+    const serverRefuses = (srvId) => deniedServers.has(srvId) || expiredServers.has(srvId) || movedServers.has(srvId);
+    const tvWatch = createSessionsWatch({
+        ask: (client) => client.getPlayingElsewhere(),
+        onAnswer: () => {
             let found = null;
-            for (const client of clients.values()) {
+            for (const { client, list } of tvWatch.lists()) {
                 // Ce que lit le même compte ailleurs (box, téléphone, PC), la box pilotable en premier.
-                const list = await client.getPlayingElsewhere().catch(() => []);
                 const s = list.find((x) => x.controllable) || list[0];
                 if (s) {
                     found = { client, s };
@@ -3568,11 +3788,25 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             tvNowKey = key;
             tvNow = found;
             if (!activeSession) renderBottomBar();
+        },
+    });
+    function startTvWatch() {
+        if (tvWatchTimer) return;
+        const tick = () => {
+            if ((typeof document !== 'undefined' && document.hidden) || !clients.size || activeSession || serverUnreachable) return;
+            tvWatch.tick(clients, serverRefuses);
         };
         tick();
         tvWatchTimer = setInterval(tick, 4000);
         // Sous Node (tests) : ne retient pas le processus.
         tvWatchTimer?.unref?.();
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) return;
+                tvWatch.soon();
+                tick();
+            });
+        }
     }
 
     function renderTvBar() {
@@ -3608,7 +3842,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'kv-bar__sub' },
-                        `${s.paused ? 'En pause' : 'En lecture'} sur ${s.name} · ${fmtTime(s.positionSec)}${it.durationSec ? ` / ${fmtTime(it.durationSec)}` : ''}`
+                        `${L(s.paused ? 'En pause sur {name}' : 'En lecture sur {name}', { name: s.name })} · ${fmtTime(s.positionSec)}${it.durationSec ? ` / ${fmtTime(it.durationSec)}` : ''}`
                     )
                 )
             ),
@@ -3624,7 +3858,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 remoteOk
                     ? h(
                           'button',
-                          { class: 'kv-bar__play', title: s.paused ? `Lecture sur ${s.name}` : `Pause sur ${s.name}`, onClick: toggle },
+                          { class: 'kv-bar__play', title: s.paused ? L('Lecture sur {name}', { name: s.name }) : L('Pause sur {name}', { name: s.name }), onClick: toggle },
                           icon(s.paused ? 'play' : 'pause', { size: 16 })
                       )
                     : null,
@@ -3659,14 +3893,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'kv-bar__meta' },
                     h('div', { class: 'kv-bar__title' }, c.subtitle ? `${c.title} — ${c.subtitle}` : c.title),
-                    h('div', { class: 'kv-bar__sub' }, `${c.paused ? 'En pause' : 'En lecture'} sur ${where} · ${fmtTime(c.positionSec)}${c.durationSec ? ` / ${fmtTime(c.durationSec)}` : ''}`)
+                    h('div', { class: 'kv-bar__sub' }, `${L(c.paused ? 'En pause sur {name}' : 'En lecture sur {name}', { name: where })} · ${fmtTime(c.positionSec)}${c.durationSec ? ` / ${fmtTime(c.durationSec)}` : ''}`)
                 )
             ),
             h('div', { class: 'kv-bar__center' }),
             h(
                 'div',
                 { class: 'kv-bar__right kv-bar__tv' },
-                h('button', { class: 'kv-bar__play', title: c.paused ? `Lecture sur ${where}` : `Pause sur ${where}`, 'aria-label': c.paused ? 'Lecture' : 'Pause', onClick: () => castControl('toggle') }, icon(c.paused ? 'play' : 'pause', { size: 16 })),
+                h('button', { class: 'kv-bar__play', title: c.paused ? L('Lecture sur {name}', { name: where }) : L('Pause sur {name}', { name: where }), 'aria-label': c.paused ? 'Lecture' : 'Pause', onClick: () => castControl('toggle') }, icon(c.paused ? 'play' : 'pause', { size: 16 })),
                 h(
                     'button',
                     {
@@ -3722,7 +3956,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const localOnPhone = prog.sourceKind === 'local' && (platform.os === 'ios' || platform.android);
         const displaySub =
             (localOnPhone && /^(file:|\/)/i.test(String(prog.subtitle || '')) ? '' : prog.subtitle) ||
-            (pos > 10 ? L('En cours · Reprendre à {time}', { time: fmtTime(pos) }) : prog.year ? String(prog.year) : localOnPhone ? `Vidéo de ${thisDeviceLabel()}` : 'Prêt en Direct Play');
+            (pos > 10 ? L('En cours · Reprendre à {time}', { time: fmtTime(pos) }) : prog.year ? String(prog.year) : localOnPhone ? L('Vidéo de {appareil}', { appareil: thisDeviceLabel() }) : 'Prêt en Direct Play');
 
         const handlePlay = () => {
             if (prog.sourceKind === 'jellyfin' && prog.serverId && prog.rawId) {
@@ -3879,32 +4113,32 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const buildItems = () => {
             const q = qText.trim().toLowerCase();
             const actions = [
-                { icon: '✦', title: 'Affiche vivante : activer ou couper', sub: 'La couleur de Kaona suit l’affiche du film en cours', run: async () => { const next = !themes.state().livingCover; await themes.setLivingCover(next); renderWindowQuickBar(); renderBottomBar(); toast(next ? 'Affiche vivante activée ✦' : 'Affiche vivante désactivée'); } },
-                { icon: '◐', title: 'Changer de thème visuel', sub: 'Sombre · Noir OLED · Ambre chaud · Violet · Verre · Dynamique', run: async () => { const next = await themes.cycleTheme(); settings.theme = next.id; await db.settings.set('video:theme', next.id); renderWindowQuickBar(); toast(L('Thème : {name}', { name: L(next.label) })); } },
-                { icon: '📂', title: 'Ouvrir un fichier vidéo local (Ctrl+O)', sub: 'Un .mkv ou un .mp4 de cet ordinateur', run: () => openLocalFilePicker() },
-                { icon: '📰', title: 'Ouvrir « Prochainement » (Seerr)', sub: 'Sorties Films & Séries de la semaine + Demandes NAS', run: () => go('#/hebdo') },
-                { icon: '🎬', title: 'Parcourir les Films', sub: 'Catalogue Films Jellyfin & locaux', run: () => go('#/movies') },
-                { icon: '📺', title: 'Parcourir les Séries', sub: 'Catalogue Séries TV Jellyfin', run: () => go('#/series') },
-                { icon: '✨', title: 'Parcourir les Animés', sub: 'Films et séries d’animation japonaise', run: () => go('#/animes') },
-                { icon: '🌙', title: 'Minuteur de veille : 30 minutes', sub: 'Arrête la lecture en douceur dans 30 min', run: () => applySleepTimer('30') },
-                { icon: '⚙', title: 'Réglages', sub: 'Profil, lecture, Dolby Vision, apparence et version', run: () => go('#/settings') },
+                { icon: 'sparkles', title: 'Affiche vivante : activer ou couper', sub: 'La couleur de Kaona suit l’affiche du film en cours', run: async () => { const next = !themes.state().livingCover; await themes.setLivingCover(next); renderWindowQuickBar(); renderBottomBar(); toast(next ? 'Affiche vivante activée ✦' : 'Affiche vivante désactivée'); } },
+                { icon: 'sun', title: 'Changer de thème visuel', sub: 'Sombre · Noir OLED · Ambre chaud · Violet · Verre · Dynamique', run: async () => { const next = await themes.cycleTheme(); settings.theme = next.id; await db.settings.set('video:theme', next.id); renderWindowQuickBar(); toast(L('Thème : {name}', { name: L(next.label) })); } },
+                { icon: 'openFile', title: 'Ouvrir un fichier vidéo local (Ctrl+O)', sub: 'Un .mkv ou un .mp4 de cet ordinateur', run: () => openLocalFilePicker() },
+                { icon: 'hebdo', title: 'Ouvrir « Prochainement » (Seerr)', sub: 'Sorties de la semaine et demandes', run: () => go('#/hebdo') },
+                { icon: 'film', title: 'Parcourir les Films', sub: 'Catalogue Films Jellyfin & locaux', run: () => go('#/movies') },
+                { icon: 'tv', title: 'Parcourir les Séries', sub: 'Catalogue Séries TV Jellyfin', run: () => go('#/series') },
+                { icon: 'anime', title: 'Parcourir les Animés', sub: 'Films et séries d’animation japonaise', run: () => go('#/animes') },
+                { icon: 'recent', title: 'Minuteur de veille : 30 minutes', sub: 'Arrête la lecture en douceur dans 30 min', run: () => applySleepTimer('30') },
+                { icon: 'settings', title: 'Réglages', sub: 'Profil, lecture, Dolby Vision, apparence et version', run: () => goNav('#/settings') },
             ];
             const mediaItems = [
                 ...allCachedItems.map((it) => ({
-                    icon: it.type === 'Series' ? '📺' : '🎬',
+                    icon: it.type === 'Series' ? 'tv' : 'film',
                     title: it.title,
                     sub: `${it.type === 'Series' ? L('Série') : L('Film')}${it.year ? ' · ' + it.year : ''}${it.dvProfile ? ' · Dolby Vision ' + it.dvProfile : ''}`,
                     run: () => go(`#/item/${it.serverId}/${it.rawId}`),
                 })),
                 ...localVideos.map((v) => ({
-                    icon: '🎞',
+                    icon: 'openFile',
                     title: v.title,
-                    sub: `Fichier local · ${v.container || 'MKV'}`,
+                    sub: `${L('Fichier local')} · ${v.container || 'MKV'}`,
                     run: () => playLocalVideo(v),
                 })),
             ];
             const all = [...actions, ...mediaItems].filter(
-                (x) => x && !(platform.android && x.title.startsWith('Ouvrir un fichier vidéo local')) && (!q || x.title.toLowerCase().includes(q) || x.sub.toLowerCase().includes(q))
+                (x) => x && !(platform.android && x.title.startsWith('Ouvrir un fichier vidéo local')) && (!q || `${L(x.title)} ${L(x.sub)}`.toLowerCase().includes(q))
             );
             clear(listEl);
             for (const item of all.slice(0, 18)) {
@@ -3918,7 +4152,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 item.run();
                             },
                         },
-                        h('span', { class: 'cmd-palette__icon' }, item.icon),
+                        h('span', { class: 'cmd-palette__icon' }, icon(item.icon, { size: 18 })),
                         h(
                             'div',
                             { class: 'cmd-palette__main' },
@@ -3993,8 +4227,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ['F', 'Plein écran'],
             ['S', 'Passer l’intro ou le générique'],
             ['N', 'Épisode suivant'],
+            ['P', 'Épisode précédent'],
             ['J / V', 'Changer de piste audio / sous-titres'],
-            ['I / Tab', 'Diagnostic Signal HDR10 & Dolby Vision en direct'],
+            ['I', 'Diagnostic Signal HDR10 & Dolby Vision en direct'],
             ['Ctrl + O', 'Ouvrir un fichier vidéo local (.mkv / .mp4)'],
             ['Ctrl + K', 'Palette de commandes rapide'],
             ['/', 'Rechercher un film ou une série'],
@@ -4252,7 +4487,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (!nativeTabsWired) {
                 nativeTabsWired = true;
                 onNative('tab', ({ id }) => {
-                    if (nativeTabHashes[id]) go(nativeTabHashes[id]);
+                    if (nativeTabHashes[id]) goNav(nativeTabHashes[id]);
                 });
             }
             return;
@@ -4266,7 +4501,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     {
                         class: 'ios-tabbar__item' + (active ? ' is-active' : ''),
                         dataset: { tab: t.id },
-                        onClick: () => go(t.hash),
+                        onClick: () => goNav(t.hash),
                     },
                     h(
                         'span',
@@ -4309,7 +4544,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { hash: '#/movies', label: 'Films', active: route.name === 'movies' && catalogFormat !== 'appareil' },
                 // Les vidéos de l'appareil (dossiers suivis, titres téléchargés) : Films, filtré (sortCatalog).
                 ...(localVideos.length || offlineVideos.length
-                    ? [{ hash: '#/movies', label: `Sur ${thisDeviceLabel()}`, active: route.name === 'movies' && catalogFormat === 'appareil', pick: () => (catalogFormat = 'appareil') }]
+                    ? [{ hash: '#/movies', label: L('Sur {appareil}', { appareil: thisDeviceLabel() }), active: route.name === 'movies' && catalogFormat === 'appareil', pick: () => (catalogFormat = 'appareil') }]
                     : []),
                 { hash: '#/series', label: 'Séries', active: route.name === 'series' },
                 { hash: '#/animes', label: 'Animés', active: route.name === 'animes' },
@@ -4330,8 +4565,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } else if (offlineRoutes.includes(route.name) && !isPhone()) {
             // Téléphone : pas de pastille « Hors-ligne » au-dessus du titre « Hors-ligne » (Lucas, 11 nov.).
             pills = [
-                { hash: '#/offline', label: `Hors-ligne (${offlineVideos.length})`, active: route.name === 'offline' },
-                platform.android || isPhone() ? null : { hash: '#/local', label: `Fichiers (${localVideos.length})`, active: route.name === 'local' },
+                { hash: '#/offline', label: `${L('Hors ligne')} (${offlineVideos.length})`, active: route.name === 'offline' },
+                platform.android || isPhone() ? null : { hash: '#/local', label: `${L('Fichiers')} (${localVideos.length})`, active: route.name === 'local' },
             ].filter(Boolean);
         }
 
@@ -4402,6 +4637,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         renderBottomTabBar();
         clear(main);
         main.classList.remove('has-hero-top');
+        // L'Accueil, seule page du téléphone où la pilule « Musique | Vidéo » se montre (theme.css lui garde sa place).
+        main.classList.toggle('is-home', route.name === 'home');
         // Les pages de réglages (Réglages, Sources, Administration, Espace VIP, Hors-ligne) : leur mise en page de
         // téléphone (theme.css, « kv-setpage ») ne touche pas aux autres pages.
         main.classList.toggle('kv-setpage', ['settings', 'sources', 'admin', 'offline', 'local'].includes(route.name));
@@ -4601,7 +4838,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         function markMissing() {
             card.classList.add('is-missing');
             const meta = card.querySelector('.poster-card__meta');
-            if (meta) meta.textContent = 'Fichier introuvable';
+            if (meta) meta.textContent = L('Fichier introuvable');
         }
     }
 
@@ -4630,14 +4867,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function forgetDeviceVideo(item) {
         const copy = offlineCopyOf(item);
         if (copy && downloadingIds.has(copy.itemId)) {
-            toast(`« ${item.title} » : téléchargement en cours, arrêtez-le d’abord`);
+            toast(L('« {titre} » : téléchargement en cours, arrêtez-le d’abord', { titre: item.title }));
             return;
         }
         await db.removeHistory?.(item.itemId).catch(() => {});
         if (copy) await removeOfflineCopy(copy);
         else if (item.localPath) await platform.removeOfflineFile?.(item.localPath).catch(() => {});
         historyItems = historyItems.filter((x) => x.item_id !== item.itemId);
-        toast(`« ${item.title} » retiré`);
+        toast(L('« {titre} » retiré', { titre: item.title }));
         render();
     }
 
@@ -4647,7 +4884,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const menuAt = (x, y) =>
             openContextMenu({ clientX: x, clientY: y }, [
                 { heading: item.title },
-                { label: card.classList.contains('is-missing') ? 'Retirer de la liste (fichier introuvable)' : 'Retirer de Hors-ligne', icon: 'trash', onSelect: () => forgetDeviceVideo(item) },
+                { label: card.classList.contains('is-missing') ? 'Retirer de la liste (fichier introuvable)' : 'Retirer de Hors ligne', icon: 'trash', onSelect: () => forgetDeviceVideo(item) },
             ]);
         let timer = null;
         let fired = false;
@@ -4750,7 +4987,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // =========================================================================
     async function renderHebdoView() {
         const now = new Date();
-        const weekLabel = now.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+        const weekLabel = now.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
         const wrap = h('div');
         const heroEl = h(
@@ -4759,12 +4996,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 null,
-                h('div', { class: 'hebdo-hero__eyebrow' }, `Sorties à venir · ${weekLabel}`),
+                h('div', { class: 'hebdo-hero__eyebrow' }, L('Sorties à venir · {date}', { date: weekLabel })),
                 h('h1', { class: 'hebdo-hero__title' }, 'Prochainement'),
                 h(
                     'p',
                     { class: 'hebdo-hero__sub' },
-                    'Les sorties Films 4K Dolby Vision et Séries de la semaine, croisées avec les genres et réalisateurs de votre médiathèque Jellyfin. Regardez les bandes-annonces, lancez vos films en Direct Play ou demandez-les en un clic sur votre NAS via Seerr.'
+                    'Les films et les séries qui sortent bientôt, rapprochés de votre bibliothèque : regardez la bande-annonce, lancez ce que vous avez déjà, demandez le reste à votre serveur.'
                 )
             ),
             h(
@@ -4801,7 +5038,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         all: 'Toute la sélection',
                         movies: 'Sorties Films',
                         series: 'Sorties Séries & Animés',
-                        available: 'Déjà sur mon NAS',
+                        available: 'Déjà sur mon serveur',
                         request: 'À demander sur Seerr',
                     };
                     return h(
@@ -4834,13 +5071,30 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
         clear(wrap);
 
+        // Sans Kaona ID ni Seerr : la page montre des titres d'exemple, et le dit.
+        if (hebdoData.source === 'curated' && !hebdoData.kids) {
+            wrap.append(
+                h(
+                    'div',
+                    { class: 'card-panel' },
+                    h(
+                        'p',
+                        { class: 'card-panel__desc', style: { margin: 0 } },
+                        hebdoData.unreachable
+                            ? 'Seerr ne répond pas : ces titres sont des exemples, pas les sorties du moment.'
+                            : 'Exemples : ces titres ne sont pas les sorties du moment. Connectez votre Kaona ID ou Seerr pour voir les vraies.'
+                    )
+                )
+            );
+        }
+
         // Live Active Downloads banner from Seerr if any
         if (Array.isArray(hebdoData.activeDownloads) && hebdoData.activeDownloads.length > 0) {
             wrap.append(
                 h(
                     'div',
                     { class: 'card-panel', style: { borderColor: 'rgba(143, 211, 255, 0.35)' } },
-                    h('h3', { class: 'card-panel__title' }, 'Téléchargements en direct sur votre NAS (Seerr)'),
+                    h('h3', { class: 'card-panel__title' }, 'Téléchargements en direct sur votre serveur (Seerr)'),
                     h(
                         'div',
                         { class: 'video-list', style: { marginTop: '10px' } },
@@ -4853,9 +5107,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                     'div',
                                     { class: 'video-row__main' },
                                     h('div', { class: 'video-row__title' }, dl.title),
-                                    h('div', { class: 'hebdo-dl-bar' }, h('span', { style: { width: `${dl.percent}%` } }))
+                                    dl.percent === null ? null : h('div', { class: 'hebdo-dl-bar' }, h('span', { style: { width: `${dl.percent}%` } }))
                                 ),
-                                h('span', { class: 'badge badge--nas-dl' }, `${dl.percent} %`),
+                                dl.percent === null ? null : h('span', { class: 'badge badge--nas-dl' }, `${dl.percent} %`),
                                 h('span', { style: { fontSize: '12px', color: 'var(--k-dim)' } }, dl.timeLeft || 'En cours')
                             )
                         )
@@ -4904,10 +5158,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (btnEl.dataset.kaonaBusy === '1') return;
                 // Kaona Kit 1.2.0 : le bouton travaille (un reflet tant que Seerr répond), puis la coche dessinée, ou
                 // il secoue la tête. Sans kit : le texte d'avant.
-                const c = kg.confirmButton(btnEl, { label: L('Envoi au NAS…'), doneLabel: L('Demandé'), hold: 900 });
+                const c = kg.confirmButton(btnEl, { label: L('Envoi au serveur…'), doneLabel: L('Demandé'), hold: 900 });
                 if (!c) {
                     btnEl.disabled = true;
-                    btnEl.textContent = 'Envoi au NAS…';
+                    btnEl.textContent = L('Envoi au serveur…');
                 }
                 try {
                     await seerrClient.requestMedia({
@@ -4916,7 +5170,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         is4k: seerrConfig.auto4k,
                     });
                     item.mediaInfo = { status: 2 };
-                    toast(`« ${item.title} » demandé sur votre NAS via Seerr !`);
+                    toast(L('« {titre} » demandé à votre serveur', { titre: item.title }));
                     if (c) {
                         c.done();
                         setTimeout(() => render(), 900);
@@ -4925,7 +5179,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     if (c) c.fail();
                     else {
                         btnEl.disabled = false;
-                        btnEl.textContent = 'Demander sur mon NAS';
+                        btnEl.textContent = L('Demander sur mon serveur');
                     }
                     toast(err.message);
                 }
@@ -4946,7 +5200,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 nasActionButton = h(
                     'span',
                     { class: 'badge badge--nas-ok', style: { padding: '6px 10px' } },
-                    '✓ Disponible sur mon NAS'
+                    'Disponible sur mon serveur'
                 );
             } else if (nas.status === 'downloading' || nas.status === 'requested') {
                 nasActionButton = h(
@@ -4962,7 +5216,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         onClick: (e) => handleRequest(e.currentTarget),
                     },
                     icon('download', { size: 15 }),
-                    item.mediaType === 'movie' && (adminState.ok || vipState.ok) && profileServer() ? 'Choisir une version…' : 'Demander sur mon NAS'
+                    item.mediaType === 'movie' && (adminState.ok || vipState.ok) && profileServer() ? 'Choisir une version…' : 'Demander sur mon serveur'
                 );
             }
 
@@ -4987,10 +5241,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'badges' },
-                        h('span', { class: 'badge badge--dv' }, item.dvBadge || '4K · Dolby Vision'),
+                        item.dvBadge ? h('span', { class: 'badge badge--dv' }, item.dvBadge) : null,
                         item.rating ? h('span', { class: 'badge' }, `★ ${item.rating}`) : null,
                         nas.status === 'available'
-                            ? h('span', { class: 'badge badge--nas-ok' }, 'Sur mon NAS')
+                            ? h('span', { class: 'badge badge--nas-ok' }, 'Sur mon serveur')
                             : null,
                         nas.affinityReason
                             ? h('span', { class: 'badge badge--4k' }, nas.affinityReason)
@@ -5000,11 +5254,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'hebdo-card__meta' },
-                        item.releaseDate,
-                        item.genres?.length ? ` · ${item.genres.slice(0, 3).join(', ')}` : ''
+                        [
+                            item.date ? L('Sortie : {date}', { date: new Date(item.date).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) }) : L(item.releaseDate),
+                            (item.genres || []).slice(0, 3).map((g) => L(g)).join(', '),
+                        ].filter(Boolean).join(' · ')
                     ),
-                    h('p', { class: 'hebdo-card__overview' }, item.overview),
-                    nas.status === 'downloading'
+                    item.overview ? h('p', { class: 'hebdo-card__overview' }, item.overview) : null,
+                    nas.status === 'downloading' && nas.downloadPercent !== null
                         ? h(
                               'div',
                               { class: 'hebdo-dl-bar', title: `${nas.downloadPercent} %` },
@@ -5027,7 +5283,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       class: 'btn btn--ghost',
                                       onClick: () => go(`#/item/${nas.jellyfinItem.serverId}/${nas.jellyfinItem.rawId}`),
                                   },
-                                  'Fiche NAS →'
+                                  'Voir la fiche'
                               )
                             : null
                     )
@@ -5056,8 +5312,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'section__head' },
-                        h('h2', { class: 'section__title' }, 'Les sorties Films de la semaine (4K & Dolby Vision)'),
-                        h('span', { class: 'section__sub' }, `${moviesToShow.length} films sélectionnés`)
+                        h('h2', { class: 'section__title' }, 'Films'),
+                        h('span', { class: 'section__sub' }, L(moviesToShow.length > 1 ? '{n} films sélectionnés' : '{n} film sélectionné', { n: moviesToShow.length }))
                     ),
                     h('div', { class: 'hebdo-grid' }, moviesToShow.map(renderHebdoCard))
                 )
@@ -5072,8 +5328,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'section__head' },
-                        h('h2', { class: 'section__title' }, 'Les sorties Séries, Animés & Épisodes de la semaine'),
-                        h('span', { class: 'section__sub' }, `${seriesToShow.length} séries sélectionnées`)
+                        h('h2', { class: 'section__title' }, 'Séries'),
+                        h('span', { class: 'section__sub' }, L(seriesToShow.length > 1 ? '{n} séries sélectionnées' : '{n} série sélectionnée', { n: seriesToShow.length }))
                     ),
                     h('div', { class: 'hebdo-grid' }, seriesToShow.map(renderHebdoCard))
                 )
@@ -5116,12 +5372,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'div',
                             { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '760px' } },
-                            h(
-                                'div',
-                                { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-                                h('span', { class: 'badge badge--dv' }, 'Vitrine Web Interactive'),
-                                h('strong', { style: { fontSize: '15px' } }, 'Catalogue de démonstration Kaona Player')
-                            ),
+                            h('strong', { style: { fontSize: '15px' } }, 'Catalogue de démonstration Kaona Player'),
                             h(
                                 'p',
                                 { class: 'card-panel__desc', style: { margin: 0, lineHeight: '1.5' } },
@@ -5148,6 +5399,55 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             );
         }
 
+        { const row = demoFilmsRow(); if (row) main.append(row); }
+
+        for (const srvId of expiredServers) {
+            const client = clients.get(srvId);
+            if (!client) continue;
+            main.append(
+                h(
+                    'div',
+                    { class: 'card-panel server-down' },
+                    h('h3', { class: 'card-panel__title' }, L('La connexion à {name} a expiré', { name: client.name })),
+                    h('p', { class: 'card-panel__desc' }, 'Le serveur n’accepte plus la session de cet appareil : reconnectez-vous pour retrouver vos films.'),
+                    h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openReconnect(srvId) }, 'Se reconnecter')
+                )
+            );
+        }
+
+        for (const srvId of deniedServers) {
+            const client = clients.get(srvId);
+            if (!client) continue;
+            main.append(
+                h(
+                    'div',
+                    { class: 'card-panel server-down' },
+                    h('h3', { class: 'card-panel__title' }, L('{name} : accès refusé par le serveur', { name: client.name })),
+                    h('p', { class: 'card-panel__desc' }, 'Le serveur refuse l’accès pour l’instant (horaires du compte, accès à distance). Kaona Player réessaie toute seule.'),
+                    h('button', { class: 'btn btn--primary', type: 'button', onClick: () => retryServerNow() }, icon('refresh', { size: 16 }), 'Réessayer')
+                )
+            );
+        }
+
+        for (const [srvId, to] of movedServers) {
+            const client = clients.get(srvId);
+            if (!client) continue;
+            main.append(
+                h(
+                    'div',
+                    { class: 'card-panel server-down' },
+                    h('h3', { class: 'card-panel__title' }, L('{name} : adresse à vérifier', { name: client.name })),
+                    h('p', { class: 'card-panel__desc' }, movedNote(to)),
+                    h(
+                        'div',
+                        { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+                        h('button', { class: 'btn btn--primary', type: 'button', onClick: openAddresses }, icon('server', { size: 16 }), inPlayer() ? 'Sources de Musique' : 'Sources'),
+                        h('button', { class: 'btn', type: 'button', onClick: () => retryServerNow() }, icon('refresh', { size: 16 }), 'Réessayer')
+                    )
+                )
+            );
+        }
+
         if (serverUnreachable && clients.size > 0) {
             main.append(
                 h(
@@ -5158,7 +5458,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'p',
                         { class: 'card-panel__desc' },
                         homeFromSnapshot
-                            ? 'Jellyfin ne répond pas : voici l’accueil de votre dernière visite. Les films téléchargés (Hors-ligne) se lisent quand même. Kaona Player réessaie toute seule.'
+                            ? 'Jellyfin ne répond pas : voici l’accueil de votre dernière visite. Les films téléchargés (Hors ligne) se lisent quand même. Kaona Player réessaie toute seule.'
                             : 'Jellyfin redémarre peut-être, ou le réseau est coupé. Kaona Player réessaie toute seule et affichera vos films dès qu’il répondra.'
                     ),
                     h('button', { class: 'btn btn--primary', type: 'button', onClick: () => retryServerNow() }, icon('refresh', { size: 16 }), 'Réessayer')
@@ -5198,8 +5498,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const list = ring.length ? ring : [featured];
             // Le même carrousel d'un rafraîchissement de l'accueil à l'autre (Lucas, 10 nov. : au lancement sur la
             // box, il « tremblait » et se rechargeait à chaque mise à jour de la page) : gardé tel quel, sur la même
-            // carte, tant que ses titres, leurs images et leur reprise ne changent pas.
-            const sig = [titleLogos ? 'logo' : 'titre', ...list.map((i) => `${i.id}|${i.backdropUrl || ''}|${i.positionSec > 15 ? Math.round(i.playedPercentage || 0) : 0}`)].join(',');
+            // carte, tant que la langue, ses titres, leurs images et leur reprise ne changent pas.
+            const sig = [getLang(), titleLogos ? 'logo' : 'titre', ...list.map((i) => `${i.id}|${i.backdropUrl || ''}|${i.positionSec > 15 ? Math.round(i.playedPercentage || 0) : 0}`)].join(',');
             const reused = !!(heroCache && heroCache.sig === sig && heroCache.el);
             const carousel = reused ? heroCache.el : buildIosCarousel(list);
             if (!reused) heroCache = { sig, el: carousel };
@@ -5302,7 +5602,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'div',
                         { class: 'section__head' },
                         h('h2', { class: 'section__title' }, 'Mes favoris'),
-                        h('button', { class: 'section__more', type: 'button', 'aria-label': L('Tout voir ({n})', { n: favsAll.length }), onClick: () => go('#/favorites') }, isPhone() ? '›' : L('Tout voir ({n}) →', { n: favsAll.length }))
+                        h('button', { class: 'section__more', type: 'button', 'aria-label': L('Tout voir ({n})', { n: favsAll.length }), onClick: () => go('#/favorites') }, isPhone() ? '›' : L('Tout voir ({n})', { n: favsAll.length }))
                     ),
                     h('div', { class: 'poster-row' }, favsAll.slice(0, 20).map((it) => renderPosterCard(it)))
                 )
@@ -5428,7 +5728,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'div',
                         { class: 'section__head' },
                         h('h2', { class: 'section__title' }, 'Ajoutés récemment sur Kaona'),
-                        h('span', { class: 'section__sub' }, L('{n} titres', { n: latestItems.length }))
+                        h('span', { class: 'section__sub' }, L(latestItems.length > 1 ? '{n} titres' : '{n} titre', { n: latestItems.length }))
                     ),
                     h('div', { class: 'poster-row' }, mergeVersions(latestItems).map((it) => renderPosterCard(it)))
                 )
@@ -5467,7 +5767,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'div',
                         { class: 'section__head' },
                         h('h2', { class: 'section__title' }, 'Fichiers vidéo locaux'),
-                        h('button', { class: 'btn btn--ghost', onClick: () => go('#/local') }, 'Tout voir →')
+                        h('button', { class: 'btn btn--ghost', onClick: () => go('#/local') }, 'Tout voir')
                     ),
                     h('div', { class: 'poster-grid' }, localVideos.slice(0, 12).map(renderPosterCard))
                 )
@@ -5511,10 +5811,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h('div', { class: 'poster-row' }, cards)
             );
         for (const s of shelves) {
-            slot.append(shelf(`Parce que vous écoutez ${s.artist}`, 'Dans votre vidéothèque', s.items.map((x) => crossCard(x, WHY_LABELS[x.why] || ''))));
+            slot.append(shelf(L('Parce que vous écoutez {artiste}', { artiste: s.artist }), 'Dans votre vidéothèque', s.items.map((x) => crossCard(x, WHY_LABELS[x.why] || ''))));
         }
         if (films.length) {
-            const song = (f) => (f.songs && f.songs.length ? `♥ ${f.songs[0]}${f.songs.length > 1 ? ` +${f.songs.length - 1}` : ''}` : '');
+            const song = (f) => (f.songs && f.songs.length ? `${f.songs[0]}${f.songs.length > 1 ? ` +${f.songs.length - 1}` : ''}` : '');
             slot.append(shelf('Des titres que vous aimez sont dans ces films', 'D’après leurs bandes originales', films.map((f) => crossCard(f, song(f)))));
         }
     }
@@ -5544,7 +5844,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 { class: 'cross-ost__text' },
                                 h('div', { class: 'cross-ost__title' }, a.title),
                                 h('div', { class: 'cross-ost__sub' }, [a.artist, a.year || ''].filter(Boolean).join(' · ')),
-                                liked.length ? h('div', { class: 'cross-ost__liked' }, `♥ Vous aimez ${liked.join(', ')}`) : null
+                                liked.length ? h('div', { class: 'cross-ost__liked' }, icon('heart', { size: 12 }), ' ', L('Vous aimez {titres}', { titres: liked.join(', ') })) : null
                             ),
                             h('span', { class: 'cross-ost__go' }, icon('play', { size: 14 }), 'Écouter')
                         )
@@ -5608,7 +5908,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 results = ((await searchTitles({ q: q.length >= 2 ? q : '', genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {}).results || [];
             } catch (err) {
-                if (seq === seerrSearchSeq) clear(body), body.append(h('p', { class: 'lib-dim' }, `Recherche impossible : ${err.message || err}`));
+                if (seq === seerrSearchSeq) clear(body), body.append(h('p', { class: 'lib-dim' }, L('Recherche impossible : {e}', { e: err.message || err })));
                 return;
             }
             if (seq !== seerrSearchSeq) return;
@@ -5629,7 +5929,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 ['Films', missing.filter((r) => r.mediaType !== 'tv')],
             ].filter(([, list]) => list.length);
             for (const [label, list] of groups) {
-                if (groups.length > 1) body.append(h('h3', { class: 'search-subhead' }, `${label} · ${list.length}`));
+                if (groups.length > 1) body.append(h('h3', { class: 'search-subhead' }, `${L(label)} · ${list.length}`));
                 body.append(h('div', { class: 'seerr-search__grid' }, list.map(seerrCard)));
             }
         }, 400);
@@ -5728,7 +6028,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Où en est le téléchargement (kaona-api, demandes/en-cours) : il prime sur ce que dit Seerr (Lucas, 23 nov.).
         const live = r.progressInfo ? progressView(r.progressInfo) : null;
         const pct = live && live.pct !== null ? live.pct : dls.length ? Math.round((dls.reduce((s, d) => s + d.progress, 0) / dls.length) * 100) : null;
-        const label = r.approval === 'refusée' ? 'Refusée' : r.approval === 'échouée' ? 'Échec' : done ? 'Disponible' : r.blocked ? 'Bloquée' : r.waiting ? 'Pas encore sorti' : r.status === 4 ? 'En partie là' : r.status === 3 ? (pct !== null ? `Téléchargement ${pct} %` : 'Téléchargement') : r.approval === 'en attente' ? 'À valider' : 'Demandé';
+        const label = r.approval === 'refusée' ? 'Refusée' : r.approval === 'échouée' ? 'Échec' : done ? 'Disponible' : r.blocked ? 'Bloquée' : r.waiting ? 'Pas encore sorti' : r.status === 4 ? 'En partie là' : r.status === 3 ? (pct !== null ? L('Téléchargement : {pct} %', { pct }) : 'Téléchargement') : r.approval === 'en attente' ? 'À valider' : 'Demandé';
         const open = () => (r.blocked ? openRetargetDialog(r, () => render()) : ready && r.jellyfinId && nas ? go(`#/item/${nas.id}/${r.jellyfinId}`) : go(r.mediaType === 'tv' ? `#/serie/${r.tmdbId}` : `#/film/${r.tmdbId}`));
         return h(
             'button',
@@ -5742,7 +6042,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // « 42 % · 1 h 10 » sur la carte (la place est courte) ; les autres étapes disent leur mot.
     function homeProgressLabel(v, p) {
         if (v.stage !== 'telechargement') return v.text.replace(/…$/, '');
-        const eta = fmtEta(p && p.etaSec).replace(/^encore /, '');
+        const eta = fmtEta(p && p.etaSec, { bare: true });
         return [v.pct !== null ? `${v.pct} %` : 'Téléchargement', eta].filter(Boolean).join(' · ');
     }
     // Les affiches des titres que Seerr ne connaît pas (une version choisie directement pour le lecteur réseau).
@@ -5792,7 +6092,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'div',
                         { class: 'section__head' },
                         h('h2', { class: 'section__title' }, 'Mes demandes'),
-                        h('button', { class: 'section__more', type: 'button', 'aria-label': L('Tout voir ({n})', { n: list.length }), onClick: () => go('#/demandes') }, isPhone() ? '›' : L('Tout voir ({n}) →', { n: list.length }))
+                        h('button', { class: 'section__more', type: 'button', 'aria-label': L('Tout voir ({n})', { n: list.length }), onClick: () => go('#/demandes') }, isPhone() ? '›' : L('Tout voir ({n})', { n: list.length }))
                     ),
                     h('div', { class: 'home-req-row' }, shown.slice(0, 12).map(homeRequestCard))
                 );
@@ -5823,6 +6123,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // « Mes demandes » (Lucas, 9 nov.) : les demandes du profil à Seerr, et où en est chaque téléchargement ;
     // relue toutes les 30 s tant que la page est ouverte.
     let myRequestsTimer = null;
+    // Une page qui n'a rien à montrer : ce qui manque, et le bouton qui y mène.
+    const emptyPanel = (text, label, hash) =>
+        h('div', { class: 'card-panel empty-panel' }, h('p', { class: 'card-panel__desc' }, text), h('button', { class: 'btn', type: 'button', onClick: () => go(hash) }, label));
+    const needServer = (text = 'Connectez d’abord votre serveur Jellyfin dans « Sources ».') => emptyPanel(text, 'Ajouter une source', '#/sources');
+
     function renderMyRequests() {
         const list = h('div', { class: 'myreq-list' }, h('p', { class: 'lib-dim' }, 'Vos demandes…'));
         main.append(
@@ -5833,12 +6138,16 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         list.before(requestsInProgressSection({ getKaona: () => kaona, getToken: () => (profileServer() || {}).token || '', go, posterFor: (id) => ((myRequestsCache.list || []).find((x) => Number(x.tmdbId) === Number(id)) || {}).posterPath }));
         const load = async () => {
             if (route.name !== 'demandes') return;
+            if (!kaona.isSignedIn()) {
+                list.replaceChildren(emptyPanel('Connectez votre Kaona ID pour demander un film ou une série et suivre vos demandes.', 'Réglages', '#/settings'));
+                return;
+            }
             let res;
             try {
                 res = { results: await loadMyRequests(15000) };
             } catch (err) {
                 clear(list);
-                list.append(h('p', { class: 'lib-dim' }, `Demandes illisibles : ${err.message || err}`));
+                list.append(h('p', { class: 'lib-dim' }, L('Demandes illisibles : {e}', { e: err.message || err })));
                 return;
             }
             const rows = (res && res.results) || [];
@@ -5861,12 +6170,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   const b = e.currentTarget;
                                   if (!b.dataset.armed) {
                                       b.dataset.armed = '1';
-                                      b.textContent = 'Confirmer l’annulation';
+                                      b.textContent = L('Confirmer l’annulation');
                                       b.classList.add('btn--danger');
                                       setTimeout(() => {
                                           if (!b.isConnected || !b.dataset.armed) return;
                                           delete b.dataset.armed;
-                                          b.textContent = 'Annuler la demande';
+                                          b.textContent = L('Annuler la demande');
                                           b.classList.remove('btn--danger');
                                       }, 5000);
                                       return;
@@ -5874,10 +6183,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   b.disabled = true;
                                   try {
                                       await kaona.cancelRequest(r.id);
-                                      toast(`Demande de « ${r.title} » annulée`);
+                                      toast(L('Demande de « {titre} » annulée', { titre: r.title }));
                                       myRequestsCache.at = 0;
                                   } catch (err) {
-                                      toast(`Impossible : ${err.message || err}`);
+                                      toast(L('Impossible : {e}', { e: err.message || err }));
                                   }
                                   load();
                               },
@@ -5888,11 +6197,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const openSheet = () => go(r.mediaType === 'tv' ? `#/serie/${r.tmdbId}` : `#/film/${r.tmdbId}`);
                 // Lucas, 11 nov. : plus de pastille « Disponible sur le lecteur réseau » ni de bouton « Fiche » ; l'état en mots
                 // avec un point de couleur, l'affiche et le titre ouvrent la fiche, les infos sur deux lignes.
-                const shortState = String(stateText).replace(/ sur (le|ton|votre) NAS$/i, '');
+                const shortState = String(stateText).replace(/ sur (le|ton|votre) (NAS|serveur)$/i, '');
                 const what = [r.mediaType === 'tv' ? L('Série') : L('Film'), r.year, r.is4k ? '4K' : ''].filter(Boolean).join(' · ');
                 const when = [
-                    r.seasons && r.seasons.length ? `Saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : '',
-                    r.requestedAt ? `demandé le ${new Date(r.requestedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : '',
+                    r.seasons && r.seasons.length ? L(r.seasons.length > 1 ? 'Saisons {n}' : 'Saison {n}', { n: r.seasons.join(', ') }) : '',
+                    r.requestedAt ? L('demandé le {date}', { date: new Date(r.requestedAt).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) }) : '',
                 ]
                     .filter(Boolean)
                     .join(' · ');
@@ -5907,7 +6216,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         { class: 'myreq-card' },
                         h(
                             'button',
-                            { class: 'myreq-card__art', type: 'button', 'aria-label': `Fiche de « ${r.title} »`, onClick: openSheet },
+                            { class: 'myreq-card__art', type: 'button', 'aria-label': L('Fiche de « {titre} »', { titre: r.title }), onClick: openSheet },
                             r.posterPath ? h('img', { class: 'seerr-card__poster', src: posterOf(r.posterPath), alt: '', loading: 'lazy' }) : h('div', { class: 'seerr-card__poster seerr-card__poster--empty' }, icon(r.mediaType === 'tv' ? 'tv' : 'film', { size: 26 }))
                         ),
                         h(
@@ -5967,7 +6276,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         (async () => {
             let list = [];
             const up = kaona.isSignedIn() ? await kaona.getUpcoming().catch(() => null) : null;
-            const date = (d) => (d ? `Sortie : ${new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Bientôt');
+            const date = (d) => (d ? `Sortie : ${new Date(d).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Bientôt');
             for (const e of [...((up && up.movies) || []), ...((up && up.series) || [])]) {
                 list.push({
                     tmdbId: e.tmdbId,
@@ -6018,7 +6327,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             },
             h(
                 'button',
-                { class: 'seerr-card__open', type: 'button', 'aria-label': `Fiche de ${r.title}`, onClick: openSheet },
+                { class: 'seerr-card__open', type: 'button', 'aria-label': L('Fiche de « {titre} »', { titre: r.title }), onClick: openSheet },
                 r.posterPath || r.posterUrl
                     ? h('img', { class: 'seerr-card__poster', src: r.posterPath ? posterOf(r.posterPath) : r.posterUrl, alt: '', loading: 'lazy' })
                     : h('div', { class: 'seerr-card__poster seerr-card__poster--empty' }, icon(isTv ? 'tv' : 'film', { size: 28 }))
@@ -6071,7 +6380,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     answer = (await searchTitles({ q, genre: searchGenre, type: searchType === 'all' ? '' : searchType, tri: seerrTri, decennie: searchDecade })) || {};
                     results = answer.results || [];
                 } catch (err) {
-                    if (live()) setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('à demander'), h('p', { class: 'lib-dim' }, `Recherche impossible : ${err.message || err}`)));
+                    if (live()) setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('à demander'), h('p', { class: 'lib-dim' }, L('Recherche impossible : {e}', { e: err.message || err }))));
                     return;
                 }
                 if (!live()) return;
@@ -6084,10 +6393,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const n = groups.reduce((s, [, list]) => s + list.length, 0);
                 const body = [];
                 for (const [label, list] of groups) {
-                    if (groups.length > 1) body.push(h('h3', { class: 'search-subhead' }, `${label} · ${list.length}`));
+                    if (groups.length > 1) body.push(h('h3', { class: 'search-subhead' }, `${L(label)} · ${list.length}`));
                     body.push(h('div', { class: 'seerr-search__grid' }, list.map(seerrCard)));
                 }
-                setSlot(externalSlot, h('section', { class: 'seerr-search' }, head(hasNas() ? `${n} à demander` : L('{n} résultats', { n })), ...body));
+                setSlot(externalSlot, h('section', { class: 'seerr-search' }, head(hasNas() ? L('{n} à demander', { n }) : L(n > 1 ? '{n} résultats' : '{n} résultat', { n })), ...body));
                 // Kaona Kit 1.2.0 : les nouvelles cartes arrivent l'une après l'autre, les mots tapés surlignés.
                 kg.searchResults(externalSlot, [...externalSlot.querySelectorAll('.seerr-search__grid')], q);
             }, 400);
@@ -6434,7 +6743,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             'div',
             { class: 'page__actions catalog-controls' },
             select('Trier', CATALOG_SORTS, catalogSort, (v) => (catalogSort = v)),
-            select('Afficher', deviceFilterShown() ? [...CATALOG_FORMATS, ['appareil', `Sur ${thisDeviceLabel()}`]] : CATALOG_FORMATS, catalogFormat, (v) => (catalogFormat = v)),
+            select('Afficher', deviceFilterShown() ? [...CATALOG_FORMATS, ['appareil', L('Sur {appareil}', { appareil: thisDeviceLabel() })]] : CATALOG_FORMATS, catalogFormat, (v) => (catalogFormat = v)),
             select('Taille', POSTER_SIZES, posterSize, (v) => {
                 posterSize = v;
                 db.settings.set(posterSizeKey(), v).catch(() => {});
@@ -6465,7 +6774,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         clear(gridWrap);
         const list = sortCatalog(mergeVersions(all));
         if (!list.length) {
-            gridWrap.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc', style: { margin: 0 } }, all.length ? 'Aucun titre avec ce filtre.' : emptyText)));
+            gridWrap.append(all.length ? h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Aucun titre avec ce filtre.')) : needServer(emptyText));
             return;
         }
         paintPosterGrid(gridWrap, h('div', { class: `poster-grid poster-grid--${posterSize}` }), list);
@@ -6673,10 +6982,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     } catch {
                         /* rien */
                     }
-                    modeBtn.textContent = pointerMode ? 'Mode : pointeur' : 'Mode : flèches';
-                    surface.querySelector('.remote-pad__hint').textContent = pointerMode
-                        ? 'Glisser pour déplacer la flèche · Toucher pour cliquer'
-                        : 'Glisser pour se déplacer · Toucher pour valider';
+                    modeBtn.textContent = L(pointerMode ? 'Mode : pointeur' : 'Mode : flèches');
+                    surface.querySelector('.remote-pad__hint').textContent = L(
+                        pointerMode ? 'Glisser pour déplacer la flèche · Toucher pour cliquer' : 'Glisser pour se déplacer · Toucher pour valider'
+                    );
                 },
             },
             pointerMode ? 'Mode : pointeur' : 'Mode : flèches'
@@ -6731,8 +7040,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // il pilote le premier écran Kaona trouvé.
         let padTarget = null;
         const pad = platform.tv ? null : buildRemotePad(() => padTarget);
-        // La télé LG du salon et la box (tv-salon.js, Lucas, 23 nov.) : l'administrateur seulement, par le lecteur réseau.
-        const salon = canPlayOnTv()
+        // La télé LG du salon et la box (tv-salon.js) : l'administrateur seulement, par le lecteur réseau.
+        const salon = canPlayOnTv() && hasAdminAccess()
             ? tvSalonSection({
                   getKaona: () => kaona,
                   getToken: () => (profileServer() || {}).token || '',
@@ -6751,17 +7060,29 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                   deviceTv: async () => ({ ip: await db.settings.get('tv:lgIp', ''), boxInput: await db.settings.get('tv:lgInput', '') }),
               })
             : null;
-        main.append(h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Télécommande')), salon, myTvs, pad, body);
+        main.append(h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Télécommande')), salon || '', myTvs || '', pad || '', body); // append écrirait « null »
         const tracksCache = new Map();
         let timer = null;
         let busy = false;
+        let again = false;
+        const watch = createSessionsWatch({
+            ask: (client) => client.getRemoteSessions(),
+            active: (s) => !!s.item,
+            playingMs: 2000,
+            quietMs: 4000,
+            onAnswer: () => paint(),
+        });
 
-        const later = () => setTimeout(refresh, 700);
+        const later = () =>
+            setTimeout(() => {
+                watch.soon();
+                refresh();
+            }, 700);
         const act = (fn) => async () => {
             try {
                 await fn();
             } catch (e) {
-                toast(`La TV ne répond pas : ${e.message || e}`);
+                toast(L('La TV ne répond pas : {e}', { e: e.message || e }));
             }
             later();
         };
@@ -6882,30 +7203,45 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             );
         }
 
-        async function refresh() {
-            if (route.name !== 'remote' || !body.isConnected) return clearInterval(timer);
-            // Pas pendant un choix dans une liste ou un glissement de la barre : ce serait effacé.
+        // Pas pendant un choix dans une liste ou un glissement de la barre : ce serait effacé.
+        const choosing = () => {
             const a = document.activeElement;
-            if (busy || (a && body.contains(a) && (a.tagName === 'SELECT' || a.type === 'range'))) return;
+            return !!a && body.contains(a) && (a.tagName === 'SELECT' || a.type === 'range');
+        };
+        async function paint() {
+            if (busy) {
+                again = true;
+                return;
+            }
             busy = true;
             try {
-                const cards = [];
-                let firstTarget = null;
-                for (const client of clients.values()) {
-                    const list = await client.getRemoteSessions().catch(() => []);
-                    for (const s of list) {
-                        if (!firstTarget) firstTarget = { client, sessionId: s.sessionId, name: s.name, paused: s.paused, playing: !!s.item };
-                        cards.push(await card(client, s));
+                do {
+                    again = false;
+                    const cards = [];
+                    let firstTarget = null;
+                    for (const { client, list } of watch.lists()) {
+                        for (const s of list) {
+                            if (!firstTarget) firstTarget = { client, sessionId: s.sessionId, name: s.name, paused: s.paused, playing: !!s.item };
+                            cards.push(await card(client, s));
+                        }
                     }
-                }
-                padTarget = firstTarget;
-                if (pad) pad.classList.toggle('is-off', !padTarget);
-                clear(body);
-                if (cards.length) body.append(...cards);
-                else body.append(h('p', { class: 'lib-dim' }, 'Aucune TV Kaona allumée. Ouvrez Kaona Player sur la box : elle apparaîtra ici.'));
+                    if (!body.isConnected || choosing()) return;
+                    padTarget = firstTarget;
+                    if (pad) pad.classList.toggle('is-off', !padTarget);
+                    clear(body);
+                    if (cards.length) body.append(...cards);
+                    else body.append(h('p', { class: 'lib-dim' }, 'Aucune TV Kaona allumée. Ouvrez Kaona Player sur la box : elle apparaîtra ici.'));
+                } while (again);
             } finally {
                 busy = false;
             }
+        }
+        async function refresh() {
+            if (route.name !== 'remote' || !body.isConnected) return clearInterval(timer);
+            if (document.hidden || choosing()) return;
+            await watch.tick(clients, serverRefuses);
+            // Aucun serveur à demander : la page le dit quand même.
+            if (![...clients.keys()].some((id) => !serverRefuses(id))) paint();
         }
         refresh();
         timer = setInterval(refresh, 2000);
@@ -6933,7 +7269,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // télécharge alors tel quel, à la vitesse du réseau, sans attendre la conversion du serveur.
     const offlineConverts = () => platform.os === 'ios' && typeof platform.offlineFreeSpace === 'function';
     // « l’iPhone », « l’iPad » : où la conversion se fait, dans les textes.
-    const onThisDevice = () => thisDeviceLabel().replace(/^cet(te)? /, 'l’');
+    const onThisDevice = () => (getLang() === 'fr' ? thisDeviceLabel().replace(/^cet(te)? /, 'l’') : thisDeviceLabel());
     // Le début du message d'un fichier d'origine que l'appareil ne sait pas refaire (offline.rs, NOT_CONVERTIBLE).
     const NOT_CONVERTIBLE = 'Conversion impossible sur l’appareil';
 
@@ -6945,6 +7281,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function downloadItemOffline(item, client, onProgressUpdate = null, options = {}) {
         if (!item || downloadingIds.has(item.id)) return null;
         downloadingIds.add(item.id);
+        if (client && !(await downloadRight.ask(item.serverId))) {
+            downloadingIds.delete(item.id);
+            sayDownloadRefused();
+            return null;
+        }
         const webVideo = offlineForWebVideo();
         const quality = webVideo && client ? options.quality || 'original' : 'original';
         const initialTotal = offlineSizeEstimate(item, quality);
@@ -7047,7 +7388,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         action: 'update',
                         kind: 'download',
                         title: activityTitle,
-                        subtitle: entry.stage === 'convert' ? `Conversion sur ${onThisDevice()}` : entry.totalBytes ? `${fmtBytes(entry.loadedBytes)} sur ${fmtBytes(entry.totalBytes)}` : 'Téléchargement hors ligne',
+                        subtitle: entry.stage === 'convert' ? L('Conversion sur {appareil}…', { appareil: onThisDevice() }) : entry.totalBytes ? L('{a} sur {b}', { a: fmtBytes(entry.loadedBytes), b: fmtBytes(entry.totalBytes) }) : 'Téléchargement hors ligne',
                         progress: Math.max(0, Math.min(1, (entry.percent || 0) / 100)),
                         detail: `${Math.round(entry.percent || 0)} %`,
                     });
@@ -7061,7 +7402,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 {
                     sidecars,
                     title: activityTitle,
-                    context: offlineDownloadContext({ item, full, plan, quality, audio, subPlan, container: targetContainer }),
+                    context: { ...offlineDownloadContext({ item, full, plan, quality, audio, subPlan, container: targetContainer }), account: accountHere() },
                     // Les rangs dans le MKV : la 1re piste vidéo, et la piste audio parmi celles du fichier lui-même
                     // (une piste audio à côté du fichier n'y est pas ; offlineRoute ne la prend pas).
                     remux: route === 'origine' ? { video: 1, audio: (full.audioTracks || []).filter((a) => !a.isExternal).indexOf(audio) + 1 || 1 } : null,
@@ -7111,7 +7452,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // Le film est rangé : l'appareil n'a plus à le rendre au prochain démarrage (offline_pending).
             if (typeof platform.ackOfflineDownload === 'function') platform.ackOfflineDownload(item.id).catch(() => {});
             await reloadLocalData();
-            toast(missedSubs ? `« ${item.title} » est prêt hors ligne (${missedSubs} sous-titre${missedSubs > 1 ? 's' : ''} non récupéré${missedSubs > 1 ? 's' : ''})` : `« ${item.title} » est prêt hors ligne`);
+            toast(missedSubs ? L(missedSubs > 1 ? '« {titre} » est prêt hors ligne ({n} sous-titres non récupérés)' : '« {titre} » est prêt hors ligne ({n} sous-titre non récupéré)', { titre: item.title, n: missedSubs }) : L('« {titre} » est prêt hors ligne', { titre: item.title }));
             activityDone = true;
             liveActivity(activityId, { action: 'end', kind: 'download', title: activityTitle, subtitle: 'Prêt à regarder hors ligne', progress: 1, detail: 'Terminé', done: true });
             haptic('success');
@@ -7144,7 +7485,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 });
                 setTimeout(() => adoptOfflineDownloads().catch(() => {}), 0);
             } else {
-                toast(/annulé/i.test(message) ? `Téléchargement de « ${item.title} » annulé` : `Téléchargement de « ${item.title} » interrompu : ${message}`);
+                toast(/annulé/i.test(message) ? L('Téléchargement de « {titre} » annulé', { titre: item.title }) : L('Téléchargement de « {titre} » interrompu : {message}', { titre: item.title, message }));
             }
             throw err instanceof Error ? err : new Error(message);
         } finally {
@@ -7170,8 +7511,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'dl-sheet dl-now' },
-                h('p', { class: 'dl-sheet__note' }, `Le fichier d’origine ne peut pas être converti sur ${onThisDevice()} (${why}). Rien n’a été gardé.`),
-                h('p', { class: 'dl-sheet__note' }, `Le serveur peut préparer le film à la place : c’est plus lent${item.durationSec ? ` (environ ${minutes} min pour ce film)` : ''}, mais il se lira.`),
+                h('p', { class: 'dl-sheet__note' }, L('Le fichier d’origine ne peut pas être converti sur {appareil} ({why}). Rien n’a été gardé.', { appareil: onThisDevice(), why })),
+                h('p', { class: 'dl-sheet__note' }, item.durationSec ? L('Le serveur peut préparer le film à la place : c’est plus lent (environ {minutes} min pour ce film), mais il se lira.', { minutes }) : 'Le serveur peut préparer le film à la place : c’est plus lent, mais il se lira.'),
                 h(
                     'div',
                     { class: 'dl-sheet__actions dl-now__actions' },
@@ -7198,35 +7539,36 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Les poids d'un téléchargement, écrits à la française (« 2,4 Go »).
     const dlBytes = (n) => fmtBytes(n).replace('.', ',');
     // Rien de reçu encore : le serveur prépare la conversion (HLS), ou la connexion part (fichier d'origine).
-    const offlineWaitText = (dl) => (dl && dl.route === 'origine' ? 'Téléchargement du fichier d’origine…' : 'Préparation par le serveur…');
+    const offlineWaitText = (dl) => L(dl && dl.route === 'origine' ? 'Téléchargement du fichier d’origine…' : 'Préparation par le serveur…');
     function offlineProgressText(dl) {
-        if (dl.stage === 'convert') return `Conversion sur ${onThisDevice()}…`;
-        if (dl.stage === 'finish') return 'Finition du fichier…';
+        if (dl.stage === 'convert') return L('Conversion sur {appareil}…', { appareil: onThisDevice() });
+        if (dl.stage === 'finish') return L('Finition du fichier…');
         if (!dl.loadedBytes) return offlineWaitText(dl);
-        const done = dl.totalBytes > dl.loadedBytes ? `${dlBytes(dl.loadedBytes)} sur ${dl.route === 'origine' ? '' : 'environ '}${dlBytes(dl.totalBytes)}` : dlBytes(dl.loadedBytes);
-        return dl.route === 'origine' ? `Fichier d’origine : ${done}` : done;
+        const sizes = { a: dlBytes(dl.loadedBytes), b: dlBytes(dl.totalBytes) };
+        const done = dl.totalBytes > dl.loadedBytes ? L(dl.route === 'origine' ? '{a} sur {b}' : '{a} sur environ {b}', sizes) : dlBytes(dl.loadedBytes);
+        return dl.route === 'origine' ? L('Fichier d’origine : {etat}', { etat: done }) : done;
     }
 
     const offlineDetailText = (dl) =>
         dl && dl.stage === 'convert'
-            ? `Téléchargement hors-ligne : conversion sur ${onThisDevice()}…`
+            ? L('Téléchargement hors ligne : conversion sur {appareil}…', { appareil: onThisDevice() })
             : !dl || !dl.loadedBytes
-            ? `Téléchargement hors-ligne : ${offlineWaitText(dl).replace(/^./, (c) => c.toLowerCase())}`
+            ? L('Téléchargement hors ligne : {etat}', { etat: offlineWaitText(dl) })
             : dl.stage === 'finish'
-            ? 'Téléchargement hors-ligne : finition du fichier…'
-            : `Téléchargement hors-ligne : ${dl.percent} % (${offlineProgressText(dl)})`;
+            ? L('Téléchargement hors ligne : finition du fichier…')
+            : L('Téléchargement hors ligne : {etat}', { etat: `${dl.percent} % (${offlineProgressText(dl)})` });
     // En court, sous l'anneau d'une fiche : « 90 Mo sur 2,4 Go ».
     const offlineShortText = (dl) =>
         dl && dl.stage === 'convert'
-            ? 'Conversion…'
+            ? L('Conversion…')
             : dl && dl.stage === 'finish'
-            ? 'Finition…'
+            ? L('Finition…')
             : !dl || !dl.loadedBytes
             ? dl && dl.route === 'origine'
-                ? 'Connexion…'
-                : 'Préparation…'
+                ? L('Connexion…')
+                : L('Préparation…')
             : dl.totalBytes > dl.loadedBytes
-            ? `${dlBytes(dl.loadedBytes)} sur ${dlBytes(dl.totalBytes)}`
+            ? L('{a} sur {b}', { a: dlBytes(dl.loadedBytes), b: dlBytes(dl.totalBytes) })
             : dlBytes(dl.loadedBytes);
 
     // L'anneau d'un téléchargement : son arc suit le pourcentage, écrit au milieu (pas dans le petit, celui de
@@ -7296,12 +7638,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // l'arrêter (Lucas, 13 nov. : « Téléchargement… » ne disait rien, il fallait aller dans les Réglages).
     const offlineButtonText = (dl) =>
         dl && dl.stage === 'convert'
-            ? `Conversion sur ${onThisDevice()}…`
+            ? L('Conversion sur {appareil}…', { appareil: onThisDevice() })
             : dl && dl.loadedBytes && dl.stage !== 'finish'
-            ? `Téléchargement : ${dl.percent} %`
+            ? L('Téléchargement : {pct} %', { pct: dl.percent })
             : dl && dl.stage === 'finish'
-            ? 'Finition du fichier…'
-            : 'Téléchargement…';
+            ? L('Finition du fichier…')
+            : L('Téléchargement…');
     function offlineControl(item, client, { round = false } = {}) {
         const start = () => {
             if (downloadingIds.has(item.id)) return;
@@ -7318,6 +7660,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const broken = copy ? offlineProblems.get(item.id) || '' : '';
             const attrs = { type: 'button', style: { padding: '11px 16px' }, 'data-dl-control': item.id };
             let el;
+            // Sans le droit du serveur : ni télécharger, ni reprendre ; une copie déjà là reste.
+            if (!downloadingIds.has(item.id) && !(copy && !broken) && !downloadRight.may(item.serverId)) return null;
             if (downloadingIds.has(item.id)) {
                 const dl = downloadProgress.get(item.id) || { itemId: item.id, percent: 0, loadedBytes: 0, totalBytes: 0 };
                 el = round
@@ -7333,22 +7677,25 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'button',
                     { ...attrs, class: 'btn dl-control is-done', onClick: () => (round ? openDownloadedSheet(copy) : playOfflineCopy(copy)) },
                     icon('downloaded', { size: 17 }),
-                    round ? 'Téléchargé' : 'Lire la copie hors-ligne'
+                    round ? 'Téléchargé' : 'Lire la copie hors ligne'
                 );
             } else if (stoppedDownloads.has(item.id)) {
                 // Arrêté en route (l'appli fermée, l'appareil qui a repris la main) : il reprend où il en était.
                 const pct = Math.floor((stoppedDownloads.get(item.id).permille || 0) / 10);
                 el = h(
                     'button',
-                    { ...attrs, class: 'btn dl-control is-stopped', 'aria-label': `Reprendre le téléchargement, arrêté à ${pct} %`, onClick: () => resumeStoppedDownload(item.id, { item, client }) },
+                    { ...attrs, class: 'btn dl-control is-stopped', 'aria-label': L('Reprendre le téléchargement, arrêté à {pct} %', { pct }), onClick: () => resumeStoppedDownload(item.id, { item, client }) },
                     icon('download', { size: 17 }),
-                    `Reprendre (${pct} %)`
+                    L('Reprendre ({pct} %)', { pct })
                 );
             } else {
-                el = h('button', { ...attrs, class: 'btn dl-control', onClick: start }, icon('download', { size: 17 }), broken ? 'Retélécharger hors-ligne' : 'Télécharger hors-ligne');
+                el = h('button', { ...attrs, class: 'btn dl-control', onClick: start }, icon('download', { size: 17 }), broken ? 'Retélécharger hors ligne' : 'Télécharger hors ligne');
             }
             el.kaonaRedraw = () => {
-                if (el.parentNode) el.replaceWith(build());
+                if (!el.parentNode) return;
+                const next = build();
+                if (next) el.replaceWith(next);
+                else el.remove();
             };
             return el;
         };
@@ -7428,7 +7775,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             onClick: async () => {
                                 close();
                                 await removeOfflineCopy(copy);
-                                toast(`Copie de « ${copy.title} » supprimée de ${thisDeviceLabel()}`);
+                                toast(L('Copie de « {titre} » supprimée de {appareil}', { titre: copy.title, appareil: thisDeviceLabel() }));
                             },
                         },
                         icon('trash', { size: 15 }),
@@ -7468,7 +7815,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             return;
         }
         const dl = list[0];
-        const label = list.length > 1 ? `${list.length} téléchargements` : dl.loadedBytes ? `${dl.percent} %` : 'Préparation…';
+        const label = list.length > 1 ? L('{n} téléchargements', { n: list.length }) : dl.loadedBytes ? `${dl.percent} %` : L('Préparation…');
         if (!offlinePill || offlinePill.dataset.dlId !== dl.itemId) {
             if (offlinePill) offlinePill.remove();
             offlinePill = h(
@@ -7480,7 +7827,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             document.body.append(offlinePill);
         }
         offlinePill.querySelector('.dl-pill__text').textContent = label;
-        offlinePill.setAttribute('aria-label', `Téléchargement hors ligne de « ${dl.title} » : ${label}. Ouvrir la liste.`);
+        offlinePill.setAttribute('aria-label', L('Téléchargement hors ligne de « {titre} » : {etat}. Ouvrir la liste.', { titre: dl.title, etat: label }));
     }
 
     // L'écran reste allumé tant qu'un téléchargement tourne, l'appli devant (iOS le met en pause dès que
@@ -7546,13 +7893,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Ce qu'il y a dans la copie : son poids, sa piste audio, ses sous-titres.
     function offlineRowText(v) {
         const m = offlineManifests.get(v.itemId);
-        const parts = [`Prêt hors-ligne (${v.container || 'MP4'})`, dlBytes(v.size) || 'Stocké localement'];
+        const parts = [L('Prêt hors ligne ({format})', { format: v.container || 'MP4' }), dlBytes(v.size) || L('Stocké localement')];
         if (m) {
-            if (oneAudioTrack(m.kind) && m.audio) parts.push(`son ${langName(m.audio.lang) || m.audio.title || 'd’origine'}`);
+            if (oneAudioTrack(m.kind) && m.audio) parts.push(L('son {nom}', { nom: langName(m.audio.lang) || m.audio.title || L('d’origine') }));
             const n = (m.subtitles || []).length;
-            parts.push(n ? `${n} sous-titre${n > 1 ? 's' : ''}` : 'sans sous-titres');
+            parts.push(n ? L(n > 1 ? '{n} sous-titres' : '{n} sous-titre', { n }) : L('sans sous-titres'));
             // Le fichier n'a pas pu être refait en MP4 ordinaire (resté fragmenté) : il se lit, moins vite à parcourir.
-            if (m.regular === false) parts.push('copie lisible, déplacement plus lent');
+            if (m.regular === false) parts.push(L('copie lisible, déplacement plus lent'));
         }
         return parts.join(' · ');
     }
@@ -7561,7 +7908,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Pendant que ce titre se télécharge (relancé depuis le lecteur, par exemple), son fichier est celui
         // qui s'écrit : le retirer effacerait le téléchargement en cours.
         if (downloadingIds.has(v.itemId)) {
-            toast(`« ${v.title} » : téléchargement en cours, arrêtez-le d’abord`);
+            toast(L('« {titre} » : téléchargement en cours, arrêtez-le d’abord', { titre: v.title }));
             return;
         }
         await platform.removeOfflineFile(v.path).catch(() => {});
@@ -7594,11 +7941,20 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         });
     }
 
+    function sayDownloadRefused() {
+        toast(L('Ce serveur ne permet pas le téléchargement'));
+    }
+
     // « Télécharger » depuis une fiche ou la page Hors-ligne. Sur l'iPhone, la fenêtre demande d'abord la
     // qualité, le son et les sous-titres ; ailleurs le fichier du serveur part tel quel.
     function startOfflineDownload(item, client, { onProgress = null, before = null, after = null } = {}) {
         const run = async (options) => {
             try {
+                // Demandé avant `before` : une copie ne s'efface pas pour un téléchargement refusé.
+                if (client && !(await downloadRight.ask(item.serverId))) {
+                    sayDownloadRefused();
+                    return;
+                }
                 if (before) await before();
                 await downloadItemOffline(item, client, onProgress, options);
             } catch {
@@ -7659,7 +8015,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 'button',
                                 { class: 'dl-sheet__choice' + (S.quality === p.id ? ' is-on' : ''), type: 'button', 'aria-pressed': S.quality === p.id ? 'true' : 'false', onClick: () => { S.quality = p.id; draw(); } },
                                 h('strong', null, p.shortLabel),
-                                h('span', null, bytes ? `environ ${fmtBytes(bytes)}` : 'poids inconnu')
+                                h('span', null, bytes ? L('environ {taille}', { taille: fmtBytes(bytes) }) : 'poids inconnu')
                             );
                         })
                     ),
@@ -7669,9 +8025,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         direct
                             ? 'Le fichier du serveur est copié tel quel.'
                             : origine
-                            ? `Le fichier d’origine est téléchargé tel quel, à la vitesse du réseau, puis converti sur ${onThisDevice()} en un MP4 qu’il lit : l’image et le son ne sont pas recalculés${full.isDolbyVision ? ` (Dolby Vision : ${onThisDevice()} en affiche l’image ${dvBase()})` : ''}.`
+                            ? L('Le fichier d’origine est téléchargé tel quel, à la vitesse du réseau, puis converti sur {appareil} en un MP4 qu’il lit : l’image et le son ne sont pas recalculés.', { appareil: onThisDevice() }) + (full.isDolbyVision ? ' ' + L('Dolby Vision : {appareil} en affiche l’image {base}.', { appareil: onThisDevice(), base: dvBase() }) : '')
                             : S.quality === 'original'
-                            ? `Préparé par le serveur${way.reason ? ` (${way.reason})` : ''}, plus lentement qu’un fichier d’origine : l’image est gardée telle quelle dans un MP4 que l’iPhone lit.`
+                            ? L('Préparé par le serveur, plus lentement qu’un fichier d’origine : l’image est gardée telle quelle dans un MP4 que l’iPhone lit.') + (way.reason ? ` (${way.reason})` : '')
                             : 'Le serveur recalcule l’image à cette qualité pendant le téléchargement : plus léger, mais plus lent, sans Dolby Vision ni HDR.'
                     ),
                     h('h3', { class: 'dl-sheet__label' }, 'Son'),
@@ -7681,12 +8037,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         ? picker(String(chosen?.mpvAid ?? ''), audios.map((a) => [String(a.mpvAid), a.title || langName(a.lang)]), (v) => { S.aid = v; draw(); })
                         : h('p', { class: 'dl-sheet__note' }, audio ? audio.title || langName(audio.lang) : 'La piste du fichier.'),
                     way.swappedFrom
-                        ? h('p', { class: 'dl-sheet__note' }, `Le son ${heard(way.swappedFrom)} ne se lit pas sur ${onThisDevice()} : la piste ${audio.title || langName(audio.lang)} du même fichier est prise à la place.`)
+                        ? h('p', { class: 'dl-sheet__note' }, L('Le son {son} ne se lit pas sur {appareil} : la piste {titre} du même fichier est prise à la place.', { son: heard(way.swappedFrom), appareil: onThisDevice(), titre: audio.title || langName(audio.lang) }))
                         : null,
-                    !direct && audio ? h('p', { class: 'dl-sheet__note' }, `Une seule piste audio dans la copie, ${offlineAudioNote(audio, plan.kind)}.`) : null,
+                    !direct && audio ? h('p', { class: 'dl-sheet__note' }, L('Une seule piste audio dans la copie, {kind}.', { kind: offlineAudioNote(audio, plan.kind) })) : null,
                     h('h3', { class: 'dl-sheet__label' }, 'Sous-titres'),
                     subs.text.length
-                        ? h('p', { class: 'dl-sheet__note' }, `Gardé${subs.text.length > 1 ? 's' : ''} avec le film : ${names(subs.text)}.`)
+                        ? h('p', { class: 'dl-sheet__note' }, L(subs.text.length > 1 ? 'Gardés avec le film : {text}.' : 'Gardé avec le film : {text}.', { text: names(subs.text) }))
                         : h('p', { class: 'dl-sheet__note' }, 'Aucun sous-titre en texte dans ce fichier.'),
                     subs.text.length
                         ? h(
@@ -7700,7 +8056,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         ? h(
                               'p',
                               { class: 'dl-sheet__warn' },
-                              `${subs.image.length > 1 ? 'Ces sous-titres sont des images' : 'Ce sous-titre est une image'} (${names(subs.image)}) : ${subs.image.length > 1 ? 'ils ne peuvent' : 'il ne peut'} pas être gardé${subs.image.length > 1 ? 's' : ''} hors ligne.`
+                              subs.image.length > 1 ? L('Ces sous-titres sont des images ({noms}) : ils ne peuvent pas être gardés hors ligne.', { noms: names(subs.image) }) : L('Ce sous-titre est une image ({noms}) : il ne peut pas être gardé hors ligne.', { noms: names(subs.image) })
                           )
                         : null,
                     !space.enough
@@ -7708,8 +8064,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               'p',
                               { class: 'dl-sheet__warn' },
                               origine
-                                  ? `Il faut ${dlBytes(space.need)} de libre sur ${thisDeviceLabel()} le temps de la conversion (le fichier d’origine et sa copie), il en reste ${dlBytes(free)}${byServer ? ' : le serveur peut préparer le film à la place, plus lentement' : ''}.`
-                                  : `Il faut ${dlBytes(space.need)} de libre sur ${thisDeviceLabel()}, il en reste ${dlBytes(free)}.`
+                                  ? L('Il faut {besoin} de libre sur {appareil} le temps de la conversion (le fichier d’origine et sa copie), il en reste {libre}.', { besoin: dlBytes(space.need), appareil: thisDeviceLabel(), libre: dlBytes(free) }) + (byServer ? ' ' + L('Le serveur peut préparer le film à la place, plus lentement.') : '')
+                                  : L('Il faut {need} de libre sur {appareil}, il en reste {free}.', { need: dlBytes(space.need), appareil: thisDeviceLabel(), free: dlBytes(free) })
                           )
                         : null,
                     platform.os === 'ios'
@@ -7742,11 +8098,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // « cet iPhone », « ce téléphone », « cette TV », « ce Mac » ou « cet ordinateur », pour les textes de la page.
     function thisDeviceLabel() {
-        if (platform.tv) return 'cette TV';
-        if (platform.os === 'ios') return /iPad/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? 'cet iPad' : 'cet iPhone';
-        if (platform.android || platform.mobile) return 'ce téléphone';
-        if (platform.os === 'macos') return 'ce Mac';
-        return 'cet ordinateur';
+        if (platform.tv) return L('cette TV');
+        if (platform.os === 'ios') return /iPad/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? L('cet iPad') : L('cet iPhone');
+        if (platform.android || platform.mobile) return L('ce téléphone');
+        if (platform.os === 'macos') return L('ce Mac');
+        return L('cet ordinateur');
     }
 
     function renderOfflineView() {
@@ -7760,11 +8116,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'page__head' },
-                h('h1', { class: 'page__title' }, 'Hors-ligne'),
+                h('h1', { class: 'page__title' }, 'Hors ligne'),
                 h(
                     'span',
                     { class: 'page__count' },
-                    `${offlineVideos.length} fichier${offlineVideos.length > 1 ? 's' : ''}${totalOfflineBytes ? ' · ' + dlBytes(totalOfflineBytes) : ''}`
+                    `${L(offlineVideos.length > 1 ? '{n} fichiers' : '{n} fichier', { n: offlineVideos.length })}${totalOfflineBytes ? ' · ' + dlBytes(totalOfflineBytes) : ''}`
                 ),
                 // Téléphone : les fichiers de l'appareil sont ici aussi (plus d'onglet « Fichiers » à part).
                 isPhone() ? h('div', { class: 'page__actions' }, h('button', { class: 'btn', type: 'button', onClick: () => openLocalFilePicker() }, icon('openFile', { size: 16 }), 'Ouvrir un fichier')) : null
@@ -7772,11 +8128,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'card-panel' },
-                h('h3', { class: 'card-panel__title' }, `Vos films sur ${thisDeviceLabel()}`),
+                h('h3', { class: 'card-panel__title' }, L('Vos films sur {appareil}', { appareil: thisDeviceLabel() })),
                 h(
                     'p',
                     { class: 'card-panel__desc', style: { margin: 0 } },
-                    'Téléchargez un film ou un épisode depuis sa fiche (« Télécharger hors-ligne ») : il se lit ensuite sans connexion, dans le train ou en avion, avec la même qualité que sur Kaona.'
+                    'Téléchargez un film ou un épisode depuis sa fiche (« Télécharger hors ligne ») : il se lit ensuite sans connexion, dans le train ou en avion, avec la même qualité que sur Kaona.'
                 )
             ),
             // Les films préparés en 60 i/s sur ce PC (prepare60.js) ; rien ailleurs.
@@ -7843,18 +8199,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       'div',
                                       { class: 'video-row__main' },
                                       h('div', { class: 'video-row__title' }, p.title || 'Un film'),
-                                      h('div', { class: 'video-row__sub' }, `Arrêté à ${pct} % (${stoppedWhy(p)})${got ? ` · ${dlBytes(got)} reçus${total > got ? ` sur ${dlBytes(total)}` : ''}` : ''}`),
+                                      h('div', { class: 'video-row__sub' }, [L('Arrêté à {pct} % ({why})', { pct, why: L(stoppedWhy(p)) }), got ? (total > got ? L('{got} reçus sur {total}', { got: dlBytes(got), total: dlBytes(total) }) : L('{got} reçus', { got: dlBytes(got) })) : ''].filter(Boolean).join(' · ')),
                                       h('div', { class: 'hebdo-dl-bar' }, h('span', { style: { width: `${pct}%` } }))
                                   ),
                                   h('span', { class: 'badge badge--nas-dl' }, `${pct} %`),
                                   h(
                                       'div',
                                       { style: { display: 'flex', gap: '8px' } },
-                                      h('button', { class: 'btn btn--primary', type: 'button', onClick: () => resumeStoppedDownload(p.itemId) }, icon('download', { size: 15 }), 'Reprendre'),
+                                      downloadRight.may(p.context?.row?.serverId) ? h('button', { class: 'btn btn--primary', type: 'button', onClick: () => resumeStoppedDownload(p.itemId) }, icon('download', { size: 15 }), 'Reprendre') : null,
                                       platform.canCancelDownload
                                           ? h(
                                                 'button',
-                                                { class: 'btn', type: 'button', title: 'Effacer ce qui a été reçu', 'aria-label': `Effacer ce qui a été reçu de « ${p.title || 'ce film'} »`, onClick: () => discardStoppedDownload(p.itemId) },
+                                                { class: 'btn', type: 'button', title: 'Effacer ce qui a été reçu', 'aria-label': L('Effacer ce qui a été reçu de « {titre} »', { titre: p.title || L('ce film') }), onClick: () => discardStoppedDownload(p.itemId) },
                                                 icon('trash', { size: 15 })
                                             )
                                           : null
@@ -7882,21 +8238,21 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               h('div', { class: 'video-row__icon' }, icon(problem ? 'download' : 'downloaded', { size: 20 })),
                               h(
                                   'div',
-                                  { class: 'video-row__main', style: { cursor: busy ? 'default' : 'pointer' }, onClick: () => (busy ? null : problem ? redownloadOffline(v) : playOfflineCopy(v)) },
+                                  { class: 'video-row__main', style: { cursor: busy ? 'default' : 'pointer' }, onClick: () => (busy ? null : !problem ? playOfflineCopy(v) : downloadRight.may(v.serverId) ? redownloadOffline(v) : sayDownloadRefused()) },
                                   h('div', { class: 'video-row__title' }, v.title),
                                   h('div', { class: 'video-row__sub' }, problem ? offlineProblemText(problem) : offlineRowText(v))
                               ),
                               h(
                                   'div',
                                   { class: 'badges' },
-                                  problem ? h('span', { class: 'badge badge--nas-dl' }, 'À retélécharger') : h('span', { class: 'badge badge--nas-ok' }, 'Hors-ligne'),
+                                  problem ? h('span', { class: 'badge badge--nas-dl' }, 'À retélécharger') : h('span', { class: 'badge badge--nas-ok' }, 'Hors ligne'),
                                   renderBadges(v)
                               ),
                               h(
                                   'div',
                                   { style: { display: 'flex', gap: '8px' } },
                                   problem
-                                      ? h('button', { class: 'btn btn--primary', type: 'button', disabled: busy, onClick: () => redownloadOffline(v) }, icon('download', { size: 15 }), busy ? 'Téléchargement…' : 'Retélécharger')
+                                      ? downloadRight.may(v.serverId) ? h('button', { class: 'btn btn--primary', type: 'button', disabled: busy, onClick: () => redownloadOffline(v) }, icon('download', { size: 15 }), busy ? 'Téléchargement…' : 'Retélécharger') : null
                                       : h('button', { class: 'btn btn--primary', type: 'button', disabled: busy, onClick: () => playOfflineCopy(v) }, icon('play', { size: 15 }), 'Lire sans réseau'),
                                   h(
                                       'button',
@@ -7905,8 +8261,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           type: 'button',
                                           // Pas pendant que ce titre se télécharge : c'est son fichier qui s'écrit.
                                           disabled: busy,
-                                          title: busy ? 'Téléchargement en cours' : 'Supprimer la copie hors-ligne',
-                                          'aria-label': busy ? 'Suppression impossible : téléchargement en cours' : 'Supprimer la copie hors-ligne',
+                                          title: busy ? 'Téléchargement en cours' : 'Supprimer la copie hors ligne',
+                                          'aria-label': busy ? 'Suppression impossible : téléchargement en cours' : 'Supprimer la copie hors ligne',
                                           onClick: async () => {
                                               await removeOfflineCopy(v);
                                               render();
@@ -7919,7 +8275,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           );
                       })
                   )
-                : h('p', { style: { color: 'var(--k-dim)' } }, 'Aucun film ou épisode téléchargé hors-ligne.')
+                : h('p', { style: { color: 'var(--k-dim)' } }, 'Aucun film ou épisode téléchargé hors ligne.')
         );
         // Téléphone : les vidéos de l'appareil déjà ouvertes (Fichiers), à reprendre d'ici.
         // Pas les copies hors ligne déjà lues : elles sont dans la liste du dessus (elles y étaient deux fois).
@@ -7929,7 +8285,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'section',
                     { class: 'section' },
-                    h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, `Vidéos de ${thisDeviceLabel()}`)),
+                    h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, L('Vidéos de {appareil}', { appareil: thisDeviceLabel() }))),
                     h('div', { class: 'poster-row device-row' }, deviceFiles.slice(0, 20).map(deviceVideoCard))
                 )
             );
@@ -8006,8 +8362,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const wrap = h('div', null, skeleton('detail', 'Chargement de la fiche…'));
         main.append(wrap);
 
+        let answered = false;
         try {
             const item = await client.getItemDetails(rawId);
+            answered = true;
             // Venu de l'Accueil Kaona (« Reprendre ») : on lance la lecture, une seule fois.
             if (route.autoplay && route.rawId === rawId) {
                 route = { ...route, autoplay: false, raw: `#/item/${serverId}/${rawId}` };
@@ -8111,7 +8469,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           value: s.isExternal ? `ext:${idx}` : String(s.mpvSid),
                                           selected: (s.isExternal ? `ext:${idx}` : String(s.mpvSid)) === chosenSid,
                                       },
-                                      `${s.aiBadge ? `[${s.aiBadge}] ` : ''}${s.title} (${s.codec}${s.isExternal ? ' · Externe' : ''})`
+                                      `${s.aiBadge ? `[${s.aiBadge}] ` : ''}${s.title} (${s.codec}${s.isExternal ? ` · ${L('Externe')}` : ''})`
                                   )
                               )
                           )
@@ -8178,7 +8536,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 await client.setFavorite(item.rawId, item.favorite).catch(() => {});
                 // L'accueil (rangée « Mes favoris », bandeau) suit tout de suite.
                 favItems = item.favorite ? [item, ...favItems.filter((x) => x.rawId !== item.rawId)] : favItems.filter((x) => x.rawId !== item.rawId);
-                toast(item.favorite ? 'Ajouté aux Favoris ♥' : 'Retiré des Favoris');
+                toast(item.favorite ? 'Ajouté aux Favoris' : 'Retiré des Favoris');
                 // render() vide la page avant de redessiner la fiche (renderItemDetail l'ajoute) : après le rebond du
                 // cœur (0,46 s). Toujours, comme avant : la page montrée (la fiche, ou celle où l'on est allé) suit.
                 setTimeout(() => render(), Math.max(0, (btn ? 480 : 0) - (Date.now() - startedAt)));
@@ -8334,7 +8692,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       item.officialRating ? h('span', { class: 'cert-badge' }, item.officialRating) : null
                                   ),
                                   item.genres && item.genres.length ? h('div', { class: 'detail-hero__meta-row is-dim' }, item.genres.slice(0, 3).join(' · ')) : null,
-                                  item.directors?.length ? h('div', { class: 'detail-hero__meta-row is-dim' }, `Réalisé par ${item.directors.join(', ')}`) : null
+                                  item.directors?.length ? h('div', { class: 'detail-hero__meta-row is-dim' }, L('Réalisé par {directors}', { directors: item.directors.join(', ') })) : null
                               )
                             : h(
                             'div',
@@ -8602,7 +8960,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', null, `Erreur : ${err.message}`));
+            // Personne au bout : dit comme sur l'accueil. Une réponse du serveur, ou une adresse à changer, garde sa raison.
+            const silent = !answered && (err instanceof TypeError || !!err?.noAnswer || !err?.message);
+            const retry = () => {
+                wrap.remove();
+                renderItemDetail(serverId, rawId);
+            };
+            wrap.append(
+                silent
+                    ? h(
+                          'div',
+                          { class: 'card-panel server-down' },
+                          h('h3', { class: 'card-panel__title' }, 'Le serveur ne répond pas'),
+                          h('button', { class: 'btn btn--primary', type: 'button', onClick: retry }, icon('refresh', { size: 16 }), 'Réessayer')
+                      )
+                    : h('p', null, L('Erreur : {message}', { message: err?.message || String(err) }))
+            );
         }
     }
 
@@ -8619,7 +8992,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'page__head' },
                 h('h1', { class: 'page__title' }, desk ? 'Fichiers locaux' : 'Fichiers vidéo locaux'),
-                h('span', { class: 'page__count' }, `${localVideos.length} fichiers`),
+                h('span', { class: 'page__count' }, L(localVideos.length > 1 ? '{n} fichiers' : '{n} fichier', { n: localVideos.length })),
                 h(
                     'div',
                     { class: 'page__actions' },
@@ -8651,15 +9024,17 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ),
             desk
                 ? atelierPage({ platform, localVideos, openInfo: (v) => openLocalFileInfoPanel(v), pickFile: () => platform.pickVideoFile(), toast: (m) => toast(m), go: (hsh) => go(hsh), assemble: (p) => atelierMergeWith(p) && go('#/atelier/assembler'), nas: nasAtelierAllowed() ? () => nasAtelierHost().ready() : false, embedded: true })
-                : null,
+                : '', // append écrirait « null »
             h(
                 'div',
                 { class: 'card-panel' },
-                h('h3', { class: 'card-panel__title' }, `Les vidéos de ${thisDeviceLabel()}`),
+                h('h3', { class: 'card-panel__title' }, L('Les vidéos de {appareil}', { appareil: thisDeviceLabel() })),
                 h(
                     'p',
                     { class: 'card-panel__desc', style: { marginBottom: 0 } },
-                    'Glissez-déposez n’importe quel fichier .mkv, .mp4, .mov ou .ts directement dans la fenêtre Kaona Player, ou cliquez sur « Ouvrir un fichier… » pour le lire tout de suite, Dolby Vision compris.'
+                    isPhone()
+                        ? 'Choisissez un fichier .mkv, .mp4, .mov ou .ts avec « Ouvrir un fichier… » : il se lit tout de suite.'
+                        : 'Glissez-déposez n’importe quel fichier .mkv, .mp4, .mov ou .ts directement dans la fenêtre Kaona Player, ou cliquez sur « Ouvrir un fichier… » pour le lire tout de suite, Dolby Vision compris.'
                 )
             ),
             localVideos.length > 0
@@ -8693,7 +9068,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               h(
                                   'div',
                                   { style: { fontSize: '12px', color: 'var(--k-dim)', whiteSpace: 'nowrap' } },
-                                  v.positionSec > 15 ? `Reprendre ${fmtTime(v.positionSec)} · ` : '',
+                                  v.positionSec > 15 ? `${L('Reprendre à {time}', { time: fmtTime(v.positionSec) })} · ` : '',
                                   fmtBytes(v.size)
                               ),
                               h(
@@ -8766,7 +9141,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                     class: 'btn btn--primary',
                                     type: 'button',
                                     onClick: () =>
-                                        requestAccountServer(src, (t) => (status.textContent = t)).catch((err) => (status.textContent = `Erreur : ${err.message}`)),
+                                        requestAccountServer(src, (t) => (status.textContent = t)).catch((err) => (status.textContent = L('Erreur : {e}', { e: err.message }))),
                                 },
                                 'Ajouter sans mot de passe'
                             )
@@ -8797,10 +9172,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const handleSignIn = async (e) => {
             e.preventDefault();
             if (!srvUrl.trim() || !srvUser.trim()) {
-                statusEl.textContent = 'Veuillez renseigner l’adresse du serveur Jellyfin et votre identifiant.';
+                statusEl.textContent = L('Veuillez renseigner l’adresse du serveur Jellyfin et votre identifiant.');
                 return;
             }
-            statusEl.textContent = 'Connexion au serveur Jellyfin…';
+            statusEl.textContent = L('Connexion au serveur Jellyfin…');
             try {
                 const deviceId = await getDeviceId();
                 const info = await probeJellyfin(srvUrl, platform.fetchImpl);
@@ -8811,10 +9186,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     deviceId,
                     fetchImpl: platform.fetchImpl,
                 });
-                const id = 'jf_' + Math.random().toString(36).slice(2, 9);
+                // Une ligne dont l'adresse renvoie ailleurs, pour ce compte de ce serveur : elle prend cette adresse
+                // (dans Kaona Player, une ligne de plus : movedRow).
+                const row = movedRow(servers, movedServers, auth, { inPlayer: inPlayer() });
                 const saved = {
-                    id,
-                    name: srvName.trim() || info?.ServerName || 'Jellyfin',
+                    ...(row || { id: 'jf_' + Math.random().toString(36).slice(2, 9) }),
+                    name: (row && row.name) || srvName.trim() || info?.ServerName || 'Jellyfin',
                     kind: 'jellyfin',
                     url: normalizeJellyfinUrl(srvUrl),
                     username: auth.username,
@@ -8829,53 +9206,49 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 // Ce compte Jellyfin devient le profil de l'appareil (son Kaona ID), s'il est celui du lecteur réseau.
                 syncProfile(saved).catch(() => {});
             } catch (err) {
-                statusEl.textContent = `Erreur : ${err.message}`;
+                statusEl.textContent = L('Erreur : {e}', { e: err.message });
             }
         };
 
         const handleQuickConnect = async () => {
             if (!srvUrl.trim()) {
-                statusEl.textContent = 'Entrez d’abord l’adresse de votre serveur Jellyfin.';
+                statusEl.textContent = L('Entrez d’abord l’adresse de votre serveur Jellyfin.');
                 return;
             }
-            statusEl.textContent = 'Demande de code Quick Connect…';
+            statusEl.textContent = L('Demande de code Quick Connect…');
             try {
                 const deviceId = await getDeviceId();
                 const qc = await startQuickConnect({ url: srvUrl, deviceId, fetchImpl: platform.fetchImpl });
-                statusEl.textContent = `Code Quick Connect : ${qc.code} — Autorisez ce code dans votre interface Jellyfin…`;
-                const poll = setInterval(async () => {
-                    try {
-                        const auth = await pollQuickConnect({
-                            url: srvUrl,
-                            secret: qc.secret,
-                            deviceId,
-                            fetchImpl: platform.fetchImpl,
-                        });
-                        if (auth) {
-                            clearInterval(poll);
-                            const id = 'jf_' + Math.random().toString(36).slice(2, 9);
-                            const saved = {
-                                id,
-                                name: srvName.trim() || 'Jellyfin',
-                                kind: 'jellyfin',
-                                url: normalizeJellyfinUrl(srvUrl),
-                                username: auth.username,
-                                token: auth.token,
-                                user_id: auth.userId,
-                                added_at: Date.now(),
-                            };
-                            await db.saveServer(saved);
-                            toast('Connecté via Quick Connect !');
-                            await reloadServers();
-                            go('#/');
-                            syncProfile(saved).catch(() => {});
-                        }
-                    } catch {
-                        clearInterval(poll);
-                    }
-                }, QC_POLL_MS);
+                statusEl.textContent = L('Code Quick Connect : {code} — Autorisez ce code dans votre interface Jellyfin…', { code: qc.code });
+                // Un nouveau code remplace le précédent.
+                const run = ++quickConnectRun;
+                const auth = await waitQuickConnect({
+                    url: srvUrl,
+                    secret: qc.secret,
+                    deviceId,
+                    fetchImpl: platform.fetchImpl,
+                    everyMs: QC_POLL_MS,
+                    stopped: () => run !== quickConnectRun,
+                });
+                if (!auth) return;
+                const row = movedRow(servers, movedServers, auth, { inPlayer: inPlayer() });
+                const saved = {
+                    ...(row || { id: 'jf_' + Math.random().toString(36).slice(2, 9) }),
+                    name: (row && row.name) || srvName.trim() || 'Jellyfin',
+                    kind: 'jellyfin',
+                    url: normalizeJellyfinUrl(srvUrl),
+                    username: auth.username,
+                    token: auth.token,
+                    user_id: auth.userId,
+                    added_at: Date.now(),
+                };
+                await db.saveServer(saved);
+                toast('Connecté via Quick Connect !');
+                await reloadServers();
+                go('#/');
+                syncProfile(saved).catch(() => {});
             } catch (err) {
-                statusEl.textContent = `Erreur Quick Connect : ${err.message}`;
+                statusEl.textContent = L('Erreur Quick Connect : {e}', { e: err.message });
             }
         };
 
@@ -8883,7 +9256,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             e.preventDefault();
             const newKey = seerrKeyInput.trim() || seerrConfig.apiKey;
             if (!seerrUrlInput.trim()) {
-                seerrStatusEl.textContent = 'Indiquez l’adresse de votre Seerr.';
+                seerrStatusEl.textContent = L('Indiquez l’adresse de votre Seerr.');
                 return;
             }
             seerrUrlSaved = true;
@@ -8896,7 +9269,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             seerrClient = createSeerrClient({ ...seerrConfig, fetchImpl: platform.fetchImpl });
             hebdoData = null;
             seerrKeyInput = '';
-            seerrStatusEl.textContent = 'Configuration Seerr enregistrée (clé API stockée localement et masquée).';
+            seerrStatusEl.textContent = L('Configuration Seerr enregistrée (clé API stockée localement et masquée).');
             toast('Seerr configuré pour « Prochainement » !');
             render();
         };
@@ -8925,7 +9298,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       'div',
                                       { class: 'video-row__main' },
                                       h('div', { class: 'video-row__title' }, s.name),
-                                      h('div', { class: 'video-row__sub' }, `${s.url} · Utilisateur : ${s.username}`)
+                                      h('div', { class: 'video-row__sub' }, `${s.url} · ${L('Utilisateur : {nom}', { nom: s.username })}`),
+                                      movedServers.has(s.id) ? h('div', { class: 'video-row__sub video-row__note' }, movedNote(movedServers.get(s.id))) : null
                                   ),
                                   h(
                                       'button',
@@ -9020,7 +9394,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             type: 'button',
                             onClick: () => {
                                 if (!srvUrl.trim()) {
-                                    statusEl.textContent = 'Tapez d’abord l’adresse du serveur Jellyfin.';
+                                    statusEl.textContent = L('Tapez d’abord l’adresse du serveur Jellyfin.');
                                     return;
                                 }
                                 const picker = openProfilePicker({
@@ -9054,13 +9428,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           h(
                               'span',
                               { class: 'badge ' + (seerrClient.configured ? 'badge--nas-ok' : '') },
-                              seerrClient.configured ? '✓ Jeton configuré (masqué)' : 'Non configuré'
+                              seerrClient.configured ? 'Jeton configuré (masqué)' : 'Non configuré'
                           )
                       ),
                       h(
                           'p',
                           { class: 'card-panel__desc' },
-                          'Relie l’onglet « Prochainement » à Seerr pour demander un film ou une série sur votre NAS et suivre les téléchargements en direct. La clé API n’est jamais affichée en clair.'
+                          'Relie l’onglet « Prochainement » à Seerr pour demander un film ou une série sur votre serveur et suivre les téléchargements en direct. La clé API n’est jamais affichée en clair.'
                       ),
                       h(
                           'div',
@@ -9117,9 +9491,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                         onClick: async () => {
                                             try {
                                                 const st = await seerrClient.testConnection();
-                                                seerrStatusEl.textContent = `Connexion Seerr opérationnelle (v${st.version}) !`;
+                                                seerrStatusEl.textContent = L('Seerr répond (version {version}).', { version: st.version });
                                             } catch (err) {
-                                                seerrStatusEl.textContent = `Erreur Seerr : ${err.message}`;
+                                                seerrStatusEl.textContent = L('Erreur Seerr : {e}', { e: err.message });
                                             }
                                         },
                                     },
@@ -9205,6 +9579,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // deviner) ; la demande de code et l'échange final peuvent être limités par le serveur frontal : l'échange
     // est retenté toutes les 15 s.
     const QC_POLL_MS = 2000;
+    let quickConnectRun = 0; // le code demandé dans « Ajouter un serveur » : le dernier seulement est attendu
     const QC_EXCHANGE_RETRY_MS = 15000;
     async function startConnect() {
         if (connectStop || !kaona.isSignedIn() || typeof kaona.connectInbox !== 'function') return;
@@ -9262,8 +9637,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (args.user && srv.username && String(args.user).toLowerCase() !== String(srv.username).toLowerCase()) return;
         const who = args.name || 'Un appareil';
         const ok = confirm(
-            `${who} demande l’accès à votre serveur Jellyfin « ${srv.name} ».\n\n` +
-                `Le code affiché sur cet appareil doit finir par ${quickConnectCodeEnd(code)}. Autoriser ?`
+            `${L('{qui} demande l’accès à votre serveur Jellyfin « {serveur} ».', { qui: who, serveur: srv.name })}\n\n` +
+                L('Le code affiché sur cet appareil doit finir par {code}. Autoriser ?', { code: quickConnectCodeEnd(code) })
         );
         if (!ok) return;
         try {
@@ -9275,9 +9650,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     Authorization: `MediaBrowser Client="Kaona Video", Device="${platform.tv ? 'Kaona TV' : 'Kaona'}", DeviceId="${await getDeviceId()}", Version="${JELLYFIN_VERSION}", Token="${srv.token}"`,
                 },
             });
-            toast(res.ok ? `${who} peut maintenant utiliser votre serveur Jellyfin` : `Jellyfin a refusé (${res.status})`);
+            toast(res.ok ? L('{who} peut maintenant utiliser votre serveur Jellyfin', { who }) : L('Jellyfin a refusé ({status})', { status: res.status }));
         } catch (err) {
-            toast(`Jellyfin injoignable : ${err.message}`);
+            toast(L('Jellyfin injoignable : {e}', { e: err.message }));
         }
     }
 
@@ -9333,7 +9708,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 user: source.username || '',
             };
             for (const d of others) await kaona.connectCommand({ from: deviceId, to: d.id, cmd: 'jellyfinQuickConnect', args }).catch(() => {});
-            onStatus(`Validez sur votre téléphone ou votre PC : code ${qc.code} (il finit par ${quickConnectCodeEnd(qc.code)}).`);
+            onStatus(L('Validez sur votre téléphone ou votre PC : code {code} (il finit par {fin}).', { code: qc.code, fin: quickConnectCodeEnd(qc.code) }));
             const saveQcServer = async (auth) => {
                 const saved = {
                     id: 'jf_' + Math.random().toString(36).slice(2, 9),
@@ -9346,7 +9721,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     added_at: Date.now(),
                 };
                 await db.saveServer(saved);
-                toast(`Serveur « ${saved.name} » ajouté`);
+                toast(L('Serveur « {name} » ajouté', { name: saved.name }));
                 await reloadServers();
                 syncProfile(saved).catch(() => {});
             };
@@ -9384,7 +9759,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const missing = await accountServersMissing();
         if (!missing.length) return;
         toast('Recherche de votre serveur Jellyfin sur votre compte…');
-        requestAccountServer(missing[0], (t) => toast(t, 9000)).catch((err) => toast(`Serveur du compte : ${err.message}`, 8000));
+        requestAccountServer(missing[0], (t) => toast(t, 9000)).catch((err) => toast(L('Serveur du compte : {e}', { e: err.message }), 8000));
     }
 
     // Un serveur ajouté ici rejoint le compte (son adresse et son utilisateur, rien d'autre).
@@ -9474,15 +9849,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function approvePairCodeOnce(raw, statusEl) {
         const code = pairCodeFrom(raw);
         if (!code) {
-            statusEl.textContent = 'Code invalide : 8 lettres et chiffres, comme ABCD-EFGH.';
+            statusEl.textContent = L('Code invalide : 8 lettres et chiffres, comme ABCD-EFGH.');
             return;
         }
-        statusEl.textContent = 'Recherche de l’appareil…';
+        statusEl.textContent = L('Recherche de l’appareil…');
         let info;
         try {
             info = await kaona.lookupDeviceCode(code);
         } catch (err) {
-            statusEl.textContent = `Erreur : ${err.message}`;
+            statusEl.textContent = L('Erreur : {e}', { e: err.message });
             return;
         }
         const name = info?.device || L('cet appareil');
@@ -9491,7 +9866,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const notice = pairCodeNotice(info);
         const lines = [];
         if (notice.otherNetwork) {
-            lines.push(`⚠ ${L('Attention : ce code a été demandé depuis un autre réseau.')}`);
+            lines.push(L('Attention : ce code a été demandé depuis un autre réseau.'));
             lines.push(L('Ne le validez que si l’appareil est devant vous : sinon, quelqu’un connecterait son appareil à votre compte.'));
             lines.push('');
         }
@@ -9507,10 +9882,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         try {
             await kaona.approveDeviceCode(code, null);
-            statusEl.textContent = `« ${name} » est connecté.`;
-            toast(`${name} est connecté à votre Kaona ID`);
+            statusEl.textContent = L('« {name} » est connecté.', { name });
+            toast(L('{name} est connecté à votre Kaona ID', { name }));
         } catch (err) {
-            statusEl.textContent = `Erreur : ${err.message}`;
+            statusEl.textContent = L('Erreur : {e}', { e: err.message });
         }
     }
 
@@ -9540,7 +9915,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       return;
                                   }
                                   scanBox.hidden = false;
-                                  status.textContent = 'Visez le QR code affiché par l’autre appareil.';
+                                  status.textContent = L('Visez le QR code affiché par l’autre appareil.');
                                   try {
                                       scanner = await scanPairQr(video, (code) => {
                                           scanner = null;
@@ -9549,7 +9924,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       });
                                   } catch (err) {
                                       scanBox.hidden = true;
-                                      status.textContent = `Caméra : ${err.message || err}`;
+                                      status.textContent = L('Caméra : {e}', { e: err.message || err });
                                   }
                               },
                           },
@@ -9601,9 +9976,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         type: 'button',
                         style: { marginTop: '14px' },
                         onClick: async () => {
-                            if (!confirm('Déconnecter cet appareil de votre Kaona ID ?')) return;
+                            if (!confirm(L('Déconnecter cet appareil de votre Kaona ID ?'))) return;
                             stopConnect();
                             await kaona.signOut().catch(() => {});
+                            forgetRemoteBox();
                             adminState = { ok: false, error: '' };
                             vipState = { ok: false };
                             toast('Appareil déconnecté de Kaona ID');
@@ -9623,7 +9999,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             {
                 onSubmit: async (e) => {
                     e.preventDefault();
-                    status.textContent = 'Connexion…';
+                    status.textContent = L('Connexion…');
                     try {
                         await kaona.verify({ email: email.trim(), code: code.trim(), device: platform.tv ? 'Kaona TV' : kaonaDevice() });
                         toast('Connecté à votre Kaona ID');
@@ -9632,7 +10008,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         autoRequestAccountServer();
                         render();
                     } catch (err) {
-                        status.textContent = `Erreur : ${err.message}`;
+                        status.textContent = L('Erreur : {e}', { e: err.message });
                     }
                 },
             },
@@ -9675,12 +10051,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         class: 'btn',
                         type: 'button',
                         onClick: async () => {
-                            status.textContent = 'Envoi du code…';
+                            status.textContent = L('Envoi du code…');
                             try {
                                 const r = await kaona.requestMagicLink(email);
-                                status.textContent = `Code envoyé à ${r.email}, valable ${r.expiresInMinutes} minutes.`;
+                                status.textContent = L('Code envoyé à {email}, valable {minutes} minutes.', { email: r.email, minutes: r.expiresInMinutes });
                             } catch (err) {
-                                status.textContent = `Erreur : ${err.message}`;
+                                status.textContent = L('Erreur : {e}', { e: err.message });
                             }
                         },
                     },
@@ -9697,7 +10073,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 await startPairWait();
             } catch (err) {
-                toast(err.status === 429 ? 'Trop de codes demandés : réessayez dans quelques minutes.' : `Erreur : ${err.message}`);
+                toast(err.status === 429 ? 'Trop de codes demandés : réessayez dans quelques minutes.' : L('Erreur : {e}', { e: err.message }));
             } finally {
                 pairBusy = false;
             }
@@ -9778,14 +10154,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                   'p',
                   { class: 'card-panel__desc' },
                   h('strong', null, jf?.name || me.handle),
-                  me.email ? ` · Kaona ID ${me.email}` : ' · compte Jellyfin',
+                  me.email ? ` · Kaona ID ${me.email}` : ` · ${L('compte Jellyfin')}`,
                   isRealAdmin() ? h('span', { class: 'badge badge--dv', style: { marginLeft: '8px' } }, 'Admin') : null
               )
             : profileError
               ? h(
                     'div',
                     null,
-                    h('p', { class: 'card-panel__desc', style: { color: 'var(--k-accent)' } }, `Le profil n’a pas pu s’ouvrir : ${profileError}`),
+                    h('p', { class: 'card-panel__desc', style: { color: 'var(--k-accent-ink, var(--k-accent))' } }, L('Le profil n’a pas pu s’ouvrir : {e}', { e: L(profileError) })),
                     h('button', { class: 'btn', type: 'button', onClick: () => syncProfile() }, 'Réessayer')
                 )
               : h(
@@ -9802,13 +10178,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           style: { marginTop: '14px' },
                           onSubmit: async (e) => {
                               e.preventDefault();
-                              linkStatus.textContent = 'Liaison du compte…';
+                              linkStatus.textContent = L('Liaison du compte…');
                               try {
                                   await linkProfileEmail(email.trim(), code.trim());
                                   toast('Profil relié à votre Kaona ID');
                                   render();
                               } catch (err) {
-                                  linkStatus.textContent = `Erreur : ${err.message}`;
+                                  linkStatus.textContent = L('Erreur : {e}', { e: err.message });
                               }
                           },
                       },
@@ -9839,12 +10215,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   class: 'btn',
                                   type: 'button',
                                   onClick: async () => {
-                                      linkStatus.textContent = 'Envoi du code…';
+                                      linkStatus.textContent = L('Envoi du code…');
                                       try {
                                           const r = await kaona.requestMagicLink(email);
-                                          linkStatus.textContent = `Code envoyé à ${r.email}, valable ${r.expiresInMinutes} minutes.`;
+                                          linkStatus.textContent = L('Code envoyé à {email}, valable {minutes} minutes.', { email: r.email, minutes: r.expiresInMinutes });
                                       } catch (err) {
-                                          linkStatus.textContent = `Erreur : ${err.message}`;
+                                          linkStatus.textContent = L('Erreur : {e}', { e: err.message });
                                       }
                                   },
                               },
@@ -9861,13 +10237,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             { class: 'card-panel' },
             h('h2', { class: 'card-panel__title' }, 'Mon profil'),
             who,
-            isRealAdmin() && !previewNonAdmin() && !adminState.ok && adminState.error
-                ? h('p', { class: 'card-panel__desc', style: { color: 'var(--k-dim)' } }, `Administration : ${adminState.error}`)
+            adminAccessNote(),
+            hasAdminAccess() && !previewNonAdmin() && !adminState.ok && adminState.error
+                ? h('p', { class: 'card-panel__desc', style: { color: 'var(--k-dim)' } }, L('Administration : {e}', { e: adminState.error }))
                 : null,
             h(
                 'p',
                 { class: 'card-panel__desc' },
-                'Appliquées au lancement d’une lecture, sauf si vous choisissez une piste à la main. Quand l’audio est déjà dans la langue des sous-titres, seuls ses sous-titres forcés s’affichent. Barres noires : le NAS repère où est l’image de chaque film (la première fois, quelques minutes), puis le lecteur de Windows recadre.'
+                'Appliquées au lancement d’une lecture, sauf si vous choisissez une piste à la main. Quand l’audio est déjà dans la langue des sous-titres, seuls ses sous-titres forcés s’affichent. Barres noires : le serveur repère où est l’image de chaque film (la première fois, quelques minutes), puis le lecteur de Windows recadre.'
             ),
             h(
                 'div',
@@ -9919,7 +10296,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           h(
                               'select',
                               { class: 'select', onChange: (e) => updateProfilePrefs({ hdrPriority: e.target.value }) },
-                              HDR_PRIORITIES.map(([id, name]) => h('option', { value: id, selected: p.hdrPriority === id }, `${name} d’abord`))
+                              HDR_PRIORITIES.map(([id, name]) => h('option', { value: id, selected: p.hdrPriority === id }, L('{name} d’abord', { name })))
                           )
                       )
                     : null
@@ -9954,10 +10331,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     type: 'button',
                     style: { '--tracker': t.color },
                     'aria-expanded': 'false',
-                    'aria-label': t.ready ? `${t.name} : ${t.what}` : `${t.name} : bientôt`,
+                    'aria-label': t.ready ? `${t.name} : ${t.what}` : L('{name} : bientôt', { name: t.name }),
                     onClick: () => {
                         if (!t.ready) {
-                            toast(`${t.name} : pas encore branché dans Kaona`);
+                            toast(L('{name} : pas encore branché dans Kaona', { name: t.name }));
                             return;
                         }
                         open = open === t.key ? '' : t.key;
@@ -10005,7 +10382,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 try {
                     const s = await svc.poll();
                     if (s && s.linked) {
-                        toast(`${svc.name} est relié`);
+                        toast(L('{name} est relié', { name: svc.name }));
                         syncTrackers(true);
                     }
                     show(s);
@@ -10032,20 +10409,20 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 label
             );
         const desc = (text) => h('p', { class: 'card-panel__desc', 'aria-live': 'polite' }, text);
-        const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+        const plural = (n, word) => L(`{n} ${word}${n > 1 ? 's' : ''}`, { n });
         const show = (s, error = '') => {
             clearTimeout(timer);
-            if (error) return box.replaceChildren(desc(`${svc.name} : ${error}`), act('Réessayer', () => svc.get()));
-            if (!s) return box.replaceChildren(desc(`Connectez votre Kaona ID pour relier ${svc.name}.`));
-            if (!s.configured) return box.replaceChildren(desc(`${svc.name} n’est pas encore configuré sur le serveur Kaona.`));
+            if (error) return box.replaceChildren(desc(`${svc.name} : ${L(error)}`), act('Réessayer', () => svc.get()));
+            if (!s) return box.replaceChildren(desc(L('Connectez votre Kaona ID pour relier {service}.', { service: svc.name })));
+            if (!s.configured) return box.replaceChildren(desc(L('{service} n’est pas encore configuré sur le serveur Kaona.', { service: svc.name })));
             if (s.linked) {
                 const n = s.sent || { movies: 0, episodes: 0 };
-                const missed = s.missed ? ` ${plural(s.missed, 'titre')} inconnu${s.missed > 1 ? 's' : ''} de ${svc.name}, laissé${s.missed > 1 ? 's' : ''} de côté.` : '';
+                const missed = s.missed ? ` ${L(s.missed > 1 ? '{n} titres inconnus de {service}, laissés de côté.' : '{n} titre inconnu de {service}, laissé de côté.', { n: s.missed, service: svc.name })}` : '';
                 return box.replaceChildren(
                     desc(
-                        `Relié au compte ${s.username || svc.name}. Les films et les épisodes que vous finissez sur Kaona s’ajoutent à votre historique ${svc.name}. ` +
-                            (s.syncedAt ? `${plural(n.movies, 'film')} et ${plural(n.episodes, 'épisode')} envoyés jusqu’ici.` + missed : 'Premier envoi en cours…') +
-                            ` Rien n’est jamais retiré de ${svc.name}.`
+                        L('Relié au compte {compte}. Les films et les épisodes que vous finissez sur Kaona s’ajoutent à votre historique {service}.', { compte: s.username || svc.name, service: svc.name }) + ' ' +
+                            (s.syncedAt ? L('{films} et {episodes} envoyés jusqu’ici.', { films: plural(n.movies, 'film'), episodes: plural(n.episodes, 'épisode') }) + missed : L('Premier envoi en cours…')) +
+                            ' ' + L('Rien n’est jamais retiré de {service}.', { service: svc.name })
                     ),
                     h(
                         'div',
@@ -10054,7 +10431,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             await syncTrackers(true);
                             return svc.get();
                         }),
-                        act(`Délier ${svc.name}`, () => svc.unlink(), 'btn btn--ghost')
+                        act(L('Délier {service}', { service: svc.name }), () => svc.unlink(), 'btn btn--ghost')
                     )
                 );
             }
@@ -10071,7 +10448,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'div',
                             null,
-                            desc(`Sur votre téléphone ou votre ordinateur, ouvrez ${String(s.pending.url).replace('https://', '')} (ou lisez le QR code), connectez-vous à ${svc.name}, puis tapez ce code :`),
+                            desc(L('Sur votre téléphone ou votre ordinateur, ouvrez {adresse} (ou lisez le QR code), connectez-vous à {service}, puis tapez ce code :', { adresse: String(s.pending.url).replace('https://', ''), service: svc.name })),
                             h('div', { class: 'trakt-link__code' }, s.pending.code),
                             desc('Cette page se met à jour toute seule une fois le code tapé.')
                         )
@@ -10079,8 +10456,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 );
             }
             box.replaceChildren(
-                desc(`Reliez votre compte ${svc.name} : les films et les épisodes que vous finissez sur Kaona s’ajoutent à votre historique ${svc.name}, séries comprises. Jamais de mot de passe ici.`),
-                act(`Relier mon compte ${svc.name}`, () => svc.link(), 'btn btn--primary')
+                desc(L('Reliez votre compte {service} : les films et les épisodes que vous finissez sur Kaona s’ajoutent à votre historique {service}, séries comprises. Jamais de mot de passe ici.', { service: svc.name })),
+                act(L('Relier mon compte {service}', { service: svc.name }), () => svc.link(), 'btn btn--primary')
             );
         };
         box.replaceChildren(desc('Lecture…'));
@@ -10138,15 +10515,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const file = e.target.files && e.target.files[0];
                 e.target.value = '';
                 if (!file) return;
-                importState.textContent = 'Lecture de l’export…';
+                importState.textContent = L('Lecture de l’export…');
                 try {
                     const files = await readLetterboxdExport(await file.arrayBuffer());
-                    importState.textContent = 'Envoi de vos listes de films…';
+                    importState.textContent = L('Envoi de vos listes de films…');
                     showImport(await kaona.importLetterboxd(files));
                     journalChanged();
                     toast('Export Letterboxd importé');
                 } catch (err) {
-                    importState.textContent = `Import impossible : ${err.message}`;
+                    importState.textContent = L('Import impossible : {e}', { e: err.message });
                 }
             },
         });
@@ -10159,22 +10536,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 hidden: true,
                 onClick: async () => {
                     if (!armed) {
-                        forget.textContent = 'Confirmer le retrait';
+                        forget.textContent = L('Confirmer le retrait');
                         armed = setTimeout(() => {
                             armed = null;
-                            forget.textContent = 'Retirer l’import';
+                            forget.textContent = L('Retirer l’import');
                         }, 5000);
                         return;
                     }
                     clearTimeout(armed);
                     armed = null;
-                    forget.textContent = 'Retirer l’import';
+                    forget.textContent = L('Retirer l’import');
                     try {
                         showImport(await kaona.forgetLetterboxdImport());
                         journalChanged();
                         toast('Import Letterboxd retiré');
                     } catch (err) {
-                        toast(`Retrait impossible : ${err.message}`);
+                        toast(L('Retrait impossible : {e}', { e: err.message }));
                     }
                 },
             },
@@ -10197,11 +10574,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             input.value = s.username || '';
             typed = input.value;
             state.textContent = !s.username
-                ? 'Aucun profil Letterboxd relié.'
+                ? L('Aucun profil Letterboxd relié.')
                 : s.error
-                ? `Profil ${s.username} : ${s.error}.`
-                : `Profil ${s.username} : ${s.entries} film${s.entries > 1 ? 's' : ''} de votre journal, ${readAgoLabel(s.readAt)} (relu chaque jour).` +
-                  (s.entries >= 50 && !s.import ? ' Letterboxd n’en donne que les 50 derniers ; les suivants s’ajoutent chaque jour. Pour tout votre historique, importez votre export' + (platform.tv ? ' depuis Kaona Player sur le PC ou le téléphone.' : ' ci-dessous.') : '');
+                ? L('Profil {nom} : {detail}.', { nom: s.username, detail: s.error })
+                : L(s.entries > 1 ? 'Profil {nom} : {n} films de votre journal, {quand} (relu chaque jour).' : 'Profil {nom} : {n} film de votre journal, {quand} (relu chaque jour).', { nom: s.username, n: s.entries, quand: readAgoLabel(s.readAt) }) +
+                  (s.entries >= 50 && !s.import ? ' ' + L('Letterboxd n’en donne que les 50 derniers ; les suivants s’ajoutent chaque jour.') + ' ' + (platform.tv ? L('Pour tout votre historique, importez votre export depuis Kaona Player sur le PC ou le téléphone.') : L('Pour tout votre historique, importez votre export ci-dessous.')) : '');
             showImport(s);
         };
         // « Enregistrer » attend la lecture du profil : enregistré trop tôt, le champ encore vide
@@ -10217,13 +10594,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 saveBtn.disabled = false;
             });
         const save = async () => {
-            state.textContent = typed.trim() ? 'Lecture de votre journal Letterboxd…' : 'Retrait du profil Letterboxd…';
+            state.textContent = typed.trim() ? L('Lecture de votre journal Letterboxd…') : L('Retrait du profil Letterboxd…');
             try {
                 show(await kaona.putLetterboxd(typed.trim()));
                 // Les marques des affiches et « Vus sur Letterboxd » suivent au prochain affichage.
                 journalChanged();
             } catch (err) {
-                state.textContent = `Erreur : ${err.message}`;
+                state.textContent = L('Erreur : {e}', { e: err.message });
             }
         };
         const exportSeen = async () => {
@@ -10234,9 +10611,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 return;
             }
             try {
-                if (await platform.saveTextFile('kaona-films-vus.csv', csv)) toast(`${n} film${n > 1 ? 's' : ''} exporté${n > 1 ? 's' : ''} : à importer sur letterboxd.com/import`);
+                if (await platform.saveTextFile('kaona-films-vus.csv', csv)) toast(L(n > 1 ? '{n} films exportés : à importer sur letterboxd.com/import' : '{n} film exporté : à importer sur letterboxd.com/import', { n }));
             } catch (err) {
-                toast(`Export impossible : ${err.message}`);
+                toast(L('Export impossible : {e}', { e: err.message }));
             }
         };
         return h(
@@ -10306,7 +10683,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return lbxSeen.diary;
     }
     const seenOf = (item) => (item && item.type === 'Movie' && item.tmdbId ? letterboxdSeen().get(Number(item.tmdbId)) || null : null);
-    const seenBadge = (e) => h('div', { class: 'poster-card__seen', title: seenTitle(e) }, seenMark(e));
+    const seenBadge = (e) => h('div', { class: 'poster-card__seen', title: seenTitle(e) }, ...seenParts(seenMark(e)));
+    // Vu, la note et le cœur, en icônes de l'appli.
+    const seenParts = (m) => (m ? [m.rating ? [h('span', null, m.rating), icon('star', { size: 11 })] : icon('check', { size: 12 }), m.liked ? icon('heart', { size: 11 }) : null].flat() : []);
     function markSeenPosters() {
         for (const card of document.querySelectorAll('.poster-card')) {
             const item = cardItems.get(card);
@@ -10341,7 +10720,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'poster-card__meta' },
                     f.year ? h('span', null, String(f.year)) : null,
-                    f.watchedOn ? h('span', null, `vu le ${seenDateLabel(f.watchedOn)}`) : null
+                    f.watchedOn ? h('span', null, L('vu le {date}', { date: seenDateLabel(f.watchedOn) })) : null
                 )
             );
             if (item) cardItems.set(el, item);
@@ -10362,7 +10741,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               more.remove();
                           },
                       },
-                      `Afficher les ${recents.length}`
+                      L('Afficher les {n}', { n: recents.length })
                   )
                 : null;
         const onNas = recents.filter((f) => films.has(Number(f.tmdbId)) || f.jellyfinId).length;
@@ -10373,7 +10752,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, 'Vus sur Letterboxd'),
-                h('span', { class: 'section__sub' }, `vos ${recents.length} derniers films${onNas ? `, dont ${onNas} sur le NAS` : ''}`)
+                h('span', { class: 'section__sub' }, onNas ? L('vos {n} derniers films, dont {k} sur le serveur', { n: recents.length, k: onNas }) : L('vos {n} derniers films', { n: recents.length }))
             ),
             grid,
             more
@@ -10424,7 +10803,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 toast(next === 1 ? 'Noté : vous avez aimé' : next === -1 ? 'Noté : pas pour vous' : 'Vote retiré');
             } catch (err) {
                 paint(current);
-                toast(`Vote impossible : ${err.message}`);
+                toast(L('Vote impossible : {e}', { e: err.message }));
             }
         };
         up.addEventListener('click', () => choose(1));
@@ -10465,7 +10844,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const poster = posterOf(f.posterPath);
         return h(
             'button',
-            { class: 'poster-card', type: 'button', title: `${f.title}${f.year ? ` (${f.year})` : ''} : ouvrir sa fiche`, onClick: () => go(`#/film/${f.tmdbId}`) },
+            { class: 'poster-card', type: 'button', title: L('{title} : ouvrir sa fiche', { title: `${f.title}${f.year ? ` (${f.year})` : ''}` }), onClick: () => go(`#/film/${f.tmdbId}`) },
             h(
                 'div',
                 { class: 'poster-card__art-wrap' },
@@ -10473,10 +10852,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     ? h('img', { class: 'poster-card__img', src: poster, alt: f.title, loading: 'lazy' })
                     : h('div', { class: 'poster-card__placeholder' }, icon('film', { size: 28 }), h('span', { style: { fontSize: '12px', fontWeight: '600' } }, f.title)),
                 f.status === 'disponible' ? h('div', { class: 'poster-card__badges' }, h('span', { class: 'badge badge--nas-ok' }, 'Sur Kaona')) : null,
-                mark ? h('div', { class: 'poster-card__seen', title: sourcesLabel(f.sources) }, `${starsLabel(f.rating) || '✓'}${f.liked ? ' ♥' : ''}`) : null
+                mark ? h('div', { class: 'poster-card__seen', title: sourcesLabel(f.sources) }, ...seenParts(seenMark(f))) : null
             ),
             h('div', { class: 'poster-card__title' }, f.title),
-            h('div', { class: 'poster-card__meta' }, f.year ? h('span', null, String(f.year)) : null, f.watchedOn ? h('span', null, `vu le ${seenDateLabel(f.watchedOn)}`) : null)
+            h('div', { class: 'poster-card__meta' }, f.year ? h('span', null, String(f.year)) : null, f.watchedOn ? h('span', null, L('vu le {date}', { date: seenDateLabel(f.watchedOn) })) : null)
         );
     }
 
@@ -10500,7 +10879,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'page__head' },
                 h('h1', { class: 'page__title' }, 'Mes favoris'),
-                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Vos coups de cœur, puis tous vos films vus : votre Letterboxd, ce que vous marquez ici, et les films du NAS regardés jusqu’au bout. Pour vous seul.')
+                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Vos coups de cœur, puis tous vos films vus : votre Letterboxd, ce que vous marquez ici, et les films du serveur regardés jusqu’au bout. Pour vous seul.')
             )
         );
         // Les coups de cœur : les ♥ de Jellyfin, puis les films aimés sur Letterboxd (sans doublon).
@@ -10519,14 +10898,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const n = favs.length + extra.length;
             if (!n) return;
             hearts.append(
-                h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, 'Coups de cœur'), h('span', { class: 'section__sub' }, `${n} titre${n > 1 ? 's' : ''}`)),
+                h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, 'Coups de cœur'), h('span', { class: 'section__sub' }, L(n > 1 ? '{n} titres' : '{n} titre', { n }))),
                 h('div', { class: 'poster-grid' }, [...favs.map(renderPosterCard), ...extra.map((f) => journalCard(f))])
             );
         };
         if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo')) {
             const favs = await jfFavs;
             paintHearts(favs, []);
-            if (!favs.length) main.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Aucun favori pour l’instant : touchez ♥ sur une fiche. Connectez votre serveur Jellyfin (Réglages, Sources) pour retrouver aussi votre journal et Letterboxd.')));
+            if (!favs.length) main.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Aucun favori pour l’instant : touchez le cœur d’une fiche. Connectez votre serveur Jellyfin (Réglages, Sources) pour retrouver aussi votre journal et Letterboxd.')));
             return;
         }
         const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Lecture de votre journal (la première fois, jusqu’à une minute)…'));
@@ -10538,7 +10917,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 : { complete: true, films: DEMO_JOURNAL_FILMS, untracked: [] };
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, `Journal indisponible : ${err.message}`));
+            wrap.append(h('p', { class: 'lib-error' }, L('Journal indisponible : {e}', { e: err.message })));
             jfFavs.then((favs) => paintHearts(favs, []));
             return;
         }
@@ -10556,7 +10935,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'p',
                         { class: 'card-panel__desc' },
-                        'Reliez votre profil Letterboxd et importez son export (le .zip de Settings, Data, Export your data) dans « Mon profil » : tout votre historique arrive ici. Vous pouvez aussi marquer un film vu depuis sa fiche ; les films du NAS regardés jusqu’au bout y entrent seuls.'
+                        'Reliez votre profil Letterboxd et importez son export (le .zip de Settings, Data, Export your data) dans « Mon profil » : tout votre historique arrive ici. Vous pouvez aussi marquer un film vu depuis sa fiche ; les films du serveur regardés jusqu’au bout y entrent seuls.'
                     ),
                     h('button', { class: 'btn', type: 'button', onClick: () => go('#/settings') }, 'Mon profil')
                 )
@@ -10570,12 +10949,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const more = h('button', { class: 'btn btn--ghost', type: 'button', style: { marginTop: '14px' } });
         const paint = () => {
             const list = sortJournal(filterJournal(films, v), v.sort);
-            count.textContent = list.length === films.length ? `${list.length} film${list.length > 1 ? 's' : ''}` : `${list.length} sur ${films.length}`;
+            count.textContent = list.length === films.length ? L(list.length > 1 ? '{n} films' : '{n} film', { n: list.length }) : L('{n} sur {n2}', { n: list.length, n2: films.length });
             clear(grid);
             grid.append(...list.slice(0, v.shown).map((f) => journalCard(f)));
             if (!list.length) grid.append(h('p', { class: 'lib-dim' }, 'Aucun film avec ces filtres.'));
             more.hidden = list.length <= v.shown;
-            more.textContent = `Afficher plus (${list.length - v.shown} de plus)`;
+            more.textContent = L('Afficher plus ({n} de plus)', { n: list.length - v.shown });
         };
         more.addEventListener('click', () => {
             v.shown += 120;
@@ -10605,7 +10984,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'p',
                 { class: 'lib-dim', style: { marginTop: 0 } },
                 journalSummary(films),
-                untracked.length ? ` · ${untracked.length} film${untracked.length > 1 ? 's' : ''} de Letterboxd pas encore retrouvé${untracked.length > 1 ? 's' : ''} sur TMDB` : ''
+                untracked.length ? ' ' + L(untracked.length > 1 ? '· {n} films de Letterboxd pas encore retrouvés sur TMDB' : '· {n} film de Letterboxd pas encore retrouvé sur TMDB', { n: untracked.length }) : ''
             ),
             data.complete ? null : h('p', { class: 'lib-dim' }, 'Lecture des fiches TMDB en cours : les affiches qui manquent arrivent dans un instant.'),
             h(
@@ -10624,10 +11003,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 }),
                 pick('Trier', 'sort', SORTS),
                 pick('Genre', 'genre', [['', 'Tous'], ...facets.genres.map(([g, n]) => [g, `${g} (${n})`])]),
-                pick('Décennie', 'decade', [['', 'Toutes'], ...facets.decades.map((d) => [String(d), `Années ${d}`])]),
+                pick('Décennie', 'decade', [['', 'Toutes'], ...facets.decades.map((d) => [String(d), L('Années {d}', { d })])]),
                 facets.directors.length ? pick('Réalisateur', 'director', [['', 'Tous'], ...facets.directors.map(([d, n]) => [d, `${d} (${n})`])]) : null,
-                pick('NAS', 'nas', [['', 'Partout'], ['oui', 'Sur Kaona'], ['non', 'Pas sur Kaona']]),
-                pick('Notes', 'note', [['', 'Tous'], ['notes', 'Notés'], ['aimes', 'Aimés ♥']])
+                pick('Disponible', 'nas', [['', 'Partout'], ['oui', 'Sur Kaona'], ['non', 'Pas sur Kaona']]),
+                pick('Notes', 'note', [['', 'Tous'], ['notes', 'Notés'], ['aimes', 'Aimés']])
             ),
             h('section', { class: 'section' }, h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, 'Films vus'), count), grid, more),
         ];
@@ -10664,11 +11043,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             return code;
         }
     };
-    const frLongDate = (v) => (v ? new Date(v).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+    const frLongDate = (v) => (v ? new Date(v).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '');
     const TITLE_STATUS = { Released: 'Sorti', 'Post Production': 'En post-production', 'In Production': 'En tournage', Planned: 'Prévu', Rumored: 'Annoncé', Canceled: 'Annulé', 'Returning Series': 'En cours', Ended: 'Terminée', Pilot: 'Pilote' };
     // La classification : courte dans l'en-tête (« -12 », « TP », « PG-13 »), en mots dans le tableau.
     const certShort = (c) => (!c ? '' : /^(U|TP|0|ALL)$/i.test(c) ? 'TP' : /^\d+$/.test(c) ? `-${c}` : c);
-    const certLong = (c) => (!c ? '' : /^(U|TP|0|ALL)$/i.test(c) ? 'Tous publics' : /^\d+$/.test(c) ? `Interdit aux moins de ${c} ans` : c);
+    const certLong = (c) => (!c ? '' : /^(U|TP|0|ALL)$/i.test(c) ? 'Tous publics' : /^\d+$/.test(c) ? L('Interdit aux moins de {n} ans', { n: c }) : c);
     const initialsOf = (name) =>
         String(name || '')
             .split(/\s+/)
@@ -10717,7 +11096,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, list.length > 1 ? 'Bandes-annonces et vidéos' : 'Bande-annonce'),
-                list.length > 1 ? h('span', { class: 'section__sub' }, `${list.length} vidéos`) : null
+                list.length > 1 ? h('span', { class: 'section__sub' }, L('{n} vidéos', { n: list.length })) : null
             ),
             h(
                 'div',
@@ -10755,7 +11134,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
     const money = (n) => {
         try {
-            return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n);
+            return new Intl.NumberFormat(dateLocale(), { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n);
         } catch {
             return `${Math.round(n / 1e6)} M$`;
         }
@@ -10781,7 +11160,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ['Statut', TITLE_STATUS[d.status] || d.status || (f.ended ? 'Terminée' : '')],
             ['Première diffusion', frLongDate(d.firstAirDate || f.firstAirDate)],
             ['Dernier épisode', frLongDate(d.lastAirDate || f.lastAirDate)],
-            ['Saisons', d.seasons ? `${d.seasons} saison${d.seasons > 1 ? 's' : ''}${d.episodes ? `, ${d.episodes} épisodes` : ''}` : ''],
+            ['Saisons', d.seasons ? `${L(d.seasons > 1 ? '{n} saisons' : '{n} saison', { n: d.seasons })}${d.episodes ? `, ${L(d.episodes > 1 ? '{n} épisodes' : '{n} épisode', { n: d.episodes })}` : ''}` : ''],
             ['Durée d’un épisode', d.runtime || f.runtime ? `${d.runtime || f.runtime} min` : ''],
             ['Classification', certLong(d.certification)],
             ['Pays d’origine', (d.countries || []).map(regionName).join(', ')],
@@ -10801,7 +11180,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (!box.isConnected || !f) return;
                 box.append(
                     ...[
-                        castCircles(f.cast, { sub: kind === 'tv' && f.creators && f.creators.length ? `créée par ${f.creators.join(', ')}` : f.directors && f.directors.length ? `réalisé par ${f.directors.join(', ')}` : '' }),
+                        castCircles(f.cast, { sub: kind === 'tv' && f.creators && f.creators.length ? L('créée par {noms}', { noms: f.creators.join(', ') }) : f.directors && f.directors.length ? L('réalisé par {noms}', { noms: f.directors.join(', ') }) : '' }),
                         videoRow(f.videos, title || f.title),
                         detailsTable(kind === 'tv' ? serieDetailRows(f) : filmDetailRows(f)),
                     ].filter(Boolean)
@@ -10820,7 +11199,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         main.append(wrap);
         if (!kaona.isSignedIn()) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'));
+            wrap.append(needServer());
             return;
         }
         let p;
@@ -10828,7 +11207,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             p = await kaona.getPerson(id);
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, `Page indisponible : ${err.message || err}`), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
+            wrap.append(h('p', { class: 'lib-error' }, L('Page indisponible : {e}', { e: err.message || err })), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
             return;
         }
         if (!wrap.isConnected) return;
@@ -10849,7 +11228,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         };
         const born = p.birthday ? `Naissance : ${frLongDate(p.birthday)}${p.deathday ? '' : ` (${age(p.birthday)} ans)`}` : '';
         const bio = h('p', { class: 'person-hero__bio' }, p.biography || 'Pas encore de biographie en français sur TMDB.');
-        const more = p.biography && p.biography.length > 420 ? h('button', { class: 'rq-link', type: 'button', 'data-tv-key': 'person:bio', onClick: (e) => { const open = bio.classList.toggle('is-open'); e.currentTarget.textContent = open ? 'Réduire' : 'Lire la suite'; } }, 'Lire la suite') : null;
+        const more = p.biography && p.biography.length > 420 ? h('button', { class: 'rq-link', type: 'button', 'data-tv-key': 'person:bio', onClick: (e) => { const open = bio.classList.toggle('is-open'); e.currentTarget.textContent = open ? L('Voir moins') : L('Lire la suite'); } }, 'Lire la suite') : null;
         // Les plus connus : par nombre de votes (la renommée du titre), sans les séries où la personne ne passe
         // qu'un ou deux épisodes, ni les rôles non crédités.
         const known = p.credits
@@ -10887,7 +11266,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'div',
                             { class: 'person-hero__meta' },
-                            ...[born, p.placeOfBirth || '', p.deathday ? `Décès : ${frLongDate(p.deathday)}${p.birthday ? ` (${age(p.birthday, p.deathday)} ans)` : ''}` : '', `${p.credits.length} titre${p.credits.length > 1 ? 's' : ''}`, onNas.length ? `${onNas.length} sur Kaona` : '']
+                            ...[born, p.placeOfBirth || '', p.deathday ? `${L('Décès : {date}', { date: frLongDate(p.deathday) })}${p.birthday ? ` (${L('{n} ans', { n: age(p.birthday, p.deathday) })})` : ''}` : '', L(p.credits.length > 1 ? '{n} titres' : '{n} titre', { n: p.credits.length }), onNas.length ? L('{n} sur Kaona', { n: onNas.length }) : '']
                                 .filter(Boolean)
                                 .map((x) => h('span', null, x))
                         ),
@@ -10949,15 +11328,17 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         main.append(wrap);
         if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo') && !movieRelay.configured) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'));
+            wrap.append(needServer());
             return;
         }
         let f;
+        let fromRelay = false;
         try {
             if (kaona.isSignedIn()) {
                 f = await kaona.getFilm(tmdbId);
             } else if (movieRelay.configured && (f = await movieRelay.film(tmdbId))) {
-                /* la fiche vient du relais : rien d'autre à chercher */
+                // la fiche vient du relais : rien d'autre à chercher
+                fromRelay = true;
             } else {
                 const jItem = DEMO_JOURNAL_FILMS.find((x) => Number(x.tmdbId) === Number(tmdbId));
                 const cItem = allCachedItems.find((x) => Number(x.tmdbId) === Number(tmdbId));
@@ -10965,7 +11346,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     go(`#/item/${cItem.serverId}/${cItem.rawId}`);
                     return;
                 }
-                if (!jItem) throw new Error('Film hors du catalogue de démonstration');
+                if (!jItem) throw new Error(movieRelay.configured ? 'le service des fiches ne répond pas, réessayez dans un instant' : 'Film hors du catalogue de démonstration');
                 f = {
                     tmdbId: jItem.tmdbId,
                     title: jItem.title,
@@ -10994,7 +11375,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, `Fiche indisponible : ${err.message}`), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
+            wrap.append(h('p', { class: 'lib-error' }, L('Fiche indisponible : {e}', { e: err.message })), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
             // Une soirée film (#/film/<id>?duo=<id>) se lance quand même : le titre et l'affiche viennent de la session.
             if (route.duo && Number(route.tmdbId) === Number(tmdbId)) movieNight.open({ duoId: route.duo, tmdbId, f: null, mount: wrap });
             return;
@@ -11019,12 +11400,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             actions.append(
                 isPhone()
                     ? h('button', { class: 'btn btn--primary', type: 'button', style: { padding: '11px 22px' }, onClick: () => playJellyfinItem(item, { resume: true }) }, icon('play', { size: 18 }), 'Lire')
-                    : fichePlayButton({ label: item.positionSec > 15 ? 'Reprendre' : 'Lire', sub: [item.positionSec > 15 ? `à ${fmtTime(item.positionSec)}` : 'Sur Kaona', item.resolution ? versionLabel(item) : ''].filter(Boolean).join(' · '), onClick: () => playJellyfinItem(item, { resume: true }) })
+                    : fichePlayButton({ label: item.positionSec > 15 ? 'Reprendre' : 'Lire', sub: [item.positionSec > 15 ? L('à {time}', { time: fmtTime(item.positionSec) }) : L('Sur Kaona'), item.resolution ? versionLabel(item) : ''].filter(Boolean).join(' · '), onClick: () => playJellyfinItem(item, { resume: true }) })
             );
-        if (nasTarget) actions.append(h('button', { class: 'btn', type: 'button', onClick: () => go(nasTarget) }, 'Fiche Kaona →'));
+        if (nasTarget) actions.append(h('button', { class: 'btn', type: 'button', onClick: () => go(nasTarget) }, 'Fiche Kaona'));
         else if (f.nas.status === 'demandé' || f.nas.status === 'en partie') actions.append(h('span', { class: 'badge badge--nas-dl' }, 'Déjà demandé'));
         else actions.append(requestButton({ tmdbId, title: f.title, year: f.year }));
-        if (trailer) actions.append(h('button', { class: 'btn', type: 'button', onClick: () => openTrailerModal(trailer, f.title) }, icon('trailer', { size: 20, cls: 'icon kv-ph-ic' }), 'Bande-annonce'));
+        if (trailer) actions.append(trailerButton(trailer, f.title, fromRelay));
         actions.append(voteButtons({ tmdbId, title: f.title, year: f.year }));
         // « Partager » (share-video.js) : le lien public, ou une carte envoyée à un ami.
         { const share = shareScreenButton({ kaona, card: screenCard({ kind: 'film', tmdbId, title: f.title, year: f.year, posterPath: f.posterPath }), toast }); if (share) actions.append(share); }
@@ -11056,7 +11437,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     actions,
                 ],
             }),
-            castCircles(f.cast, { sub: f.directors && f.directors.length ? `réalisé par ${f.directors.join(', ')}` : '' }),
+            castCircles(f.cast, { sub: f.directors && f.directors.length ? L('réalisé par {noms}', { noms: f.directors.join(', ') }) : '' }),
             videoRow(f.videos, f.title),
             detailsTable(filmDetailRows(f)),
             journalPanel(f),
@@ -11082,16 +11463,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         main.append(wrap);
         if (!kaona.isSignedIn() && !movieRelay.configured) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'));
+            wrap.append(needServer());
             return;
         }
         let f;
+        let fromRelay = false;
         try {
             f = kaona.isSignedIn() ? await kaona.getSerie(tmdbId) : await movieRelay.serie(tmdbId);
+            fromRelay = !kaona.isSignedIn();
             if (!f) throw new Error('relais indisponible');
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, `Fiche indisponible : ${err.message}`), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
+            wrap.append(h('p', { class: 'lib-error' }, L('Fiche indisponible : {e}', { e: err.message })), h('button', { class: 'btn', type: 'button', onClick: () => history.back() }, '← Retour'));
             return;
         }
         if (!wrap.isConnected) return;
@@ -11102,7 +11485,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const trailer = f.trailer ? parseTrailerUrl(f.trailer.url, f.trailer.name) : null;
         const seasons = f.seasons.filter((s) => s.number > 0);
         const missing = seasons.filter((s) => s.status !== 'disponible');
-        const longDate = (v) => (v ? new Date(v).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+        const longDate = (v) => (v ? new Date(v).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '');
         const actions = h('div', { class: 'detail-hero__actions kv-actions' });
         if (nasTarget) actions.append(h('button', { class: 'btn btn--primary', type: 'button', style: { padding: '11px 22px' }, onClick: () => go(nasTarget) }, icon('play', { size: 18 }), 'Regarder sur Kaona'));
         if (missing.length && nas && mayRequest()) {
@@ -11118,7 +11501,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             );
             actions.append(ask);
         }
-        if (trailer) actions.append(h('button', { class: 'btn', type: 'button', onClick: () => openTrailerModal(trailer, f.title) }, icon('trailer', { size: 20, cls: 'icon kv-ph-ic' }), 'Bande-annonce'));
+        if (trailer) actions.append(trailerButton(trailer, f.title, fromRelay));
         { const share = shareScreenButton({ kaona, card: screenCard({ kind: 'series', tmdbId, title: f.title, year: f.year, posterPath: f.posterPath }), toast }); if (share) actions.append(share); }
         { const later = toWatchButton({ kaona, kind: 'series', tmdbId, title: f.title, year: f.year, posterPath: f.posterPath, toast, go }); if (later) actions.append(later); }
         const STATUS_NUM = { disponible: 5, 'en partie': 4, demandé: 2 };
@@ -11140,15 +11523,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             { class: 'detail-hero__meta' },
                             h('span', null, 'Série'),
                             f.year ? h('span', null, String(f.year)) : null,
-                            seasons.length ? h('span', null, `${seasons.length} saison${seasons.length > 1 ? 's' : ''}`) : null,
-                            f.runtime ? h('span', null, `${f.runtime} min par épisode`) : null,
+                            seasons.length ? h('span', null, L(seasons.length > 1 ? '{n} saisons' : '{n} saison', { n: seasons.length })) : null,
+                            f.runtime ? h('span', null, L('{runtime} min par épisode', { runtime: f.runtime })) : null,
                             f.details && f.details.certification ? h('span', { class: 'cert-badge', title: certLong(f.details.certification) }, certShort(f.details.certification)) : null,
                             f.genres.length ? h('span', null, f.genres.slice(0, 3).join(', ')) : null
                         ),
                         h(
                             'div',
                             { class: 'lib-dim', style: { marginTop: '6px' } },
-                            [f.ended ? 'Terminée' : 'En cours', f.lastAirDate ? `dernier épisode le ${longDate(f.lastAirDate)}` : '', f.networks.length ? f.networks.join(', ') : '', f.ratings.tmdb ? `TMDB ${String(f.ratings.tmdb.score).replace('.', ',')}` : '']
+                            [f.ended ? 'Terminée' : 'En cours', f.lastAirDate ? L('dernier épisode le {date}', { date: longDate(f.lastAirDate) }) : '', f.networks.length ? f.networks.join(', ') : '', f.ratings.tmdb ? `TMDB ${String(f.ratings.tmdb.score).replace('.', ',')}` : '']
                                 .filter(Boolean)
                                 .join(' · ')
                         ),
@@ -11169,15 +11552,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   h(
                                       'div',
                                       { class: 'serie-season' },
-                                      h('strong', null, s.name || `Saison ${s.number}`),
-                                      h('span', { class: 'lib-dim' }, [`${s.episodes} épisode${s.episodes > 1 ? 's' : ''}`, s.airDate ? longDate(s.airDate) : ''].filter(Boolean).join(' · ')),
+                                      h('strong', null, s.name || L('Saison {number}', { number: s.number })),
+                                      h('span', { class: 'lib-dim' }, [L(s.episodes > 1 ? '{n} épisodes' : '{n} épisode', { n: s.episodes }), s.airDate ? longDate(s.airDate) : ''].filter(Boolean).join(' · ')),
                                       s.status ? h('span', { class: `badge ${s.status === 'disponible' ? 'badge--nas-ok' : 'badge--nas-dl'}` }, s.status === 'disponible' ? 'Sur Kaona' : s.status === 'en partie' ? 'En partie' : 'Demandée') : null
                                   )
                               )
                           )
                       )
                     : null,
-                castCircles(f.cast, { sub: f.creators.length ? `créée par ${f.creators.join(', ')}` : '' }),
+                castCircles(f.cast, { sub: f.creators.length ? L('créée par {noms}', { noms: f.creators.join(', ') }) : '' }),
                 videoRow(f.videos, f.title),
                 detailsTable(serieDetailRows(f)),
                 f.close.length
@@ -11236,13 +11619,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const was = Number(prev[r.id]) || 0;
             const now = requestStage(r);
             if (!requestStageNews(was, now)) continue;
-            if (now === 5) said.push(`« ${r.title} » est disponible sur Kaona`);
-            else if (now === 9) said.push(`Demande refusée : « ${r.title} »`);
-            else if (now === 8) said.push(`La demande de « ${r.title} » n’a pas pu partir au téléchargement`);
-            else if (now === 7) said.push(r.blocked === 'à l’arrêt' ? `« ${r.title} » : téléchargement à l’arrêt, changez de qualité dans Mes demandes` : `« ${r.title} » : aucune source dans cette qualité, changez-la dans Mes demandes`);
-            else if (now === 3) said.push(was === 7 ? `« ${r.title} » : le téléchargement est reparti` : was ? `« ${r.title} » : le téléchargement a commencé` : `Demande reçue : « ${r.title} » se télécharge`);
-            else if (now === 2) said.push(was ? `Demande validée : « ${r.title} » va se télécharger` : `Demande reçue et validée : « ${r.title} »`);
-            else if (now === 1) said.push(`Demande reçue : « ${r.title} », en attente de validation`);
+            if (now === 5) said.push(L('« {titre} » est disponible sur Kaona', { titre: r.title }));
+            else if (now === 9) said.push(L('Demande refusée : « {titre} »', { titre: r.title }));
+            else if (now === 8) said.push(L('La demande de « {titre} » n’a pas pu partir au téléchargement', { titre: r.title }));
+            else if (now === 7) said.push(L(r.blocked === 'à l’arrêt' ? '« {titre} » : téléchargement à l’arrêt, changez de qualité dans Mes demandes' : '« {titre} » : aucune source dans cette qualité, changez-la dans Mes demandes', { titre: r.title }));
+            else if (now === 3) said.push(L(was === 7 ? '« {titre} » : le téléchargement est reparti' : was ? '« {titre} » : le téléchargement a commencé' : 'Demande reçue : « {titre} » se télécharge', { titre: r.title }));
+            else if (now === 2) said.push(L(was ? 'Demande validée : « {titre} » va se télécharger' : 'Demande reçue et validée : « {titre} »', { titre: r.title }));
+            else if (now === 1) said.push(L('Demande reçue : « {titre} », en attente de validation', { titre: r.title }));
         }
         if (said.length) toast(said.join(' · '));
     }
@@ -11283,16 +11666,16 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             } catch (err) {
                 if (seq !== saveSeq) return;
                 f.mine = before;
-                toast(`Journal : ${err.message}`);
+                toast(L('Journal : {e}', { e: err.message }));
             }
             paint();
         };
         const toggleLike = () => {
             const wanted = !f.mine.liked;
-            save({ seen: true, liked: wanted }, wanted ? 'Aimé ♥' : '♥ retiré', {
+            save({ seen: true, liked: wanted }, wanted ? 'Film aimé' : 'J’aime retiré', {
                 optimistic: { seen: true, liked: wanted },
                 // Le ♥ de Letterboxd reste tant que kaona-api le fait passer avant celui de Kaona.
-                check: (mine) => (!!mine.liked !== wanted && !wanted ? 'Ce ♥ vient de votre Letterboxd : retirez-le sur Letterboxd' : ''),
+                check: (mine) => (!!mine.liked !== wanted && !wanted ? 'Ce « j’aime » vient de votre Letterboxd : retirez-le sur Letterboxd' : ''),
             });
         };
         const paint = () => {
@@ -11301,7 +11684,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             clear(box);
             box.append(...[
                 h('h2', { class: 'card-panel__title' }, 'Mon journal'),
-                h('p', { class: 'card-panel__desc' }, m.seen ? `Vu · ${sourcesLabel(m.sources)}` : 'Pas encore dans votre journal.'),
+                h('p', { class: 'card-panel__desc' }, m.seen ? `${L('Vu')} · ${sourcesLabel(m.sources)}` : 'Pas encore dans votre journal.'),
                 h(
                     'div',
                     { class: 'journal-filters' },
@@ -11316,7 +11699,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h('span', null, 'Ma note'),
                         h(
                             'select',
-                            { class: 'select', onChange: (e) => save({ seen: true, rating: e.target.value ? Number(e.target.value) : null }, e.target.value ? `Noté ${ratingText(e.target.value)} sur 5` : 'Note retirée') },
+                            { class: 'select', onChange: (e) => save({ seen: true, rating: e.target.value ? Number(e.target.value) : null }, e.target.value ? L('Noté {note} sur 5', { note: ratingText(e.target.value) }) : 'Note retirée') },
                             h('option', { value: '', selected: !(m.rating > 0) }, '—'),
                             [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => h('option', { value: String(n), selected: Number(m.rating) === n }, `${starsLabel(n)} (${ratingText(n)})`))
                         )
@@ -11324,7 +11707,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'button',
                         { class: 'btn vote-btn' + (m.liked ? ' is-on' : ''), type: 'button', title: m.liked ? 'Je n’aime plus' : 'J’ai aimé', 'aria-label': m.liked ? 'Je n’aime plus' : 'J’ai aimé', 'aria-pressed': String(!!m.liked), onClick: toggleLike },
-                        '♥'
+                        icon('heart', { size: 15 })
                     ),
                     h(
                         'label',
@@ -11335,11 +11718,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             type: 'date',
                             value: m.watchedOn || '',
                             max: new Date().toISOString().slice(0, 10),
-                            onChange: (e) => e.target.value && save({ seen: true, watchedOn: e.target.value }, `Vu le ${seenDateLabel(e.target.value)}`),
+                            onChange: (e) => e.target.value && save({ seen: true, watchedOn: e.target.value }, L('Vu le {date}', { date: seenDateLabel(e.target.value) })),
                         })
                     )
                 ),
-                m.viewings.length ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, `Vu le ${m.viewings.map((d) => seenDateLabel(d)).join(', le ')}.`) : null,
+                m.viewings.length ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, L('Vu le {date}.', { date: m.viewings.map((d) => seenDateLabel(d)).join(', ') })) : null,
                 fromLbx ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, 'Ce film vient de votre Letterboxd : votre note ici passe avant la sienne, et rien n’est écrit chez Letterboxd.') : null,
             ].filter(Boolean));
         };
@@ -11437,7 +11820,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const chNum = Number(v.channels);
         const channels =
             Number.isInteger(chNum) && chNum > 0 && !/\./.test(String(v.channels))
-                ? { 8: '7.1', 7: '6.1', 6: '5.1', 3: '2.1', 2: '2.0', 1: '1.0' }[chNum] || `${chNum} canaux`
+                ? { 8: '7.1', 7: '6.1', 6: '5.1', 3: '2.1', 2: '2.0', 1: '1.0' }[chNum] || L('{n} canaux', { n: chNum })
                 : v.channels
                 ? String(v.channels)
                 : (title.match(/(?:DDP|DD|E-?AC-?3|AC-?3|AAC|DTS(?:[ .-]?HD)?(?:[ .-]?MA)?|TrueHD|Atmos|FLAC|OPUS|L?PCM)[ .-]?([1-7])[ .]([01])(?!\d)/i) || []).slice(1).join('.');
@@ -11472,7 +11855,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ? 'Pas de piste française : version originale sous-titrée en français (VOSTFR).'
             : 'Ni piste ni sous-titres français annoncés : version originale.';
     const ageText = (d) => (!(d > 0) ? 'aujourd’hui' : d < 14 ? `${d} j` : d < 60 ? `${Math.round(d / 7)} sem.` : d < 730 ? `${Math.round(d / 30.4)} mois` : `${Math.round(d / 365)} ans`);
-    const seedText = (n) => (n == null ? '?' : Number(n).toLocaleString('fr-FR'));
+    const seedText = (n) => (n == null ? '?' : Number(n).toLocaleString(dateLocale()));
     const seedClass = (v) => (v.dead ? 'is-dead' : (v.seeders || 0) < 5 ? 'is-low' : (v.seeders || 0) < 30 ? 'is-mid' : 'is-high');
     const sinceText = (iso) => {
         const min = Math.round((Date.now() - Date.parse(iso || '')) / 60000);
@@ -11490,10 +11873,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!a) return { state: 'unknown', text: '—' };
         const s = (n) => (n > 1 ? 's' : '');
         if (!a.total) return { ...a, state: 'none', text: 'Aucune version', sub: 'pour l’instant' };
-        if (!a.seeded) return { ...a, state: 'dead', text: 'Indisponible', sub: `${a.total} version${s(a.total)} indisponible${s(a.total)}` };
+        if (!a.seeded) return { ...a, state: 'dead', text: 'Indisponible', sub: L(a.total > 1 ? '{n} versions indisponibles' : '{n} version indisponible', { n: a.total }) };
         if (!a.accepted) return { ...a, state: 'refused', text: 'Refusée par le serveur', sub: a.why };
-        if (a.maxSeeders < 5) return { ...a, state: 'weak', text: `${a.accepted} version${s(a.accepted)}, peu disponible${s(a.accepted)}`, sub: `disponibilité ${a.maxSeeders} au mieux` };
-        return { ...a, state: 'ok', text: `${a.accepted} version${s(a.accepted)} disponible${s(a.accepted)}`, sub: `disponibilité jusqu’à ${seedText(a.maxSeeders)}` };
+        if (a.maxSeeders < 5) return { ...a, state: 'weak', text: L(a.accepted > 1 ? '{n} versions, peu disponibles' : '{n} version, peu disponible', { n: a.accepted }), sub: L('disponibilité {n} au mieux', { n: a.maxSeeders }) };
+        return { ...a, state: 'ok', text: L(a.accepted > 1 ? '{n} versions disponibles' : '{n} version disponible', { n: a.accepted }), sub: L('disponibilité jusqu’à {n}', { n: seedText(a.maxSeeders) }) };
     }
     const usableState = (st) => st.state === 'ok' || st.state === 'weak';
     // La version que le serveur prendrait (availability.pick) : la même partout (carte, liste, bas de la fenêtre),
@@ -11502,11 +11885,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Pourquoi une qualité ne se demande pas, en clair : visible sur le téléphone (pas d'infobulle au toucher).
     const offReason = (st, q) =>
         st.state === 'refused'
-            ? `Le serveur refuserait toutes les versions ${qualityName(q)}${st.why ? ` : ${st.why}` : ''}.`
+            ? L(st.why ? 'Le serveur refuserait toutes les versions {q} : {why}.' : 'Le serveur refuserait toutes les versions {q}.', { q: qualityName(q), why: st.why })
             : st.state === 'dead'
-            ? `Aucune version ${qualityName(q)} disponible pour l’instant : la demande resterait bloquée.`
+            ? L('Aucune version {q} disponible pour l’instant : la demande resterait bloquée.', { q: qualityName(q) })
             : st.state === 'none'
-            ? `Aucune version ${qualityName(q)} trouvée : la demande resterait bloquée.`
+            ? L('Aucune version {q} trouvée : la demande resterait bloquée.', { q: qualityName(q) })
             : '';
 
     // La ligne résumée d'une version : résolution, source, vidéo, HDR, son, langue, taille, disponibilité.
@@ -11536,8 +11919,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Encore passé par le bas de la fenêtre à qualityState et offReason, qui ne l'utilisent plus : les textes
         // disent « le serveur ».
         const arrName = 'le serveur';
-        // Choisir une version précise : l'administrateur seul (rôle du compte), jamais avec l'aperçu utilisateur standard.
-        const staff = isRealAdmin() && !previewNonAdmin();
+        // Choisir une version précise : l'administrateur seul (hasAdminAccess), jamais avec l'aperçu utilisateur standard.
+        const staff = hasAdminAccess() && !previewNonAdmin();
         const srv = profileServer();
         const today = new Date().toISOString().slice(0, 10);
         const S = {
@@ -11576,8 +11959,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const foot = h('footer', { class: 'rq-foot' + (platform.tv ? ' rq-foot--inline' : '') }, h('div', { class: 'rq-foot__sum' }, sumMain, sumSub, status), sendBtn);
         const body = h('div', { class: 'rq-body' }, banner, seasonsEl, qualityEl, platform.tv ? foot : null, versionsEl);
         const scroller = h('div', { class: 'rq-scroll' }, hero, body);
-        const closeBtn = h('button', { class: 'rq-close', type: 'button', 'aria-label': 'Fermer', 'data-tv-key': 'rq:close', onClick: () => close() }, '✕');
-        const card = h('div', { class: 'kv-modal__card rq', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${mode === 'retarget' ? 'Changer la qualité de' : 'Demander'} « ${r.title} »` }, scroller, platform.tv ? null : foot, closeBtn);
+        const closeBtn = h('button', { class: 'rq-close', type: 'button', 'aria-label': 'Fermer', 'data-tv-key': 'rq:close', onClick: () => close() }, icon('close', { size: 16 }));
+        const card = h('div', { class: 'kv-modal__card rq', role: 'dialog', 'aria-modal': 'true', 'aria-label': L(mode === 'retarget' ? 'Changer la qualité de « {titre} »' : 'Demander « {titre} »', { titre: r.title }) }, scroller, platform.tv ? null : foot, closeBtn);
         const overlay = h('div', { class: 'kv-modal rq-modal', onClick: (e) => { if (e.target === overlay) close(); } }, card);
         const onKey = (e) => {
             e.stopPropagation();
@@ -11623,7 +12006,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const d = S.details;
             const backdrop = d.backdropPath || r.backdropPath;
             const poster = d.posterPath || r.posterPath;
-            const runtime = d.runtime ? (isTv ? `${d.runtime} min par épisode` : hoursMinutes(d.runtime)) : '';
+            const runtime = d.runtime ? (isTv ? L('{n} min par épisode', { n: d.runtime }) : hoursMinutes(d.runtime)) : '';
             clear(hero);
             hero.append(
                 h('div', { class: 'rq-hero__bg' + (backdrop ? '' : ' rq-hero__bg--none'), style: backdrop ? { backgroundImage: `url("https://image.tmdb.org/t/p/w1280${backdrop}")` } : null }),
@@ -11635,7 +12018,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'rq-hero__text' },
-                        h('div', { class: 'rq-hero__kicker' }, mode === 'retarget' ? 'Changer de qualité' : `Demander ${isTv ? 'une série' : 'un film'}`),
+                        h('div', { class: 'rq-hero__kicker' }, mode === 'retarget' ? 'Changer de qualité' : isTv ? 'Demander une série' : 'Demander un film'),
                         h('h2', { class: 'rq-hero__title' }, r.title || ''),
                         h(
                             'div',
@@ -11660,8 +12043,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'rq-alert' },
-                        h('strong', null, `Qualité demandée : ${asked ? qualityName(asked) : r.profileName ? qualityName({ name: r.profileName }) : 'celle de Seerr'}`),
-                        h('span', null, `${r.requestedBy ? `Demande de ${r.requestedBy}. ` : ''}${isTv && (r.seasons || []).length ? `Saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}. ` : ''}Une autre qualité : le serveur cherche de nouveau, ce qui reste bloqué à 0 % est abandonné.`)
+                        h('strong', null, L('Qualité demandée : {q}', { q: asked ? qualityName(asked) : r.profileName ? qualityName({ name: r.profileName }) : L('celle de Seerr') })),
+                        h('span', null, (r.requestedBy ? `${L('Demande de {nom}.', { nom: r.requestedBy })} ` : '') + (isTv && (r.seasons || []).length ? `${L(r.seasons.length > 1 ? 'Saisons {n}.' : 'Saison {n}.', { n: r.seasons.join(', ') })} ` : '') + L('Une autre qualité : le serveur cherche de nouveau, ce qui reste bloqué à 0 % est abandonné.'))
                     )
                 );
                 return;
@@ -11670,8 +12053,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'rq-alert is-red' },
-                    h('strong', null, r.blocked === 'à l’arrêt' ? 'Téléchargement à l’arrêt : la version n’est plus disponible' : `Aucune source${asked ? ` en ${qualityName(asked)}` : ' dans la qualité demandée'}`),
-                    h('span', null, `${isTv && (r.seasons || []).length ? `Saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')} · ` : ''}choisissez une qualité disponible : le serveur relance la recherche.`)
+                    h('strong', null, r.blocked === 'à l’arrêt' ? 'Téléchargement à l’arrêt : la version n’est plus disponible' : asked ? L('Aucune source en {q}', { q: qualityName(asked) }) : 'Aucune source dans la qualité demandée'),
+                    h('span', null, (isTv && (r.seasons || []).length ? `${L(r.seasons.length > 1 ? 'Saisons {n}' : 'Saison {n}', { n: r.seasons.join(', ') })} · ` : '') + L('choisissez une qualité disponible : le serveur relance la recherche.'))
                 )
             );
         }
@@ -11719,12 +12102,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                     update('seasons', 'foot');
                                 },
                             },
-                            h('span', { class: 'rq-season__check', 'aria-hidden': 'true' }, st === 'there' || on ? '✓' : ''),
+                            h('span', { class: 'rq-season__check', 'aria-hidden': 'true' }, st === 'there' || on ? icon('check', { size: 14 }) : ''),
                             h(
                                 'span',
                                 { class: 'rq-season__text' },
-                                h('span', { class: 'rq-season__name' }, s.number === 0 ? 'Épisodes spéciaux' : `Saison ${s.number}`),
-                                h('span', { class: 'rq-season__meta' }, [`${s.episodes} épisode${s.episodes > 1 ? 's' : ''}`, s.airDate ? String(s.airDate).slice(0, 4) : '', label].filter(Boolean).join(' · '))
+                                h('span', { class: 'rq-season__name' }, s.number === 0 ? 'Épisodes spéciaux' : L('Saison {number}', { number: s.number })),
+                                h('span', { class: 'rq-season__meta' }, [L(s.episodes > 1 ? '{n} épisodes' : '{n} épisode', { n: s.episodes }), s.airDate ? String(s.airDate).slice(0, 4) : '', label].filter(Boolean).join(' · '))
                             )
                         );
                     })
@@ -11745,7 +12128,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'rq-sec__head' },
                     h('h3', { class: 'rq-sec__title' }, 'Qualité'),
-                    h('span', { class: 'rq-sec__hint' }, isTv && S.srcSeason != null ? `d’après les versions de la saison ${S.srcSeason}` : 'd’après les versions trouvées')
+                    h('span', { class: 'rq-sec__hint' }, isTv && S.srcSeason != null ? L('d’après les versions de la saison {saison}', { saison: S.srcSeason }) : 'd’après les versions trouvées')
                 ),
                 h(
                     'div',
@@ -11781,7 +12164,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 h('span', { class: 'rq-q__res' }, qualityName(q)),
                                 asked ? h('span', { class: 'rq-q__tag is-red' }, 'demandée') : q.default && mode === 'request' ? h('span', { class: 'rq-q__tag' }, 'conseillée') : null
                             ),
-                            h('span', { class: 'rq-q__sub' }, (q.is4k ? 'serveur 4K · ' : '') + (QUALITY_SUBS[q.name] || '')),
+                            h('span', { class: 'rq-q__sub' }, (q.is4k ? `${L('serveur 4K')} · ` : '') + (QUALITY_SUBS[q.name] || '')),
                             h('span', { class: 'rq-q__state' }, st.state === 'loading' ? h('span', { class: 'rq-shimmer' }) : [h('i', { class: 'rq-dot' }), h('span', null, st.text || '')]),
                             st.sub ? h('span', { class: 'rq-q__more' }, st.sub) : h('span', { class: 'rq-q__more' }, ' '),
                             off ? h('span', { class: 'rq-q__off' }, 'Ne se demande pas pour l’instant') : null
@@ -11801,7 +12184,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'rq-pick is-loading' },
                     h('span', { class: 'rq-spinner', 'aria-hidden': 'true' }),
-                    h('span', null, `Recherche des versions${isTv && S.srcSeason != null ? ` de la saison ${S.srcSeason}` : ''}… `, h('span', { 'data-since': String(entry.t0 || Date.now()) }, '0 s'), ' · jusqu’à une minute')
+                    h('span', null, (isTv && S.srcSeason != null ? L('Recherche des versions de la saison {saison}…', { saison: S.srcSeason }) : L('Recherche des versions…')) + ' ', h('span', { 'data-since': String(entry.t0 || Date.now()) }, '0 s'), ' · jusqu’à une minute')
                 );
             }
             if (entry.error && !found) {
@@ -11829,8 +12212,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 return h(
                     'div',
                     { class: 'rq-alert is-red' },
-                    h('strong', null, st.state === 'refused' ? `Le serveur refuserait toutes les versions ${qualityName(q)}` : st.state === 'none' ? `Aucune version de « ${r.title} » en ${qualityName(q)}` : `« ${r.title} » n’est pas disponible en ${qualityName(q)}`),
-                    h('span', null, `${st.state === 'refused' && st.why ? `${st.why}. ` : ''}La demande resterait bloquée : choisissez une qualité disponible (point vert ou ambre).`)
+                    h('strong', null, st.state === 'refused' ? L('Le serveur refuserait toutes les versions {q}', { q: qualityName(q) }) : st.state === 'none' ? L('Aucune version de « {titre} » en {q}', { titre: r.title, q: qualityName(q) }) : L('« {titre} » n’est pas disponible en {q}', { titre: r.title, q: qualityName(q) })),
+                    h('span', null, (st.state === 'refused' && st.why ? `${st.why}. ` : '') + L('La demande resterait bloquée : choisissez une qualité disponible (point vert ou ambre).'))
                 );
             }
             const v = pickOf(found, st);
@@ -11843,7 +12226,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h('div', { class: 'rq-pick__label' }, 'Le serveur prendra probablement', h('span', { class: 'rq-pick__hint' }, 'la meilleure qualité permise, puis la version la plus disponible')),
                 versionSummary(v),
                 kind === 'none'
-                    ? h('p', { class: 'rq-pick__note' }, frRefused ? `Version originale, sans piste française : le serveur écarte les versions françaises${staff ? ' (ses profils veulent la langue originale)' : ''}.` : 'Version originale, sans piste française.')
+                    ? h('p', { class: 'rq-pick__note' }, frRefused ? staff ? 'Version originale, sans piste française : le serveur écarte les versions françaises (ses profils veulent la langue originale).' : 'Version originale, sans piste française : le serveur écarte les versions françaises.' : 'Version originale, sans piste française.')
                     : kind === 'subs'
                     ? h('p', { class: 'rq-pick__note' }, 'Version originale sous-titrée en français.')
                     : null
@@ -11872,11 +12255,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (isTv && S.seasons.length) versionsEl.append(seasonTabs());
             if (!found) {
                 if (entry.loading || entry.error === undefined) versionsEl.append(h('div', { class: 'rq-list' }, ...Array.from({ length: 5 }, () => h('div', { class: 'rq-skel' }))));
-                else if (entry.error) versionsEl.append(h('p', { class: 'rq-empty' }, `Recherche impossible : ${entry.error}`));
+                else if (entry.error) versionsEl.append(h('p', { class: 'rq-empty' }, L('Recherche impossible : {e}', { e: entry.error })));
                 return;
             }
             if (!found.results.length) {
-                versionsEl.append(h('p', { class: 'rq-empty' }, isTv ? `Aucune version de la saison ${S.srcSeason} trouvée pour l’instant.` : 'Aucune version trouvée pour l’instant.'));
+                versionsEl.append(h('p', { class: 'rq-empty' }, isTv ? L('Aucune version de la saison {saison} trouvée pour l’instant.', { saison: S.srcSeason }) : 'Aucune version trouvée pour l’instant.'));
                 return;
             }
             if (found.onNas && staff) versionsEl.append(h('p', { class: 'rq-note' }, isTv ? 'Cette saison a déjà des épisodes sur Kaona : une version téléchargée ici les remplacera.' : 'Ce film a déjà un fichier sur Kaona : une version téléchargée ici le remplacera.'));
@@ -11930,7 +12313,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             versionsEl.append(h('div', { class: 'rq-list', role: 'list' }, head, ...shown.slice(0, S.view.limit).map((v) => versionRow(v, found, pickN))));
             if (shown.length > S.view.limit) {
                 versionsEl.append(
-                    h('button', { class: 'btn rq-more', type: 'button', 'data-tv-key': 'rq:more', onClick: () => { S.view.limit += 24; update('versions'); } }, `Voir ${Math.min(24, shown.length - S.view.limit)} versions de plus (${shown.length - S.view.limit} restantes)`)
+                    h('button', { class: 'btn rq-more', type: 'button', 'data-tv-key': 'rq:more', onClick: () => { S.view.limit += 24; update('versions'); } }, L('Voir {n} versions de plus ({n2} restantes)', { n: Math.min(24, shown.length - S.view.limit), n2: shown.length - S.view.limit }))
                 );
             }
         }
@@ -12024,15 +12407,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h('div', { class: 'rq-v__team', title: staff ? v.team || '' : '' }, staff ? v.team || '—' : '—'),
                 h('div', { class: 'rq-v__idx' }, staff ? v.indexer || '—' : '—'),
                 h('div', { class: 'rq-v__size' }, fmtBytes(v.size) || '—'),
-                h('div', { class: `rq-v__seed ${seedClass(v)}`, title: `Disponibilité : ${seedText(v.seeders)}` }, h('span', { class: 'rq-seed ' + seedClass(v) }, v.dead ? '0' : seedText(v.seeders))),
+                h('div', { class: `rq-v__seed ${seedClass(v)}`, title: L('Disponibilité : {n}', { n: seedText(v.seeders) }) }, h('span', { class: 'rq-seed ' + seedClass(v) }, v.dead ? '0' : seedText(v.seeders))),
                 h('div', { class: 'rq-v__age' }, ageText(v.ageDays)),
                 h(
                     'div',
                     { class: 'rq-v__name' },
                     v.n === pickN ? h('span', { class: 'rq-badge is-pick' }, 'Choix du serveur') : null,
                     S.grabbed.has(v.n) ? h('span', { class: 'rq-badge is-green' }, 'Téléchargement demandé') : null,
-                    isTv && v.fullSeason ? h('span', { class: 'rq-badge' }, 'Saison complète') : isTv && v.episodes && v.episodes.length ? h('span', { class: 'rq-badge' }, `Ép. ${v.episodes.join(', ')}`) : null,
-                    v.dead ? h('span', { class: 'rq-badge is-red' }, 'Indisponible') : v.refusal ? h('span', { class: 'rq-badge is-red' }, `Refusée par le serveur : ${v.refusal}`) : null,
+                    isTv && v.fullSeason ? h('span', { class: 'rq-badge' }, 'Saison complète') : isTv && v.episodes && v.episodes.length ? h('span', { class: 'rq-badge' }, L('Ép. {episodes}', { episodes: v.episodes.join(', ') })) : null,
+                    v.dead ? h('span', { class: 'rq-badge is-red' }, 'Indisponible') : v.refusal ? h('span', { class: 'rq-badge is-red' }, L('Refusée par le serveur : {refusal}', { refusal: v.refusal })) : null,
                     ...(v.extras || []).map((x) => h('span', { class: 'rq-badge' + (/upscale|incrust/i.test(x) ? ' is-amber' : '') }, x)),
                     h('span', { class: 'rq-v__title' }, v.title)
                 ),
@@ -12082,26 +12465,26 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const go1 = h('button', { class: 'btn btn--primary', type: 'button', 'data-tv-key': `g:ok:${v.n}` }, 'Confirmer');
                 go1.addEventListener('click', async () => {
                     go1.disabled = true;
-                    go1.textContent = 'Envoi au serveur…';
+                    go1.textContent = L('Envoi au serveur…');
                     try {
                         const done = isTv
                             ? await kaona.grabSerieVersion(r.tmdbId, srv.token, { searchId: found.searchId, n: v.n })
                             : await kaona.grabVersion(r.tmdbId, srv.token, { searchId: found.searchId, n: v.n });
                         S.grabbed.add(v.n);
                         S.confirm = null;
-                        toast(`« ${r.title} » : téléchargement lancé${done && done.space ? `, il restera environ ${done.space.afterGb} Go sur le serveur` : ''}`);
+                        toast(done && done.space ? L('« {titre} » : téléchargement lancé, il restera environ {left} Go sur le serveur', { titre: r.title, left: done.space.afterGb }) : L('« {titre} » : téléchargement lancé', { titre: r.title }));
                         myRequestsCache.at = 0;
                         onDone({ grabbed: true });
                         sheetProgress.refresh();
                         followNewRequest();
                     } catch (err) {
                         S.confirm = null;
-                        S.failed = `Refusé : ${err.message || err}`;
+                        S.failed = L('Refusé : {e}', { e: err.message || err });
                     }
                     update('versions', 'foot');
                 });
                 grab.append(
-                    h('span', { class: 'rq-grab__text' }, `Le serveur téléchargera cette version (${fmtBytes(v.size)})${left != null ? ` ; il resterait environ ${left} Go sur le disque` : ''}.`),
+                    h('span', { class: 'rq-grab__text' }, L('Le serveur va télécharger cette version ({size})', { size: fmtBytes(v.size) }) + '. ' + (left != null ? L('Il resterait environ {left} Go sur le disque.', { left }) : '')),
                     go1,
                     h('button', { class: 'btn btn--ghost', type: 'button', 'data-tv-key': `g:no:${v.n}`, onClick: () => { S.confirm = null; update('versions'); } }, 'Annuler')
                 );
@@ -12127,22 +12510,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const pick = st && usableState(st) ? pickOf(found, st) : null;
             const blocked = !!found && !nothing && st && !usableState(st) && !q.is4k;
             sumMain.textContent = !q
-                ? 'Choisissez une qualité'
-                : [qualityName(q), isTv && mode === 'request' ? (seasons.length ? `Saison${seasons.length > 1 ? 's' : ''} ${seasons.join(', ').replace(/, (\d+)$/, ' et $1')}` : 'aucune saison choisie') : ''].filter(Boolean).join(' · ');
+                ? L('Choisissez une qualité')
+                : [qualityName(q), isTv && mode === 'request' ? (seasons.length ? L(seasons.length > 1 ? 'Saisons {seasons}' : 'Saison {seasons}', { seasons: seasons.join(', ') }) : 'aucune saison choisie') : ''].filter(Boolean).join(' · ');
             sumSub.textContent = pick
-                ? `Probablement ${[pick.source, langText(pick), audioShort(audioInfo(pick)), fmtBytes(pick.size)].filter(Boolean).join(' · ')}${isTv && pick.fullSeason ? ' la saison' : ''}`
+                ? L(isTv && pick.fullSeason ? 'Probablement {version} la saison' : 'Probablement {version}', { version: [pick.source, langText(pick), audioShort(audioInfo(pick)), fmtBytes(pick.size)].filter(Boolean).join(' · ') })
                 : blocked
                 ? offReason(st, q, arrName)
                 : q && q.is4k
-                ? 'Le serveur 4K choisit lui-même sa version'
+                ? L('Le serveur 4K choisit lui-même sa version')
                 : nothing
-                ? 'La demande attendra qu’une version soit partagée'
+                ? L('La demande attendra qu’une version soit partagée')
                 : entry.loading
-                ? 'Recherche des versions…'
+                ? L('Recherche des versions…')
                 : '';
             sumSub.classList.toggle('is-red', !!blocked);
             status.textContent = S.failed;
-            sendBtn.textContent = S.sending ? (mode === 'retarget' ? 'Relance…' : 'Envoi…') : `${mode === 'retarget' ? 'Relancer' : 'Demander'}${q ? ` en ${qualityName(q)}` : ''}`;
+            sendBtn.textContent = S.sending ? L(mode === 'retarget' ? 'Relance…' : 'Envoi…') : q ? L(mode === 'retarget' ? 'Relancer en {q}' : 'Demander en {q}', { q: qualityName(q) }) : L(mode === 'retarget' ? 'Relancer' : 'Demander');
             sendBtn.disabled = S.sending || !q || (isTv && mode === 'request' && !seasons.length) || (mode === 'retarget' && q.profileId === r.profileId) || blocked;
         }
 
@@ -12158,7 +12541,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         ? await kaona.admin(`/admin/v1/demandes/${encodeURIComponent(r.id)}/qualite`, srv.token, { method: 'POST', body: { profileId: q.profileId }, timeoutMs: 60000 })
                         : await kaona.retargetRequest(r.id, q.profileId);
                     close();
-                    toast(res && res.status === 'en attente' ? `« ${r.title} » : qualité changée (${qualityName(q)}), en attente de validation` : `« ${r.title} » relancé en ${qualityName(q)}`);
+                    toast(res && res.status === 'en attente' ? L('« {titre} » : qualité changée ({q}), en attente de validation', { titre: r.title, q: qualityName(q) }) : L('« {titre} » relancé en {q}', { titre: r.title, q: qualityName(q) }));
                     myRequestsCache.at = 0;
                     onDone(res);
                     return;
@@ -12173,7 +12556,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     profileId: Number(q.profileId),
                 });
                 close();
-                toast(`« ${r.title} » demandé${isTv ? 'e' : ''} en ${qualityName(q)}${res && res.status === 'acceptée' ? ' : le NAS le télécharge' : ' : en attente de validation'}`);
+                toast(L(res && res.status === 'acceptée' ? '« {titre} » : demande acceptée en {q}, le serveur la télécharge' : '« {titre} » : demande envoyée en {q}, en attente de validation', { titre: r.title, q: qualityName(q) }));
                 // Pour prévenir quand ce sera disponible : la permission de notifier (Android 13+), une fois.
                 try {
                     window.KaonaAndroidVideo?.askNotifications?.();
@@ -12207,7 +12590,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const next = ok.find((q) => q.default) || ok.find((q) => q.name === 'HD-1080p') || [...ok].sort((a, b) => st(b).accepted - st(a).accepted)[0];
             S.quality = next;
             S.view.res = qualityRes(next);
-            if (before && before !== next && mode === 'request') S.note = `« ${r.title} » : aucune source en ${qualityName(before)}, ${qualityName(next)} proposé.`;
+            if (before && before !== next && mode === 'request') S.note = L('« {titre} » : aucune source en {avant}, {apres} proposé.', { titre: r.title, avant: qualityName(before), apres: qualityName(next) });
         }
 
         function loadSources(key, { fresh = false } = {}) {
@@ -12331,7 +12714,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     const c = kg.confirmButton(ask, { label: L('Envoi à Seerr…'), doneLabel: L('Demandé'), hold: 900 });
                     if (!c) {
                         ask.disabled = true;
-                        ask.textContent = 'Envoi à Seerr…';
+                        ask.textContent = L('Envoi à Seerr…');
                     }
                     try {
                         const r = await askSeerr({ tmdbId: f.tmdbId });
@@ -12340,14 +12723,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             c.done();
                             setTimeout(badge, 900);
                         } else badge();
-                        toast(`« ${f.title} » demandé à Seerr`);
+                        toast(L('« {titre} » demandé à votre serveur', { titre: f.title }));
                     } catch (err) {
                         if (c) c.fail();
                         else {
                             ask.disabled = false;
-                            ask.textContent = f.mediaType === 'tv' ? 'Demander la série' : 'Demander le film';
+                            ask.textContent = f.mediaType === 'tv' ? L('Demander la série') : L('Demander le film');
                         }
-                        toast(`Demande impossible : ${err.message}`);
+                        toast(L('Demande impossible : {e}', { e: err.message }));
                     }
                 },
             },
@@ -12405,7 +12788,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 st.data = await ask(`/admin/v1/demandes?filtre=${st.filtre}&tri=${st.tri}&page=${st.page}`);
             } catch (err) {
                 clear(body);
-                body.append(h('p', { class: 'lib-error' }, `Demandes : ${err.message || err}`));
+                body.append(h('p', { class: 'lib-error' }, L('Demandes : {e}', { e: err.message || err })));
                 return;
             }
             draw();
@@ -12415,10 +12798,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             draw();
             try {
                 await run();
-                toast(`« ${r.title} » : ${label}`);
+                toast(L('« {titre} » : {etat}', { titre: r.title, etat: L(label) }));
                 myRequestsCache.at = 0;
             } catch (err) {
-                toast(`Impossible : ${err.message || err}`);
+                toast(L('Impossible : {e}', { e: err.message || err }));
             }
             st.busy = null;
             st.confirm = null;
@@ -12479,7 +12862,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: `adm-req__row${busy ? ' is-busy' : ''}${st.confirm === r.id ? ' is-confirm' : ''}` },
                 h(
                     'button',
-                    { class: 'adm-req__poster', type: 'button', 'aria-label': `Fiche de ${r.title}`, 'data-tv-key': `adm-req:${r.id}:fiche`, onClick: openSheet },
+                    { class: 'adm-req__poster', type: 'button', 'aria-label': L('Fiche de « {titre} »', { titre: r.title }), 'data-tv-key': `adm-req:${r.id}:fiche`, onClick: openSheet },
                     r.posterPath ? h('img', { src: posterOf(r.posterPath), alt: '', loading: 'lazy' }) : icon(r.mediaType === 'tv' ? 'tv' : 'film', { size: 22 })
                 ),
                 h(
@@ -12489,14 +12872,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'adm-req__meta' },
-                        [r.mediaType === 'tv' ? L('Série') : L('Film'), r.seasons && r.seasons.length ? `saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : '', r.profileName ? qualityName({ name: r.profileName }) : '', r.is4k ? 'serveur 4K' : '']
+                        [r.mediaType === 'tv' ? L('Série') : L('Film'), r.seasons && r.seasons.length ? L(r.seasons.length > 1 ? 'saisons {seasons}' : 'saison {seasons}', { seasons: r.seasons.join(', ') }) : '', r.profileName ? qualityName({ name: r.profileName }) : '', r.is4k ? 'serveur 4K' : '']
                             .filter(Boolean)
                             .join(' · ')
                     ),
                     h(
                         'div',
                         { class: 'adm-req__who' },
-                        [r.requestedBy ? `par ${r.requestedBy}` : '', r.requestedAt ? `le ${new Date(r.requestedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : '', r.modifiedBy && r.modifiedBy !== r.requestedBy ? `traitée par ${r.modifiedBy}` : '']
+                        [r.requestedBy ? L('par {requestedBy}', { requestedBy: r.requestedBy }) : '', r.requestedAt ? L('le {date}', { date: new Date(r.requestedAt).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) }) : '', r.modifiedBy && r.modifiedBy !== r.requestedBy ? L('traitée par {modifiedBy}', { modifiedBy: r.modifiedBy }) : '']
                             .filter(Boolean)
                             .join(' · ')
                     )
@@ -12506,7 +12889,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     { class: 'adm-req__state' },
                     h('span', { class: `adm-req__badge is-${tone}` }, text),
                     prog ? h('div', { class: 'myreq-bar' }, h('span', { style: { width: `${prog.pct}%` } })) : null,
-                    prog ? h('span', { class: 'lib-dim adm-req__pct' }, `${prog.pct} %${prog.left ? ` · reste ${prog.left}` : ''}`) : null
+                    prog ? h('span', { class: 'lib-dim adm-req__pct' }, `${prog.pct} %${prog.left ? ` · ${L('reste {t}', { t: prog.left })}` : ''}`) : null
                 ),
                 h('div', { class: 'adm-req__actions' }, ...actions.filter(Boolean))
             );
@@ -12527,8 +12910,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'div',
                         { class: 'adm-req__pages' },
                         h('button', { class: 'btn btn--sm', type: 'button', disabled: st.page <= 0, 'data-tv-key': 'adm-req:prev', onClick: () => { st.page -= 1; load(); } }, '← Plus récentes'),
-                        h('span', { class: 'lib-dim' }, `Page ${st.page + 1} sur ${d.pages}`),
-                        h('button', { class: 'btn btn--sm', type: 'button', disabled: st.page + 1 >= d.pages, 'data-tv-key': 'adm-req:next', onClick: () => { st.page += 1; load(); } }, 'Plus anciennes →')
+                        h('span', { class: 'lib-dim' }, L('Page {page} sur {pages}', { page: st.page + 1, pages: d.pages })),
+                        h('button', { class: 'btn btn--sm', type: 'button', disabled: st.page + 1 >= d.pages, 'data-tv-key': 'adm-req:next', onClick: () => { st.page += 1; load(); } }, 'Plus anciennes')
                     )
                 );
             }
@@ -12566,12 +12949,64 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'disc-card__art' },
                 // `posterUrl` : une affiche déjà complète (les sorties de Prochainement, homeUpcoming).
                 t.posterUrl || t.posterPath ? h('img', { src: t.posterUrl || tmdbImage('w342', t.posterPath), alt: '', loading: 'lazy' }) : h('span', { class: 'disc-card__none' }, icon(t.mediaType === 'tv' ? 'tv' : 'film', { size: 26 })),
-                there ? h('span', { class: 'disc-card__tag is-there' }, '✓ Sur Kaona') : asked ? h('span', { class: 'disc-card__tag' }, Number(t.status) === 4 ? 'En partie' : 'Demandé') : null,
+                there ? h('span', { class: 'disc-card__tag is-there' }, icon('check', { size: 12 }), h('span', null, 'Sur Kaona')) : asked ? h('span', { class: 'disc-card__tag' }, Number(t.status) === 4 ? 'En partie' : 'Demandé') : null,
                 t.rating ? h('span', { class: 'disc-card__rating' }, `★ ${String(t.rating).replace('.', ',')}`) : null
             ),
             h('span', { class: 'disc-card__title' }, t.title),
             h('span', { class: 'disc-card__meta' }, [t.mediaType === 'tv' ? L('Série') : L('Film'), t.year].filter(Boolean).join(' · '))
         );
+    }
+
+    // Les films de la démo d'une première installation (demo-films.js) : six fiches et affiches de TMDB, par le relais.
+    // Sans relais, ou s'il ne répond pas, la rangée n'apparaît pas ; « Masquer » la retire pour de bon. Les films
+    // eux-mêmes ne sont pas fournis : l'attribution de TMDB est sous la rangée.
+    function demoFilmsRow() {
+        if (!demoFilmsShown || !movieRelay.configured || (demoFilmsCards && !demoFilmsCards.length)) return null;
+        const row = h('div', { class: 'disc-row' }, ...(demoFilmsCards ? demoFilmsCards.map(discoverCard) : Array.from({ length: 6 }, () => h('span', { class: 'disc-card disc-card--ghost', 'aria-hidden': 'true' }))));
+        const sec = h(
+            'section',
+            { class: 'section disc-sec demo-films' },
+            h(
+                'div',
+                { class: 'section__head' },
+                h('h2', { class: 'section__title' }, L('Films à découvrir')),
+                h('span', { class: 'section__sub' }, L('Fiches et affiches seulement : les films ne sont pas fournis.')),
+                h('button', {
+                    class: 'btn btn--ghost btn--sm', type: 'button', 'data-tv-key': 'demo-films:hide',
+                    onClick: async () => {
+                        demoFilmsShown = false;
+                        sec.remove();
+                        await hideDemoFilms(db).catch(() => {});
+                        toast(L('Films à découvrir masqués'));
+                    },
+                }, L('Masquer'))
+            ),
+            row,
+            h('p', { class: 'lib-dim tmdb-notice', style: { fontSize: '12px', margin: '10px 0 0' } },
+                L('Cette application utilise TMDB et les API de TMDB, mais n’est ni approuvée, ni certifiée, ni autrement validée par TMDB.')),
+            h('span', { class: 'tmdb-logo lib-dim', role: 'img', 'aria-label': 'TMDB' })
+        );
+        if (!demoFilmsCards) {
+            loadDemoFilms({ relay: movieRelay })
+                .then((list) => {
+                    demoFilmsCards = list;
+                    if (!list.length) return sec.remove();
+                    clear(row);
+                    row.append(...list.map(discoverCard));
+                })
+                .catch(() => sec.remove());
+        }
+        return sec;
+    }
+
+    // La bande-annonce d'une fiche du relais (sans compte) : sa page officielle, dans le navigateur, jamais dans un
+    // lecteur intégré à l'appli ; les autres fiches gardent la fenêtre de bande-annonce.
+    function trailerButton(trailer, title, external) {
+        const page = external && !trailer.isDirectVideo ? trailerPage(trailer) : '';
+        const open = page
+            ? () => (platform.openExternal ? platform.openExternal(page) : window.open(page, '_blank', 'noopener,noreferrer'))
+            : () => openTrailerModal(trailer, title);
+        return h('button', { class: 'btn', type: 'button', title: page ? L('S’ouvre dans le navigateur') : null, onClick: open }, icon('trailer', { size: 20, cls: 'icon kv-ph-ic' }), L('Bande-annonce'));
     }
 
     // Une rangée qui défile : une liste de Seerr (par kaona-api, gardée une heure là-bas) ; vide : retirée.
@@ -12585,7 +13020,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, title),
                 sub ? h('span', { class: 'section__sub' }, sub) : null,
-                more ? h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': `disc-more:${more}`, onClick: () => go(more) }, 'Tout voir →') : null
+                more ? h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': `disc-more:${more}`, onClick: () => go(more) }, 'Tout voir') : null
             ),
             row
         );
@@ -12702,7 +13137,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, 'Pour vous'),
-                h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': 'disc-more:#/pour-vous', onClick: () => go('#/pour-vous') }, 'Tout voir →')
+                h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': 'disc-more:#/pour-vous', onClick: () => go('#/pour-vous') }, 'Tout voir')
             ),
             row
         );
@@ -12760,7 +13195,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, 'Prochainement'),
-                h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': 'disc-more:#/hebdo', onClick: () => go('#/hebdo') }, 'Tout voir →')
+                h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': 'disc-more:#/hebdo', onClick: () => go('#/hebdo') }, 'Tout voir')
             ),
             row
         );
@@ -12822,13 +13257,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     function renderDiscoverView() {
         if (!canSearchSeerr()) {
-            main.append(h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir')), h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources ».')));
+            main.append(h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir')), needServer());
             return;
         }
         const r = route;
         if (r.liste) return renderDiscoverList(r);
         main.append(
-            h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir'), h('span', { class: 'page__count' }, 'Ce que le NAS n’a pas encore : touchez un titre pour sa fiche, puis « Demander ».')),
+            h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir'), h('span', { class: 'page__count' }, 'Ce que le serveur n’a pas encore : touchez un titre pour sa fiche, puis « Demander ».')),
             seasonRow(h('div', { class: 'disc-season-slot' })),
             discoverRow('Tendances de la semaine', { liste: 'tendances' }, { more: '#/decouvrir/tendances' }),
             discoverRow('Films populaires', { liste: 'films-populaires' }, { more: '#/decouvrir/films-populaires' }),
@@ -12896,15 +13331,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             discoverGenres()
                 .then((g) => {
                     const one = ((g && g[kind]) || []).find((x) => Number(x.id) === Number(r.id));
-                    if (one) titleEl.textContent = `${one.name} · ${kind === 'tv' ? 'séries' : 'films'}`;
+                    if (one) titleEl.textContent = `${one.name} · ${L(kind === 'tv' ? 'séries' : 'films')}`;
                 })
                 .catch(() => {});
         } else if (r.liste === 'theme') {
-            titleEl.textContent = 'Thème';
+            titleEl.textContent = L('Thème');
             discoverThemes()
                 .then((d) => {
                     const one = ((d && d.themes) || []).find((x) => Number(x.id) === Number(r.id));
-                    if (one) titleEl.textContent = `${one.name} · ${kind === 'tv' ? 'séries' : 'films'}`;
+                    if (one) titleEl.textContent = `${one.name} · ${L(kind === 'tv' ? 'séries' : 'films')}`;
                 })
                 .catch(() => {});
         }
@@ -12915,7 +13350,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             grid.append(...shown.map(discoverCard));
             moreBtn.hidden = state.page >= state.pages;
             moreBtn.disabled = state.busy;
-            moreBtn.textContent = state.busy ? 'Chargement…' : 'Plus de titres';
+            moreBtn.textContent = L(state.busy ? 'Chargement…' : 'Plus de titres');
         };
         const fetchPage = async (reset = false) => {
             if (state.busy) return;
@@ -12936,7 +13371,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 state.items.push(...(d.results || []).filter((t) => !seen.has(`${t.mediaType}:${t.tmdbId}`)));
                 if (d.name && (r.liste === 'studio' || r.liste === 'reseau')) titleEl.textContent = d.name;
             } catch (err) {
-                toast(`Découvrir : ${err.message || err}`);
+                toast(L('Découvrir : {e}', { e: err.message || err }));
             }
             state.busy = false;
             paintGrid();
@@ -13004,11 +13439,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'page__head' },
                 h('h1', { class: 'page__title' }, 'Pour vous'),
-                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'D’après vos 👍 et votre journal Letterboxd. Chaque film dit pourquoi.')
+                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'D’après les films que vous avez aimés et votre journal Letterboxd. Chaque film dit pourquoi.')
             )
         );
         if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo')) {
-            main.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Connectez d’abord votre serveur Jellyfin dans « Sources » : vos pouces et vos recommandations suivent votre profil.')));
+            main.append(needServer('Connectez d’abord votre serveur Jellyfin dans « Sources » : vos pouces et vos recommandations suivent votre profil.'));
             return;
         }
         const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Calcul de vos recommandations (la première fois, jusqu’à une minute)…'));
@@ -13028,7 +13463,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         } catch (err) {
             clear(wrap);
-            wrap.append(h('p', { class: 'lib-error' }, `Recommandations indisponibles : ${err.message}`));
+            wrap.append(h('p', { class: 'lib-error' }, L('Recommandations indisponibles : {e}', { e: err.message })));
             await appendDiary();
             return;
         }
@@ -13043,7 +13478,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'card-panel' },
                     h('h2', { class: 'card-panel__title' }, 'Pas encore de films aimés'),
-                    h('p', { class: 'card-panel__desc' }, 'Mettez 👍 dans la fiche des films que vous avez aimés, ou reliez votre profil Letterboxd (ou importez son export) dans « Mon profil » (Réglages) : vos recommandations partiront de là.'),
+                    h('p', { class: 'card-panel__desc' }, 'Mettez un pouce en l’air dans la fiche des films que vous avez aimés, ou reliez votre profil Letterboxd (ou importez son export) dans « Mon profil » (Réglages) : vos recommandations partiront de là.'),
                     h('button', { class: 'btn', type: 'button', onClick: () => go('#/settings') }, 'Mon profil')
                 )
             );
@@ -13055,7 +13490,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'lib-dim', style: { marginTop: 0 } },
-                    `D’après ${src.votes} vote${src.votes > 1 ? 's' : ''} et ${src.letterboxd ? `${src.letterboxd} films de votre journal Letterboxd` : 'aucun journal Letterboxd relié'}.`
+                    L(src.votes > 1 ? 'D’après {n} votes et {journal}.' : 'D’après {n} vote et {journal}.', { n: src.votes, journal: src.letterboxd ? L('{n} films de votre journal Letterboxd', { n: src.letterboxd }) : L('aucun journal Letterboxd relié') })
                 )
             );
         }
@@ -13072,9 +13507,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const nas = lists.aVoir.filter((f) => f.status === 'disponible').length;
         wrap.append(
             ...[
-                src.liked ? section('Sur Kaona', `${lists.surLeNas.length} film${lists.surLeNas.length > 1 ? 's' : ''} à regarder`, lists.surLeNas, true) : null,
+                src.liked ? section('Sur Kaona', L(lists.surLeNas.length > 1 ? '{n} films à regarder' : '{n} film à regarder', { n: lists.surLeNas.length }), lists.surLeNas, true) : null,
                 // Leur raison serait la même partout : la section la dit.
-                lists.aVoir.length ? section('À voir', `votre liste Letterboxd${nas ? `, dont ${nas} sur le NAS` : ''}`, lists.aVoir.map((f) => ({ ...f, why: [] })), null) : null,
+                lists.aVoir.length ? section('À voir', nas ? L('votre liste Letterboxd, dont {k} sur le serveur', { k: nas }) : L('votre liste Letterboxd'), lists.aVoir.map((f) => ({ ...f, why: [] })), null) : null,
                 src.liked && mayRequest() ? section('À demander', 'par Seerr, à votre nom', lists.aDemander, false) : null,
             ].filter(Boolean)
         );
@@ -13087,7 +13522,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (onNas && f.item) {
             actions.append(
                 h('button', { class: 'btn btn--primary', type: 'button', onClick: () => playJellyfinItem(f.item, { resume: true }) }, icon('play', { size: 15 }), 'Lire'),
-                h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => go(`#/item/${f.item.serverId}/${f.item.rawId}`) }, 'Fiche →')
+                h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => go(`#/item/${f.item.serverId}/${f.item.rawId}`) }, 'Voir la fiche')
             );
         } else if (onNas) {
             actions.append(h('span', { class: 'badge badge--nas-ok' }, 'Sur Kaona'));
@@ -13125,13 +13560,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         try {
                             await setVote(f, -1);
                             card.remove();
-                            toast(`« ${f.title} » ne vous sera plus proposé`);
+                            toast(L('« {titre} » ne vous sera plus proposé', { titre: f.title }));
                         } catch (err) {
-                            toast(`Impossible : ${err.message}`);
+                            toast(L('Impossible : {e}', { e: err.message }));
                         }
                     },
                 },
-                '👎 Pas pour moi'
+                icon('thumbDown', { size: 15 }),
+                h('span', null, 'Pas pour moi')
             )
         );
         return card;
@@ -13153,7 +13589,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'card-panel' },
-                    h('p', { class: 'card-panel__desc' }, 'Réservé à l’administrateur du compte Kaona, sur un appareil qui joint le port d’administration.'),
+                    adminAccessNote() || h('p', { class: 'card-panel__desc' }, 'Réservé à l’administrateur du compte Kaona, sur un appareil qui joint le port d’administration.'),
                     adminState.error ? h('p', { class: 'card-panel__desc' }, adminState.error) : null
                 )
             );
@@ -13185,18 +13621,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 for (const [key, name] of [['jellyfin', 'Jellyfin'], ['radarr', 'Films'], ['sonarr', 'Séries'], ['bazarr', 'Sous-titres']]) {
                     const s = state[key] || {};
                     const why = s.ok
-                        ? `répond${s.version ? `, version ${s.version}` : ''}`
+                        ? s.version ? L('répond, version {v}', { v: s.version }) : L('répond')
                         : s.configured === false
                         ? 'clé d’API absente de la configuration de kaona-api'
                         : 'ne répond pas';
                     services.append(
-                        h('span', { class: 'badge' + (s.ok ? ' badge--nas-ok' : ''), title: `${name} : ${why}` }, s.ok ? `${name} ${s.version || ''}`.trim() : `${name} : à voir`)
+                        h('span', { class: 'badge' + (s.ok ? ' badge--nas-ok' : ''), title: `${name} : ${why}` }, s.ok ? `${name} ${s.version || ''}`.trim() : L('{name} : à voir', { name }))
                     );
                 }
             })
             .catch((err) => {
                 clear(services);
-                services.append(label, h('span', { class: 'lib-error' }, `Erreur : ${err.message}`));
+                services.append(label, h('span', { class: 'lib-error' }, L('Erreur : {e}', { e: err.message })));
             });
     }
 
@@ -13242,9 +13678,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           e.currentTarget.disabled = true;
                                           try {
                                               await kaona.admin(`/admin/v1/roles/${encodeURIComponent(u.userId)}`, srv.token, { method: 'PUT', body: { role: isVip ? null : 'vip' } });
-                                              toast(isVip ? `${u.name} n’est plus VIP` : `${u.name} est VIP`);
+                                              toast(isVip ? L('{name} n’est plus VIP', { name: u.name }) : L('{name} est VIP', { name: u.name }));
                                           } catch (err) {
-                                              toast(`Impossible : ${err.message}`);
+                                              toast(L('Impossible : {e}', { e: err.message }));
                                           }
                                           load();
                                       },
@@ -13261,7 +13697,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 draw((r && r.users) || []);
             } catch (err) {
                 clear(list);
-                list.append(h('p', { class: 'lib-error' }, `Comptes : ${err.message}`));
+                list.append(h('p', { class: 'lib-error' }, L('Comptes : {e}', { e: err.message })));
             }
         };
         load();
@@ -13289,11 +13725,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 content = c && c.ok === false ? h('p', { class: 'lib-error' }, c.error) : body();
             } catch (err) {
-                content = h('p', { class: 'lib-error' }, `Carte illisible : ${err.message}`);
+                content = h('p', { class: 'lib-error' }, L('Carte illisible : {e}', { e: err.message }));
             }
             return h('div', { class: 'adm-card' }, h('div', { class: 'adm-card__title' }, title), content);
         };
-        const plural = (n, word) => `${n.toLocaleString('fr-FR')} ${word}${n > 1 ? 's' : ''}`;
+        const plural = (n, word) => L(`{n} ${word}${n > 1 ? 's' : ''}`, { n: n.toLocaleString(dateLocale()) });
 
         const draw = (s, taches = []) => {
             clear(wrap);
@@ -13317,7 +13753,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                               try {
                                                   await kaona.admin(`/admin/v1/taches/${encodeURIComponent(t.id)}`, srv.token, { method: 'DELETE' });
                                               } catch (err) {
-                                                  toast(`Impossible : ${err.message}`);
+                                                  toast(L('Impossible : {e}', { e: err.message }));
                                               }
                                               load();
                                           },
@@ -13352,7 +13788,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             h('strong', null, p.title),
                             h('div', { class: 'lib-dim' }, [p.client, playMethodLabel(p.method), p.paused ? 'en pause' : `${p.progress} %`].filter(Boolean).join(' · ')),
                             p.transcode
-                                ? h('div', { class: 'lib-error' }, `Transcodage : ${transcodeReasonsLabel(p.transcode.reasons) || 'raison non donnée'}${p.transcode.hardware ? ` (${p.transcode.hardware})` : ''}`)
+                                ? h('div', { class: 'lib-error' }, `${L('Transcodage : {e}', { e: transcodeReasonsLabel(p.transcode.reasons) || L('raison non donnée') })}${p.transcode.hardware ? ` (${p.transcode.hardware})` : ''}`)
                                 : null
                         )
                     );
@@ -13362,18 +13798,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     const smart = s.nas && s.nas.ok && s.nas.smart;
                     const health = (txt) => String(txt || '?').split('\n')[0].replace(/^SMART : /, '');
                     return [
-                        h('p', { class: 'adm-big' }, `${s.disque.freeGb.toLocaleString('fr-FR')} Go libres`),
-                        h('div', { class: 'adm-gauge', title: `${used} % occupés` }, h('span', { style: { width: `${used}%` } })),
-                        h('div', { class: 'lib-dim' }, `sur ${s.disque.totalGb.toLocaleString('fr-FR')} Go · ${used} % occupés`),
+                        h('p', { class: 'adm-big' }, L('{n} Go libres', { n: s.disque.freeGb.toLocaleString(dateLocale()) })),
+                        h('div', { class: 'adm-gauge', title: L('{used} % occupés', { used }) }, h('span', { style: { width: `${used}%` } })),
+                        h('div', { class: 'lib-dim' }, L('sur {totalGb} Go · {used} % occupés', { totalGb: s.disque.totalGb.toLocaleString(dateLocale()), used })),
                         smart
-                            ? h('div', { class: 'lib-dim', title: `${smart.systeme}\n\n${smart.donnees}` }, `SMART : système ${health(smart.systeme)}, données ${health(smart.donnees)}`)
+                            ? h('div', { class: 'lib-dim', title: `${smart.systeme}\n\n${smart.donnees}` }, L('SMART : système {systeme}, données {donnees}', { systeme: health(smart.systeme), donnees: health(smart.donnees) }))
                             : null,
                     ];
                 }),
                 // La santé du serveur : son état d'ensemble seulement.
                 s.nas ? cardOf('Santé du serveur', s.nas, () => {
                     const st = s.nas.stackcheck;
-                    return st ? [line(st.etat === 'OK' ? 'Tout tourne' : `À voir : ${st.etat}`)] : [h('p', { class: 'lib-dim' }, 'État inconnu')];
+                    return st ? [line(st.etat === 'OK' ? 'Tout tourne' : L('À voir : {etat}', { etat: st.etat }))] : [h('p', { class: 'lib-dim' }, 'État inconnu')];
                 }) : null,
                 ].filter(Boolean)
             );
@@ -13385,7 +13821,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 draw(s, taches);
             } catch (err) {
                 clear(wrap);
-                wrap.append(h('p', { class: 'lib-error' }, `Cartes d’état : ${err.message}`));
+                wrap.append(h('p', { class: 'lib-error' }, L('Cartes d’état : {e}', { e: err.message })));
             }
         };
         load();
@@ -13424,10 +13860,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 );
             }
             const shown = sortLibraryRows(filterLibraryRows(all, v), v.sort, v.dir);
-            const readAt = new Date(adminLibrary.generatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            const readAt = new Date(adminLibrary.generatedAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
             const mi = adminLibrary.mediainfo;
             const reading = mi && mi.configured && mi.read + mi.failed < mi.total ? ` · MediaInfo ${mi.read}/${mi.total}` : '';
-            status.textContent = `${shown.length} sur ${count(v.type)} · lu à ${readAt}${reading}`;
+            status.textContent = L('{n} sur {n2} · lu à {date}{suite}', { n: shown.length, n2: count(v.type), date: readAt, suite: reading });
             clear(tableWrap);
             const limit = isPhone() ? phoneRows : Infinity;
             tableWrap.append(
@@ -13466,7 +13902,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   draw();
                               },
                           },
-                          `Afficher plus (${shown.length - limit} autres)`
+                          L('Afficher plus ({n} autres)', { n: shown.length - limit })
                       )
                     : null].filter(Boolean)
             );
@@ -13515,7 +13951,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const load = async (refresh = false, quiet = false) => {
             const first = !adminLibrary;
             if (!quiet) {
-                status.textContent = first ? '' : 'Lecture de la bibliothèque…';
+                status.textContent = first ? '' : L('Lecture de la bibliothèque…');
                 refreshBtn.disabled = true;
                 card.classList.toggle('is-loading', first);
                 if (first) showWait();
@@ -13536,7 +13972,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             } catch (err) {
                 if (!quiet) {
                     clearInterval(waitTimer);
-                    if (adminLibrary) status.textContent = `Erreur : ${err.message}`;
+                    if (adminLibrary) status.textContent = L('Erreur : {e}', { e: err.message });
                     else showFailure(err);
                 }
             } finally {
@@ -13709,13 +14145,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 await copyText(t.text);
                 toast('Texte de MediaInfo copié');
             } catch (err) {
-                toast(`Copie impossible : ${err.message}`);
+                toast(L('Copie impossible : {e}', { e: err.message }));
             }
             btn.disabled = false;
         };
         const draw = () => {
             const copyBtn = h('button', { class: 'btn', type: 'button', onClick: () => copy(copyBtn) }, 'Copier le texte MediaInfo');
-            const readAt = data.readAt ? new Date(data.readAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+            const readAt = data.readAt ? new Date(data.readAt).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '';
             show(
                 h('p', { class: 'lib-dim fi-path' }, data.path),
                 h(
@@ -13731,7 +14167,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => { all = !all; draw(); } }, all ? 'L’essentiel' : 'Tout afficher'),
                     copyBtn,
                     h('span', { class: 'lib-spacer' }),
-                    readAt ? h('span', { class: 'lib-dim' }, `lu par MediaInfo le ${readAt}`) : null
+                    readAt ? h('span', { class: 'lib-dim' }, L('lu par MediaInfo le {date}', { date: readAt })) : null
                 ),
                 fileCard
             );
@@ -13781,7 +14217,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 await copyText(t?.text || '');
                 toast('Texte de MediaInfo copié');
             } catch (err) {
-                toast(`Copie impossible : ${err.message || err}`);
+                toast(L('Copie impossible : {e}', { e: err.message || err }));
             }
             btn.disabled = false;
         };
@@ -13799,7 +14235,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 },
                 'Copier le chemin'
             );
-            const readAt = data.readAt ? new Date(data.readAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+            const readAt = data.readAt ? new Date(data.readAt).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '';
             show(
                 h('p', { class: 'lib-dim fi-path' }, data.path || filePath),
                 h(
@@ -13822,7 +14258,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     copyPathBtn,
                     h('span', { class: 'lib-spacer' }),
                     // Qui a lu le fichier (scan.rs) : sans MediaInfo, ffprobe ou le lecteur de Kaona en disent moins.
-                    readAt ? h('span', { class: 'lib-dim' }, `lu le ${readAt}`, data.reader === 'ffprobe' ? ' · par ffprobe (MediaInfo absent)' : data.reader === 'kaona' ? ' · par Kaona (MediaInfo absent, moins de détails)' : '') : null
+                    readAt ? h('span', { class: 'lib-dim' }, L('lu le {date}', { date: readAt }), data.reader === 'ffprobe' ? ' · par ffprobe (MediaInfo absent)' : data.reader === 'kaona' ? ' · par Kaona (MediaInfo absent, moins de détails)' : '') : null
                 )
             );
         };
@@ -13898,7 +14334,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const gb = (bytes) => fmtBytes(bytes) || '0 Go';
         const tags = (list) => h('span', { class: 'lib-subs' }, list.map((t) => h('span', { class: 'lib-sub' }, t)));
         const hasLang = (r) => (r.langs || []).some((l) => sameLang(l, lang));
-        const langBadge = () => h('span', { class: 'badge badge--nas-ok' }, `${langShort(lang)} ✓`);
+        const langBadge = () => h('span', { class: 'badge badge--nas-ok' }, icon('check', { size: 12 }), langShort(lang));
         let onlyLang = !!lang;
 
         const currentCard = (c) =>
@@ -13907,14 +14343,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       'div',
                       { class: 'kv-quality-current' },
                       h('div', null, h('strong', null, 'Version actuelle : '), c.quality, ' · ', gb(c.size), ' ', tags(c.formats)),
-                      h('div', { class: 'lib-dim' }, `Plage dynamique : ${c.dynamicRange || 'SDR'} · audio : ${c.audio || '?'}${c.languages.length ? ` · ${c.languages.join(', ')}` : ''}`),
+                      h('div', { class: 'lib-dim' }, `${L('Plage dynamique : {plage} · audio : {audio}', { plage: c.dynamicRange || 'SDR', audio: c.audio || '?' })}${c.languages.length ? ` · ${c.languages.join(', ')}` : ''}`),
                       c.file ? h('div', { class: 'lib-dim' }, c.file) : null
                   )
                 : h('p', { class: 'lib-dim' }, 'Le serveur n’a pas encore de fichier pour ce film.');
 
         const draw = (state, found = null, message = '') => {
             if (!state.managed) {
-                show(h('p', null, `Le serveur ne peut rien pour cet élément : ${state.why}.`));
+                show(h('p', null, L('Le serveur ne peut rien pour cet élément : {why}.', { why: state.why })));
                 return;
             }
             const status = h('p', { class: 'lib-dim', 'aria-live': 'polite' }, message);
@@ -13943,10 +14379,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                               h(
                                                   'p',
                                                   null,
-                                                  `Le serveur va télécharger cette version (${gb(r.size)})`,
-                                                  state.current ? `, puis remplacer « ${state.current.file || 'le fichier actuel'} » (${gb(state.current.size)}), que sa corbeille gardera 7 jours` : '',
+                                                  L('Le serveur va télécharger cette version ({size})', { size: gb(r.size) }),
+                                                  state.current ? L(', puis remplacer « {fichier} » ({taille}), que sa corbeille gardera 7 jours', { fichier: state.current.file || L('le fichier actuel'), taille: gb(state.current.size) }) : '',
                                                   '.',
-                                                  left !== null ? ` Il resterait environ ${left} Go sur le disque.` : ''
+                                                  left !== null ? ' ' + L('Il resterait environ {left} Go sur le disque.', { left }) : ''
                                               ),
                                               h(
                                                   'button',
@@ -13954,7 +14390,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                                       class: 'btn btn--primary',
                                                       type: 'button',
                                                       onClick: async () => {
-                                                          busy('Demande au serveur…');
+                                                          busy(L('Demande au serveur…'));
                                                           try {
                                                               const done = await ask(
                                                                   '',
@@ -13965,11 +14401,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                                               draw(
                                                                   state,
                                                                   found,
-                                                                  `Téléchargement de « ${done.title} » lancé. Il restera environ ${done.space.afterGb} Go sur le disque. Un avis te dira quand elle sera prête.`
+                                                                  L('Téléchargement de « {titre} » lancé. Il restera environ {n} Go sur le disque. Un avis te dira quand elle sera prête.', { titre: done.title, n: done.space.afterGb })
                                                               );
                                                               toast('Téléchargement de la nouvelle version lancé : un avis quand elle sera prête');
                                                           } catch (err) {
-                                                              draw(state, found, `Refusé : ${err.message}`);
+                                                              draw(state, found, L('Refusé : {e}', { e: err.message }));
                                                           }
                                                       },
                                                   },
@@ -14003,9 +14439,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       h(
                                           'div',
                                           { class: 'lib-dim' },
-                                          [gb(r.size), r.seeders != null ? `disponibilité ${r.seeders}` : '', r.ageDays ? `${r.ageDays} j` : '', r.languages.join(', ')].filter(Boolean).join(' · ')
+                                          [gb(r.size), r.seeders != null ? L('disponibilité {n}', { n: r.seeders }) : '', r.ageDays ? `${r.ageDays} j` : '', r.languages.join(', ')].filter(Boolean).join(' · ')
                                       ),
-                                      r.rejections.length ? h('div', { class: 'lib-dim' }, `Refus : ${r.rejections.join(' ; ')}`) : null
+                                      r.rejections.length ? h('div', { class: 'lib-dim' }, L('Refus : {e}', { e: r.rejections.join(' ; ') })) : null
                                   ),
                                   action
                               );
@@ -14015,7 +14451,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           'p',
                           null,
                           found.results.length
-                              ? `Aucune des ${found.results.length} versions trouvées n’a l’audio en ${langName(lang).toLowerCase()} selon le serveur.`
+                              ? L('Aucune des {n} versions trouvées n’a l’audio en {lang} selon le serveur.', { n: found.results.length, lang: langName(lang).toLowerCase() })
                               : 'Aucune version trouvée.'
                       )
                 : null;
@@ -14025,7 +14461,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     ? h(
                           'p',
                           null,
-                          h('strong', null, `Langue audio voulue : ${langName(lang)}`),
+                          h('strong', null, L('Langue audio voulue : {langue}', { langue: langName(lang) })),
                           currentHas ? ' (déjà dans la version actuelle, selon le serveur)' : '',
                           '. Les versions qui l’ont sont marquées ',
                           langBadge(),
@@ -14042,11 +14478,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             class: 'btn btn--primary',
                             type: 'button',
                             onClick: async () => {
-                                busy('Recherche des versions (jusqu’à une minute)…');
+                                busy(L('Recherche des versions (jusqu’à une minute)…'));
                                 try {
                                     draw(state, await ask('/recherche', {}, 160000));
                                 } catch (err) {
-                                    draw(state, found, `Erreur : ${err.message}`);
+                                    draw(state, found, L('Erreur : {e}', { e: err.message }));
                                 }
                             },
                         },
@@ -14063,10 +14499,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       draw(state, found, status.textContent);
                                   },
                               },
-                              `Seulement en ${langName(lang).toLowerCase()}`
+                              L('Seulement en {lang}', { lang: langName(lang).toLowerCase() })
                           )
                         : null,
-                    space ? h('span', { class: 'lib-dim' }, `Disque : ${space.freeGb} Go libres, ${space.queuedGb} Go en cours, ${space.reserveGb} Go gardés`) : null
+                    space ? h('span', { class: 'lib-dim' }, L('Disque : {freeGb} Go libres, {queuedGb} Go en cours, {reserveGb} Go gardés', { freeGb: space.freeGb, queuedGb: space.queuedGb, reserveGb: space.reserveGb })) : null
                 ),
                 status,
                 results
@@ -14075,7 +14511,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
         ask()
             .then((state) => draw(state))
-            .catch((err) => show(h('p', null, `Erreur : ${err.message}`)));
+            .catch((err) => show(h('p', null, L('Erreur : {e}', { e: err.message }))));
     }
 
     // Sous-titres par Bazarr (admin), dans une fenêtre par-dessus la page ou le lecteur : où en est
@@ -14097,7 +14533,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const draw = (state, message = null, results = null, offerWatch = false) => {
             if (!state.managed) {
                 show(
-                    h('p', null, `Bazarr ne peut rien pour cet élément : ${state.why}.`),
+                    h('p', null, L('Bazarr ne peut rien pour cet élément : {why}.', { why: state.why })),
                     h('p', { class: 'lib-dim' }, 'Le film ou la série doit d’abord être suivi par le serveur : Bazarr le verra ensuite.')
                 );
                 return;
@@ -14117,9 +14553,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const status = h('p', { class: 'lib-dim', 'aria-live': 'polite' });
             const done = async (r) => {
                 const what = r.added.length
-                    ? `Téléchargé : ${r.added.map(label).join(', ')}${r.provider ? ` (${r.provider})` : ''}.`
-                    : 'Rien de nouveau dans cette langue : Bazarr n’a rien trouvé, ou il a remplacé le sous-titre qui existait.';
-                draw(r, `${what}${r.added.length ? (r.refreshed ? ' Jellyfin relit le dossier.' : ' Jellyfin n’a pas pu être prévenu : il le verra à son prochain scan.') : ''}`, null, !r.added.length);
+                    ? L('Téléchargé : {liste}.', { liste: `${r.added.map(label).join(', ')}${r.provider ? ` (${r.provider})` : ''}` })
+                    : L('Rien de nouveau dans cette langue : Bazarr n’a rien trouvé, ou il a remplacé le sous-titre qui existait.');
+                draw(r, `${what}${r.added.length ? ` ${L(r.refreshed ? 'Jellyfin relit le dossier.' : 'Jellyfin n’a pas pu être prévenu : il le verra à son prochain scan.')}` : ''}`, null, !r.added.length);
                 if (onDone) onDone(r);
             };
             // Rien trouvé : kaona-api attend que Bazarr en trouve à ses prochains passages, et un avis le dira.
@@ -14130,18 +14566,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         class: 'btn',
                         type: 'button',
                         onClick: async () => {
-                            busy('Demande à kaona-api…');
+                            busy(L('Demande à kaona-api…'));
                             try {
                                 const at = activeSession && activeSession.rawId === itemId ? activeSession.timePos || 0 : 0;
                                 const r = await kaona.admin('/admin/v1/taches', srv.token, { method: 'POST', body: { itemId, lang: language, positionSec: at }, timeoutMs: 15000 });
                                 followTask(r.tache);
-                                draw(state, `C’est noté : Bazarr cherche à chacun de ses passages, et un avis te dira quand des sous-titres en ${langName(language).toLowerCase()} seront là.`);
+                                draw(state, L('C’est noté : Bazarr cherche à chacun de ses passages, et un avis te dira quand les sous-titres seront là ({langue}).', { langue: langName(language) }));
                             } catch (err) {
-                                draw(state, `Impossible d’attendre ces sous-titres : ${err.message}`);
+                                draw(state, L('Impossible d’attendre ces sous-titres : {e}', { e: err.message }));
                             }
                         },
                     },
-                    `Me prévenir quand Bazarr en trouve (${langShort(language)})`
+                    L('Me prévenir quand Bazarr en trouve ({language})', { language: langShort(language) })
                 );
             const toggle = (key, name) => {
                 const btn = h('button', { class: 'lib-chip' + (choice[key] ? ' is-on' : ''), type: 'button', onClick: () => { choice[key] = !choice[key]; btn.classList.toggle('is-on', choice[key]); } }, name);
@@ -14170,11 +14606,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             class: 'btn btn--primary',
                             type: 'button',
                             onClick: async () => {
-                                busy('Bazarr cherche le meilleur chez ses fournisseurs (jusqu’à deux minutes)…');
+                                busy(L('Bazarr cherche le meilleur chez ses fournisseurs (jusqu’à deux minutes)…'));
                                 try {
                                     await done(await ask('', { language: choice.language, forced: choice.forced, hi: choice.hi }));
                                 } catch (err) {
-                                    draw(state, `Erreur : ${err.message}`);
+                                    draw(state, L('Erreur : {e}', { e: err.message }));
                                 }
                             },
                         },
@@ -14186,11 +14622,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             class: 'btn',
                             type: 'button',
                             onClick: async () => {
-                                busy('Recherche chez les fournisseurs (jusqu’à deux minutes)…');
+                                busy(L('Recherche chez les fournisseurs (jusqu’à deux minutes)…'));
                                 try {
                                     draw(state, null, { ...(await ask('/recherche', { language: choice.language })), language: choice.language });
                                 } catch (err) {
-                                    draw(state, `Erreur : ${err.message}`);
+                                    draw(state, L('Erreur : {e}', { e: err.message }));
                                 }
                             },
                         },
@@ -14216,7 +14652,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           'div',
                                           { class: 'kv-subs-result__main' },
                                           h('strong', null, r.provider),
-                                          ` · ${langShort(r.language)}${r.forced ? ' forcés' : ''}${r.hi ? ' SME' : ''} · score ${r.score}`,
+                                          ` · ${langShort(r.language)}${r.forced ? ` ${L('forcés')}` : ''}${r.hi ? ' SME' : ''} · score ${r.score}`,
                                           h('div', { class: 'lib-dim' }, r.release || '—')
                                       ),
                                       h(
@@ -14225,11 +14661,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                               class: 'btn',
                                               type: 'button',
                                               onClick: async () => {
-                                                  busy(`Téléchargement chez ${r.provider}…`);
+                                                  busy(L('Téléchargement chez {nom}…', { nom: r.provider }));
                                                   try {
                                                       await done(await ask('', { searchId: results.searchId, n: r.n }));
                                                   } catch (err) {
-                                                      draw(state, `Erreur : ${err.message}`, results);
+                                                      draw(state, L('Erreur : {e}', { e: err.message }), results);
                                                   }
                                               },
                                           },
@@ -14238,7 +14674,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   )
                               )
                           )
-                        : h('div', null, h('p', null, `Aucun résultat en ${langShort(results.language)} chez les fournisseurs de Bazarr.`), watchBtn(results.language))
+                        : h('div', null, h('p', null, L('Aucun résultat en {language} chez les fournisseurs de Bazarr.', { language: langShort(results.language) })), watchBtn(results.language))
                     : null
             );
             if (message) status.textContent = message;
@@ -14246,7 +14682,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
         ask()
             .then((state) => draw(state))
-            .catch((err) => show(h('p', null, `Erreur : ${err.message}`)));
+            .catch((err) => show(h('p', null, L('Erreur : {e}', { e: err.message }))));
     }
 
     // Des sous-titres téléchargés pendant la lecture : la fiche Jellyfin relue (après son
@@ -14267,7 +14703,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (platform.nativeMpv && mpvInfo.available && activeSession === session) {
             for (const t of fresh) await platform.mpvCommand(['sub-add', t.externalUrl, 'select']).catch(() => {});
         }
-        toast(fresh.length > 1 ? `${fresh.length} pistes de sous-titres ajoutées au lecteur` : `Sous-titres ajoutés au lecteur : ${fresh[0].title}`);
+        toast(fresh.length > 1 ? L('{n} pistes de sous-titres ajoutées au lecteur', { n: fresh.length }) : L('Sous-titres ajoutés au lecteur : {titre}', { titre: fresh[0].title }));
         if (activeSession === session) renderTheater();
     }
 
@@ -14341,7 +14777,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       here ? (t.kind === 'sous-titres' ? 'Ajouter au lecteur' : 'Recharger ici') : t.positionSec > 10 ? 'Reprendre' : 'Lire'
                   )
                 : null,
-            h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': 'Fermer', onClick: close }, '✕')
+            h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': 'Fermer', onClick: close }, icon('close', { size: 16 }))
         );
         host.append(card);
     }
@@ -14373,7 +14809,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const startAt = here ? s.timePos || 0 : Math.max(full.positionSec || 0, t.positionSec || 0);
         if (here) await persistSessionProgress().catch(() => {});
         await playJellyfinItem(full, { startAt, prefs: t.lang ? { audioLang: t.lang } : null });
-        toast(startAt > 10 ? `Nouvelle version, reprise à ${fmtTime(startAt)}` : 'Lecture de la nouvelle version');
+        toast(startAt > 10 ? L('Nouvelle version, reprise à {startAt}', { startAt: fmtTime(startAt) }) : 'Lecture de la nouvelle version');
     }
 
     // Choisir une langue (audio ou sous-titres), dans la même fenêtre que l'administration : celles du
@@ -14388,7 +14824,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (platform.tv && el) setTimeout(() => el.dispatchEvent(new CustomEvent('kaona:tvfocus', { bubbles: true })), 60);
         };
         const connect = async (u, password, status) => {
-            if (status) status.textContent = 'Connexion…';
+            if (status) status.textContent = L('Connexion…');
             try {
                 await onPicked(u, password);
             } catch (err) {
@@ -14403,7 +14839,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 class: 'text-input',
                 type: 'password',
                 autocomplete: 'current-password',
-                placeholder: `Mot de passe de ${u.name}`,
+                placeholder: L('Mot de passe de {name}', { name: u.name }),
                 onKeydown: (e) => {
                     if (e.key === 'Enter') connect(u, input.value, status);
                 },
@@ -14449,7 +14885,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 show(h('div', { class: 'profile-pick' }, buttons));
                 tvFocus(buttons.find((b) => b.classList.contains('is-current')) || buttons[0]);
             } catch (err) {
-                show(h('p', { class: 'lib-dim' }, `Profils introuvables : ${err.message || err}`));
+                show(h('p', { class: 'lib-dim' }, L('Profils introuvables : {e}', { e: err.message || err })));
             }
         };
         load();
@@ -14469,7 +14905,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 // L'accueil gardé de l'ancien profil ne s'affiche pas pour le nouveau.
                 await db.settings.set(HOME_SNAPSHOT, null).catch(() => {});
                 picker.close();
-                toast(`Profil Jellyfin : ${auth.username}`);
+                toast(L('Profil Jellyfin : {nom}', { nom: auth.username }));
                 await reloadServers();
                 go('#/');
                 syncProfile(saved).catch(() => {});
@@ -14496,7 +14932,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 onPick(code, name);
                             },
                         },
-                        there ? `${name} (déjà là)` : name
+                        there ? L('{name} (déjà là)', { name }) : name
                     );
                 })
             )
@@ -14508,9 +14944,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function askTrack(s, type, lang, name) {
         try {
             await kaona.requestTrack({ tmdbId: s.tmdbId, title: s.title, type, lang });
-            toast(`Demande envoyée à l’administrateur (Seerr) : ${type === 'audio' ? 'audio' : 'sous-titres'} en ${name.toLowerCase()}`);
+            toast(L('Demande envoyée à l’administrateur (Seerr) : {titres} en {name}', { titres: type === 'audio' ? 'audio' : 'sous-titres', name: name.toLowerCase() }));
         } catch (err) {
-            toast(`Demande impossible : ${err.message}`);
+            toast(L('Demande impossible : {e}', { e: err.message }));
         }
     }
 
@@ -14542,7 +14978,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 },
             },
             columns.map(({ id, label }) =>
-                h('th', { class: v.sort === id ? 'is-sorted' : '', title: `Trier par « ${label} » · clic droit : choisir les colonnes`, onClick: () => onSort(id) }, label, v.sort === id ? (v.dir === 'asc' ? ' ↑' : ' ↓') : '')
+                h('th', { class: v.sort === id ? 'is-sorted' : '', title: L('Trier par « {label} » · clic droit : choisir les colonnes', { label }), onClick: () => onSort(id) }, label, v.sort === id ? (v.dir === 'asc' ? ' ↑' : ' ↓') : '')
             )
         );
         // Clic droit sur une ligne : les informations de son fichier (MediaInfo), ses sous-titres, sa qualité.
@@ -14578,7 +15014,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               { class: 'lib-flags' },
                               r.oneAudio ? h('span', { class: 'lib-flag' }, '1 piste audio') : null,
                               r.noSubsFrEn ? h('span', { class: 'lib-flag' }, 'Sans ST FR/EN') : null,
-                              r.versions > 1 ? h('span', { class: 'lib-flag lib-flag--info' }, `${r.versions} versions`) : null
+                              r.versions > 1 ? h('span', { class: 'lib-flag lib-flag--info' }, L('{n} versions', { n: r.versions })) : null
                           )
                         : null
                 ),
@@ -14623,8 +15059,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   r.subtitles.map((s) =>
                                       h(
                                           'span',
-                                          { class: 'lib-sub' + (s.external ? ' is-ext' : ''), title: `${s.external ? 'Externe' : 'Dans le fichier'}${s.forced ? ', forcés' : ''}` },
-                                          `${s.short}${s.forced ? ' forcés' : ''}${s.external ? ' ext.' : ''}`
+                                          { class: 'lib-sub' + (s.external ? ' is-ext' : ''), title: `${L(s.external ? 'Externe' : 'Dans le fichier')}${s.forced ? `, ${L('forcés')}` : ''}` },
+                                          `${s.short}${s.forced ? ` ${L('forcés')}` : ''}${s.external ? ' ext.' : ''}`
                                       )
                                   )
                               )
@@ -14758,7 +15194,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'small',
                         null,
                         srv.kind === 'jellyfin'
-                            ? `Serveur Jellyfin${hostOf(srv.url) && serverLabel(srv) !== hostOf(srv.url) ? ` · ${hostOf(srv.url)}` : ''}${srv.username ? ` · profil ${srv.username}` : ''}`
+                            ? `${L('Serveur Jellyfin')}${hostOf(srv.url) && serverLabel(srv) !== hostOf(srv.url) ? ` · ${hostOf(srv.url)}` : ''}${srv.username ? ` · ${L('profil {nom}', { nom: srv.username })}` : ''}`
                             : srv.kind || 'Source'
                     )
                 ),
@@ -14772,7 +15208,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'button',
                     { class: 'btn', type: 'button', id: `profile-switch-${srv.id}`, onClick: () => switchServerProfile(srv) },
-                    servers.filter((s) => s.kind === 'jellyfin').length > 1 ? `Changer de profil (${serverLabel(srv)})` : 'Changer de profil'
+                    servers.filter((s) => s.kind === 'jellyfin').length > 1 ? L('Changer de profil ({srv})', { srv: serverLabel(srv) }) : 'Changer de profil'
                 )
             );
         // Téléphone : Hors-ligne (films téléchargés et vidéos de l'appareil) ici, plus dans la barre du bas.
@@ -14787,8 +15223,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'span',
                         { class: 'sources-card__name' },
-                        h('strong', null, 'Hors-ligne'),
-                        h('small', null, [n ? `${n} film${n > 1 ? 's' : ''} ou épisode${n > 1 ? 's' : ''} sur ${thisDeviceLabel()}` : 'Rien de téléchargé', dl ? `${dl} en cours` : ''].filter(Boolean).join(' · '))
+                        h('strong', null, 'Hors ligne'),
+                        h('small', null, [n ? L(n > 1 ? '{n} films ou épisodes sur {appareil}' : '{n} film ou épisode sur {appareil}', { n, appareil: thisDeviceLabel() }) : 'Rien de téléchargé', dl ? L('{dl} en cours', { dl }) : ''].filter(Boolean).join(' · '))
                     ),
                     h('span', { class: 'settings-link__go' }, '›')
                 )
@@ -14818,7 +15254,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             'span',
                             { class: 'sources-card__name' },
                             h('strong', null, name),
-                            h('small', null, root && root.missing ? 'Introuvable : dossier déplacé, renommé ou supprimé' : `Dossier de ${thisDeviceLabel()} · ${n} vidéo${n > 1 ? 's' : ''}, tenu à jour`)
+                            h('small', null, root && root.missing ? 'Introuvable : dossier déplacé, renommé ou supprimé' : L(n > 1 ? 'Dossier de {appareil} · {n} vidéos, tenu à jour' : 'Dossier de {appareil} · {n} vidéo, tenu à jour', { appareil: thisDeviceLabel(), n }))
                         ),
                         h('span', { class: 'settings-link__go' }, '›')
                     )
@@ -14831,7 +15267,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'button',
                     { class: 'sources-card__row', type: 'button', onClick: () => go(platform.android ? '#/offline' : '#/local') },
                     icon('folder', { size: 18 }),
-                    h('span', { class: 'sources-card__name' }, h('strong', null, `Vidéos de ${thisDeviceLabel()}`), h('small', null, `${localVideos.length} fichier${localVideos.length > 1 ? 's' : ''}`)),
+                    h('span', { class: 'sources-card__name' }, h('strong', null, L('Vidéos de {appareil}', { appareil: thisDeviceLabel() })), h('small', null, L(localVideos.length > 1 ? '{n} fichiers' : '{n} fichier', { n: localVideos.length }))),
                     h('span', { class: 'settings-link__go' }, '›')
                 )
             );
@@ -14853,13 +15289,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           'button',
                           { class: 'sources-card__choice', type: 'button', onClick: () => addLocalFolderInteractive() },
                           icon('folder', { size: 18 }),
-                          h('span', null, h('strong', null, `Un dossier de ${thisDeviceLabel()}`), h('small', null, 'Ses vidéos dans la bibliothèque, tenues à jour'))
+                          h('span', null, h('strong', null, L('Un dossier de {appareil}', { appareil: thisDeviceLabel() })), h('small', null, 'Ses vidéos dans la bibliothèque, tenues à jour'))
                       ),
                       h(
                           'button',
                           { class: 'sources-card__choice', type: 'button', onClick: () => openLocalFilePicker() },
                           icon('openFile', { size: 18 }),
-                          h('span', null, h('strong', null, `Un fichier de ${thisDeviceLabel()}`), h('small', null, 'Un film de l’app Fichiers, lu tout de suite'))
+                          h('span', null, h('strong', null, L('Un fichier de {appareil}', { appareil: thisDeviceLabel() })), h('small', null, 'Un film de l’app Fichiers, lu tout de suite'))
                       ),
                   ]
                 : h(
@@ -14874,7 +15310,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       h(
                           'span',
                           null,
-                          h('strong', null, `Des vidéos de ${thisDeviceLabel()}`),
+                          h('strong', null, L('Des vidéos de {appareil}', { appareil: thisDeviceLabel() })),
                           h('small', null, platform.os === 'ios' || platform.mobile ? 'Un film de l’app Fichiers, lu tout de suite' : 'Un .mkv ou un .mp4 de vos dossiers')
                       )
                   )
@@ -14924,17 +15360,17 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const show = (r, { live = false } = {}) => {
             value.textContent = r && r.mbps > 0 ? fmtMbps(r.mbps) : '—';
             if (live) return;
-            const when = r && r.at ? new Date(r.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+            const when = r && r.at ? new Date(r.at).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
             meta.replaceChildren(
                 ...[
-                    r && r.pingMs != null ? `Réponse du NAS : ${r.pingMs} ms` : '',
+                    r && r.pingMs != null ? L('Réponse du serveur : {ms} ms', { ms: r.pingMs }) : '',
                     r && r.where ? r.where : '',
-                    when ? `Mesuré le ${when}` : '',
+                    when ? L('Mesuré le {date}', { date: when }) : '',
                 ]
                     .filter(Boolean)
                     .map((t) => h('span', null, t))
             );
-            verdict.textContent = r && r.mbps > 0 ? speedVerdict(r.mbps) : 'Mesure ce que le réseau laisse passer entre le NAS et cet appareil.';
+            verdict.textContent = r && r.mbps > 0 ? speedVerdict(r.mbps) : L('Mesure ce que le réseau laisse passer entre le serveur et cet appareil.');
         };
         const btn = h(
             'button',
@@ -14943,7 +15379,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 type: 'button',
                 onClick: async () => {
                     btn.disabled = true;
-                    btn.lastChild.textContent = 'Mesure en cours…';
+                    btn.lastChild.textContent = L('Mesure en cours…');
                     card.classList.add('is-running');
                     bar.style.width = '0%';
                     try {
@@ -14965,11 +15401,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         show(saved);
                         bar.style.width = '100%';
                     } catch (err) {
-                        verdict.textContent = `La mesure n’a pas abouti : ${err.message}`;
+                        verdict.textContent = L('La mesure n’a pas abouti : {e}', { e: err.message });
                     } finally {
                         card.classList.remove('is-running');
                         btn.disabled = false;
-                        btn.lastChild.textContent = 'Refaire la mesure';
+                        btn.lastChild.textContent = L('Refaire la mesure');
                     }
                 },
             },
@@ -14979,7 +15415,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const card = h(
             'div',
             { class: 'card-panel speed-test' },
-            h('h2', { class: 'card-panel__title' }, 'Débit jusqu’au NAS'),
+            h('h2', { class: 'card-panel__title' }, 'Débit jusqu’au serveur'),
             h(
                 'div',
                 { class: 'speed-test__row' },
@@ -14993,7 +15429,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             .then((r) => {
                 if (r && r.mbps > 0) {
                     show(r);
-                    btn.lastChild.textContent = 'Refaire la mesure';
+                    btn.lastChild.textContent = L('Refaire la mesure');
                 }
             })
             .catch(() => {});
@@ -15239,7 +15675,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             done = themes.setCustomAccent(sw.hex);
                         });
                         await done;
-                        toast(`Accent : ${sw.name}`);
+                        toast(L('Accent : {nom}', { nom: sw.name }));
                         render();
                     },
                 })
@@ -15281,12 +15717,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       id: 'nav',
                       label: 'Navigation',
                       current: navStyleNow(),
-                      options: NAV_STYLES.map(([k, title, desc]) => ({ value: k, title, desc: k === 'barre' ? `${desc}, par défaut` : desc, preview: svgPreview(NAV_PREVIEWS[k]) })),
+                      options: NAV_STYLES.map(([k, title, desc]) => ({ value: k, title, desc: k === 'barre' ? L('{desc}, par défaut', { desc: L(desc) }) : desc, preview: svgPreview(NAV_PREVIEWS[k]) })),
                       onPick: async (v) => {
                           settings.navStyle = v;
                           await db.settings.set('video:navStyle', v);
                           applyNavStyle();
-                          toast(`Navigation : ${(NAV_STYLES.find(([k]) => k === v) || [])[1] || ''}`);
+                          toast(L('Navigation : {nom}', { nom: L((NAV_STYLES.find(([k]) => k === v) || [])[1] || '') }));
                           render();
                       },
                   }),
@@ -15324,14 +15760,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 hint: 'la langue du titre écrit sur l’affiche',
                 current: posterLang,
                 options: [
-                    { value: 'nas', title: 'Celles du NAS', desc: 'par défaut', preview: h('span', { class: 'choice__name' }, h('span', null, 'NAS')) },
+                    { value: 'nas', title: 'Celles du serveur', desc: 'par défaut', preview: h('span', { class: 'choice__name' }, h('span', null, 'Serveur')) },
                     { value: 'fr', title: 'Titres en français', desc: 'affiches de TMDB', preview: h('span', { class: 'choice__name' }, h('span', null, 'FR')) },
                     { value: 'en', title: 'Titres en anglais', desc: 'affiches de TMDB', preview: h('span', { class: 'choice__name' }, h('span', null, 'EN')) },
                 ],
                 onPick: async (v) => {
                     posterLang = v;
                     await db.settings.set('video:posterLang', v);
-                    toast(v === 'en' ? 'Jaquettes : titres en anglais' : v === 'fr' ? 'Jaquettes : titres en français' : 'Jaquettes : celles du NAS');
+                    toast(v === 'en' ? 'Jaquettes : titres en anglais' : v === 'fr' ? 'Jaquettes : titres en français' : 'Jaquettes : celles du serveur');
                     render();
                 },
             }),
@@ -15431,10 +15867,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 label: 'Apparence du lecteur',
                 checkOnTitle: true,
                 current: osdSkin(),
-                options: OSD_SKINS.map(([k, title, desc]) => ({ value: k, title, desc: k === 'kaona' ? `${desc}, par défaut` : desc, preview: skinPreview(k) })),
+                options: OSD_SKINS.map(([k, title, desc]) => ({ value: k, title, desc: k === 'kaona' ? L('{desc}, par défaut', { desc: L(desc) }) : desc, preview: skinPreview(k) })),
                 onPick: async (v) => {
                     await saveDisplay({ osdSkin: v });
-                    toast(`Lecteur : ${(OSD_SKINS.find(([k]) => k === v) || [])[1] || ''}`);
+                    toast(L('Lecteur : {nom}', { nom: L((OSD_SKINS.find(([k]) => k === v) || [])[1] || '') }));
                     render();
                 },
             }),
@@ -15547,7 +15983,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           mpvInfo.displayHdr = updated;
                                           toast(
                                               updated.enabled
-                                                  ? `Écran en HDR (${updated.bitsPerChannel} bits · ${updated.refreshHz} Hz)`
+                                                  ? hdrOnText(updated, L)
                                                   : 'Écran repassé en SDR'
                                           );
                                           render();
@@ -15596,7 +16032,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             onChange: async (e) => {
                                 settings.bingeCountdown = Number(e.target.value);
                                 await db.settings.set('video:bingeCountdown', settings.bingeCountdown);
-                                toast(settings.bingeCountdown > 0 ? `Épisode suivant après ${settings.bingeCountdown} s` : 'L’épisode suivant attend votre choix');
+                                toast(settings.bingeCountdown > 0 ? L('Épisode suivant après {n} s', { n: settings.bingeCountdown }) : 'L’épisode suivant attend votre choix');
                             },
                         },
                         [[10, 'Après 10 s'], [15, 'Après 15 s (par défaut)'], [30, 'Après 30 s'], [0, 'Jamais tout seul (je choisis)']].map(([v, l]) =>
@@ -15618,7 +16054,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 await db.settings.set('video:stillWatchingAfter', settings.stillWatchingAfter);
                                 toast(
                                     settings.stillWatchingAfter > 0
-                                        ? `« Toujours là ? » après ${settings.stillWatchingAfter} épisodes d’affilée sans un geste`
+                                        ? L('« Toujours là ? » après {n} épisodes d’affilée sans un geste', { n: settings.stillWatchingAfter })
                                         : 'Les épisodes s’enchaînent sans jamais demander'
                                 );
                             },
@@ -15712,11 +16148,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'p',
                     { class: 'card-panel__desc', style: { marginTop: '8px' } },
                     platform.android
-                        ? 'Lecteur Android (Media3) : Dolby Vision et HDR10 par le décodeur de l’appareil, son converti par le NAS quand l’appareil ne sait pas le lire.'
+                        ? 'Lecteur Android (Media3) : Dolby Vision et HDR10 par le décodeur de l’appareil, son converti par le serveur quand l’appareil ne sait pas le lire.'
                         : mpvInfo.available
-                        ? `Lecteur mpv ${mpvInfo.version} : Dolby Vision, HDR10 et son HD.`
+                        ? L('Lecteur mpv {version} : Dolby Vision, HDR10 et son HD.', { version: mpvInfo.version })
                         : platform.os === 'ios'
-                        ? 'Sur iPhone, le film est lu par le lecteur de l’appareil ; le NAS adapte ce que l’iPhone ne sait pas lire.'
+                        ? 'Sur iPhone, le film est lu par le lecteur de l’appareil ; le serveur adapte ce que l’iPhone ne sait pas lire.'
                         : 'Le lecteur mpv n’a pas démarré : la lecture passe par le navigateur intégré, sans Dolby Vision ni son HD.'
                 )
             ),
@@ -15759,7 +16195,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 onChange: async (e) => {
                                     settings.toneMapping = e.target.value;
                                     await db.settings.set('video:toneMapping', settings.toneMapping);
-                                    toast(`Conversion : ${(TONE_MAPPINGS.find((t) => t.id === settings.toneMapping) || {}).label || settings.toneMapping}`);
+                                    toast(L('Conversion : {nom}', { nom: L((TONE_MAPPINGS.find((t) => t.id === settings.toneMapping) || {}).label || settings.toneMapping) }));
                                 },
                             },
                             ...TONE_MAPPINGS.map((t) => h('option', { value: t.id, selected: settings.toneMapping === t.id }, t.label))
@@ -15776,7 +16212,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 onChange: async (e) => {
                                     settings.targetPeak = e.target.value;
                                     await db.settings.set('video:targetPeak', settings.targetPeak);
-                                    toast(`Luminosité maximale : ${settings.targetPeak === 'auto' ? 'automatique' : `${settings.targetPeak} nits`}`);
+                                    toast(settings.targetPeak === 'auto' ? 'Luminosité maximale : automatique' : L('Luminosité maximale : {n} nits', { n: settings.targetPeak }));
                                 },
                             },
                             h('option', { value: '800', selected: settings.targetPeak === '800' }, '800 nits (téléviseur OLED)'),
@@ -15963,7 +16399,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 )
             ),
 
-            renderSoundbarCard(),
+            renderSoundbarCard() || '',
             renderSubtitlesCard(),
             renderAboutCard()
         );
@@ -15980,7 +16416,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             await db.settings.set('video:soundbarArc', on);
             applySoundPassthrough();
             await applyAudioOutput();
-            toast(on ? 'Barre de son par l’ARC : Dolby Digital Plus (Atmos) choisi, le reste converti par le NAS (au prochain film)' : 'Barre de son par l’ARC désactivée (au prochain film)');
+            toast(on ? 'Barre de son par l’ARC : Dolby Digital Plus (Atmos) choisi, le reste converti par le serveur (au prochain film)' : 'Barre de son par l’ARC désactivée (au prochain film)');
             render();
         };
         return h(
@@ -16000,8 +16436,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'form-field__hint' },
-                    'La prise ARC ne transporte ni le TrueHD ni le DTS-HD. Kaona choisit la piste Dolby Digital Plus (l’Atmos y passe, même en 1080p). Si le film n’en a pas, le NAS convertit le son en Dolby Digital Plus 5.1, sans toucher à l’image (la conversion ne garde pas l’Atmos). Avec des sous-titres en image (Blu-ray, DVD), le son reste décodé ici pour les garder.' +
-                        (platform.android ? '' : ' Remplace la « Sortie audio » ci-dessus : le Dolby part tel quel, le reste est décodé ici.')
+                    'La prise ARC ne transporte ni le TrueHD ni le DTS-HD. Kaona choisit la piste Dolby Digital Plus (l’Atmos y passe, même en 1080p). Si le film n’en a pas, le serveur convertit le son en Dolby Digital Plus 5.1, sans toucher à l’image (la conversion ne garde pas l’Atmos). Avec des sous-titres en image (Blu-ray, DVD), le son reste décodé ici pour les garder.',
+                    platform.android ? null : ' Remplace la « Sortie audio » ci-dessus : le Dolby part tel quel, le reste est décodé ici.'
                 )
             ),
             platform.android
@@ -16052,14 +16488,20 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // La carte d'erreur du lecteur : une explication pour chaque cas, et les gestes utiles.
     const PLAYBACK_ERRORS = {
-        network: ['Le NAS ne répond pas', 'La box n’arrive plus à joindre Jellyfin (réseau coupé, NAS en veille ou occupé). Trois nouveaux essais ont échoué.'],
+        network: ['Le serveur ne répond pas', 'La box n’arrive plus à joindre Jellyfin (réseau coupé, serveur en veille ou occupé). Trois nouveaux essais ont échoué.'],
         server: ['Jellyfin n’arrive pas à préparer le film', 'La conversion sur Kaona a échoué. Une autre qualité passe souvent mieux.'],
         auth: ['La session a expiré', 'Jellyfin ne reconnaît plus cet appareil. Reconnectez-vous dans Réglages, Sources.'],
         missing: ['Le fichier a changé', 'Le film a sans doute été remplacé sur Kaona (nouvelle version). Rouvrez sa fiche pour lire la nouvelle.'],
-        format: ['La box ne sait pas lire ce format', 'Ce fichier ne passe pas tel quel sur cet appareil. La version convertie par le NAS devrait passer.'],
+        format: ['La box ne sait pas lire ce format', 'Ce fichier ne passe pas tel quel sur cet appareil. La version convertie par le serveur devrait passer.'],
         audio: ['Le son ne passe pas', 'La sortie audio a refusé ce format. La version convertie (son décodé) devrait passer.'],
         unknown: ['La lecture s’est arrêtée', 'Une erreur inattendue a interrompu le film.'],
+        // Le lecteur du PC (open-failure.js).
+        open: ['Ce film ne s’ouvre pas', 'Le fichier est peut-être abîmé ou déplacé, ou le serveur ne répond pas.'],
     };
+    const openFailure = openFailureWatch();
+    // Une vidéo de démonstration vient d'un site public : aucune de ces explications (session, serveur, conversion) ne vaut.
+    const DEMO_PLAYBACK_ERROR = ['La vidéo de démonstration ne peut pas être lue', 'Elle vient d’un site public, pas de votre serveur. Réessayez plus tard.'];
+    const isDemoSession = (s) => !!s && (s.serverId === DEMO_SERVER_ID || s.serverId === 'jf_kaona_demo');
     // Une lecture qui échoue : l'incident part au tableau de bord de l'administrateur (admin-dash.js), sans
     // adresse ni nom d'appareil ; une seule fois par film et par sorte d'erreur.
     let appVersionMemo = '';
@@ -16067,7 +16509,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     const deviceKind = () => (platform.tv ? 'tv' : isPhone() ? 'phone' : platform.android ? 'tablet' : platform.nativeMpv ? 'pc' : 'web');
     function sendIncident(kind, { code = '', http = 0 } = {}) {
         const s = activeSession;
-        if (!s) return Promise.resolve(false);
+        if (!s || isDemoSession(s)) return Promise.resolve(false);
         s.incidentsSent = s.incidentsSent || new Map();
         // La même sorte d'erreur pour ce film : l'envoi en cours ou réussi est repris ; un envoi raté se retente.
         if (s.incidentsSent.has(kind)) return s.incidentsSent.get(kind);
@@ -16082,15 +16524,19 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function showPlaybackError(info) {
         if (!activeSession || !theater) return;
         theater.querySelector('.playback-error')?.remove();
-        const [title, desc] = PLAYBACK_ERRORS[info.category] || PLAYBACK_ERRORS.unknown;
-        const sentNote = h('p', { class: 'playback-error__code', hidden: true }, 'Signalé à l’administrateur du NAS.');
-        sendIncident(PLAYBACK_ERRORS[info.category] ? info.category : 'unknown', { code: String(info.code || '').replace(/[^A-Za-z0-9_.:-]/g, '_'), http: info.http || 0 }).then((ok) => {
+        const demo = isDemoSession(activeSession);
+        const [title, desc] = demo ? DEMO_PLAYBACK_ERROR : PLAYBACK_ERRORS[info.category] || PLAYBACK_ERRORS.unknown;
+        const sentNote = h('p', { class: 'playback-error__code', hidden: true }, 'Signalé à l’administrateur du serveur.');
+        sendIncident(info.category === 'open' ? 'format' : PLAYBACK_ERRORS[info.category] ? info.category : 'unknown', { code: String(info.code || '').replace(/[^A-Za-z0-9_.:-]/g, '_'), http: info.http || 0 }).then((ok) => {
             if (ok) sentNote.hidden = false;
         });
-        const close = () => card.remove();
+        const close = () => {
+            card.remove();
+            openFailure.again();
+        };
         const retry = h('button', { class: 'btn btn--primary', type: 'button', onClick: () => { close(); switchPlaybackQuality(activeSession?.quality || 'original').catch(() => {}); } }, 'Réessayer');
         const converted =
-            info.category === 'format' || info.category === 'audio' || info.category === 'server'
+            !demo && (info.category === 'format' || info.category === 'audio' || info.category === 'server' || (info.category === 'open' && info.replay))
                 ? h('button', { class: 'btn', type: 'button', onClick: () => { close(); switchPlaybackQuality(info.category === 'server' ? '720p-4m' : '1080p-20m').catch(() => {}); } }, info.category === 'server' ? 'Essayer en 720p' : 'Version convertie')
                 : null;
         const card = h(
@@ -16100,11 +16546,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h('h3', null, title),
             h('p', null, desc),
             info.code ? h('p', { class: 'playback-error__code' }, `${info.code}${info.http ? ` · HTTP ${info.http}` : ''}`) : null,
-            sentNote,
+            demo ? null : sentNote,
             h(
                 'div',
                 { class: 'playback-error__actions' },
-                info.category === 'auth' || info.category === 'missing' ? null : retry,
+                (!demo && (info.category === 'auth' || info.category === 'missing')) || (info.category === 'open' && !info.replay) ? null : retry,
                 converted,
                 h('button', { class: 'btn', type: 'button', onClick: () => { close(); closePlayback().catch(() => {}); } }, 'Fermer')
             )
@@ -16293,10 +16739,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         platform
             .appVersion()
             .then((v) => {
-                version.textContent = v ? `Version ${v}` : 'Version web, sans installation';
+                version.textContent = v ? L('Version {v}', { v }) : L('Version web, sans installation');
             })
             .catch(() => {
-                version.textContent = 'Version inconnue';
+                version.textContent = L('Version inconnue');
             });
         const card = h('div', { class: 'card-panel' }, h('h2', { class: 'card-panel__title' }, 'Kaona Player'), version, tmdbNotice());
         if (!platform.canUpdate) return card;
@@ -16307,22 +16753,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const refresh = () => {
             const next = updates.available;
             news.textContent = next
-                ? `Kaona Player ${next.version} est disponible.${next.notes ? ` Nouveautés : ${next.notes}` : ''}`
+                ? L('Kaona Player {version} est disponible.', { version: next.version }) + (next.notes ? ' ' + L('Nouveautés : {notes}', { notes: next.notes }) : '')
                 : '';
             news.style.display = next ? '' : 'none';
             button.className = next ? 'btn btn--primary' : 'btn';
             // Android : l'appli télécharge puis ouvre l'installeur du système (qui la relance lui-même).
             button.textContent = updates.installing
                 ? platform.android
-                    ? 'Téléchargement…'
-                    : 'Installation…'
+                    ? L('Téléchargement…')
+                    : L('Installation…')
                 : checking
-                  ? 'Recherche…'
+                  ? L('Recherche…')
                   : next
                     ? platform.android
-                        ? 'Installer'
-                        : 'Installer et relancer'
-                    : 'Rechercher une mise à jour';
+                        ? L('Installer')
+                        : L('Installer et relancer')
+                    : L('Rechercher une mise à jour');
             button.disabled = updates.installing || checking;
         };
         button.addEventListener('click', async () => {
@@ -16335,6 +16781,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         });
         aboutRefresh = refresh;
         refresh();
+        // Sur demande seulement : la recherche automatique se règle dans Musique.
+        if (platform.updatesOnDemand) {
+            card.append(news, button);
+            return card;
+        }
         // La mise à jour automatique : la nouvelle version s'installe seule quand rien ne joue (sur la box,
         // elle couvre aussi l'Accueil Kaona, qui fait partie de la même appli).
         const auto = h('label', { class: 'check-row', style: { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' } },
@@ -16391,7 +16842,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             return;
         }
         if (!folder) return;
-        toast(`Analyse du dossier ${lastSegment(folder)}…`);
+        toast(L('Analyse du dossier {folder}…', { folder: lastSegment(folder) }));
         // iPhone : le dossier est gardé par le natif (son signet) ; tous sont relus, rangés et rescannés.
         if (typeof platform.deviceFolders === 'function') {
             if (syncingDeviceFolders) await syncingDeviceFolders.catch(() => {});
@@ -16415,7 +16866,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             for (const folder of present) await db.pruneLocalVideos(folder, scanned.filter((v) => v.folder === folder).map((v) => v.id));
         }
         await reloadLocalData();
-        if (!quiet) toast(`${scanned.length} fichiers vidéo indexés`);
+        // Zéro est au singulier en français, au pluriel ailleurs.
+        const several = getLang() === 'fr' ? scanned.length > 1 : scanned.length !== 1;
+        if (!quiet) toast(L(several ? '{n} fichiers vidéo indexés' : '{n} fichier vidéo indexé', { n: scanned.length }));
         if (!quiet || (!activeSession && localVideos.map((v) => `${v.id}:${v.size}`).join('|') !== before)) render();
     }
 
@@ -16483,10 +16936,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function refreshWebVideoTelemetry() {
         if (!activeSession || (platform.nativeMpv && mpvInfo.available)) return;
         const v = webVideoEl;
-        const width =
-            (v && v.videoWidth) ||
-            (activeSession.resolution === '4K UHD' ? 3840 : activeSession.resolution === '1080p' ? 1920 : 1920);
-        const height = (v && v.videoHeight) || (width >= 3840 ? 2160 : 1080);
+        const { width, height } = frameSize(v);
         let bufferSec = 0;
         try {
             if (v && v.buffered && v.buffered.length > 0) {
@@ -16538,8 +16988,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     trackType: 'audio',
                     lang: a.lang || 'und',
                     title: a.title || '',
-                    codec: a.codec || 'eac3',
-                    channels: a.channels || 6,
+                    codec: a.codec || '',
+                    channels: a.channels || 0,
                     selected,
                 };
             }),
@@ -16566,16 +17016,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // La cadence de Jellyfin, sinon celle mesurée sur les images (frame-rate.js) ; jamais 23,976 inventé (3 déc.).
             fps: activeSession.fps || 0,
             measuredFps: activeSession.measuredFps || 0,
-            videoCodec: isHdr ? 'hevc' : 'h264',
-            videoFormat: isDv ? 'dovi (10-bit)' : isHdr ? 'p010 (10-bit)' : 'yuv420p (8-bit)',
-            hwdec: 'WebCodecs / GPU navigateur',
-            colormatrix: isHdr ? 'bt.2020-ncl' : 'bt.709',
-            primaries: isHdr ? 'bt.2020' : 'bt.709',
-            gamma: isHdr ? 'pq' : 'bt.1886',
+            // Le codec du fichier, sauf si le serveur le convertit ; le navigateur ne dit ni le format des pixels, ni
+            // les couleurs, ni le décodeur.
+            videoCodec: activeSession.playMethod === 'Transcode' ? '' : activeSession.videoCodec || '',
+            videoFormat: '',
+            hwdec: '',
+            colormatrix: '',
+            primaries: '',
+            gamma: '',
             hdrType: activeSession.hdrType || 'SDR',
             dolbyVision: isDv,
             dvProfile: activeSession.dvProfile || '',
-            sigPeak: isDv ? 4.92 : isHdr ? 3.94 : 1.0,
+            sigPeak: 0, // le navigateur ne mesure pas la crête de la scène
             bufferSec,
             cacheSecs: bufferSec,
             droppedFrames,
@@ -16583,9 +17035,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             displayHdr: {
                 supported: hdrScreen,
                 enabled: hdrScreen,
-                bitsPerChannel: hdrScreen ? 10 : 8,
-                refreshHz: 60,
-                modeLabel: hdrScreen ? 'Écran Web HDR actif (10 bits)' : 'Écran Web SDR (8 bits)',
+                bitsPerChannel: 0,
+                refreshHz: 0,
+                modeLabel: hdrScreen ? 'HDR' : 'SDR',
             },
             tracks,
         };
@@ -16670,7 +17122,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // (renderTheater le garde) : le champ ne perd ni son texte ni le clavier.
     const subSearch = { query: '', track: null, status: 'idle', cues: [], film: null };
     const subSearchTexts = new Map(); // « film|piste » → répliques prêtes (prepareCues)
-    const subSearchDemo = () => !!activeSession && (activeSession.serverId === DEMO_SERVER_ID || activeSession.serverId === 'jf_kaona_demo');
+    const subSearchDemo = () => isDemoSession(activeSession);
     function shownSubtitleTrack() {
         const s = activeSession;
         const curSid = String((s && s.sid) ?? 'no');
@@ -16758,12 +17210,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (subSearch.status !== 'ready') return say('');
         if (!subSearch.cues.length) return say('Cette piste n’a aucune réplique.');
         const found = searchCues(subSearch.cues, subSearch.query);
-        if (!found.words.length || found.words.join('').length < 2) return say(`${cueCountLabel(subSearch.cues.length)} dans cette piste. Tapez un mot ou un bout de phrase.`);
-        if (!found.total) return say(`Aucune réplique avec « ${subSearch.query.trim()} ».`);
+        if (!found.words.length || found.words.join('').length < 2) return say(L('{n} dans cette piste. Tapez un mot ou un bout de phrase.', { n: cueCountLabel(subSearch.cues.length) }));
+        if (!found.total) return say(L('Aucune réplique avec « {texte} ».', { texte: subSearch.query.trim() }));
         say(
             found.total > found.hits.length
-                ? `${cueCountLabel(found.total)} trouvées : voici les ${found.hits.length} premières, ajoutez un mot.`
-                : `${cueCountLabel(found.total)} trouvée${found.total > 1 ? 's' : ''}. Touchez-en une pour y aller.`
+                ? L('{n} trouvées : voici les {m} premières, ajoutez un mot.', { n: cueCountLabel(found.total), m: found.hits.length })
+                : L(found.total > 1 ? '{n} trouvées. Touchez-en une pour y aller.' : '{n} trouvée. Touchez-en une pour y aller.', { n: cueCountLabel(found.total) })
         );
         if (noteEl) noteEl.hidden = true;
         const line = (parts) => h('span', { class: 'subsearch__line' }, parts.map((p) => (p.hit ? h('mark', null, p.t) : p.t)));
@@ -16903,7 +17355,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 field.focus?.();
                             },
                         },
-                        '×'
+                        icon('close', { size: 14 })
                     )
                 ),
                 text.length > 1 ? h('div', { class: 'subsearch__tracks', role: 'group', 'aria-label': 'Piste où chercher' }, text.map(chip)) : null
@@ -16933,7 +17385,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     const seriesTracksKey = (serverId, seriesId) => `video:seriesTracks:${serverId}:${seriesId}`;
     async function rememberSeriesTracks(patch) {
         const s = activeSession;
-        if (!s || !s.seriesId || settings.rememberSeriesTracks === false || !patch || !Object.keys(patch).length) return;
+        if (!s || !patch || !Object.keys(patch).length) return;
+        // Pour l'épisode voisin (carriedTracks), même quand rien n'est retenu par série.
+        s.tracksChosen = { ...s.tracksChosen, ...patch };
+        if (!s.seriesId || settings.rememberSeriesTracks === false) return;
         const key = seriesTracksKey(s.serverId, s.seriesId);
         const cur = (await db.settings.get(key, null).catch(() => null)) || {};
         await db.settings.set(key, { ...cur, ...patch, at: Date.now() });
@@ -16967,14 +17422,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (!ok) return toast('Le lecteur n’a pas pris le décalage');
             if (activeSession?.telemetry) activeSession.telemetry.subDelay = next;
             if (activeSession) lastSubDelay = { rawId: activeSession.rawId, value: next };
-            toast(next === 0 ? 'Sous-titres recalés (aucun décalage)' : `Sous-titres décalés de ${label(next)}${next > 0 ? ' (plus tard)' : ' (plus tôt)'}`);
+            toast(next === 0 ? 'Sous-titres recalés (aucun décalage)' : L(next > 0 ? 'Sous-titres décalés de {label} (plus tard)' : 'Sous-titres décalés de {label} (plus tôt)', { label: label(next) }));
             renderTheater();
         };
         const btn = (text, title, fn) => h('button', { class: 'osd-stepper__btn', type: 'button', title, onClick: fn }, text);
         return h(
             'div',
             { class: 'osd-stepper' },
-            h('span', null, `Décalage des sous-titres : ${label(cur)}`),
+            h('span', null, L('Décalage des sous-titres : {cur}', { cur: label(cur) })),
             h(
                 'div',
                 { class: 'osd-stepper__btns' },
@@ -17013,7 +17468,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!activeSession || !subPath) return;
         if (platform.nativeMpv && mpvInfo.available) {
             await platform.mpvCommand(['sub-add', subPath, 'select']);
-            toast(`Sous-titres chargés : ${lastSegment(subPath)}`);
+            toast(L('Sous-titres chargés : {fichier}', { fichier: lastSegment(subPath) }));
             return;
         }
         const meta = typeof platform.getBlobMeta === 'function' ? platform.getBlobMeta(subPath) : null;
@@ -17043,7 +17498,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 cues,
             },
         ];
-        await selectSubtitleTrack(String(newSid), `Sous-titres chargés : ${name}`);
+        await selectSubtitleTrack(String(newSid), L('Sous-titres chargés : {nom}', { nom: name }));
     }
 
     function setupFileDrop() {
@@ -17088,19 +17543,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const other = (list || []).find((s) => s.item?.rawId === item.rawId);
         if (!other) return;
         if (!other.controllable) {
-            toast(`Toujours en lecture sur ${other.name} : arrêtez-le là-bas`);
+            toast(L('Toujours en lecture sur {name} : arrêtez-le là-bas', { name: other.name }));
             return;
         }
         const stopThere = confirm(
-            `« ${item.title || other.item.title} » est en lecture sur ${other.name}.\n\n` +
-                `OK : l’arrêter sur ${other.name} et continuer ici.\nAnnuler : lire sur les deux appareils.`
+            `${L('« {titre} » est en lecture sur {appareil}.', { titre: item.title || other.item.title, appareil: other.name })}\n\n` +
+                `${L('OK : l’arrêter sur {appareil} et continuer ici.', { appareil: other.name })}\n${L('Annuler : lire sur les deux appareils.')}`
         );
         if (stopThere) await client.sendPlaystate(other.sessionId, 'Stop').catch(() => {});
     }
 
     async function playJellyfinItem(item, { resume = false, aid = null, sid = null, quality = streamQuality, startAt = null, prefs = null } = {}) {
         const client = clients.get(item.serverId);
+        const request = ++playRequest;
+        const dropped = () => request !== playRequest;
         await stopSameElsewhere(client, item);
+        if (dropped()) return;
         let offlineCopy = offlineVideos.find((o) => o.itemId === item.id || (item.rawId && o.rawId === item.rawId));
         // Une copie illisible (la liste de lecture gardée par une ancienne version) ne compte pas : le film
         // se lit en ligne. Sur l'iPhone, une bonne copie se lit avec ce qui a été gardé d'elle (son,
@@ -17126,6 +17584,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         let full = item;
         if (client && needsFullItem(item)) {
             full = await client.getItemDetails(item.rawId).catch(() => offlineCopy || item);
+            if (dropped()) return;
         }
         // (12 déc.) Un titre du catalogue de démonstration se lit dans le lecteur, comme un film du serveur : le fichier
         // ouvert du film (sources/demo.js), plus sa bande-annonce YouTube (choix du 26 nov., retiré).
@@ -17157,27 +17616,6 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const introSegments = client
             ? await client.getIntroSegments(full.rawId, full.chapters || []).catch(() => [])
             : [];
-
-        // Resolve sibling episodes (prev / next) when playing a TV/Anime episode
-        let prevEpisode = null;
-        let nextEpisode = null;
-        if (client && full.type === 'Episode' && full.seriesId) {
-            client
-                .getEpisodes(full.seriesId, full.seasonId || null)
-                .then((eps) => {
-                    const idx = eps.findIndex((e) => e.rawId === full.rawId);
-                    if (idx >= 0) {
-                        prevEpisode = idx > 0 ? eps[idx - 1] : null;
-                        nextEpisode = idx + 1 < eps.length ? eps[idx + 1] : null;
-                        if (activeSession && activeSession.rawId === full.rawId) {
-                            activeSession.prevEpisode = prevEpisode;
-                            activeSession.nextEpisode = nextEpisode;
-                            renderTheater();
-                        }
-                    }
-                })
-                .catch(() => {});
-        }
 
         const useDesktopMpv = !!(platform.nativeMpv && mpvInfo.available);
         // « Automatique » : le palier de départ d'après la mesure (au plus 2,2 s d'attente depuis le lancement),
@@ -17255,6 +17693,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         }
 
+        if (dropped()) return;
         await startPlaybackSession({
             itemId: full.id,
             rawId: full.rawId,
@@ -17267,7 +17706,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             subtitle:
                 full.subtitle ||
                 (offlineCopy
-                    ? 'Lecture Hors-ligne (Sans réseau)'
+                    ? 'Lecture Hors ligne (Sans réseau)'
                     : playMethod === 'DirectStream'
                     ? 'Lecture directe (remux)'
                     : full.year
@@ -17303,8 +17742,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }),
             seriesName: full.seriesName || '',
             seriesId: full.seriesId || null,
+            seasonId: full.seasonId || null,
             seasonNumber: full.seasonNumber || null,
             episodeNumber: full.episodeNumber || null,
+            special: !!full.special,
             year: full.year || null,
             genres: full.genres || [],
             cast: full.cast || [],
@@ -17334,6 +17775,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         });
 
         if (client && !offlineCopy) {
+            // L'arrêt du titre quitté d'abord : reçu après, il effacerait celui-ci des lectures en cours du serveur.
+            await Promise.race([leavingStop, new Promise((r) => setTimeout(r, 1500))]);
+            // Fermé, ou un autre titre lancé entre-temps : son arrêt est déjà dit, un début après lui resterait en cours.
+            if (dropped() || !activeSession || activeSession.itemId !== full.id) return;
             client.reportStart(full.rawId, full.mediaSourceId, startSec, playMethod);
         }
         offerMissingSubtitles(full);
@@ -17353,7 +17798,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (audios.length && audios.every((a) => sameLang(a.lang, want))) return;
         const s = activeSession;
         if (!s || s.rawId !== full.rawId) return;
-        toast(`Pas de sous-titres en ${langName(want) || want} pour ce film`, {
+        toast(L('Pas de sous-titres en {want} pour ce film', { want: langName(want) || want }), {
             ms: 8000,
             action: {
                 label: 'En chercher',
@@ -17407,7 +17852,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             out.push({
                 itemId: x.item_id,
                 title,
-                subtitle: platform.os === 'ios' || platform.android ? `Vidéo de ${thisDeviceLabel()}` : x.subtitle,
+                subtitle: platform.os === 'ios' || platform.android ? L('Vidéo de {appareil}', { appareil: thisDeviceLabel() }) : x.subtitle,
                 sourceKind: 'local',
                 localPath: x.local_path,
                 dvProfile: x.dv_profile,
@@ -17437,8 +17882,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Une position dans les dernières minutes : le film était fini, il reprend au début.
         const resumeAt = known && (!duration || known < duration - Math.min(120, duration * 0.05)) ? known : 0;
         const startSec = startAt != null ? Math.max(0, startAt) : fromStart ? 0 : resumeAt;
+        // Le film du serveur dont c'est la copie : sa position lui sera dite (late-stops.js).
+        const offlineOf = { serverId: (m && m.serverId) || copy.serverId || '', rawId: (m && m.rawId) || copy.rawId || '', mediaSourceId: (m && m.mediaSourceId) || '' };
         if (!m || !offlineForWebVideo()) {
-            await playLocalVideo({ ...copy, positionSec: startSec, playAsIs: true });
+            await playLocalVideo({ ...copy, positionSec: startSec, playAsIs: true, sessionExtra: { offlineOf } });
             return;
         }
         const tracks = offlineSessionTracks(m);
@@ -17451,7 +17898,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // « local » : rien n'est demandé au serveur pendant cette lecture (pistes, qualité, rapports).
             sourceKind: 'local',
             title: copy.title,
-            subtitle: copy.subtitle && copy.subtitle !== 'Disponible hors-ligne' ? copy.subtitle : 'Copie hors-ligne',
+            subtitle: copy.subtitle && copy.subtitle !== 'Disponible hors-ligne' ? copy.subtitle : 'Copie hors ligne',
             // L'affiche gardée à côté du film (celle du serveur ne se charge pas sans réseau).
             posterUrl: m.posterPath && typeof platform.offlineFileUrl === 'function' ? platform.offlineFileUrl(m.posterPath) : m.posterPath && typeof platform.fileUrl === 'function' ? platform.fileUrl(m.posterPath) : copy.posterUrl || '',
             backdropUrl: '',
@@ -17470,8 +17917,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             overview: m.overview || '',
             seriesName: m.seriesName || '',
             seriesId: m.seriesId || null,
+            seasonId: m.seasonId || null,
             seasonNumber: m.seasonNumber || null,
             episodeNumber: m.episodeNumber || null,
+            special: !!m.special,
             year: m.year || null,
             startSec,
             durationSec: duration,
@@ -17486,6 +17935,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             quality: 'original',
             playMethod: 'DirectPlay',
             isOfflinePlayback: true,
+            offlineOf,
         });
     }
 
@@ -17529,7 +17979,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             title: localTitle(video.title || lastSegment(video.path)),
             // Sur un téléphone, le chemin du fichier (file:///var/mobile/…) ne dit rien à personne.
             ...(video.sessionExtra || {}),
-            subtitle: video.subtitle ? video.subtitle : video.isOfflineCopy ? 'Copie hors-ligne' : platform.os === 'ios' || platform.android ? `Vidéo de ${thisDeviceLabel()}` : video.path,
+            subtitle: video.subtitle ? video.subtitle : video.isOfflineCopy ? 'Copie hors ligne' : platform.os === 'ios' || platform.android ? L('Vidéo de {appareil}', { appareil: thisDeviceLabel() }) : video.path,
             posterUrl: video.posterUrl || '',
             backdropUrl: '',
             streamUrl: video.path,
@@ -17602,6 +18052,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!duoHold && movieNight.active) movieNight.playerClosed();
         // Ce PC jouait le son d'un film de la TV : sa propre lecture passe avant.
         if (audioFollower?.active) await audioFollower.stop(true);
+        // Un titre en remplace un autre sans que le lecteur se ferme : la position de celui qu'on quitte est gardée.
+        if (activeSession && activeSession.itemId !== session.itemId) leaveSession(activeSession);
+        leftAt.started(session.itemId);
         // Le mode fluide du film précédent s'arrête sur le lecteur réseau.
         smooth.sessionStarting();
         stopTimers();
@@ -17644,6 +18097,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             cropApplied: '',
         };
         openPopover = null;
+        loadNeighbours(activeSession);
         // Lancée à la main (pas enchaînée toute seule) : le compte des épisodes d'affilée repart de zéro.
         if (!chainedStart) watchStreak = 0;
         chainedStart = false;
@@ -17688,7 +18142,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     ...mpvOutputOptions(session),
                 });
             } catch (err) {
-                toast(`Le lecteur n’a pas pu lire ce fichier : ${err.message}`);
+                // Rust refuse avec une phrase, pas une Error.
+                toast(L('Le lecteur n’a pas pu lire ce fichier : {e}', { e: (err && err.message) || String(err) }));
                 sendIncident('format', { code: 'mpv_play_failed' });
             }
             // Un autre film part sans le décalage de sous-titres du précédent (mpv le garde d'un fichier à l'autre) ;
@@ -17712,6 +18167,17 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (!activeSession) return;
                 try {
                     const st = await platform.mpvGetState();
+                    // Le lecteur sans fichier ne sait plus où en est le film : la position gardée reste la bonne.
+                    if (st.idle) {
+                        if (openFailure.see(activeSession, st) && !smooth.onPlayerError(activeSession)) {
+                            markStarted();
+                            // Seul un film lu depuis Jellyfin peut être redemandé (switchPlaybackQuality).
+                            const replay = activeSession.sourceKind === 'jellyfin' && !activeSession.isOfflinePlayback && clients.has(activeSession.serverId);
+                            showPlaybackError({ category: 'open', code: 'mpv_open_failed', replay });
+                        }
+                        return;
+                    }
+                    openFailure.see(activeSession, st);
                     activeSession.paused = st.paused;
                     // Le mode fluide : la position du flux du lecteur réseau ramenée au temps du film, la durée du film gardée,
                     // et la fin du flux (le lecteur réseau en retard) n'est pas celle du film.
@@ -17726,7 +18192,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     // Auto-Hz du PC : dire une fois pourquoi l'écran principal vient de clignoter.
                     if (st.alignedHz > 0 && !activeSession.alignedSaid) {
                         activeSession.alignedSaid = true;
-                        toast(`Écran principal à ${st.alignedHz} Hz le temps de la lecture, pour un mouvement fluide`);
+                        toast(L('Écran principal à {hz} Hz le temps de la lecture, pour un mouvement fluide', { hz: st.alignedHz }));
                     }
                     // Le TruMotion de la télé : cinq secondes après le vrai départ, quand la LG a pris son type d'image.
                     if (activeSession.started && !activeSession.tvMotionDone && !st.paused) {
@@ -17748,11 +18214,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     if (st.eof && sleepMode === 'end') {
                         sleepMode = 'off';
                         sharedSleep()?.ended('video');
-                        toast('Minuteur de veille : fin du programme atteinte 🌙');
+                        toast('Minuteur de veille : fin du programme atteinte');
                         closePlayback();
                         return;
                     }
-                    if (st.eof && activeSession.nextEpisode && !activeSession.chainingNext && !activeSession.stillAsk && !activeSession.bingeCancelled && Number(settings.bingeCountdown ?? 15) > 0) {
+                    if (st.eof && activeSession.nextEpisode && !activeSession.chainingNext && !activeSession.stillAsk && !activeSession.bingeCancelled && chainWait(activeSession) > 0) {
                         autoChainNext({ announce: true });
                         return;
                     }
@@ -17783,11 +18249,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (webEnded && sleepMode === 'end') {
                     sleepMode = 'off';
                     sharedSleep()?.ended('video');
-                    toast('Minuteur de veille : fin du programme atteinte 🌙');
+                    toast('Minuteur de veille : fin du programme atteinte');
                     closePlayback();
                     return;
                 }
-                if (webEnded && activeSession.nextEpisode && !activeSession.chainingNext && !activeSession.stillAsk && !activeSession.bingeCancelled && Number(settings.bingeCountdown ?? 15) > 0) {
+                if (webEnded && activeSession.nextEpisode && !activeSession.chainingNext && !activeSession.stillAsk && !activeSession.bingeCancelled && chainWait(activeSession) > 0) {
                     autoChainNext({ announce: true });
                     return;
                 }
@@ -17980,11 +18446,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (auto) {
             // Dit en passant, sans rien fermer : « Qualité : 720p (réseau lent) ».
             const why = autoReasonLabel(auto);
-            toast(why ? `Qualité : ${autoQualityName(profile.id)} (${why})` : `Qualité automatique : ${autoQualityName(profile.id)} pour l’instant`);
+            toast(why ? L('Qualité : {label} ({why})', { label: autoQualityName(profile.id), why }) : L('Qualité automatique : {label} pour l’instant', { label: autoQualityName(profile.id) }));
             renderTheater();
             return;
         }
-        if (!reload) toast(`Débit : ${profile.label} (${modeDesc})`);
+        if (!reload) toast(L('Débit : {label} ({detail})', { label: profile.label, detail: modeDesc }));
         openPopover = null;
         renderTheater();
     }
@@ -18150,7 +18616,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (wasAuto && activeSession.quality === id) {
                 streamQuality = id;
                 await db.settings.set('video:streamQuality', id);
-                toast(`Qualité : ${autoQualityName(id)}`);
+                toast(L('Qualité : {label}', { label: autoQualityName(id) }));
                 openPopover = null;
                 renderTheater();
                 return;
@@ -18175,7 +18641,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             await switchPlaybackQuality(ladder[level].id, { auto: 'start' });
             return;
         }
-        toast(`Qualité automatique : ${autoQualityName(s.quality)} pour l’instant`);
+        toast(L('Qualité automatique : {label} pour l’instant', { label: autoQualityName(s.quality) }));
         renderTheater();
     }
 
@@ -18226,11 +18692,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // se chargent sans jeton. OK sur l'écran de veille ouvre la fiche : on la prend ici au démarrage.
     async function syncScreensaver() {
         const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
-        if (!platform.tv || typeof native?.setScreensaverItems !== 'function') return;
+        if (!platform.tv) return;
         try {
-            const route = native.takePendingRoute?.();
+            const route = native?.takePendingRoute?.();
             if (route) location.hash = route;
         } catch {}
+        // La liste part par le canal de l'appli (androidOrder) ; sans lui, l'écran de veille garde la sienne.
+        if (!hasAndroidOrders()) return;
         try {
             const list = [];
             for (const client of clients.values()) {
@@ -18249,7 +18717,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // elle-même (KaonaDream.kt) ; la bibliothèque reste la roue de secours.
             const ss = await screensaverPrefs();
             if (list.length || ss.source !== 'library') {
-                native.setScreensaverItems(
+                androidOrder(
+                    'setScreensaverItems',
                     JSON.stringify({ lang, style: ss.style, source: ss.source, album: ss.album, unsplashKey: ss.unsplashKey, unsplashQuery: ss.unsplashQuery, items: list })
                 );
             }
@@ -18259,7 +18728,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     const SCREENSAVER_SOURCES = [
-        ['library', 'Films et séries du NAS'],
+        ['library', 'Films et séries du serveur'],
         ['daily', 'Photos du jour (Bing, sans compte)'],
         ['unsplash', 'Unsplash (clé d’accès Unsplash)'],
         ['gphotos', 'Album Google Photos partagé'],
@@ -18281,11 +18750,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         };
     }
 
-    // Réglages, sur la box seulement : d'où viennent les images de l'écran de veille.
+    // Réglages, sur la box seulement : d'où viennent les images de l'écran de veille. Pas proposé sans le canal de
+    // l'appli, par lequel la liste part (syncScreensaver).
     let ssPrefs = null;
     function renderScreensaverCard() {
         // Une chaîne vide, pas null : main.append(null) écrirait « null ».
-        if (!platform.tv) return '';
+        if (!platform.tv || !hasAndroidOrders()) return '';
         if (!ssPrefs) {
             screensaverPrefs().then((p) => {
                 ssPrefs = p;
@@ -18446,12 +18916,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 TimeoutMs: '1000',
             });
             shareTarget = { ...target, serverId: s.serverId };
-            toast(`Le son part sur ${target.name.replace(/^Kaona Desktop/i, 'le PC')}`);
+            toast(L('Le son part sur {name}', { name: target.name.replace(/^Kaona Desktop/i, L('le PC')) }));
             // Le PC envoie ses sorties dès qu'il joue : la liste apparaît ici.
             setTimeout(() => (openPopover === 'audio' || openPopover === 'tracks') && renderTheater(), 2500);
         } catch {
             native.stopAudioShare?.();
-            toast(`${target.name} ne répond pas`);
+            toast(L('{name} ne répond pas', { name: target.name }));
         }
         renderTheater();
     }
@@ -18471,7 +18941,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         await client
             .sendSessionCommand(t.sessionId, 'DisplayMessage', { Header: 'kaona-audio', Text: JSON.stringify({ action: 'device', name: o.name }), TimeoutMs: '1000' })
             .catch(() => toast('Le PC ne répond pas'));
-        toast(`Son sur : ${o.label}`);
+        toast(L('Son sur : {label}', { label: o.label }));
         // Le PC renvoie sa liste avec la nouvelle sortie cochée.
         setTimeout(() => (openPopover === 'audio' || openPopover === 'tracks') && renderTheater(), 1500);
     }
@@ -18513,12 +18983,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'card-panel__desc', style: { margin: 0 } },
                 home === 'google'
                     ? 'Une mise à jour d’Android TV a sans doute réactivé l’accueil de Google : le bouton Accueil n’ouvre plus l’Accueil Kaona. Vos réglages de l’Accueil Kaona sont gardés. Pour le retrouver, mettez Kaona Player à jour : « Utiliser l’Accueil Kaona » apparaîtra ici.'
-                    : `Le bouton Accueil ouvre ${home.replace(/^autre:/, '')}. Pour retrouver l’Accueil Kaona, mettez Kaona Player à jour : « Utiliser l’Accueil Kaona » apparaîtra ici.`
+                    : L('Le bouton Accueil ouvre {autre}. Pour retrouver l’Accueil Kaona, mettez Kaona Player à jour : « Utiliser l’Accueil Kaona » apparaîtra ici.', { autre: home.replace(/^autre:/, '') })
             )
         );
     }
 
-    // Le bouton Accueil de la box : l'Accueil Kaona (applications, rangées) ou Kaona Video directement.
+    // Le bouton Accueil de la box : l'Accueil Kaona (applications, rangées) ou Kaona Video directement. Le choix part
+    // par le canal de l'appli (androidOrder) ; sans ce canal, la liste est désactivée.
     function renderHomeModeCard(native) {
         let mode = 'kaona';
         try {
@@ -18538,12 +19009,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'select',
                     {
                         class: 'select',
+                        disabled: !hasAndroidOrders(),
                         onChange: (e) => {
-                            try {
-                                native.setHomeMode(e.target.value);
-                            } catch {
-                                /* rien */
-                            }
+                            if (!androidOrder('setHomeMode', e.target.value)) return;
                             toast(e.target.value === 'video' ? 'Le bouton Accueil ouvre Kaona Player' : 'Le bouton Accueil ouvre l’Accueil Kaona');
                         },
                     },
@@ -18553,15 +19021,18 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ),
             h(
                 'button',
-                { class: 'btn', type: 'button', onClick: () => native.openKaonaHome?.() },
+                { class: 'btn', type: 'button', disabled: !hasAndroidOrders(), onClick: () => androidOrder('openKaonaHome') },
                 'Ouvrir l’Accueil Kaona (les applications)'
             )
         );
     }
 
+    // Le choix fait dans « Accueil Kaona », tant que la box ne le rend pas encore : l'ordre part sans attendre de réponse.
+    let homeReplaceAsked = null;
     // « Accueil Kaona » : le service d'accessibilité de Kaona ouvre l'Accueil Kaona quand celui de Google
     // s'affiche (KaonaAccessibilityService). Deux étapes : l'interrupteur ici, et le service à activer une
-    // fois dans les paramètres d'accessibilité de la box.
+    // fois dans les paramètres d'accessibilité de la box. Les deux partent par le canal de l'appli (androidOrder) ;
+    // sans ce canal, les boutons sont désactivés.
     function renderHomeReplaceCard(native) {
         let st = {};
         try {
@@ -18569,7 +19040,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } catch {
             st = {};
         }
-        const on = !!st.replace;
+        if (homeReplaceAsked === !!st.replace) homeReplaceAsked = null;
+        const on = homeReplaceAsked ?? !!st.replace;
+        const canOrder = hasAndroidOrders();
         const ready = on && st.accessibility;
         return h(
             'div',
@@ -18588,8 +19061,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     {
                         class: 'btn ' + (on ? '' : 'btn--primary'),
                         type: 'button',
+                        disabled: !canOrder,
                         onClick: () => {
-                            native.setHomeReplace(!on);
+                            if (!androidOrder('setHomeReplace', !on)) return;
+                            homeReplaceAsked = !on;
                             toast(on ? 'L’accueil Google reprend sa place' : 'Accueil Kaona choisi');
                             render();
                         },
@@ -18597,15 +19072,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     on ? 'Revenir à l’accueil Google' : 'Utiliser l’Accueil Kaona'
                 ),
                 on && !st.accessibility
-                    ? h('button', { class: 'btn btn--primary', type: 'button', onClick: () => native.openAccessibilitySettings() }, 'Activer « Kaona Player » dans l’accessibilité')
+                    ? h('button', { class: 'btn btn--primary', type: 'button', disabled: !canOrder, onClick: () => androidOrder('openAccessibilitySettings') }, 'Activer « Kaona Player » dans l’accessibilité')
                     : null,
-                h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => native.openKaonaHome() }, 'Voir l’Accueil Kaona')
+                h('button', { class: 'btn btn--ghost', type: 'button', disabled: !canOrder, onClick: () => androidOrder('openKaonaHome') }, 'Voir l’Accueil Kaona')
             ),
             h(
                 'p',
                 { class: 'lib-dim', style: { marginBottom: 0 } },
                 ready
-                    ? '✓ Actif : le bouton Accueil ouvre l’Accueil Kaona (l’accueil Google peut s’afficher une fraction de seconde avant).'
+                    ? 'Actif : le bouton Accueil ouvre l’Accueil Kaona (l’accueil Google peut s’afficher une fraction de seconde avant).'
                     : on
                     ? 'Dernière étape : dans Accessibilité, choisissez « Kaona Player » et activez-le. Kaona ne lit rien à l’écran, seulement le nom de l’appli qui s’affiche.'
                     : 'Rien ne change tant que vous ne l’activez pas, et l’accueil Google revient d’un bouton.'
@@ -18642,15 +19117,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 list.replaceChildren(
                     row('Boîtier', b.model),
                     row('Puce', b.soc),
-                    row('Processeur', typeof l.cpu === 'number' ? `${l.cpu} % utilisé` : ''),
-                    row('Fréquence des cœurs', typeof l.freq === 'number' ? `${l.freq} % du maximum${cores ? ` (${cores} MHz, jusqu’à ${b.maxMhz} MHz)` : ''}` : ''),
-                    row('Kaona Player', typeof l.app === 'number' ? `${l.app} % du processeur` : ''),
-                    row('Mémoire vive', typeof l.memFree === 'number' ? `${go(l.memFree)} libres sur ${go(l.memTotal)}` : ''),
-                    row('Chaleur', typeof b.thermal === 'number' ? `${THERMAL[b.thermal] || b.thermal}${typeof b.headroom === 'number' ? `, ${b.headroom} % de la limite` : ''}` : ''),
-                    row('Stockage', b.diskTotal ? `${go(b.diskFree)} libres sur ${go(b.diskTotal)}` : ''),
+                    row('Processeur', typeof l.cpu === 'number' ? L('{n} % utilisé', { n: l.cpu }) : ''),
+                    row('Fréquence des cœurs', typeof l.freq === 'number' ? `${L('{n} % du maximum', { n: l.freq })}${cores ? ` (${L('{n} MHz, jusqu’à {max} MHz', { n: cores, max: b.maxMhz })})` : ''}` : ''),
+                    row('Kaona Player', typeof l.app === 'number' ? L('{n} % du processeur', { n: l.app }) : ''),
+                    row('Mémoire vive', typeof l.memFree === 'number' ? L('{libre} libres sur {total}', { libre: go(l.memFree), total: go(l.memTotal) }) : ''),
+                    row('Chaleur', typeof b.thermal === 'number' ? `${THERMAL[b.thermal] || b.thermal}${typeof b.headroom === 'number' ? `, ${L('{n} % de la limite', { n: b.headroom })}` : ''}` : ''),
+                    row('Stockage', b.diskTotal ? L('{libre} libres sur {total}', { libre: go(b.diskFree), total: go(b.diskTotal) }) : ''),
                     row('Réseau', b.net ? `${b.net}${b.downMbps ? `, ~${b.downMbps} Mbit/s` : ''}${typeof b.signalDbm === 'number' ? `, signal ${b.signalDbm} dBm` : ''}` : ''),
                     row('Allumé depuis', typeof b.uptimeMin === 'number' ? duration(b.uptimeMin) : ''),
-                    row('Android', b.android ? `${b.android}${b.patch ? `, correctif de sécurité du ${b.patch}` : ''}` : ''),
+                    row('Android', b.android ? `${b.android}${b.patch ? `, ${L('correctif de sécurité du {date}', { date: b.patch })}` : ''}` : ''),
                     row('Version du système', b.build)
                 );
             } catch {
@@ -18684,15 +19159,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } catch {
             /* rien */
         }
-        const save = () => {
-            try {
-                native.setPictureOverlay(cur.grain, cur.dim);
-            } catch {
-                /* rien */
-            }
-        };
+        // Gardés par la box : par le canal de l'appli (androidOrder) ; sans lui, les curseurs sont désactivés.
+        const save = () => androidOrder('setPictureOverlay', cur.grain, cur.dim);
         const field = (key, label, max, word) => {
-            const lab = h('label', null, `${label} : ${cur[key] ? `${cur[key]} %` : word}`);
+            const lab = h('label', null, `${L(label)} : ${cur[key] ? `${cur[key]} %` : L(word)}`);
             return h(
                 'div',
                 { class: 'form-field' },
@@ -18703,10 +19173,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     max: String(max),
                     step: '5',
                     value: String(cur[key]),
+                    disabled: !hasAndroidOrders(),
                     style: { accentColor: 'var(--k-accent)', marginTop: '8px' },
                     onInput: (e) => {
                         cur[key] = Number(e.target.value);
-                        lab.textContent = `${label} : ${cur[key] ? `${cur[key]} %` : word}`;
+                        lab.textContent = `${L(label)} : ${cur[key] ? `${cur[key]} %` : L(word)}`;
                         save();
                     },
                 })
@@ -18719,7 +19190,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // Box Android : la fréquence de l'image de l'interface (Kaona Video et l'Accueil Kaona), selon ce
-    // que la box et la télé permettent (UiRefresh.kt). Pendant un film, le lecteur choisit la sienne.
+    // que la box et la télé permettent (UiRefresh.kt). Pendant un film, le lecteur choisit la sienne. Le choix part
+    // par le canal de l'appli (androidOrder) ; sans ce canal, la liste est désactivée.
     function renderUiRefreshField() {
         const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
         if (!platform.tv || typeof native?.getUiRefresh !== 'function') return null;
@@ -18729,8 +19201,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } catch {
             /* rien */
         }
-        const opts = [['auto', r.auto ? `La plus haute sans changer de définition (${r.auto})` : `Celle de la box (${r.base || 'pas mieux possible'})`]];
-        if (r.fluid && r.fluid !== r.auto) opts.push(['fluid', `La plus fluide : ${r.fluid} (écran noir 1 à 2 s en entrant et en sortant)`]);
+        const opts = [['auto', r.auto ? L('La plus haute sans changer de définition ({hz})', { hz: r.auto }) : L('Celle de la box ({hz})', { hz: r.base || L('pas mieux possible') })]];
+        if (r.fluid && r.fluid !== r.auto) opts.push(['fluid', L('La plus fluide : {hz} (écran noir 1 à 2 s en entrant et en sortant)', { hz: r.fluid })]);
         opts.push(['system', 'Ne rien changer (le mode de la box)']);
         return h(
             'div',
@@ -18740,18 +19212,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'select',
                 {
                     class: 'select',
+                    disabled: !hasAndroidOrders(),
                     onChange: (e) => {
-                        try {
-                            native.setUiRefresh(e.target.value);
-                        } catch {
-                            /* rien */
-                        }
+                        if (!androidOrder('setUiRefresh', e.target.value)) return;
                         toast('Fréquence de l’interface changée');
                     },
                 },
                 opts.map(([v, label]) => h('option', { value: v, selected: (r.mode || 'auto') === v }, label))
             ),
-            h('p', { class: 'lib-dim', style: { margin: '6px 0 0' } }, `En ce moment : ${r.current || '?'}. Les films gardent leur définition et leur fréquence (Auto-Hz).`)
+            h('p', { class: 'lib-dim', style: { margin: '6px 0 0' } }, L('En ce moment : {current}. Les films gardent leur définition et leur fréquence (Auto-Hz).', { current: r.current || '?' }))
         );
     }
 
@@ -18770,7 +19239,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!k) return '';
         const year = { 1: 2021, 2: 2022, 3: 2023, 4: 2024, 5: 2025, 6: 2026 }[Number(k[4])];
         const kind = k[1] === 'OLED' ? 'OLED' : k[1] === 'QNED' ? 'QNED (LCD)' : k[1] === 'NANO' ? 'NanoCell (LCD)' : 'LCD';
-        return `${kind} de ${k[2]} pouces, série ${k[3]}${k[4]}${year ? ` (${year})` : ''}`;
+        return `${L('{type} de {n} pouces, série {serie}', { type: kind, n: k[2], serie: `${k[3]}${k[4]}` })}${year ? ` (${year})` : ''}`;
     }
 
     function renderTvInfoCard() {
@@ -18785,12 +19254,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             } catch {
                 /* rien */
             }
-            const brand = TV_BRANDS[t.pnp] || (t.pnp ? `fabricant ${t.pnp}` : '');
+            const brand = TV_BRANDS[t.pnp] || (t.pnp ? L('fabricant {code}', { code: t.pnp }) : '');
             const model = t.lgModel ? `${t.lgModel}${describeLgModel(t.lgModel) ? ` · ${describeLgModel(t.lgModel)}` : ''}` : t.name || '';
             const year = t.modelYear || t.manufactureYear || '';
-            const now = t.width ? `${t.width} × ${t.height} à ${Math.round(t.hz)} Hz` : '';
-            const max = (t.sizes || []).filter((s) => s.h >= 1080).map((s) => `${s.w} × ${s.h} jusqu’à ${s.hz} Hz`).join(', ');
-            const nits = [t.peakNits && `crête ${t.peakNits} nits`, t.avgNits && `moyenne ${t.avgNits} nits`].filter(Boolean).join(', ');
+            const now = t.width ? L('{res} à {hz} Hz', { res: `${t.width} × ${t.height}`, hz: Math.round(t.hz) }) : '';
+            const max = (t.sizes || []).filter((s) => s.h >= 1080).map((s) => L('{res} jusqu’à {hz} Hz', { res: `${s.w} × ${s.h}`, hz: s.hz })).join(', ');
+            const nits = [t.peakNits && L('crête {n} nits', { n: t.peakNits }), t.avgNits && L('moyenne {n} nits', { n: t.avgNits })].filter(Boolean).join(', ');
             list.replaceChildren(
                 row('Marque', brand),
                 row('Modèle', model),
@@ -18917,7 +19386,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // qui reste là quand Kaona est fermé. La page lui confie le serveur et reçoit ses ordres.
         const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
         const first = clients.values().next().value;
-        if (platform.tv && first && typeof native?.setRemoteConfig === 'function') {
+        if (platform.tv && first && hasAndroidOrders()) {
             const handlers = remoteHandlers(first);
             window.__kaonaRemoteMessage = (text) => {
                 try {
@@ -18936,7 +19405,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     /* ordre illisible */
                 }
             };
-            native.setRemoteConfig(
+            androidOrder(
+                'setRemoteConfig',
                 JSON.stringify({
                     base: first.url,
                     token: first.token,
@@ -18950,7 +19420,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             );
             // Un film reçu pendant que Kaona s'ouvrait : on le lance maintenant.
             try {
-                const pending = native.takePendingRemote?.();
+                const pending = native?.takePendingRemote?.();
                 if (pending) window.__kaonaRemoteMessage(pending);
             } catch {
                 /* rien */
@@ -19090,7 +19560,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (o.kind === 'error' || o.kind === 'ended') castPendingSession = castPendingItem = null;
             // Les boutons de la notification et de l'écran verrouillé.
             if (o.kind === 'control' && castNow) castControl(o.action, Number(o.value) || 0);
-            if (o.kind === 'error') toast(`Cast : ${o.message}`);
+            if (o.kind === 'error') toast(L('Cast : {e}', { e: o.message }));
             if (o.kind === 'ended') dropCast();
             if (o.kind === 'message') castLastMsgAt = Date.now();
             if (o.kind === 'volume') castVolume = { level: Number(o.level) || 0, muted: !!o.muted };
@@ -19153,7 +19623,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (ps && typeof ps.IsPaused === 'boolean') castNow.paused = ps.IsPaused;
                 // Le volume de la TV, tel que le récepteur le donne (0 à 100).
                 if (ps && typeof ps.VolumeLevel === 'number') castVolume = { level: ps.VolumeLevel / 100, muted: !!ps.IsMuted };
-                if (m && m.type === 'connectionerror') toast('La TV n’arrive pas à joindre le NAS (Jellyfin)');
+                if (m && m.type === 'connectionerror') toast('La TV n’arrive pas à joindre le serveur (Jellyfin)');
                 if (it && it.RunTimeTicks) castNow.durationSec = it.RunTimeTicks / 1e7;
                 if (m && (m.type === 'playbackstop' || m.type === 'playbackerror')) {
                     if (m.type === 'playbackerror') toast('La TV n’a pas pu lire ce film');
@@ -19251,7 +19721,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         };
         castLastMsgAt = Date.now();
         await castPlay(startSec);
-        toast(`Envoi sur ${castState.device || 'la TV'}…`);
+        toast(L('Envoi sur {name}…', { name: castState.device || L('la TV') }));
         renderCastBar();
     }
     // Les boutons de la notification et de l'écran verrouillé (KaonaCast.kt).
@@ -19304,7 +19774,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         await castPlay(pos);
         openPopover = null;
         await closePlayback().catch(() => {});
-        toast(castState.state === 'connected' ? `Envoi sur ${castState.device || 'la TV'}…` : 'Choisissez la TV');
+        toast(castState.state === 'connected' ? L('Envoi sur {name}…', { name: castState.device || L('la TV') }) : 'Choisissez la TV');
         renderCastBar();
     }
     function renderCastBar() {
@@ -19445,7 +19915,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'cast-remote__head' },
                 h('button', { class: 'osd-btn', type: 'button', 'aria-label': 'Fermer la télécommande', onClick: () => { castRemoteOpen = false; renderCastRemote(); } }, icon('back', { size: 18 })),
-                h('div', { class: 'cast-remote__where' }, icon('cast', { size: 15 }), `Sur ${castState.device || 'la TV'}`)
+                h('div', { class: 'cast-remote__where' }, icon('cast', { size: 15 }), L('Sur {name}', { name: castState.device || L('la TV') }))
             ),
             c.posterUrl ? h('img', { class: 'cast-remote__poster', src: c.posterUrl, alt: '' }) : null,
             h('div', { class: 'cast-remote__title' }, c.title),
@@ -19523,7 +19993,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           },
                       },
                       icon('skip', { size: 16 }),
-                      `Épisode suivant${nx.title ? ` : ${nx.title}` : ''}`
+                      nx.title ? L('Épisode suivant : {titre}', { titre: nx.title }) : 'Épisode suivant'
                   )
                 : null,
             h(
@@ -19684,7 +20154,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } catch {
             return toast('La box n’a pas reçu le film');
         }
-        toast(inputError ? `Film lancé sur la box, mais la télé n’a pas changé d’entrée : ${inputError}` : `Lecture sur ${target.name}`);
+        toast(inputError ? L('Film lancé sur la box, mais la télé n’a pas changé d’entrée : {e}', { e: inputError }) : L('Lecture sur {name}', { name: target.name }));
         watchTvActivity(client, target.sessionId, target.name);
     }
 
@@ -19697,9 +20167,16 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         clearInterval(tvActivityTimer);
         let misses = 0;
         let started = false;
-        const tick = async () => {
-            const list = await client.getRemoteSessions().catch(() => null);
-            if (!list) return;
+        const watch = createSessionsWatch({
+            ask: (c) => c.getRemoteSessions(),
+            playingMs: 5000,
+            quietMs: 5000,
+            onAnswer: () => {
+                const [r] = watch.lists();
+                if (r && !r.failed) show(r.list);
+            },
+        });
+        const show = (list) => {
             const s = list.find((x) => x.sessionId === sessionId);
             const it = s && s.item;
             if (!it) {
@@ -19713,13 +20190,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
             misses = 0;
             const title = it.seriesName ? `${it.seriesName} · ${it.title}` : it.title;
-            const where = /kaona tv|box/i.test(deviceName || '') ? 'Sur la TV du salon' : `Sur ${deviceName || 'la TV'}`;
+            const where = /kaona tv|box/i.test(deviceName || '') ? L('Sur la TV du salon') : L('Sur {nom}', { nom: deviceName || L('la TV') });
             const now = Date.now();
             const data = {
                 action: started ? 'update' : 'start',
                 kind: 'tv',
                 title,
-                subtitle: s.paused ? `${where} · en pause` : where,
+                subtitle: s.paused ? `${where} · ${L('en pause')}` : where,
                 progress: it.durationSec ? Math.min(1, s.positionSec / it.durationSec) : -1,
                 detail: it.durationSec ? `${fmtTime(s.positionSec)} / ${fmtTime(it.durationSec)}` : fmtTime(s.positionSec),
             };
@@ -19730,6 +20207,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             started = true;
             liveActivity('tv', data);
         };
+        const tick = () => watch.tick([[client.id, client]]);
         tick();
         tvActivityTimer = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
@@ -19829,7 +20307,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 }
                 toast('Télé reliée');
             } catch (e) {
-                toast(`Télé : ${e.message}`);
+                toast(L('Télé : {e}', { e: e.message }));
             }
             lgState.busy = false;
             render();
@@ -19897,7 +20375,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     icon('tv', { size: 15 }),
                     lgState.busy ? 'Connexion…' : lgState.paired ? 'Relire les entrées' : 'Relier la télé'
                 ),
-                h('span', { class: 'badge ' + (lgState.paired ? 'badge--nas-ok' : '') }, lgState.paired ? '✓ Télé appairée (clé masquée)' : 'Pas encore appairée')
+                h('span', { class: 'badge ' + (lgState.paired ? 'badge--nas-ok' : '') }, lgState.paired ? 'Télé appairée (clé masquée)' : 'Pas encore appairée')
             ),
             // Le veilleur sans fenêtre (veille.rs) : les fenêtres quittent l'écran de la télé quand elle passe
             // sur la box, même Kaona fermé (il démarre avec Windows).
@@ -19939,6 +20417,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           paused: !!activeSession.paused,
                           togglePause: () => togglePlayPause(),
                           seek: (d) => seekAccelerated(d),
+                          episode: (side) => playNeighbour(side),
                           wake: () => pokeIdleTimer(),
                           intercept: (name) => playerIntercept(name),
                       }
@@ -20004,16 +20483,6 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             el.classList.add('is-gone');
             setTimeout(() => el.remove(), 450);
         }
-    }
-
-    // La charge de la box, en une ligne (SystemLoad.kt).
-    function loadLabel(l) {
-        const parts = [];
-        if (typeof l.cpu === 'number') parts.push(`processeur ${l.cpu} %`);
-        if (typeof l.app === 'number') parts.push(`Kaona ${l.app} %`);
-        if (typeof l.freq === 'number') parts.push(`fréquence ${l.freq} % (${l.freqMhz} MHz)`);
-        if (typeof l.memFree === 'number') parts.push(`mémoire ${l.memFree} / ${l.memTotal} Mo libres`);
-        return parts.length ? parts.join(' · ').replace(/^./, (c) => c.toUpperCase()) : 'Mesure en cours…';
     }
 
     // Le plein écran du lecteur. Dans l'appli iPhone (pont natif présent), le lecteur Kaona reste dans la page :
@@ -20382,7 +20851,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         });
     }
-    const rotateLabel = () => (viewportLandscape() ? 'Revenir en portrait' : 'Passer en paysage');
+    const rotateLabel = () => L(viewportLandscape() ? 'Revenir en portrait' : 'Passer en paysage');
 
     // Les sorties audio de ce PC, lues dans mpv (audio-device-list) à l'ouverture des pistes audio.
     // WASAPI seulement (les autres pilotes répètent les mêmes appareils), plus « celle de Windows ».
@@ -20404,9 +20873,22 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     // Le titre, l'affiche et les boutons pour le système : la Dynamic Island et l'écran verrouillé de
     // l'iPhone, le centre de contrôle (sans ça, on n'y voyait que « Kaona Video », sans image).
+    // Épisode suivant et précédent pour le système : seulement quand il y en a un (sinon ses boutons ±10 s restent).
+    function setMediaNeighbours(s) {
+        const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+        if (!ms || typeof ms.setActionHandler !== 'function') return;
+        for (const [action, side, ep] of [['previoustrack', 'prev', s && s.prevEpisode], ['nexttrack', 'next', s && s.nextEpisode]]) {
+            try {
+                ms.setActionHandler(action, ep ? () => playNeighbour(side) : null);
+            } catch {
+                /* action inconnue de ce navigateur */
+            }
+        }
+    }
     function setMediaSession(session) {
         const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
         if (!ms) return;
+        setMediaNeighbours(session);
         try {
             if (!session) {
                 ms.metadata = null;
@@ -20447,8 +20929,72 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
     }
 
+    // Les positions que leur serveur n'a pas reçues : gardées, puis envoyées quand il répond (loadServerData).
+    const lateStops = createLateStops({
+        load: () => db.settings.get('video:lateStops', []),
+        save: (list) => db.settings.set('video:lateStops', list),
+        onSent: () => {
+            if (!activeSession) refreshContinueWatching().catch(() => {});
+        },
+    });
+
+    // L'arrêt d'une lecture, dit à son serveur (gardé s'il ne répond pas).
+    function tellStop(ended) {
+        if (ended.sourceKind === 'jellyfin' && !ended.isOfflinePlayback) {
+            const client = clients.get(ended.serverId);
+            const film = { serverId: ended.serverId, rawId: ended.rawId, mediaSourceId: ended.mediaSourceId, positionSec: ended.timePos || 0 };
+            if (!client) return Promise.resolve();
+            return client.reportStop(film.rawId, film.mediaSourceId, film.positionSec, ended.playMethod || 'DirectPlay').then(async (received) => {
+                // Un client de démonstration ne rend rien : seul un refus ou une coupure fait attendre.
+                if (received !== false) return lateStops.forget(film);
+                await lateStops.add(film);
+                setTimeout(() => lateStops.send(clients).catch(() => {}), 60000);
+            }).catch(() => {});
+        }
+        if (!ended.offlineOf) return Promise.resolve();
+        return lateStops
+            .add({ ...ended.offlineOf, positionSec: ended.timePos || 0 })
+            .then((kept) => (kept && clients.size && !serverUnreachable ? lateStops.send(clients) : 0))
+            .catch(() => {});
+    }
+    // Sa position, dans l'historique de l'appareil.
+    const keepPosition = (ended, streamUrl = ended.streamUrl || '') =>
+        db.saveHistory({
+            itemId: ended.itemId,
+            title: ended.title,
+            subtitle: ended.subtitle,
+            sourceKind: ended.sourceKind,
+            serverId: ended.serverId || '',
+            posterUrl: ended.posterUrl || '',
+            backdropUrl: ended.backdropUrl || '',
+            streamUrl,
+            localPath: ended.localPath || '',
+            dvProfile: ended.dvProfile || '',
+            hdrType: ended.hdrType || '',
+            resolution: ended.resolution || '',
+            positionSec: ended.timePos || 0,
+            durationSec: ended.duration || 0,
+        });
+
+    // Un titre en remplace un autre, le lecteur reste ouvert (épisode suivant ou précédent). `leftAt` : où chacun a été
+    // quitté, à la seconde près (Jellyfin oublie une position trop proche du début). `playRequest` : le dernier lancement
+    // demandé ; un autre lancement ou la fermeture du lecteur annule celui qui se prépare encore.
+    let leavingStop = Promise.resolve();
+    let playRequest = 0;
+    const leftAt = createLeftAt();
+    function leaveSession(left) {
+        leftAt.leave(left.itemId, { positionSec: left.timePos || 0, durationSec: left.duration || 0, ended: !!(left.binge || left.chainingNext) });
+        leavingStop = tellStop(left);
+        keepPosition(left, smooth.historyUrl(left)).catch(() => {});
+        if (left.sourceKind === 'local') db.updateLocalProgress(left.itemId, left.timePos || 0, left.duration || 0).catch(() => {});
+        // Trakt, Simkl et MDBList : comme à la fermeture du lecteur.
+        setTimeout(() => syncTrackers(), 20000);
+    }
+
     async function closePlayback() {
         if (!activeSession) return;
+        playRequest++;
+        leftAt.closed();
         const ended = activeSession;
         // Le mode fluide : arrêt sur le lecteur réseau, et l'adresse d'origine du film pour l'historique.
         smooth.closed(ended);
@@ -20482,34 +21028,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         stopFrameRate();
         stopFrameRate = () => {};
 
-        if (ended.sourceKind === 'jellyfin' && !ended.isOfflinePlayback) {
-            shareWatching(ended, false);
-            const client = clients.get(ended.serverId);
-            if (client) {
-                client.reportStop(
-                    ended.rawId,
-                    ended.mediaSourceId,
-                    ended.timePos || 0,
-                    ended.playMethod || 'DirectPlay'
-                );
-            }
-        }
-        await db.saveHistory({
-            itemId: ended.itemId,
-            title: ended.title,
-            subtitle: ended.subtitle,
-            sourceKind: ended.sourceKind,
-            serverId: ended.serverId || '',
-            posterUrl: ended.posterUrl || '',
-            backdropUrl: ended.backdropUrl || '',
-            streamUrl: ended.streamUrl || '',
-            localPath: ended.localPath || '',
-            dvProfile: ended.dvProfile || '',
-            hdrType: ended.hdrType || '',
-            resolution: ended.resolution || '',
-            positionSec: ended.timePos || 0,
-            durationSec: ended.duration || 0,
-        });
+        if (ended.sourceKind === 'jellyfin' && !ended.isOfflinePlayback) shareWatching(ended, false);
+        tellStop(ended);
+        await keepPosition(ended);
 
         const endPos = ended.timePos || 0;
         const endDur = ended.duration || 0;
@@ -20582,24 +21103,38 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         );
     }
 
+    // Les commandes du lecteur cachées ou montrées ; la barre de la fenêtre, hors du lecteur, suit par une classe de <body>.
+    const setTheaterIdle = (on) => {
+        theater.classList.toggle('is-idle', on);
+        document.body.classList.toggle('is-theater-idle', on);
+    };
+
+    // Une vraie souris posée sur un bouton des barres : les commandes restent, pour que le clic qui suit compte. Pas au
+    // toucher, où un bouton touché reste « survolé », ni avec le pointeur d'une télé.
+    let lastPointer = '';
+    const mouseOnButton = () => lastPointer === 'mouse' && !platform.tv && !!theater.querySelector(':is(.theater__top, .theater__centre, .theater__bottom) button:hover');
+
     function pokeIdleTimer() {
         if (!activeSession) return;
         wakeFromOledRest();
         const wasIdle = theater.classList.contains('is-idle');
-        theater.classList.remove('is-idle');
+        setTheaterIdle(false);
         if (wasIdle) {
             updateTheaterDom();
         }
+        waitForIdle();
+    }
+    function waitForIdle() {
         clearTimeout(idleTimer);
-        if (!activeSession.paused && !openPopover) {
-            idleTimer = setTimeout(() => {
-                // Un doigt immobile sur la barre de lecture garde les commandes.
-                if (scrub) pokeIdleTimer();
-                else if (activeSession && !activeSession.paused && !openPopover) {
-                    theater.classList.add('is-idle');
-                }
-            }, 2800);
-        }
+        if (!activeSession || activeSession.paused || openPopover) return;
+        idleTimer = setTimeout(() => {
+            // Un doigt immobile sur la barre de lecture garde les commandes.
+            if (scrub) pokeIdleTimer();
+            else if (mouseOnButton()) waitForIdle();
+            else if (activeSession && !activeSession.paused && !openPopover) {
+                setTheaterIdle(true);
+            }
+        }, 2800);
     }
 
     const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
@@ -20747,7 +21282,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const top = !webVideoEl && platform.android && typeof platform.setScreenBrightness === 'function' ? 100 : 140;
         // La barre verticale de gauche sur un téléphone Android ; ailleurs, la bulle.
         if (top === 100 && levelBarsOn()) updateLevelBars();
-        else showGestureHud('sun', `Luminosité · ${Math.min(clamped, top)} %`, Math.min(100, ((Math.min(clamped, top) - 20) / (top - 20)) * 100));
+        else showGestureHud('sun', L('Luminosité · {n} %', { n: Math.min(clamped, top) }), Math.min(100, ((Math.min(clamped, top) - 20) / (top - 20)) * 100));
     }
 
     async function setPlaybackSpeed(speed, isLongPress = false) {
@@ -20780,7 +21315,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         const aspectBtn = document.getElementById('osd-aspect-label');
         if (aspectBtn) {
-            aspectBtn.textContent = next === 'cover' ? 'Remplir l’écran' : 'Format d’origine';
+            aspectBtn.textContent = next === 'cover' ? L('Remplir l’écran') : L('Format d’origine');
         }
         toast(next === 'cover' ? 'Image : remplit l’écran (bords coupés)' : 'Image : format d’origine');
     }
@@ -21054,6 +21589,23 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         window.addEventListener?.('blur', () => pressGuard.up());
     }
 
+    // Sur l'ordinateur, la petite fenêtre d'un bouton s'ouvre au-dessus de lui : dans un grand plein écran, le coin d'en
+    // face est trop loin pour qu'on la voie venir. theme.css la garde dans l'image ; téléphone et TV : leur place à eux.
+    const POPOVER_BUTTON = { smooth: 'osd-smooth-btn', video: 'osd-badges-btn', tracks: 'osd-tracks-btn', cast: 'osd-cast-bar-btn', more: 'osd-more-btn' };
+    function placePopover(pop) {
+        const btn = platform.tv || platform.mobile || isPhone() ? null : document.getElementById(POPOVER_BUTTON[openPopover] || '');
+        if (!btn || typeof btn.getBoundingClientRect !== 'function' || !pop.style?.setProperty) return;
+        const b = btn.getBoundingClientRect();
+        const t = theater.getBoundingClientRect();
+        if (!b.width || !t.width) return;
+        const middle = b.left + b.width / 2 - t.left;
+        const left = middle < t.width / 2;
+        pop.style.setProperty('--pop-at', `${Math.round(left ? middle : t.width - middle)}px`);
+        pop.style.setProperty('--pop-half', `${Math.round(pop.offsetWidth / 2)}px`);
+        pop.classList.add('is-placed', left ? 'is-from-left' : 'is-from-right');
+        pop.classList.remove(left ? 'is-from-right' : 'is-from-left');
+    }
+
     function renderTheater() {
         if (pressGuard.defer()) return;
         if (detachGestures) {
@@ -21103,6 +21655,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Un toucher d'écran produit aussi des événements souris (mousemove, click) : ceux-là, le
         // contrôleur tactile plus bas les a déjà traités. La souris et le pointeur de la TV restent servis.
         const onPicture = (e) => !!e.target?.closest?.('.theater__stage-click');
+        theater.onpointermove = theater.onpointerdown = (e) => (lastPointer = e.pointerType);
         theater.onmousemove = (e) => {
             if (!(fromTouch(e) && onPicture(e))) pokeIdleTimer();
         };
@@ -21403,7 +21956,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 } else if (theater.classList.contains('is-idle')) {
                     pokeIdleTimer();
                 } else {
-                    theater.classList.add('is-idle');
+                    setTheaterIdle(true);
                 }
             },
             onDoubleTapSeek: ({ side, deltaSec, label }) => {
@@ -21470,8 +22023,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'binge-card__title' },
-                    nx ? [nx.seasonNumber || nx.episodeNumber ? `S${String(nx.seasonNumber || 1).padStart(2, '0')}E${String(nx.episodeNumber || 1).padStart(2, '0')}` : '', nx.title].filter(Boolean).join(' · ') : ''
+                    episodeName(nx)
                 ),
+                // Des épisodes manquent avant celui-ci : on le dit, et rien ne part tout seul.
+                nx && activeSession.nextMissing
+                    ? h('div', { class: 'binge-card__note' }, activeSession.nextMissing === 1 ? 'Un épisode manque avant celui-ci' : L('{n} épisodes manquent avant celui-ci', { n: activeSession.nextMissing }))
+                    : null,
                 h('div', { class: 'binge-card__bar' }, h('span', { id: 'osd-next-ep-fill' })),
                 h(
                     'div',
@@ -21484,7 +22041,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             type: 'button',
                             onClick: (e) => {
                                 e.stopPropagation();
-                                if (activeSession?.nextEpisode) playJellyfinItem(activeSession.nextEpisode);
+                                playNeighbour('next');
                             },
                         },
                         icon('play', { size: 15 }),
@@ -21592,10 +22149,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'theater__title-wrap' },
                 h('div', { class: 'theater__title' }, activeSession.title),
                 h('div', { class: 'theater__subtitle' }, activeSession.subtitle),
-                watchingLabel(activeSession) ? h('div', { class: 'theater__watching' }, `Vous regardez : ${watchingLabel(activeSession)}`) : null,
+                watchingLabel(activeSession) ? h('div', { class: 'theater__watching' }, L('Vous regardez : {what}', { what: watchingLabel(activeSession) })) : null,
                 // Jellyfin transcode alors qu'on lui demande l'original : l'alerte, avec sa raison.
                 activeSession.served && activeSession.served.method === 'Transcode' && (activeSession.quality || 'original') === 'original'
-                    ? h('div', { class: 'theater__transcode' }, `⚠ Jellyfin transcode : ${transcodeReasonsLabel(activeSession.served.reasons) || 'raison non donnée'}`)
+                    ? h('div', { class: 'theater__transcode' }, L('Jellyfin convertit cette vidéo : {why}', { why: transcodeReasonsLabel(activeSession.served.reasons) || L('raison non donnée') }))
                     : null
             ),
             // À droite : les indicateurs, et dessous le temps restant et l'heure de fin (Lucas, 9 nov.).
@@ -21710,8 +22267,34 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                   },
                   phoneCentre ? icon('fwd10', { size: 34 }) : '+10s'
               );
+        // Épisode précédent et suivant, de chaque côté de lecture ; éteints au bout de la série, absents pour un film.
+        const episodeBtn = (side) => {
+            if (!hasNeighbours(activeSession)) return null;
+            const ep = side === 'prev' ? activeSession.prevEpisode : activeSession.nextEpisode;
+            const label = side === 'prev' ? 'Épisode précédent' : 'Épisode suivant';
+            const none = side === 'prev' ? 'C’est le premier épisode' : 'C’est le dernier épisode';
+            return h(
+                'button',
+                {
+                    class: 'osd-btn osd-btn--episode' + (phoneCentre ? ' osd-btn--centre osd-btn--skip' : ''),
+                    id: `osd-${side}-episode-btn`,
+                    'data-tv-key': `osd-${side}-episode`,
+                    type: 'button',
+                    disabled: !ep,
+                    title: ep ? `${L(label)} (${side === 'prev' ? 'P' : 'N'}) : ${episodeName(ep)}` : activeSession.neighbours === 'known' ? none : label,
+                    'aria-label': label,
+                    onClick: () => playNeighbour(side),
+                },
+                icon(side === 'prev' ? 'prevEpisode' : 'nextEpisode', { size: phoneCentre ? 34 : 22 })
+            );
+        };
+        const prevEpBtn = episodeBtn('prev');
+        const nextEpBarBtn = episodeBtn('next');
         // Un menu ouvert couvre l'image : pas de boutons dessous.
-        const centreCluster = phoneCentre && !openPopover ? h('div', { class: 'theater__centre', id: 'osd-centre' }, back10Btn, playBtn, fwd10Btn) : null;
+        const centreCluster =
+            phoneCentre && !openPopover
+                ? h('div', { class: 'theater__centre' + (prevEpBtn ? ' has-episodes' : ''), id: 'osd-centre' }, ...[prevEpBtn, back10Btn, playBtn, fwd10Btn, nextEpBarBtn].filter(Boolean))
+                : null;
         // Dans l'appli iPhone, le son se règle aux boutons du téléphone et à la barre de droite : pas de bouton muet.
         const muteBtn = platform.tv || (phoneCentre && inlinePlayer())
             ? null
@@ -21748,7 +22331,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             osdQualityText(activeQualityProfile)
                 ? h('span', { class: 'osd-btn__quality' }, activeSession.auto ? `Auto ${osdQualityText(activeQualityProfile)}` : osdQualityText(activeQualityProfile))
                 : icon('sparkles', { size: 16 }),
-            h('span', { class: 'osd-btn__label' }, activeQualityProfile.id === 'original' ? 'Vidéo' : `Vidéo · ${activeQualityProfile.shortLabel.split(' · ')[0]}`)
+            h('span', { class: 'osd-btn__label' }, activeQualityProfile.id === 'original' ? 'Vidéo' : L('Vidéo · {label}', { label: activeQualityProfile.shortLabel.split(' · ')[0] }))
         );
         // Le mode Smooth 60 i/s (smooth.js) : un bouton à lui, comme celui de la qualité mais « 60 », allumé quand
         // le mode tourne ; sa fenêtre en bas à droite. L'entrée du menu « Vidéo » reste.
@@ -21871,13 +22454,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       { class: 'theater__controls' },
                       scrubberRow,
                       group('theater__left', tracksBtn, videoBtn, smoothBtn, castBarBtn),
-                      phoneCentre ? null : group('theater__center', back10Btn, playBtn, fwd10Btn),
+                      phoneCentre ? null : group('theater__center', prevEpBtn, back10Btn, playBtn, fwd10Btn, nextEpBarBtn),
                       group('theater__right', muteBtn, phoneCentre ? null : volRange, moreBtn, airplayBtn, pipBtn, fullBtn)
                   )
                 : h(
                       'div',
                       { class: 'theater__controls' },
-                      phoneCentre ? group('theater__left', muteBtn) : group('theater__left', playBtn, back10Btn, fwd10Btn, muteBtn, volRange),
+                      phoneCentre ? group('theater__left', muteBtn) : group('theater__left', prevEpBtn, playBtn, nextEpBarBtn, back10Btn, fwd10Btn, muteBtn, volRange),
                       scrubberRow,
                       group(
                           'theater__right',
@@ -21927,10 +22510,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 ...playerExtras(),
             ].filter(Boolean)
         );
+        watchCredit(creditEl);
         if (keptSmooth && !smooth.syncPopover(keptSmooth)) keptSmooth.remove();
+        else if (keptSmooth) placePopover(keptSmooth);
         if (openPopover && !keptSearch && !(keptSmooth && keptSmooth.parentElement === theater)) {
             const pop = renderOsdPopover();
-            if (pop) theater.append(pop);
+            if (pop) {
+                theater.append(pop);
+                placePopover(pop);
+            }
             if (pop && openPopover === 'video' && videoPopTop) pop.scrollTop = videoPopTop;
         }
         if (openPopover === 'subsearch') {
@@ -22002,7 +22590,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'button',
                         { class: 'osd-popover__item', type: 'button', onClick: () => castFromPlayer() },
                         h('span', null, 'Caster le film'),
-                        osdVal(castState.state === 'connected' ? castState.device || 'Chromecast' : 'qualité du NAS')
+                        osdVal(castState.state === 'connected' ? castState.device || 'Chromecast' : 'qualité du serveur')
                     )
                 );
             }
@@ -22017,8 +22605,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'p',
                     { class: 'osd-popover__foot', style: { fontSize: '12px', color: 'var(--k-dim)' } },
                     castDirectOk()
-                        ? 'Caster le film : la TV le lit depuis le NAS, en pleine qualité, et le téléphone sert de télécommande. Un Chromecast de 2013 peut ne pas y arriver : la recopie d’écran marche partout.'
-                        : `Cast direct indisponible ici${why ? ` : ${why}` : activeSession?.sourceKind !== 'jellyfin' ? ' (un film du NAS seulement)' : ''}. La recopie d’écran marche avec tout Chromecast.`
+                        ? 'Caster le film : la TV le lit depuis le serveur, en pleine qualité, et le téléphone sert de télécommande. Un Chromecast de 2013 peut ne pas y arriver : la recopie d’écran marche partout.'
+                        : `${why ? L('Cast direct indisponible ici : {e}.', { e: why }) : L(activeSession?.sourceKind !== 'jellyfin' ? 'Cast direct indisponible ici (un film du serveur seulement).' : 'Cast direct indisponible ici.')} ${L('La recopie d’écran marche avec tout Chromecast.')}`
                 )
             );
             return box;
@@ -22165,7 +22753,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (smoothPart) box.append(h('div', { class: 'osd-popover__sep' }), ...smoothPart);
             // Le film hors ligne (téléphone, iPhone, PC) : la copie se fait pendant qu'on regarde. Pas quand
             // c'est la copie elle-même qui se lit (elle se serait réécrite par-dessus le fichier en lecture).
-            if (!platform.tv && activeSession?.sourceKind === 'jellyfin' && activeSession.rawId && !activeSession.isOfflinePlayback) {
+            if (!platform.tv && activeSession?.sourceKind === 'jellyfin' && activeSession.rawId && !activeSession.isOfflinePlayback && downloadRight.may(activeSession.serverId)) {
                 const client = clients.get(activeSession.serverId);
                 const running = downloadProgress.get(activeSession.itemId) || null;
                 const dl = osdAction(
@@ -22175,10 +22763,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         if (!client || downloadingIds.has(activeSession.itemId)) return;
                         dl.disabled = true;
                         const name = dl.querySelector?.('.osd-popover__label');
-                        if (name) name.textContent = 'Préparation du téléchargement…';
+                        if (name) name.textContent = L('Préparation du téléchargement…');
                         try {
                             const item = await client.getItemDetails(activeSession.rawId);
-                            toast(`« ${item.title} » se télécharge pour le hors-ligne`);
+                            toast(L('« {titre} » se télécharge pour une lecture hors ligne', { titre: item.title }));
                             // La copie prend la piste audio et les sous-titres en cours dans le lecteur.
                             // (Dans le lecteur <video>, la piste en cours est tenue par son index Jellyfin.)
                             const heard = activeSession && activeSession.aid != null && activeSession.aid !== 'auto' ? Number(activeSession.aid) : null;
@@ -22219,7 +22807,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               onClick: () => chooseQuality(AUTO_QUALITY),
                           },
                           h('span', null, 'Automatique'),
-                          osdVal(autoOn ? `${autoQualityName(currentId)} en ce moment` : 'selon le réseau')
+                          osdVal(autoOn ? L('{label} en ce moment', { label: autoQualityName(currentId) }) : 'selon le réseau')
                       )
                     : null,
                 // Une ligne par qualité : son nom, et à droite ce qu'elle veut dire en deux mots (la phrase entière au
@@ -22265,7 +22853,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       await kaona.requestBetterQuality({ tmdbId: s.tmdbId, title: s.title });
                                       toast('Demande envoyée à l’administrateur (Seerr)');
                                   } catch (err) {
-                                      toast(`Demande impossible : ${err.message}`);
+                                      toast(L('Demande impossible : {e}', { e: err.message }));
                                   }
                               },
                               { id: 'osd-better-btn' }
@@ -22293,7 +22881,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             },
                         },
                         // Le catalogue de démonstration nomme ses chapitres « title » : la ligne restait sans nom.
-                        h('span', null, ch.name || ch.title || `Chapitre ${i + 1}`),
+                        h('span', null, ch.name || ch.title || L('Chapitre {n}', { n: i + 1 })),
                         osdVal(fmtTime(ch.startSec))
                     )
                 )
@@ -22418,7 +23006,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 type: 'button',
                                 role: 'radio',
                                 'aria-checked': String(osdSkin() === k),
-                                title: `${label} : ${desc}`,
+                                title: `${L(label)} : ${L(desc)}`,
                                 'data-tv-key': `osd-skin:${k}`,
                                 onClick: () => saveDisplay({ osdSkin: k }),
                             },
@@ -22460,7 +23048,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         class: 'osd-popover__item osd-popover__item--nav',
                         type: 'button',
                         id: 'osd-badgestyle-btn',
-                        title: `Style des badges : ${badgeStyleName(settings.badgeStyle)}`,
+                        title: L('Style des badges : {label}', { label: badgeStyleName(settings.badgeStyle) }),
                         onClick: () => {
                             openPopover = 'badgestyle';
                             renderTheater();
@@ -22620,7 +23208,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                               await switchPlaybackQuality(activeSession.quality || 'original');
                                               return;
                                           }
-                                          toast(`Piste audio : ${trackName({ lang: (jf && jf.lang) || t.lang, title: t.title })}`);
+                                          toast(L('Piste audio : {nom}', { nom: trackName({ lang: (jf && jf.lang) || t.lang, title: t.title }) }));
                                       }
                                       openPopover = null;
                                       renderTheater();
@@ -22701,7 +23289,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                                         const v = Math.max(-1000, Math.min(1000, (Number(await db.settings.get('audio:shareDelay', 0)) || 0) + d));
                                                         await db.settings.set('audio:shareDelay', v);
                                                         window.KaonaAndroidVideo?.setAudioShareDelay?.(v);
-                                                        toast(v === 0 ? 'Son sans décalage' : `Son ${v > 0 ? 'retardé' : 'avancé'} de ${Math.abs(v)} ms`);
+                                                        toast(v === 0 ? 'Son sans décalage' : L(v > 0 ? 'Son retardé de {n} ms' : 'Son avancé de {n} ms', { n: Math.abs(v) }));
                                                     },
                                                 },
                                                 d < 0 ? '−20 ms' : '+20 ms'
@@ -22725,7 +23313,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                           await platform.mpvSetProperty('audio-device', d.name).catch(() => {});
                                           await db.settings.set('audio:device', d.name);
                                           audioOutputs.current = d.name;
-                                          toast(`Son : ${d.label}`);
+                                          toast(L('Son : {label}', { label: d.label }));
                                           renderTheater();
                                       },
                                   },
@@ -22739,7 +23327,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 platform.android || !(platform.nativeMpv && mpvInfo.available) ? null : h(
                     'div',
                     { class: 'osd-stepper' },
-                    h('span', null, `Synchro Audio (eARC) : ${curAudioDelayMs >= 0 ? '+' : ''}${curAudioDelayMs} ms`),
+                    h('span', null, L('Synchro Audio (eARC) : {ms} ms', { ms: `${curAudioDelayMs >= 0 ? '+' : ''}${curAudioDelayMs}` })),
                     h(
                         'div',
                         { class: 'osd-stepper__btns' },
@@ -22750,7 +23338,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 onClick: async () => {
                                     const next = ((activeSession?.telemetry?.audioDelay || 0) - 0.05).toFixed(3);
                                     await platform.mpvSetProperty('audio-delay', next);
-                                    toast(`Délai audio : ${Math.round(Number(next) * 1000)} ms`);
+                                    toast(L('Délai audio : {ms} ms', { ms: Math.round(Number(next) * 1000) }));
                                     renderTheater();
                                 },
                             },
@@ -22775,7 +23363,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 onClick: async () => {
                                     const next = ((activeSession?.telemetry?.audioDelay || 0) + 0.05).toFixed(3);
                                     await platform.mpvSetProperty('audio-delay', next);
-                                    toast(`Délai audio : +${Math.round(Number(next) * 1000)} ms`);
+                                    toast(L('Délai audio : +{ms} ms', { ms: Math.round(Number(next) * 1000) }));
                                     renderTheater();
                                 },
                             },
@@ -22907,7 +23495,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                         await selectSubtitleTrack(String(s.mpvSid ?? s.index));
                                     }
                                     if (activeSession) activeSession.extSubUrl = s.externalUrl;
-                                    toast(`Sous-titres activés : ${s.title}`);
+                                    toast(L('Sous-titres activés : {titre}', { titre: s.title }));
                                     openPopover = null;
                                     renderTheater();
                                 },
@@ -23003,8 +23591,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { style: { fontSize: '12px', color: 'var(--k-muted)', margin: '0 8px 12px', lineHeight: '1.5' } },
-                    `Couleurs : ${st.colormatrix || 'BT.2020 PQ'} · Primaires : ${st.primaries || 'BT.2020'}`,
-                    st.sigPeak > 0 ? ` · Pic de la scène : ${Math.round(st.sigPeak * 203)} nits` : ''
+                    factsLine([['Couleurs', st.colormatrix], ['Primaires', st.primaries]], L),
+                    st.sigPeak > 0 ? ' ' + L('· Pic de la scène : {nits} nits', { nits: Math.round(st.sigPeak * 203) }) : ''
                 ),
                 pcOnly(h('div', { class: 'osd-popover__title' }, 'Conversion pour un écran sans HDR')),
                 ...(platform.android || platform.os === 'ios' ? [] : tones).map((tm) =>
@@ -23016,7 +23604,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 settings.toneMapping = tm.id;
                                 await db.settings.set('video:toneMapping', tm.id);
                                 await platform.mpvSetProperty('tone-mapping', tm.id);
-                                toast(`Conversion : ${tm.label}`);
+                                toast(L('Conversion : {nom}', { nom: L(tm.label) }));
                                 openPopover = null;
                                 renderTheater();
                             },
@@ -23042,7 +23630,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             renderWindowQuickBar();
                             toast(
                                 info?.enabled
-                                    ? `Écran en HDR (${info.bitsPerChannel} bits · ${info.refreshHz} Hz)`
+                                    ? hdrOnText(info, L)
                                     : 'Écran en SDR : le film est converti'
                             );
                             renderTheater();
@@ -23237,7 +23825,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function indicatorNode(b) {
         const el = h('span', { class: b.cls, title: b.text, 'data-kind': b.kind || 'video' });
         if (b.svg) el.innerHTML = b.svg;
-        else el.textContent = b.text;
+        else el.textContent = L(b.text);
         return el;
     }
 
@@ -23391,7 +23979,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const skipLabel = document.getElementById('osd-skip-label');
         if (skipBtn && skipLabel) {
             if (matchedSeg) {
-                if (skipLabel.textContent !== matchedSeg.label) skipLabel.textContent = matchedSeg.label;
+                const skipTxt = L(matchedSeg.label);
+                if (skipLabel.textContent !== skipTxt) skipLabel.textContent = skipTxt;
                 if (!skipBtn.classList.contains('is-visible')) skipBtn.classList.add('is-visible');
             } else if (skipBtn.classList.contains('is-visible')) {
                 skipBtn.classList.remove('is-visible');
@@ -23409,13 +23998,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const postCredits = !!outro && dur > 0 && dur - outro.endSec > 5;
             const creditsNow = postCredits ? dur - pos <= 5 : (dur > 60 && dur - pos <= 28) || (matchedSeg && matchedSeg.type === 'outro');
             const inCreditsOrEnd = activeSession.nextEpisode && !activeSession.bingeCancelled && !activeSession.stillAsk && creditsNow;
-            const wait = Number(settings.bingeCountdown ?? 15);
+            const wait = chainWait(activeSession);
             if (inCreditsOrEnd) {
                 const now = Date.now();
                 const b = (activeSession.binge ||= { left: wait, at: now });
                 if (!activeSession.paused && wait > 0) b.left = Math.max(0, b.left - (now - b.at) / 1000);
                 b.at = now;
-                const txt = wait > 0 ? `Épisode suivant dans ${Math.ceil(b.left)} s` : 'Épisode suivant';
+                const txt = wait > 0 ? L('Épisode suivant dans {n} s', { n: Math.ceil(b.left) }) : L('Épisode suivant');
                 if (nextEpLabel.textContent !== txt) nextEpLabel.textContent = txt;
                 const fill = document.getElementById('osd-next-ep-fill');
                 if (fill) fill.style.width = wait > 0 ? `${Math.round((b.left / wait) * 100)}%` : '0%';
@@ -23493,60 +24082,24 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const statsGrid = document.getElementById('osd-nerd-stats-grid');
         if (statsGrid && showNerdStats) {
             const st = activeSession.telemetry || {};
-            const disp = st.displayHdr || mpvInfo.displayHdr || {};
-            const bitrateMbps = st.videoBitrate > 0 ? `${(st.videoBitrate / 1_000_000).toFixed(1)} Mbps` : activeSession.playMethod === 'DirectStream' ? 'Lecture directe (remux)' : 'Direct Play';
-            const rpuPeak = st.sigPeak > 0 ? `${Math.round(st.sigPeak * 203)} nits` : 'Statique / Auto';
-            const activeAudio = (st.tracks || []).find((t) => t.trackType === 'audio' && t.selected);
-            const activeSub = (st.tracks || []).find((t) => t.trackType === 'sub' && t.selected);
-
-            const dvProf = activeSession.dvProfile || st.dvProfile || '';
-            const isDv = !!(st.dolbyVision || dvProf || String(activeSession.hdrType || '').includes('Dolby Vision'));
-            const signalLabel = isDv
-                ? `Dolby Vision${dvProf && dvProf !== 'DV' ? ' ' + dvProf : ''}`
-                : st.hdrType || activeSession.hdrType || 'SDR';
-
-            const knownFps = videoRate({ telemetryFps: st.fps, sessionFps: activeSession.fps, measuredFps: st.measuredFps });
-            const streamFps = knownFps > 0 ? knownFps.toFixed(3) : '—';
-            const rendFps = st.renderedFps > 0 ? ` · rendu : ${st.renderedFps.toFixed(2)} fps` : '';
-            const bitsVal = disp.bitsPerChannel || (isDv ? 12 : signalLabel !== 'SDR' ? 10 : 8);
-            const hzVal = disp.refreshHz || 60;
-            const outMode = disp.outputMode ? ` (${disp.outputMode})` : '';
-            const screenHdrLabel = disp.modeLabel
-                ? `${disp.modeLabel} · ${hzVal} Hz${outMode} · Images perdues : ${st.droppedFrames ?? 0}`
-                : disp.enabled || isDv || signalLabel !== 'SDR'
-                ? `${platform.android ? 'HDMI HDR actif' : 'HDR de Windows activé'} · ${bitsVal} bits · ${hzVal} Hz${outMode} · Images perdues : ${st.droppedFrames ?? 0}`
-                : `SDR · ${bitsVal} bits · ${hzVal} Hz${outMode} · Images perdues : ${st.droppedFrames ?? 0}`;
-
+            const smoothRate = smooth.rateNow(activeSession);
+            const mpvPlays = platform.nativeMpv && mpvInfo.available;
             const rows = [
-                [
-                    'Rendu',
-                    platform.android
-                        ? 'Media3 ExoPlayer · SurfaceView HDR matériel'
-                        : platform.nativeMpv && mpvInfo.available
-                        ? `mpv ${st.vo || 'gpu-next'} · libplacebo`
-                        : 'Navigateur intégré',
-                ],
-                ['Flux Vidéo', `${(st.videoCodec || 'HEVC').toUpperCase()} · ${st.width || 3840}×${st.height || 2160} @ ${streamFps} fps${rendFps} (${bitrateMbps})`],
-                ['Format Pixel', `${st.videoFormat || (isDv ? 'dovi (12-bit)' : 'p010 (10-bit)')} · Décodeur : ${st.hwdec || 'MediaCodec'}`],
-                ['Signal HDR / DV', `${signalLabel} · Pic : ${rpuPeak}`],
-                ['Colorimétrie', `Matrice: ${st.colormatrix || 'bt.2020-ncl'} · Prim: ${st.primaries || 'bt.2020'} · Gamma: ${st.gamma || 'pq'}`],
-                [
-                    'Conversion HDR',
-                    platform.android && (isDv || signalLabel !== 'SDR')
-                        ? 'Pass-through HDMI matériel direct vers le téléviseur (sans conversion)'
-                        : `${(TONE_MAPPINGS.find((t) => t.id === settings.toneMapping) || {}).label || settings.toneMapping} · luminosité max : ${settings.targetPeak === 'auto' ? 'automatique' : `${settings.targetPeak} nits`}`,
-                ],
-                ['Écran / Sortie HDMI', screenHdrLabel],
-                ['Audio', activeAudio ? `${activeAudio.codec.toUpperCase()} ${activeAudio.channels} canaux` : '—'],
-                ...(st.load ? [['Charge de la box', loadLabel(st.load)]] : []),
-                ...(typeof st.bufferSec === 'number' ? [['Réserve', `${st.bufferSec.toFixed(1)} s de vidéo chargée d’avance · Images perdues : ${st.droppedFrames ?? 0}`]] : []),
-                ['Sous-titres', activeSub ? `${activeSub.title || activeSub.lang || `#${activeSub.id}`}` : 'Désactivés'],
+                ...signalRows({
+                    renderer: platform.android ? 'android' : mpvPlays ? 'mpv' : 'web',
+                    converts: mpvPlays,
+                    st,
+                    session: activeSession,
+                    display: st.displayHdr || mpvInfo.displayHdr,
+                    videoFps: videoRate({ telemetryFps: st.fps, sessionFps: activeSession.fps, measuredFps: st.measuredFps }),
+                    shownFps: smoothRate ? smoothRate.shown : st.renderedFps,
+                    toneMapping: (TONE_MAPPINGS.find((t) => t.id === settings.toneMapping) || {}).label || settings.toneMapping,
+                    targetPeak: settings.targetPeak,
+                    kept: activeSession.isDolbyVision || activeSession.hasHdr10Plus ? hdrMetadataToKeep(profilePrefs, activeSession) : null,
+                }),
                 // Le mode Smooth 60 i/s (smooth.js) : le moteur, la cadence du filtre, les images perdues.
                 ...smooth.diagRows(activeSession),
             ];
-            if (activeSession.isDolbyVision || activeSession.hasHdr10Plus) {
-                rows.splice(4, 0, ['Métadonnées HDR', `${hdrKeptLabel(activeSession)}${st.videoFilter ? ` · mpv : ${st.videoFilter}` : ''}`]);
-            }
             clear(statsGrid);
             for (const [k, v] of rows) {
                 statsGrid.append(
@@ -23695,14 +24248,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
     const fmtClockSample = (twelve) => {
         const d = new Date();
-        return twelve ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        return twelve ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
     };
 
     // Le rappel du format, peu après le début : « 4K · 23,976 i/s · écran 24 Hz · Dolby Vision P8 · TrueHD Atmos 7.1 ».
     // La fréquence de l'écran dit si Auto-Hz a suivi le film.
-    // 23,976 et 24 ne sont pas la même cadence : on ne les arrondit plus l'une sur l'autre (10 nov., un écran à
-    // 23,976 Hz affiché « 24 Hz » cachait le défaut des films à 24,000 images par seconde).
-    const rateLabel = (v) => (Math.abs(v - Math.round(v)) < 0.004 ? String(Math.round(v)) : v.toFixed(3).replace(/0+$/, '').replace('.', ','));
     function formatFlashText() {
         const s = activeSession;
         if (!s) return '';
@@ -23724,15 +24274,20 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const tracks = s.audioTracksMeta || [];
         const a = tracks.find((t) => String(t.mpvAid) === String(s.aid)) || tracks.find((t) => t.isDefault) || tracks[0];
         const audio = a ? [a.badge || String(a.codec || '').toUpperCase(), channelsLabel({ Channels: a.channels })].filter(Boolean).join(' ') : '';
-        return [res, fps > 0 ? `${rateLabel(fps)} FPS` : '', hz > 0 ? `écran ${rateLabel(hz)} Hz` : '', range, audio].filter(Boolean).join(' · ');
+        const rate = smooth.rateNow(s);
+        return [res, rate ? (rate.shown > 0 ? rateChange(rate.source || fps, rate.shown) : '') : fps > 0 ? `${rateLabel(fps)} FPS` : '', hz > 0 ? L('écran {hz} Hz', { hz: rateLabel(hz) }) : '', range, audio].filter(Boolean).join(' · ');
     }
 
+    const pauseLeadText = () => {
+        const lead = smooth.leadLine(activeSession);
+        return lead ? `${L('Avance calculée')} : ${lead}` : '';
+    };
     // L'écran de pause : ce qu'on regarde, en grand, après 5 s de pause sans un geste. Le premier geste le ferme.
     function pauseScreenContent() {
         const s = activeSession;
         const isEp = !!s.seriesName && (s.seasonNumber != null || s.episodeNumber != null);
         const name = isEp ? s.seriesName : s.title;
-        const epCode = isEp ? `S${String(s.seasonNumber || 1).padStart(2, '0')}E${String(s.episodeNumber || 1).padStart(2, '0')}` : '';
+        const epCode = isEp ? episodeCode(s) : '';
         const meta = [s.year ? String(s.year) : '', (s.genres || []).slice(0, 3).join(', '), s.officialRating || ''].filter(Boolean);
         return h(
             'div',
@@ -23742,14 +24297,16 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             isEp ? h('div', { class: 'theater__pause-episode' }, [epCode, s.title].filter(Boolean).join(' · ')) : null,
             meta.length ? h('div', { class: 'theater__pause-meta' }, meta.map((m) => h('span', null, m))) : null,
             s.overview ? h('p', { class: 'theater__pause-overview' }, s.overview) : null,
-            (s.cast || []).length ? h('div', { class: 'theater__pause-cast' }, `Avec ${s.cast.slice(0, 4).join(', ')}`) : null,
+            (s.cast || []).length ? h('div', { class: 'theater__pause-cast' }, L('Avec {cast}', { cast: s.cast.slice(0, 4).join(', ') })) : null,
             h(
                 'div',
                 { class: 'theater__pause-state' },
                 h('span', { class: 'theater__pause-icon' }, icon('pause', { size: 14 })),
                 h('span', null, 'En pause'),
                 settings.endTimeHint ? h('span', { class: 'theater__pause-end', id: 'osd-pause-end' }, endTimeText()) : null
-            )
+            ),
+            // Mode 60 en local : l'avance qui se calcule pendant la pause (relue avec l'heure de fin).
+            h('div', { class: 'theater__pause-lead', id: 'osd-pause-lead' }, pauseLeadText())
         );
     }
     function showPauseScreen() {
@@ -23779,7 +24336,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function fmtClock(d) {
         return settings.clock12h
             ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-            : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            : d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
     }
     const runtimeText = (sec) => {
         const m = Math.round((Number(sec) || 0) / 60);
@@ -23823,6 +24380,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const s = activeSession;
         const st = (s && s.telemetry) || {};
         const fps = videoRate({ telemetryFps: st.fps, sessionFps: s && s.fps, measuredFps: st.measuredFps });
+        // Mode 60 : la cadence du film, puis celle vraiment montrée une fois mesurée (jamais la cadence visée d'office).
+        const rate = smooth.rateNow(s);
+        if (rate) return rateChange(rate.source || fps, rate.shown);
         return fps > 0 ? `${rateLabel(fps)} FPS` : '';
     }
     function hzText() {
@@ -23884,13 +24444,36 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
     // L'attribution d'un film libre de la démo web (CC BY) : hors des commandes, elle reste à l'écran pendant toute la
     // lecture, commandes cachées ou non, quelle que soit l'apparence du lecteur ; la licence en lien vers son texte.
+    // Sur la télé, la télécommande ne s'arrête pas sur ce lien.
     function demoCredit() {
         const c = activeSession && activeSession.credit;
         if (!c || !c.text) return null;
         const license = c.url
-            ? h('a', { class: 'theater__credit-link', href: c.url, target: '_blank', rel: 'license noopener noreferrer', onClick: (e) => e.stopPropagation() }, c.license)
+            ? h('a', { class: 'theater__credit-link', href: c.url, target: '_blank', rel: 'license noopener noreferrer', tabindex: platform.tv ? '-1' : null, onClick: (e) => e.stopPropagation() }, c.license)
             : c.license;
         return h('div', { class: 'theater__credit', id: 'osd-credit' }, `${c.text} `, license, ' · Wikimedia Commons');
+    }
+    // Sa hauteur (--credit-h), relue quand l'écran tourne ou change de taille : la barre du haut, le rappel du format et
+    // les indicateurs se placent dessous (theme.css).
+    let creditWatch = null;
+    function watchCredit(el) {
+        creditWatch?.disconnect();
+        creditWatch = null;
+        if (!el || typeof theater.style?.setProperty !== 'function') return;
+        let height = 0;
+        const measure = () => {
+            if (!(el.offsetHeight > 0) || el.offsetHeight === height) return false;
+            height = el.offsetHeight;
+            theater.style.setProperty('--credit-h', `${height}px`);
+            return true;
+        };
+        measure();
+        if (typeof ResizeObserver !== 'function') return;
+        // La barre du haut a bougé : la zone des barres de niveau aussi.
+        creditWatch = new ResizeObserver(() => {
+            if (measure()) layoutPlayerZone();
+        });
+        creditWatch.observe(el);
     }
     function playerInfo(skin) {
         const s = activeSession;
@@ -23918,7 +24501,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             titleLogos && s.logoUrl ? h('img', { class: 'theater__info-logo', src: s.logoUrl, alt: name, onError: () => dropSessionLogo(s) }) : h('div', { class: 'theater__info-title' }, name),
             isEp ? h('div', { class: 'theater__info-episode' }, [code, s.title].filter(Boolean).join(' · ')) : null,
             h('div', { class: 'theater__info-line' }, chips, h('div', { class: 'theater__meta', id: 'osd-meta' }, playerMetaParts())),
-            transcoding ? h('div', { class: 'theater__info-warn' }, `⚠ Jellyfin transcode : ${transcodeReasonsLabel(s.served.reasons) || 'raison non donnée'}`) : null
+            transcoding ? h('div', { class: 'theater__info-warn' }, L('Jellyfin convertit cette vidéo : {why}', { why: transcodeReasonsLabel(s.served.reasons) || L('raison non donnée') })) : null
         );
         if (skin !== 'cinema' || !settings.endTimeHint) return h('div', { class: 'theater__info' }, main);
         const p = endTimeParts();
@@ -23983,6 +24566,108 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return badgePack;
     }
 
+    // Le décompte avant l'épisode suivant, en secondes ; 0 : il attend un geste (réglage « Jamais », ou des épisodes
+    // absents du serveur entre les deux).
+    const chainWait = (s) => (s && s.nextMissing ? 0 : Number(settings.bingeCountdown ?? 15));
+
+    // Les voisins de l'épisode en cours (episode-nav.js), cherchés pendant qu'il démarre. `s.neighbours` : 'wait' tant
+    // que le serveur n'a pas répondu, 'known' ensuite ; absent pour un film. Sans serveur, les copies hors ligne de la
+    // même série prennent la place.
+    async function loadNeighbours(s) {
+        if (!hasNeighbours(s)) return;
+        s.neighbours = 'wait';
+        const client = clients.get(s.serverId);
+        const offline = () =>
+            offlineVideos
+                .map((o) => ({ o, m: offlineManifests.get(o.itemId) || o }))
+                .filter(({ o, m }) => m.seriesId === s.seriesId && !offlineProblems.has(o.itemId))
+                .map(({ o, m }) => ({ ...o, id: o.itemId, rawId: m.rawId || o.rawId, serverId: s.serverId, seriesId: s.seriesId, seasonId: null, seasonNumber: m.seasonNumber ?? null, episodeNumber: m.episodeNumber ?? null, special: !!m.special, type: 'Episode' }));
+        let found = null;
+        try {
+            if (client) found = await findNeighbours(s, client);
+        } catch {
+            /* le serveur ne répond pas : les copies hors ligne, plus bas */
+        }
+        if (found) for (const ep of [found.prev, found.next]) if (ep) leftAt.listed(ep);
+        if (!found) found = await findNeighbours({ ...s, seasonId: null }, { getEpisodes: async () => offline(), getSeasons: async () => [] }).catch(() => null);
+        if (activeSession !== s) return;
+        s.neighbours = 'known';
+        s.prevEpisode = (found && found.prev) || null;
+        s.nextEpisode = (found && found.next) || null;
+        s.nextMissing = (found && found.missing) || 0;
+        setMediaNeighbours(s);
+        renderTheater();
+    }
+
+    // Les pistes choisies à la main pendant cet épisode, par leur langue (les numéros changent d'un fichier à l'autre).
+    function carriedTracks(s) {
+        const chosen = { ...s.tracksChosen };
+        const heard = (type) => (s.telemetry?.tracks || []).find((t) => t.trackType === type && t.selected);
+        if (s.audioCycled && heard('audio')?.lang) chosen.audioLang = heard('audio').lang;
+        if (s.subCycled) {
+            const sub = heard('sub');
+            if (!sub) Object.assign(chosen, { subOff: true, subtitleLang: '', forcedOnly: false });
+            else if (sub.lang) Object.assign(chosen, { subOff: false, subtitleLang: sub.lang, forcedOnly: false });
+        }
+        return chosen;
+    }
+
+    // L'épisode d'à côté (`side` : 'prev' ou 'next') : une seule porte pour les boutons, les touches, la télécommande, le
+    // menu, la carte de fin et l'enchaînement. L'épisode en cours continue tant que l'autre n'est pas prêt à partir.
+    async function playNeighbour(side, { chained = false, announce = '' } = {}) {
+        const s = activeSession;
+        const ep = s && (side === 'prev' ? s.prevEpisode : s.nextEpisode);
+        if (!ep || s.stepping) return;
+        s.stepping = true;
+        const stay = (text) => {
+            s.stepping = false;
+            if (activeSession !== s) return;
+            // Un enchaînement manqué ne se relance pas tout seul : la carte et les boutons restent.
+            if (chained) Object.assign(s, { chainingNext: false, bingeCancelled: true });
+            toast(text);
+        };
+        try {
+            const client = clients.get(ep.serverId);
+            const kept = offlineVideos.some((o) => (o.itemId === ep.id || o.rawId === ep.rawId) && !offlineProblems.has(o.itemId));
+            let full = ep;
+            if (client && !kept) {
+                try {
+                    full = (await client.getItemDetails(ep.rawId)) || ep;
+                } catch (err) {
+                    if (err && err.status === 404) {
+                        stay('Cet épisode n’est plus sur le serveur');
+                        loadNeighbours(s);
+                    } else stay('Le serveur ne répond pas : cet épisode ne peut pas démarrer pour l’instant');
+                    return;
+                }
+                if (full.missing) return void stay('Cet épisode n’est plus sur le serveur');
+            } else if (client) {
+                // La copie gardée ici se lit sans le serveur ; il ne donne que la position, s'il répond vite.
+                const asked = client.getItemDetails(ep.rawId).catch(() => null);
+                full = (await Promise.race([asked, new Promise((r) => setTimeout(r, 1500))])) || ep;
+            }
+            if (activeSession !== s) return;
+            // Une copie hors ligne sans réponse du serveur ne porte pas de position : celle de l'historique de cet appareil,
+            // sauf si l'épisode a été vu ailleurs depuis.
+            const past = full.positionSec > 0 ? null : historyItems.find((x) => x.item_id === full.id && !(full.watched && playedAfter(full, Number(x.updated_at) || 0)));
+            const seen = leftAt.seen(past && kept ? { ...full, positionSec: Number(past.position_sec) || 0, durationSec: Number(past.duration_sec) || full.durationSec } : full);
+            const tracks = carriedTracks(s);
+            const prefs = {};
+            if (tracks.audioLang) prefs.audioLang = tracks.audioLang;
+            if (tracks.subOff) Object.assign(prefs, { subtitleLang: '', forcedOnly: false });
+            else if (tracks.subtitleLang) Object.assign(prefs, { subtitleLang: tracks.subtitleLang, forcedOnly: !!tracks.forcedOnly, subAsked: true });
+            if (announce) toast(announce);
+            chainedStart = chained;
+            await playJellyfinItem(full, { startAt: resumePoint(seen.positionSec, seen.durationSec || full.durationSec, seen.ended), prefs });
+            if (activeSession && activeSession !== s && activeSession.rawId === full.rawId) activeSession.tracksChosen = tracks;
+        } catch (err) {
+            chainedStart = false;
+            stay((err && err.message) || String(err));
+        } finally {
+            s.stepping = false;
+        }
+    }
+
     // L'épisode suivant, tout seul (fin du décompte, fin du fichier). Après trop d'épisodes d'affilée sans un geste
     // (Réglages, Lecteur vidéo ; 3 par défaut), le lecteur demande d'abord « Toujours là ? ».
     function autoChainNext({ announce = false, force = false } = {}) {
@@ -23997,17 +24682,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
         }
         s.chainingNext = true;
-        chainedStart = true;
         const next = s.nextEpisode;
-        if (announce) toast(`Enchaînement automatique : ${next.title}`);
-        playJellyfinItem(next);
+        playNeighbour('next', { chained: true, announce: announce ? L('Enchaînement automatique : {titre}', { titre: next.title }) : '' });
     }
     function stillText() {
         const n = activeSession && activeSession.nextEpisode;
         if (!n) return '';
-        const code = n.seasonNumber || n.episodeNumber ? `S${String(n.seasonNumber || 1).padStart(2, '0')}E${String(n.episodeNumber || 1).padStart(2, '0')}` : '';
-        const count = watchStreak > 1 ? `Déjà ${watchStreak} épisodes d’affilée` : 'Un épisode entier';
-        return `${count} sans un geste. Le suivant : ${[code, n.title].filter(Boolean).join(' · ')}.`;
+        const count = watchStreak > 1 ? L('Déjà {n} épisodes d’affilée', { n: watchStreak }) : L('Un épisode entier');
+        return L('{compte} sans un geste. Le suivant : {titre}.', { compte: count, titre: episodeName(n) });
     }
     // Le film se met en pause et la question s'affiche ; sans réponse en une minute, le lecteur s'arrête.
     function askStillWatching() {
@@ -24152,6 +24834,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             setText('osd-info-end', p ? p.end : '—');
             setText('osd-info-left', p ? L('reste {left}', { left: p.leftTxt }) : '');
         }
+        if (pauseScreenOn) setText('osd-pause-lead', pauseLeadText());
         // Les pastilles (le son ou les sous-titres changés, le format lu par le lecteur) et FPS / Hz, toutes les 2 s.
         if (!theater.classList.contains('is-idle') && now - (s.chipsAt || 0) > 2000) {
             s.chipsAt = now;
@@ -24178,7 +24861,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (s.stillAsk) {
             const left = Math.max(0, Math.ceil((s.stillAsk.until - now) / 1000));
             const el = document.getElementById('osd-still-left');
-            const txt = `Arrêt dans ${left} s sans réponse`;
+            const txt = L('Arrêt dans {n} s sans réponse', { n: left });
             if (el && el.textContent !== txt) el.textContent = txt;
             if (left <= 0 && !s.stillAsk.closing) {
                 s.stillAsk.closing = true;
@@ -24186,9 +24869,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             }
             return;
         }
-        // Le rappel du format : 2,5 s après la première image, pendant 5 s, une fois par lecture.
-        if (settings.formatFlash && s.started && !s.formatFlashDone && s.playingSince && now - s.playingSince > 2500) {
+        // Le rappel du format : 2,5 s après la première image, pendant 5 s, une fois par lecture. Avec le mode 60, il attend
+        // la cadence mesurée (10 s au plus, puis il s'en passe) ; mis en marche pendant le rappel, son texte suit.
+        const flashRate = smooth.rateNow(s);
+        const flashMeasured = !!flashRate && flashRate.shown > 0;
+        const flashAfter = flashRate && !flashMeasured ? 10000 : 2500;
+        if (settings.formatFlash && s.started && !s.formatFlashDone && s.playingSince && now - s.playingSince > flashAfter) {
             s.formatFlashDone = true;
+            s.formatFlashMeasured = flashMeasured;
             const txt = formatFlashText();
             const el = document.getElementById('osd-format-flash');
             if (el && txt) {
@@ -24197,6 +24885,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 el.textContent = txt;
                 el.classList.add('is-visible');
             }
+        } else if (s.formatFlashUntil > now && flashMeasured && !s.formatFlashMeasured) {
+            s.formatFlashMeasured = true;
+            const el = document.getElementById('osd-format-flash');
+            if (el) el.textContent = s.formatFlashText = formatFlashText();
         }
         if (s.formatFlashUntil && now > s.formatFlashUntil) {
             s.formatFlashUntil = 0;
@@ -24290,7 +24982,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       onSelect: () => openLocalFileInfoPanel({ path: s.localPath, title: s.title }),
                   }
                 : null,
-            s.nextEpisode ? { label: 'Épisode suivant', icon: 'skip', hint: 'N', onSelect: () => playJellyfinItem(s.nextEpisode) } : null,
+            s.nextEpisode ? { label: 'Épisode suivant', icon: 'nextEpisode', hint: 'N', onSelect: () => playNeighbour('next') } : null,
+            s.prevEpisode ? { label: 'Épisode précédent', icon: 'prevEpisode', hint: 'P', onSelect: () => playNeighbour('prev') } : null,
             { sep: true },
             { label: 'Arrêter la lecture', icon: 'stop', hint: 'Échap', onSelect: () => closePlayback() },
         ].filter(Boolean);
@@ -24370,7 +25063,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 onSelect: async () => {
                     item.favorite = !item.favorite;
                     await client.setFavorite(item.rawId, item.favorite).catch(() => {});
-                    toast(item.favorite ? 'Ajouté aux Favoris ♥' : 'Retiré des Favoris');
+                    toast(item.favorite ? 'Ajouté aux Favoris' : 'Retiré des Favoris');
                     if (route.name === 'favorites') render();
                 },
             },
@@ -24428,7 +25121,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     setTimeout(() => document.querySelector('.search-input')?.focus(), 50);
                 },
             },
-            { label: 'Réglages', icon: 'settings', onSelect: () => go('#/settings') },
+            { label: 'Réglages', icon: 'settings', onSelect: () => goNav('#/settings') },
         ].filter(Boolean);
     }
 
@@ -24524,10 +25217,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     const at = list.findIndex((a) => String(a.mpvAid) === String(activeSession.arcSource.aid));
                     const next = list[(at + 1) % list.length];
                     activeSession.arcSource.aid = String(next.mpvAid);
-                    toast(`Piste audio : ${trackName({ lang: next.lang, title: next.title })}`);
+                    toast(L('Piste audio : {nom}', { nom: trackName({ lang: next.lang, title: next.title }) }));
                     switchPlaybackQuality('original', { reload: true });
                 } else if (platform.nativeMpv && mpvInfo.available) {
                     platform.mpvCommand(['cycle', 'audio']);
+                    activeSession.audioCycled = true;
                     toast('Piste audio suivante');
                 } else if (activeSession?.audioTracksMeta?.length) {
                     const list = activeSession.audioTracksMeta;
@@ -24539,20 +25233,34 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     const next = list[(curIdx + 1) % list.length];
                     activeSession.aid = String(next.index ?? next.mpvAid ?? 1);
                     refreshWebVideoTelemetry();
-                    toast(`Piste audio : ${trackName({ lang: next.lang, title: next.title })}`);
+                    toast(L('Piste audio : {nom}', { nom: trackName({ lang: next.lang, title: next.title }) }));
                     updateTheaterDom();
                 }
-            } else if (e.key.toLowerCase() === 'i' || e.key === 'Tab') {
+            } else if (e.key === 'Tab') {
+                // De commande en commande, comme sur une page ; la première fois, le lecteur prend le focus resté derrière lui.
+                pokeIdleTimer();
+                if (!theater.contains(document.activeElement)) {
+                    const first = [...theater.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent);
+                    if (first) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            } else if (e.key.toLowerCase() === 'i') {
                 e.preventDefault();
                 showNerdStats = !showNerdStats;
                 renderTheater();
-            } else if (e.key.toLowerCase() === 'n' && activeSession.nextEpisode) {
+            } else if ((e.key.toLowerCase() === 'n' || e.key === 'MediaTrackNext') && activeSession.nextEpisode) {
                 e.preventDefault();
-                playJellyfinItem(activeSession.nextEpisode);
+                playNeighbour('next');
+            } else if ((e.key.toLowerCase() === 'p' || e.key === 'MediaTrackPrevious') && activeSession.prevEpisode && !e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                playNeighbour('prev');
             } else if (e.key.toLowerCase() === 'v') {
                 e.preventDefault();
                 if (platform.nativeMpv && mpvInfo.available) {
                     platform.mpvCommand(['cycle', 'sub']);
+                    activeSession.subCycled = true;
                     toast('Piste de sous-titres suivante');
                 } else if (activeSession) {
                     const list = activeSession.subtitleTracksMeta || [];
@@ -24602,8 +25310,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         setBrightness,
         setPlaybackSpeed,
         setDemoMode,
+        showPlaybackError,
         selectSubtitleTrack,
         getActiveSession: () => activeSession,
+        // Les touches média du clavier et les boutons du système (player/shell.js).
+        stepEpisode: (side) => stepFromKey(activeSession, side, { play: playNeighbour, say: toast }),
     };
 }
 

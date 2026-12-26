@@ -15,6 +15,7 @@
 import { PRESETS, PS, DEFAULT_DOOR, cleanNative, mixReverb } from './native-fx.js';
 import { createReverb } from './reverb.js';
 import { createStretchEngine } from './stretch-engine.js';
+import { strictPlayingNow, onStrictPlaying } from './spotify-strict.js';
 
 const SPEED_KEY = 'kaona:speed';
 const ETIRE = 'stretched';
@@ -40,7 +41,10 @@ export function createDesktopFx({ platform, getPlayer, audioOut = null, toast = 
     };
     const graphOk = () => !!(audioOut && audioOut.supports && audioOut.supports.graph);
     const caps = () => ({ keepPitch: true, reverb: graphOk(), stretch: graphOk() });
-    const wantsStretch = () => st.preset === ETIRE && graphOk();
+    // Strict Spotify: while a Spotify song plays, speed, reverb and « Stretched » are off (the song is not Kaona's to
+    // change), and come back with the next song.
+    const blockedNow = () => strictPlayingNow();
+    const wantsStretch = () => st.preset === ETIRE && graphOk() && !blockedNow();
     const muteElement = (on) => {
         const g = audioOut && audioOut.graph ? audioOut.graph() : null;
         if (!g || !g.element) return;
@@ -59,7 +63,7 @@ export function createDesktopFx({ platform, getPlayer, audioOut = null, toast = 
         if (!el || el.__native) return;
         clearInterval(glide);
         glide = 0;
-        const r = st.preset === ETIRE ? 1 : st.rate;
+        const r = blockedNow() || st.preset === ETIRE ? 1 : st.rate;
         const keep = st.keepPitch || Math.abs(r - 1) < 0.0005;
         try { if (el.defaultPlaybackRate !== r) el.defaultPlaybackRate = r; } catch { /* ignore */ }
         setPitch(el, keep);
@@ -79,8 +83,8 @@ export function createDesktopFx({ platform, getPlayer, audioOut = null, toast = 
 
     function applyReverb() {
         if (!graphOk()) return;
-        const on = !!st.reverb;
-        const club = !!st.club;
+        const on = !!st.reverb && !blockedNow();
+        const club = !!st.club && !blockedNow();
         if (on || club) audioOut.ensureGraph();
         reverb.apply(audioOut.graph(), { on, ...mixReverb(st), club, door: st.door });
     }
@@ -134,6 +138,7 @@ export function createDesktopFx({ platform, getPlayer, audioOut = null, toast = 
             const el = element();
             if (!el || !supported() || attachedEl === el) return;
             attachedEl = el;
+            onStrictPlaying(() => apply({ save: false, quiet: true }));
             // A song is changing: the old stretch stops, the new one stays
             // silent until it is stretched in turn.
             el.addEventListener('loadstart', () => {
@@ -151,6 +156,8 @@ export function createDesktopFx({ platform, getPlayer, audioOut = null, toast = 
         },
         get supported() { return supported(); },
         get kind() { return 'desktop'; },
+        /// A strict Spotify song is playing: the controls wait (fx-view.js).
+        get blocked() { return blockedNow(); },
         get caps() { return caps(); },
         get stretchMax() { return PS.MAX; },
         state: () => ({ ...st }),

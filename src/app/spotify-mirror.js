@@ -427,7 +427,7 @@ export function createSpotifyMirror({ library, kaona, db, wait = (ms) => new Pro
     };
 
     async function pass() {
-        if (!isOwner(kaona) || spotifyBlocked()) return { made: 0, added: 0 };
+        if (!isOwner(kaona) || spotifyBlocked('playlists')) return { made: 0, added: 0 };
         const sp = library.spotifyServer;
         if (!sp || typeof library.serverPlaylistsOf !== 'function') return { made: 0, added: 0 };
         const lists = library.serverPlaylistsOf(sp.id).filter((p) => p && p.subId && p.subId !== LIKED_ID && !p.locked && !p.folder);
@@ -442,7 +442,7 @@ export function createSpotifyMirror({ library, kaona, db, wait = (ms) => new Pro
         const out = { made: 0, added: 0 };
         let changed = false;
         for (const p of lists) {
-            if (spotifyBlocked()) break;
+            if (spotifyBlocked('playlists')) break;
             const release = await take();
             try {
             const kid = mirrorId(p.subId);
@@ -561,7 +561,7 @@ export function createSpotifyMirror({ library, kaona, db, wait = (ms) => new Pro
         const list = spotifyListOf(s.sp, subId);
         if (!list || list.locked) return;
         const title = (library.playlistById(kid) || {}).title || list.title || 'Spotify';
-        if (spotifyBlocked()) { failed({ quota: true }, title); return; }
+        if (spotifyBlocked('playlists')) { failed({ quota: true }, title); return; }
         let state = mergeMirrors(known, (await db.settings.get(MIRROR_KEY, null)) || {});
         const twins = {};
         try {

@@ -34,6 +34,26 @@ public func kaonaWidgetUpdate(_ json: UnsafePointer<CChar>) {
     queue.async { handle(data) }
 }
 
+/// Another account on this device, or none any more: the widgets and Siri forget the last one's titles and covers,
+/// and with them go what was shared to Kaona, the live activities, the network's caches and the log.
+func kaonaWidgetsClear() {
+    queue.async {
+        if let dir = kaonaDir() {
+            for name in ["now-playing.json", "recent.json", "pinned.json", "catalog.json", "share.json", "covers"] {
+                try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+            }
+        }
+        if #available(iOS 16.2, *) { KaonaActivities.endAll() }
+        URLCache.shared.removeAllCachedResponses()
+        // The page's caches only: its storage and its databases are the page's to clear (account-switch.js).
+        DispatchQueue.main.async {
+            WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) {}
+        }
+        scheduleReload()
+        kaonaForgetLog()
+    }
+}
+
 private func handle(_ data: Data) {
     // « Partager › Kaona »: what was shared, handed to the page (ShareBridge.swift).
     kaonaWatchShares()

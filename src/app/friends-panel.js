@@ -16,9 +16,9 @@
 // name when his listens show), with whichever song is the newer.
 
 import { h, thumb } from './dom.js';
-import { t } from './i18n.js';
+import { t, onLangChange } from './i18n.js';
 import { icon } from './icons.js';
-import { bindEdgeResize } from './side-resize.js';
+import { bindEdgeResize, mirrored } from './side-resize.js';
 import { openExternal } from './attribution.js';
 import { knownCover, fillCover } from './artist-photos.js';
 import { withKnownTracks, FRIENDS_LAST_KEY } from './friends-last.js';
@@ -35,7 +35,8 @@ function ago(at) {
     const s = Math.max(0, (Date.now() - Number(at)) / 1000);
     if (s < 3600) return t('profile.ago.min', { n: Math.max(1, Math.round(s / 60)) });
     if (s < 86400) return t('profile.ago.hour', { n: Math.round(s / 3600) });
-    return t('profile.ago.day', { n: Math.round(s / 86400) });
+    const n = Math.round(s / 86400);
+    return n === 1 ? t('profile.ago.day1') : t('profile.ago.day', { n });
 }
 
 // A still picture (Lucas, 18 Nov.: « certains amis ont des photos de profil en GIF animé »): the picture's
@@ -123,17 +124,16 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
                 h('button', { type: 'button', class: 'fpanel__x', 'aria-label': t('common.close'), onclick: () => toggle(false) }, icon('close', { size: 16 }))),
             panes.queue, panes.history, body);
         syncTabs();
+        const close = panel.querySelector('.fpanel__x');
         body.addEventListener('scroll', tipHide, { passive: true });
-        // Its width: its left edge dragged like the sidebar's right one (side-resize.js), kept on the device.
-        const grip = h('div', { class: 'fpanel__grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('friends.resize'), title: t('friends.resize') });
+        // Its width: its left edge, dragged or moved with the arrows (side-resize.js), kept on the device.
+        const grip = h('div', { class: 'fpanel__grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('sideResize.label') });
         panel.append(grip);
         let saved = 0;
         try { saved = Number(localStorage.getItem(WIDTH_KEY)) || 0; } catch { /* no storage */ }
         bindEdgeResize(grip, {
-            root: panel,
-            // Arabic mirrors the page: the panel is on the left and its edge to drag is its right one.
-            widthAt: (ev, box) => (document.documentElement.dir === 'rtl' ? ev.clientX - box.left : box.right - ev.clientX),
-            clamp: panelWidth,
+            limits: panelLimits,
+            grows: () => (mirrored() ? 1 : -1),
             apply: setWidth,
             keep: (w) => { try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* no storage */ } },
             reset: () => { saved = 0; setWidth(DEFAULT_WIDTH); try { localStorage.removeItem(WIDTH_KEY); } catch { /* no storage */ } },
@@ -146,9 +146,19 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
         // The 45 % bound follows the window: a width kept in a wide window shrinks with it, and comes back.
         window.addEventListener('resize', () => { if (saved) setWidth(saved); }, { passive: true });
         document.body.append(panel);
+        // Another language: its words, and the pane shown, drawn again.
+        onLangChange(() => {
+            for (const [id, key] of TABS) tabEls[id].textContent = t(key);
+            for (const el of [panel, strip]) el.setAttribute('aria-label', t('sidePanel.tabs'));
+            close.setAttribute('aria-label', t('common.close'));
+            grip.setAttribute('aria-label', t('sideResize.label'));
+            for (const el of [panes.queue, panes.history]) el.replaceChildren();
+            if (isOpen()) showTab(active);
+        });
     }
     // At most 45 % of the window, and never less than 620 px left to the page (a narrow window keeps the 300 px).
-    function panelWidth(px) { return Math.max(300, Math.min(Math.round(window.innerWidth * 0.45), window.innerWidth - 620, Math.round(px))); }
+    function panelLimits() { return { min: DEFAULT_WIDTH, max: Math.max(DEFAULT_WIDTH, Math.min(Math.round(window.innerWidth * 0.45), window.innerWidth - 620)) }; }
+    function panelWidth(px) { const { min, max } = panelLimits(); return Math.max(min, Math.min(max, Math.round(px))); }
     function setWidth(px) { document.documentElement.style.setProperty('--fpanel-w', panelWidth(px) + 'px'); }
 
     // One row's data, whoever it comes from: `key` namespaced (a Kaona @ may be someone's Last.fm name).

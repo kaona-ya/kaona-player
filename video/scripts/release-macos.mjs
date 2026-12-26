@@ -120,6 +120,7 @@ r = spawnSync(
 if (r.status !== 0) fail(`envoi refusé : ${(r.stdout || '') + (r.stderr || '')}`.slice(0, 300));
 const res = await fetch(`${target.putBase}/v1/updates/video/manifest`, {
     method: 'PUT',
+    redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ version, notes: process.env.RELEASE_NOTES || '', pub_date: new Date().toISOString(), platforms: { 'darwin-aarch64': { file: name, signature } } }),
 });

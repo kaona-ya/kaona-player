@@ -6,71 +6,35 @@
 //   node scripts/check-phone-layout.mjs [--chrome <path>] [--shots <folder>]
 //   npm run check:layout
 //
-// Vite runs in this process on a free port (never 1420, 1421 or 5174), in demo
-// mode (no kaona-api); a headless Chrome, else Edge, is driven through CDP with
-// Node's own WebSocket: no dependency. At 375 × 812 then 1024 × 768, in each
+// Kaona Music in demo mode (no kaona-api) in a headless Chrome or Edge
+// (layout-browser.mjs: nothing leaves the machine). At 375 × 812 then 1024 × 768, in each
 // theme of themes.js (document.documentElement.dataset.theme), with each look
 // (LOOKS, document.documentElement.dataset.look; Uppwind also without its rail):
 //   phone    .kaona has one column the width of the screen, .kaona__side is
 //            fixed (and out of sight while closed), .kaona__main is as wide
 //            as the screen;
 //   desktop  the sidebar and the content side by side.
-// Nothing leaves the machine: every request but the dev server's is refused,
-// and so is the dev bridge (/__kaona), which would eat a queued .kaona-cmd.js.
+// Then the foot of an iPhone with a notch (414 × 896), under the native tab bar of Kaona Player (IPHONE, footProblems):
+//   one player bar, above the tab bar whatever height that one reported, with a local song, a Spotify song (its logo
+//   makes the bar taller) and another device's, for an ordinary account (data-sp-strict) and the administrator's;
+//   the notices float above the player bar; « en cours » opens without an exception.
+// Then what lies over what: a notice stays above the « Écouter ensemble » band (iPhone and Android) and in front of the
+//   « en cours » screen; on a wide iPad the player bar and a notice end above the native tab bar.
 // release-all.mjs runs it before the version is bumped. No browser found: it
 // says so and fails (CHROME_PATH or --chrome give one).
 
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { THEMES, LOOKS } from '../src/app/themes.js';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const argv = process.argv.slice(2);
-const option = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { openLayoutBrowser, option, sleep } from './layout-browser.mjs';
 
 const PHONE = { width: 375, height: 812, mobile: true };
 const DESKTOP = { width: 1024, height: 768, mobile: false };
-const RESERVED = [1420, 1421, 1430, 5174];
-
-function findBrowser() {
-    const local = process.env.LOCALAPPDATA || '';
-    const candidates = [
-        option('--chrome'),
-        process.env.CHROME_PATH,
-        'C:/Program Files/Google/Chrome/Application/chrome.exe',
-        'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-        local && path.join(local, 'Google/Chrome/Application/chrome.exe'),
-        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-        'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-        '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge',
-    ];
-    return candidates.find((p) => p && fs.existsSync(p)) || null;
-}
-
-function freePort() {
-    return new Promise((resolve, reject) => {
-        const s = net.createServer();
-        s.once('error', reject);
-        s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-    });
-}
-
-// One browser profile per use, removed at the end: under KAONA_CHROME_PROFILES when it is set, else the system's
-// temporary folder.
-const PROFILE = path.join(process.env.KAONA_CHROME_PROFILES || os.tmpdir(), 'kaona-layout-chrome');
-function removeProfile() {
-    for (let i = 0; i < 20; i++) {
-        try { fs.rmSync(PROFILE, { recursive: true, force: true }); return; } catch { /* the browser still holds a file */ }
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
-    }
-}
+// The notch's safe area at the bottom, and the native tab bar over it (49 + 34).
+const IPHONE = { width: 414, height: 896, safeBottom: 34, tabs: 83 };
+// The « now playing » screen: a small phone, one with a notch, the largest (where a long notice has the room too).
+const NOW_PLAYING = [{ width: 375, height: 667, top: 20, long: false }, { width: 390, height: 844, top: 47, long: false }, { width: 440, height: 956, top: 62, long: true }];
+const IPAD = { width: 1180, height: 820, safeBottom: 20, tabs: 70 };
 
 // What the page measures, once per theme.
 const MEASURE = `(() => {
@@ -122,97 +86,128 @@ function desktopProblems(m) {
     return p;
 }
 
+// The foot of the iPhone's page: `kind` local, spotify or remote; `reported` the tab bar's height as the page knows it.
+const footMeasure = ({ kind, strict, reported }) => `(async () => {
+    const root = document.documentElement, bar = document.getElementById('player-bar'), p = window.kaona.player;
+    const kind = ${JSON.stringify(kind)};
+    root.classList.add('has-native-tabbar');
+    root.toggleAttribute('data-sp-strict', ${strict});
+    root.style.setProperty('--k-sa-bottom', '${IPHONE.safeBottom}px');
+    root.style.setProperty('--native-tabbar-h', '${reported}px');
+    document.querySelector('.kaona').classList.remove('is-player-idle');
+    const real = window.__footState || (window.__footState = p.state.bind(p));
+    const track = { id: 'foot:' + kind, title: 'Un titre inventé assez long pour la barre', artist: 'Artiste inventé', duration: 200, ...(kind === 'spotify' ? { service: 'spotify', subId: 'a'.repeat(22) } : {}) };
+    p.state = () => ({ ...real(), track: track.id, trackData: track });
+    bar.querySelector('.mu-np__t').textContent = track.title;
+    bar.querySelector('.mu-np__a').textContent = track.artist;
+    for (const el of document.querySelectorAll('.toast, .k-together')) el.remove();
+    for (const cls of ['toast', 'k-together']) { const el = document.createElement('div'); el.className = cls; el.textContent = 'Avis'; document.body.append(el); }
+    let remote = bar.querySelector('.k-remote');
+    if (!remote) { remote = document.createElement('div'); remote.className = 'k-remote'; remote.textContent = 'Titre distant'; bar.append(remote); }
+    remote.hidden = kind !== 'remote';
+    bar.classList.toggle('has-remote', kind === 'remote');
+    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return b.width && b.height ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height } : null; };
+    return {
+        bars: [...document.querySelectorAll('.kaona__bar, .kaona__tabs')].filter(box).length,
+        bar: box(bar), logo: box(bar.querySelector('.bar-credit svg')), art: box(bar.querySelector('.mu-np__art')), play: box(bar.querySelector('.mu-play')),
+        remote: box(remote), remoteFill: getComputedStyle(remote).backgroundColor,
+        toast: box(document.querySelector('.toast')), together: box(document.querySelector('.k-together')),
+        padding: parseFloat(getComputedStyle(document.querySelector('.kaona__main')).paddingBottom),
+    };
+})()`;
+
+function footProblems(m, { kind }) {
+    const p = [];
+    const tabsTop = IPHONE.height - IPHONE.tabs;
+    if (m.bars !== 1 || !m.bar) return [`${m.bars} barres visibles en bas de la page, attendu la seule barre de lecture`];
+    if (m.bar.bottom > tabsTop) p.push(`la barre de lecture descend à ${Math.round(m.bar.bottom)}px, la barre d'onglets commence à ${tabsTop}px`);
+    if (kind === 'spotify') {
+        if (!m.logo) p.push('le logo Spotify manque dans la barre de lecture');
+        else {
+            if (m.logo.width < 70) p.push(`le logo Spotify fait ${m.logo.width}px de large, 70 au moins`);
+            if (m.logo.top < m.bar.top || m.logo.bottom > m.bar.bottom) p.push('le logo Spotify sort de la barre de lecture');
+            if (m.logo.left < m.art.right || m.logo.right > m.play.left) p.push('le logo Spotify touche la pochette ou un bouton');
+        }
+    } else if (m.logo) p.push('un logo Spotify pour un titre qui ne vient pas de Spotify');
+    if (kind === 'remote') {
+        if (!m.remote || !near(m.remote.top, m.bar.top) || !near(m.remote.bottom, m.bar.bottom)) p.push("la barre de l'autre appareil ne couvre pas celle d'ici");
+        if (/^rgba|transparent/.test(m.remoteFill)) p.push(`la barre d'ici se voit à travers celle de l'autre appareil (${m.remoteFill})`);
+    }
+    for (const [name, b] of [['un avis', m.toast], ['le bandeau « Écouter ensemble »', m.together]]) {
+        if (!b || b.bottom > m.bar.top - 14) p.push(`${name} est à moins de 14px de la barre de lecture (${b && Math.round(b.bottom)}px, elle commence à ${Math.round(m.bar.top)}px)`);
+    }
+    if (m.padding < IPHONE.height - m.bar.top) p.push(`la fin de la page reste sous la barre de lecture (${m.padding}px de marge)`);
+    return p;
+}
+
+// The « now playing » screen as a card (the look whose cover has an edge), its progress shown, and two notices over it.
+const nowPlaying = (top, long) => `(async () => {
+    document.documentElement.style.setProperty('--k-sa-top', '${top}px');
+    window.kaona.player.openFullscreen();
+    await new Promise((r) => setTimeout(r, 700));
+    const el = document.querySelector('.mp-npfs'), box = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
+    el.classList.remove('np-full', 'np-glow', 'np-clear');
+    // (the player hides its progress again at each beat while nothing plays)
+    if (!document.getElementById('essai-prog')) { const s = document.createElement('style'); s.id = 'essai-prog'; s.textContent = '.npfs__prog { display: block !important; }'; document.head.append(s); }
+    await new Promise((r) => requestAnimationFrame(r));
+    el.querySelector('.npfs__seek').value = 0;
+    const notices = {};
+    for (const [name, text] of [['court', '« Un titre inventé » lu depuis Jellyfin'], ...(${long} ? [['long', '« Un titre inventé vraiment très long » n’est plus sur ce serveur : lu depuis une autre source']] : [])]) {
+        document.querySelectorAll('.toast').forEach((e) => e.remove());
+        const t = document.createElement('div');
+        t.className = 'toast';
+        t.textContent = text;
+        document.body.append(t);
+        notices[name] = box(t);
+    }
+    return { notices, art: box(el.querySelector('.npfs__art')), bar: box(el.querySelector('.npfs__bar')), seek: box(el.querySelector('.npfs__seek')) };
+})()`;
+
+/** What `selector` draws between two parts of its width: the largest gap (0-255) between the page with it and without. */
+async function drawn({ cmd, evaluate }, selector, { from, to }) {
+    const el = `document.querySelector(${JSON.stringify(selector)})`;
+    const b = await evaluate(`(() => { const b = ${el}.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; })()`);
+    const clip = { x: Math.round(b.x + b.width * from), y: Math.round(b.y), width: Math.round(b.width * (to - from)), height: Math.round(b.height), scale: 1 };
+    const shot = async (shown) => {
+        await evaluate(`(() => {
+            let s = document.getElementById('essai-fige');
+            if (!s) { s = document.createElement('style'); s.id = 'essai-fige'; document.head.append(s); }
+            s.textContent = '.npbg, .npfs__cv { visibility: hidden !important; } .mp-npfs { background: #222 !important; }' + (${shown} ? '' : ${JSON.stringify(`${selector} { visibility: hidden !important; }`)});
+            return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        })()`);
+        return (await cmd('Page.captureScreenshot', { format: 'png', clip })).data;
+    };
+    const pair = [await shot(true), await shot(false)];
+    return evaluate(`(async () => {
+        document.getElementById('essai-fige').remove();
+        const px = [];
+        for (const data of ${JSON.stringify(pair)}) {
+            const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), img = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const cv = new OffscreenCanvas(img.width, img.height), g = cv.getContext('2d');
+            g.drawImage(img, 0, 0);
+            px.push(g.getImageData(0, 0, img.width, img.height).data);
+        }
+        let gap = 0;
+        for (let i = 0; i < px[0].length; i++) gap = Math.max(gap, Math.abs(px[0][i] - px[1][i]));
+        return gap;
+    })()`);
+}
+
 async function main() {
-    const browser = findBrowser();
-    if (!browser) {
+    const shots = option('--shots');
+    if (shots) fs.mkdirSync(shots, { recursive: true });
+    const page = await openLayoutBrowser({ name: 'kaona-layout-chrome' });
+    if (!page) {
         console.log('✗ aucun navigateur (Chrome, Chromium ou Edge) : mise en page non vérifiée (CHROME_PATH ou --chrome)');
         return 1;
     }
-    const shots = option('--shots');
-    if (shots) fs.mkdirSync(shots, { recursive: true });
+    const { BASE, cmd, evaluate, exceptions, refused } = page;
 
-    // Vite, as `npm run dev` would, but on a port of its own, without HMR and
-    // with its own cache (a `tauri dev` may be using node_modules/.vite).
-    const port = await freePort();
-    if (RESERVED.includes(port)) throw new Error(`port ${port} réservé`);
-    process.env.VITE_KAONA_API = '';
-    const { createServer } = await import('vite');
-    const vite = await createServer({
-        root,
-        configFile: path.join(root, 'vite.config.js'),
-        cacheDir: path.join(root, 'node_modules/.vite-layout'),
-        logLevel: 'error',
-        server: { port, strictPort: true, host: '127.0.0.1', hmr: false },
-    });
-    await vite.listen();
-    const BASE = `http://127.0.0.1:${port}`;
-
-    fs.rmSync(PROFILE, { recursive: true, force: true });
-    fs.mkdirSync(PROFILE, { recursive: true });
-    const chrome = spawn(browser, [
-        '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${PROFILE}`,
-        '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
-        '--disable-background-networking', '--disable-component-update', '--mute-audio', '--hide-scrollbars',
-        'about:blank',
-    ], { stdio: 'ignore', windowsHide: true });
-
-    let ws = null;
     let passed = 0;
     const failures = [];
     try {
-        // The port the browser chose, written in its profile.
-        let cdpPort = 0;
-        for (let i = 0; i < 120 && !cdpPort; i++) {
-            try { cdpPort = Number(fs.readFileSync(path.join(PROFILE, 'DevToolsActivePort'), 'utf8').split('\n')[0]) || 0; } catch { /* starting */ }
-            if (!cdpPort) await sleep(250);
-        }
-        if (!cdpPort) throw new Error(`le navigateur n'a pas démarré (${browser})`);
-        let page = null;
-        for (let i = 0; i < 40 && !page; i++) {
-            try { page = (await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* not yet */ }
-            if (!page) await sleep(250);
-        }
-        if (!page) throw new Error("le navigateur n'a pas ouvert de page");
-
-        ws = new WebSocket(page.webSocketDebuggerUrl);
-        await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', () => reject(new Error('CDP injoignable'))); });
-        let seq = 0;
-        const pending = new Map();
-        const cmd = (method, params = {}) => new Promise((resolve, reject) => {
-            const id = ++seq;
-            pending.set(id, { resolve, reject, method });
-            ws.send(JSON.stringify({ id, method, params }));
-        });
-        const exceptions = [];
-        const refused = new Set();
-        ws.addEventListener('message', (ev) => {
-            const d = JSON.parse(ev.data);
-            if (d.id && pending.has(d.id)) {
-                const p = pending.get(d.id);
-                pending.delete(d.id);
-                if (d.error) p.reject(new Error(`${p.method} : ${d.error.message}`));
-                else p.resolve(d.result);
-            }
-            if (d.method === 'Fetch.requestPaused') {
-                const { requestId, request } = d.params;
-                const u = new URL(request.url);
-                if (u.origin === BASE && !u.pathname.startsWith('/__kaona')) cmd('Fetch.continueRequest', { requestId }).catch(() => {});
-                else { refused.add(u.origin + (u.origin === BASE ? u.pathname : '')); cmd('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {}); }
-            }
-            if (d.method === 'Runtime.exceptionThrown') {
-                const e = d.params.exceptionDetails;
-                exceptions.push((e.exception && e.exception.description) || e.text);
-            }
-        });
-        const evaluate = async (expression) => {
-            const r = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-            if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-            return r.result.value;
-        };
-        await cmd('Runtime.enable');
-        await cmd('Page.enable');
-        await cmd('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
-
         const test = async (name, fn) => {
             try { await fn(); passed++; console.log('  ok  ', name); }
             catch (e) { failures.push(name); console.log('  FAIL', name); console.log('       ' + String(e.message || e).split('\n').join('\n       ')); }
@@ -261,13 +256,166 @@ async function main() {
                 if (exceptions.length) throw new Error(exceptions.slice(0, 3).map((e) => String(e).split('\n')[0]).join('\n'));
             });
         }
+        // The foot of the iPhone's page, on a page loaded anew (the state above it is not kept).
+        await cmd('Emulation.setDeviceMetricsOverride', { width: IPHONE.width, height: IPHONE.height, deviceScaleFactor: 1, mobile: true });
+        await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        exceptions.length = 0;
+        await evaluate(`window.__old = true`);
+        await cmd('Page.navigate', { url: `${BASE}/?bas` });
+        let ready = false;
+        for (let i = 0; i < 150 && !ready; i++) {
+            await sleep(200);
+            try { ready = await evaluate(`!!(!window.__old && window.kaona && document.querySelector('#player-bar .mu-np__txt'))`); } catch { /* navigating */ }
+        }
+        await test(`iPhone ${IPHONE.width} × ${IPHONE.height} : l'app démarre`, async () => { if (!ready) throw new Error("pas démarrée en 30 s"); });
+        if (ready) {
+            for (const strict of [false, true]) for (const kind of ['local', 'spotify', 'remote']) {
+                const what = { local: 'titre local', spotify: 'titre Spotify', remote: 'un autre appareil joue' }[kind];
+                await test(`iPhone, bas de l'écran, compte ${strict ? 'ordinaire' : 'admin'}, ${what}`, async () => {
+                    const p = [];
+                    // The right height, one read before the safe area was known, and a stale 0.
+                    for (const reported of [IPHONE.tabs, IPHONE.tabs - IPHONE.safeBottom, 0]) {
+                        const m = await evaluate(footMeasure({ kind, strict, reported }));
+                        p.push(...footProblems(m, { kind }).map((x) => `hauteur annoncée ${reported}px : ${x}`));
+                        if (shots) {
+                            const { data } = await cmd('Page.captureScreenshot', { format: 'png' });
+                            fs.writeFileSync(path.join(shots, `bas-${strict ? 'ordinaire' : 'admin'}-${kind}-${reported}.png`), Buffer.from(data, 'base64'));
+                        }
+                    }
+                    if (p.length) throw new Error(p.join('\n'));
+                });
+            }
+            await test('iPhone, « en cours » d’un titre Spotify : ses boutons, son logo, aucune exception', async () => {
+                await evaluate(footMeasure({ kind: 'spotify', strict: true, reported: IPHONE.tabs }));
+                await evaluate('window.kaona.player.openFullscreen()');
+                await sleep(500);
+                const m = await evaluate(`({ more: !!document.querySelector('.mp-npfs.np-phone .np-more svg'), logo: !!document.querySelector('.mp-npfs .np-credit svg'), link: (document.querySelector('.mp-npfs .np-credit .sp-credit__go') || {}).textContent || '' })`);
+                if (exceptions.length) throw new Error(exceptions.slice(0, 3).map((e) => String(e).split('\n')[0]).join('\n'));
+                if (!m.more || !m.logo || !/SPOTIFY/.test(m.link)) throw new Error(`il manque un élément : ${JSON.stringify(m)}`);
+            });
+            await test('un avis se lit au-dessus du bandeau « Écouter ensemble », sur iPhone et sur Android', async () => {
+                const p = [];
+                await evaluate(`window.kaona.player.closeFullscreen(), new Promise((r) => setTimeout(r, 600))`);
+                for (const native of [true, false]) for (const width of [360, 414, 880]) {
+                    await cmd('Emulation.setDeviceMetricsOverride', { width, height: IPHONE.height, deviceScaleFactor: 1, mobile: true });
+                    const m = await evaluate(`(async () => {
+                        const box = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; };
+                        document.documentElement.classList.toggle('has-native-tabbar', ${native});
+                        for (const el of document.querySelectorAll('.toast, .k-together')) el.remove();
+                        window.kaona.together({ event: 'ended' });
+                        window.kaona.together({ event: 'joined', role: 'guest' });
+                        await new Promise((r) => setTimeout(r, 80));
+                        const out = { toast: box('.toast'), band: box('.k-together') };
+                        window.kaona.together({ event: 'ended' });
+                        await new Promise((r) => setTimeout(r, 80));
+                        return { ...out, after: box('.toast'), left: !!document.querySelector('.k-together') };
+                    })()`);
+                    const what = `${width}px${native ? ', barre d’onglets native' : ''}`;
+                    if (!m.toast || !m.band) p.push(`${what} : ${JSON.stringify(m)}`);
+                    else if (m.toast.bottom > m.band.top - 2) p.push(`${what} : l'avis finit à ${Math.round(m.toast.bottom)}px, le bandeau commence à ${Math.round(m.band.top)}px`);
+                    if (m.left || !m.after || (m.toast && m.after.bottom <= m.toast.bottom)) p.push(`${what} : l'avis ne redescend pas une fois le bandeau parti`);
+                }
+                if (p.length) throw new Error(p.join('\n'));
+            });
+            await test('le panneau de la file finit au-dessus de la barre de lecture, sur iPhone et sur Android', async () => {
+                const p = [];
+                for (const native of [true, false]) for (const kind of native ? ['local', 'spotify'] : ['local']) for (const width of [320, 390, 660]) {
+                    await cmd('Emulation.setDeviceMetricsOverride', { width, height: IPHONE.height, deviceScaleFactor: 1, mobile: true });
+                    await evaluate(footMeasure({ kind, strict: false, reported: IPHONE.tabs }));
+                    const m = await evaluate(`(async () => {
+                        const root = document.documentElement, box = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+                        root.classList.toggle('has-native-tabbar', ${native});
+                        root.classList.toggle('os-android', ${!native});
+                        for (const el of document.querySelectorAll('.toast, .k-together')) el.remove();
+                        window.__kaonaFriends.toggle(true, 'queue');
+                        await new Promise((r) => setTimeout(r, 400));
+                        const out = { panel: box('.fpanel'), bar: box('#player-bar') };
+                        window.__kaonaFriends.toggle(false);
+                        root.classList.remove('os-android');
+                        return out;
+                    })()`);
+                    const gap = Math.round(m.bar.top - m.panel.bottom);
+                    if (gap < 8 || gap > 24 || m.panel.left < 0 || m.panel.right > width) p.push(`${native ? 'iPhone' : 'Android'}, ${kind}, ${width}px : le panneau finit à ${Math.round(m.panel.bottom)}px, la barre commence à ${Math.round(m.bar.top)}px`);
+                }
+                if (p.length) throw new Error(p.join('\n'));
+            });
+            await test('un avis se lit sur l’écran « en cours » et laisse passer le doigt', async () => {
+                await cmd('Emulation.setDeviceMetricsOverride', { width: IPHONE.width, height: IPHONE.height, deviceScaleFactor: 1, mobile: true });
+                await evaluate(footMeasure({ kind: 'local', strict: false, reported: IPHONE.tabs }));
+                const m = await evaluate(`(async () => {
+                    window.kaona.player.openFullscreen();
+                    for (const el of document.querySelectorAll('.toast, .k-together')) el.remove();
+                    window.kaona.together({ event: 'error', message: 'essai' });
+                    await new Promise((r) => setTimeout(r, 700));
+                    const el = document.querySelector('.toast'), b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, under = document.elementFromPoint(x, y);
+                    el.style.pointerEvents = 'auto';
+                    const front = document.elementFromPoint(x, y);
+                    el.style.pointerEvents = '';
+                    const play = document.querySelector('.mp-npfs.is-on [data-mu="toggle"], .mp-npfs.is-on .npfs__play'), q = play && play.getBoundingClientRect();
+                    return { open: !!document.querySelector('.mp-npfs.is-on'), front: el.contains(front), through: !el.contains(under), clear: !!q && b.bottom < q.top - 40, disc: (() => { const d = document.querySelector('.mp-npfs.is-on .npfs__vinyl span').getBoundingClientRect(); return !d.width || Math.abs(d.width - d.height) < 1; })() };
+                })()`);
+                if (shots) fs.writeFileSync(path.join(shots, 'avis-en-cours.png'), Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+                if (!m.open || !m.front || !m.through || !m.clear || !m.disc) throw new Error(JSON.stringify(m));
+            });
+            await test('iPhone, « en cours » : une seule ligne de progression, un avis au-dessus de la pochette', async () => {
+                const p = [];
+                for (const { width, height, top, long } of NOW_PLAYING) {
+                    await cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+                    await evaluate(footMeasure({ kind: 'local', strict: false, reported: IPHONE.tabs }));
+                    const m = await evaluate(nowPlaying(top, long));
+                    const what = `${width} × ${height}`;
+                    for (const [name, b] of Object.entries(m.notices)) if (b.bottom > m.art.top) p.push(`${what} : l'avis ${name} finit à ${Math.round(b.bottom)}px, la pochette commence à ${Math.round(m.art.top)}px`);
+                    if (!near(m.seek.top + m.seek.height / 2, m.bar.top + m.bar.height / 2)) p.push(`${what} : le curseur n'est pas centré sur la ligne`);
+                    // Away from its knob, the slider over the line draws nothing.
+                    const far = await drawn(page, '.mp-npfs .npfs__seek', { from: 0.4, to: 1 });
+                    if (far > 6) p.push(`${what} : le curseur dessine une seconde ligne (écart de ${far} sur 255)`);
+                    const knob = await drawn(page, '.mp-npfs .npfs__seek', { from: 0, to: 0.1 });
+                    if (knob < 40) p.push(`${what} : le bouton du curseur ne se voit pas (écart de ${knob} sur 255)`);
+                    if (shots) fs.writeFileSync(path.join(shots, `en-cours-${width}.png`), Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+                    await evaluate(`document.querySelectorAll('.toast').forEach((e) => e.remove()), window.kaona.player.closeFullscreen(), new Promise((r) => setTimeout(r, 500))`);
+                }
+                if (p.length) throw new Error(p.join('\n'));
+            });
+            await test('iPhone, « en cours » d’un autre appareil : la part jouée se voit sur la ligne', async () => {
+                await evaluate(`(() => {
+                    const el = document.createElement('div');
+                    el.id = 'essai-ligne';
+                    el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#222;padding:100px 24px';
+                    el.innerHTML = '<input type="range" class="k-rnp__seek" min="0" max="100" value="50" style="--p:50%">';
+                    document.body.append(el);
+                })()`);
+                const played = await drawn(page, '.k-rnp__seek', { from: 0.1, to: 0.4 });
+                const left = await drawn(page, '.k-rnp__seek', { from: 0.6, to: 0.9 });
+                await evaluate(`document.getElementById('essai-ligne').remove()`);
+                if (played < left + 60) throw new Error(`part jouée ${played}, reste ${left} (sur 255)`);
+            });
+            await test(`iPad ${IPAD.width} × ${IPAD.height} : la barre de lecture et un avis finissent au-dessus de la barre d’onglets`, async () => {
+                await cmd('Emulation.setDeviceMetricsOverride', { width: IPAD.width, height: IPAD.height, deviceScaleFactor: 1, mobile: true });
+                await evaluate(`window.__old = true`);
+                await cmd('Page.navigate', { url: `${BASE}/?ipad` });
+                for (let i = 0; i < 150; i++) { await sleep(200); try { if (await evaluate(`!!(!window.__old && window.kaona && document.querySelector('#player-bar .mu-np__txt'))`)) break; } catch { /* navigating */ } }
+                const m = await evaluate(`(async () => {
+                    const root = document.documentElement, box = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return b.height ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom } : null; };
+                    root.classList.add('has-native-tabbar');
+                    root.style.setProperty('--k-sa-bottom', '${IPAD.safeBottom}px');
+                    root.style.setProperty('--native-tabbar-h', '${IPAD.tabs}px');
+                    window.kaona.together({ event: 'joined', role: 'guest' });
+                    await new Promise((r) => setTimeout(r, 300));
+                    return { bar: box('#player-bar'), main: box('.kaona__main'), tabs: box('.kaona__tabs'), toast: box('.toast'), band: box('.k-together') };
+                })()`);
+                if (shots) fs.writeFileSync(path.join(shots, 'ipad.png'), Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+                const p = [], top = IPAD.height - IPAD.tabs;
+                if (!m.bar || m.bar.bottom > top) p.push(`la barre de lecture descend à ${m.bar && Math.round(m.bar.bottom)}px, la barre d'onglets commence à ${top}px`);
+                if (m.bar && m.main.bottom > m.bar.top + 1) p.push(`la page passe sous la barre de lecture (${Math.round(m.main.bottom)}px)`);
+                if (m.tabs) p.push('les onglets de la page restent sous la barre native');
+                for (const [name, b] of [['un avis', m.toast], ['« Écouter ensemble »', m.band]]) if (!b || !m.bar || b.bottom > m.bar.top) p.push(`${name} est sur la barre de lecture (${b && Math.round(b.bottom)}px)`);
+                if (m.toast && m.band && m.toast.right > m.band.left && m.toast.bottom > m.band.top && m.toast.top < m.band.bottom) p.push('un avis est sur « Écouter ensemble »');
+                if (p.length) throw new Error(p.join('\n'));
+            });
+        }
         if (refused.size) console.log(`  (requêtes refusées : ${[...refused].join(', ')})`);
     } finally {
-        try { ws && ws.close(); } catch { /* closed */ }
-        try { chrome.kill(); } catch { /* gone */ }
-        await vite.close().catch(() => {});
-        await sleep(400);
-        removeProfile();
+        await page.close();
     }
 
     if (failures.length) {

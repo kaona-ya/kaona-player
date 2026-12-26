@@ -6,7 +6,7 @@
 //   user: its place in what was queued by hand (q.queue)
 //   next: its place in what follows from the context (q.next)
 // The context itself is untouched (the playlist keeps its songs): only the
-// play order skips them (music-player removeFromNext).
+// play order skips them (music-player removeFromNext, `skip`): with shuffle or repeat, they come back in a later round.
 
 export function jumpTo(player, { user = -1, next = -1 } = {}) {
     if (!player || typeof player.queue !== 'function') return false;
@@ -25,7 +25,7 @@ export function jumpTo(player, { user = -1, next = -1 } = {}) {
         // The songs before it, then itself, leave the context's order; it
         // plays from the front of the queue (what was queued by hand stays after it).
         let gone = 0;
-        for (let k = 0; k <= next; k++) { if (player.removeFromNext(0)) gone += 1; else break; }
+        for (let k = 0; k <= next; k++) { if (player.removeFromNext(0, { skip: true })) gone += 1; else break; }
         player.playNext([id]);
         if (playing) player.next(); else player.play();
         return gone > 0;

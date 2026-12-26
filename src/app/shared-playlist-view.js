@@ -13,6 +13,7 @@ import { h } from './dom.js';
 import { t } from './i18n.js';
 import { askConfirm } from './dialog.js';
 import { addSongDropTarget } from './drag-to-playlist.js';
+import { withoutStrict } from './spotify-strict.js';
 import { makeNavSortable } from './nav-sort.js';
 import { lineSvg, personPicture } from './social-a-ui.js';
 import { sharedView, sharedList, madeByMe, addedBy, itemsToAdd, moveOf, moved } from './duo-core.js';
@@ -69,7 +70,9 @@ export function setupShared({ kaona, library, toast = () => {}, go = () => {}, g
 export async function addTracks(id, trackIds, { at = null } = {}) {
     if (!real() || !id) return null;
     const lib = ctx.library;
-    const tracks = (trackIds || []).map((x) => (lib && typeof lib.getTrackSync === 'function' ? lib.getTrackSync(x) : null)).filter(Boolean);
+    const known = (trackIds || []).map((x) => (lib && typeof lib.getTrackSync === 'function' ? lib.getTrackSync(x) : null)).filter(Boolean);
+    const tracks = withoutStrict(known); // strict Spotify: its songs stay at Spotify
+    if (known.length && !tracks.length) { say(t('library.playlist.spotifyOnly')); return list.find((p) => p.id === id) || null; }
     let view = list.find((p) => p.id === id) || null;
     const title = (view && view.title) || t('sharedPl.kicker');
     const items = itemsToAdd(tracks, view ? view.items : []);

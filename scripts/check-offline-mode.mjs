@@ -67,17 +67,22 @@ export async function offlineModeTests(test) {
         await library.setServerMusic('jf_v', false);
         assert.ok(library.albums().every((a) => a.serverId !== 'jf_v'), 'off again: gone from Music');
         assert.deepEqual(library.servers.map((s) => s.id), ['s1']);
-        // A Jellyfin added inside Kaona Player: its music off from the start; Kaona Music alone: on.
+        // A Jellyfin added by hand in Music, inside Kaona Player too: its music on.
         const db2 = createLocalDb({ storage: memoryStorage() });
         const inPlayer = createLibrary({ db: db2, platform, kaona: { ...createKaonaClient({ db: db2 }), isSignedIn: () => false }, jellyfinMusic: false });
         await inPlayer.load();
         const added = await inPlayer.addServer({ url: 'https://new.test', username: 'kid', password: 'x' });
-        assert.equal(inPlayer.musicOn(added.id), false);
-        assert.equal(inPlayer.servers.length, 0);
+        assert.equal(inPlayer.musicOn(added.id), true);
+        assert.equal(inPlayer.servers.length, 1);
+        // Added again by hand after its music was turned off: on again, still one server.
+        await inPlayer.setServerMusic(added.id, false);
+        const back = await inPlayer.addServer({ url: 'https://new.test', username: 'kid', password: 'x' });
+        assert.equal(back.id, added.id);
+        assert.equal(inPlayer.musicOn(added.id), true);
         assert.equal(inPlayer.allServers.length, 1);
     });
 
-    await test('Jellyfin: the account\'s address of the same server becomes the device\'s spare, nothing added', async () => {
+    await test('Jellyfin: the account\'s address of the same server is offered as the device\'s spare and taken after a yes, nothing added', async () => {
         const ids = { 'https://vpn.test': 'J1', 'https://public.test': 'J1', 'https://other.test': 'J2', 'http://plain.test': 'J1' };
         const fetchImpl = async (u) => {
             const url = new URL(String(u));
@@ -97,7 +102,10 @@ export async function offlineModeTests(test) {
         const library = createLibrary({ db, platform, kaona });
         await library.load();
         await library.syncSources();
-        assert.equal(library.spareUrl('s1'), 'https://public.test', 'the same server, the same user: its spare');
+        assert.equal(library.spareUrl('s1'), '', 'asked first');
+        assert.deepEqual(library.askedAddress('s1'), { url: '', spare: 'https://public.test' }, 'the same server, the same user: offered as its spare');
+        await library.acceptAddress('s1', library.askedAddress('s1'));
+        assert.equal(library.spareUrl('s1'), 'https://public.test');
         assert.equal(library.servers.length, 1, 'no second server');
         const marked = Object.fromEntries(library.accountSources.map((s) => [s.id, !!s.local]));
         assert.deepEqual(marked, { a1: true, a2: false, a3: false }, 'another server, or plain http: left on offer');
@@ -105,11 +113,13 @@ export async function offlineModeTests(test) {
 
     await test('Jellyfin: its own address never answered, the account\'s is known by the covers of its albums', async () => {
         const alb = (n) => n.repeat(32);
+        const asked = [];
+        let yes = false;
         const fetchImpl = async (u, init) => {
             const url = new URL(String(u));
             const json = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
             if (url.origin === 'https://vpn.test') throw new Error('error sending request for url');
-            assert.ok(!(init && init.headers && init.headers.Authorization), 'no key sent to the account\'s address');
+            if (!yes && init && init.headers && init.headers.Authorization) asked.push(url.href);
             if (url.pathname === '/System/Info/Public') return json({ Id: url.origin === 'https://public.test' ? 'J1' : 'J2', ProductName: 'Jellyfin Server' });
             if (url.pathname.endsWith('/Images/Primary')) return new Response('img', { status: url.origin === 'https://public.test' ? 200 : 404 });
             return json({ Items: [] });
@@ -127,6 +137,11 @@ export async function offlineModeTests(test) {
         const library = createLibrary({ db, platform, kaona });
         await library.load();
         await library.syncSources();
+        assert.equal(library.spareUrl('s1'), '', 'asked first');
+        assert.deepEqual(library.askedAddress('s1'), { url: '', spare: 'https://public.test' });
+        assert.deepEqual(asked, [], 'no key sent to the account\'s address');
+        yes = true;
+        await library.acceptAddress('s1', library.askedAddress('s1'));
         assert.equal(library.spareUrl('s1'), 'https://public.test');
     });
 
@@ -158,7 +173,7 @@ export async function offlineModeTests(test) {
             if (down.has(host)) throw new Error('error sending request for url');
             return new Response(JSON.stringify({ Items: [{ Id: 'a1', Name: 'Song', Type: 'Audio', ImageTags: { Primary: 't' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
         };
-        const jf = createJellyfin({ url: 'https://vpn.test', fallbackUrl: 'https://public.test', token: 't', userId: 'u', fetchImpl, onSwitch: (b) => switched.push(b) });
+        const jf = createJellyfin({ url: 'https://vpn.test', fallbackUrl: 'https://public.test', token: 't', userId: 'u', fetchImpl, onSwitch: (b) => switched.push(b), isOwn: async () => true });
         assert.equal(jf.base, 'https://vpn.test');
         await jf.songs(['a1']);
         assert.deepEqual(switched, ['https://public.test']);
@@ -168,9 +183,9 @@ export async function offlineModeTests(test) {
         await jf.songs(['a1']);
         assert.deepEqual(switched, ['https://public.test', 'https://vpn.test'], 'back to the main one');
         down.add('https://vpn.test');
-        await assert.rejects(jf.songs(['a1']), /error sending request/);
+        await assert.rejects(jf.songs(['a1']), /ne répond pas/);
         const solo = createJellyfin({ url: 'https://vpn.test', token: 't', userId: 'u', fetchImpl });
-        await assert.rejects(solo.songs(['a1']), /error sending request/, 'no spare: as before');
+        await assert.rejects(solo.songs(['a1']), /ne répond pas/, 'no spare: said the same way');
     });
 
     await test('offline mode: only what is on the device, without asking the server', async () => {

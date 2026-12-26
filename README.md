@@ -12,7 +12,7 @@
   <img alt="Windows | macOS | Ubuntu" src="https://img.shields.io/badge/desktop-Windows%20%7C%20macOS%20%7C%20Ubuntu-2b2b2b?style=flat-square">
   <img alt="iPhone | Android | Google TV" src="https://img.shields.io/badge/mobile-iPhone%20%7C%20Android%20%7C%20Google%20TV-2b2b2b?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/tauri-2-2b2b2b?style=flat-square">
-  <a href="LICENSE.md"><img alt="Licence FSL-1.1-ALv2" src="https://img.shields.io/badge/license-FSL--1.1--ALv2-2b2b2b?style=flat-square"></a>
+  <a href="LICENSE"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2b2b2b?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -73,6 +73,7 @@ système. `npm run dev` lance la seule version web sur `http://localhost:1420`.
 | `npm run tauri dev` | Application de bureau en développement |
 | `npm run check` | Tests sans Tauri (sources, bibliothèque, règle d'écoute…) |
 | `npm run check:video` | Tests de l'onglet Vidéo |
+| `npm run verify` | Tous ces tests et le contrôle des secrets (gitleaks requis), à lancer avant une pull request |
 | `npm run check:layout` | Mise en page téléphone et bureau, dans Chrome sans tête |
 | `npm run build` | Construit la version web |
 | `npm run tauri build` | Construit l'application de bureau |
@@ -81,12 +82,14 @@ Avant de commiter, un crochet facultatif lance gitleaks sur ce qui est indexé :
 
 ## Licence
 
-[Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md) (`FSL-1.1-ALv2`). Vous pouvez lire,
-compiler, modifier et utiliser le code, chez vous comme au travail, mais pas pour en faire un produit
-concurrent. Deux ans après sa sortie, chaque version passe sous Apache 2.0.
+Kaona Player est un logiciel libre, sous [licence publique générale GNU, version 3](LICENSE) (`GPL-3.0-only`).
+Vous pouvez l'utiliser, lire son code, le modifier et le redistribuer, modifié ou non. Si vous distribuez votre
+version, donnez aussi son code source, sous la même licence.
 
-Le nom et le logo « Kaona » ne sont pas couverts par cette licence. Les polices Inter sont sous licence
-SIL OFL ([`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)). Failles de sécurité : [SECURITY.md](SECURITY.md).
+Une [permission supplémentaire](NOTICE) couvre les modules de Spotify et de Google Cast, qui ne sont pas libres.
+Les noms et logos « Kaona », ceux des radios et ceux des autres services ne sont pas couverts par cette licence.
+Le serveur des comptes Kaona n'est pas dans ce dépôt. Les polices Inter sont sous licence SIL OFL
+([`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)). Failles de sécurité : [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -104,6 +107,8 @@ SIL OFL ([`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)). Failles de sé
 Download it from [kaona.lucasmoreau.fr/kaona-player](https://kaona.lucasmoreau.fr/kaona-player), or build it with
 `npm ci && npm run setup:video && npm run tauri dev` (Node.js 22+, Rust, Tauri 2 prerequisites).
 
-Licensed under the [Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md): free to use,
-modify and run, but not to build a competing product. Each release becomes Apache 2.0 two years after it
-ships. The Kaona name and logo are not licensed.
+Kaona Player is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`):
+use it, read its code, change it and share it, changed or not. If you distribute your version, give its source
+code too, under the same licence. An [additional permission](NOTICE) covers the Spotify and Google Cast modules,
+which are not free software. The Kaona name and logo are not licensed, and the Kaona account server is not in
+this repository.

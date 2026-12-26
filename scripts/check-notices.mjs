@@ -3,15 +3,19 @@
 //   - ceux de Kaona Music (tauri.windows/macos/linux.conf.json, fusionnés aussi sous ceux de Player) ;
 //   - le build seul de Kaona Video (video/src-tauri/tauri.conf.json) ;
 //   - les deux APK Android (src-tauri/gen/android et video/src-tauri/gen/android : tâche kaonaNotices) ;
-//   - l'appli iPhone (src-tauri/gen/apple/project.yml, cible kaona-app_iOS, phase « resources »).
+//   - l'appli iPhone (src-tauri/gen/apple/project.yml, cible kaona-app_iOS, phase « resources ») ;
+//   - la version web (npm run build:web, web-notices.mjs).
 // Chaque lien licenses/… de THIRD-PARTY-NOTICES.md doit aussi exister. missingInApk relit un APK construit
 // (scripts/release-android.mjs, avant toute publication).
+// Les listes des bibliothèques npm et Rust suivent les fichiers lock (third-party-lib.mjs).
+// La licence est dite partout pareil (checkLicence) : LICENSE, NOTICE et chaque paquet.
 //
 //   node scripts/check-notices.mjs        (appelé aussi par npm run check)
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkLibraries } from './third-party-lib.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const NOTICE_FILES = ['THIRD-PARTY-NOTICES.md', 'NOTICE', 'licenses'];
@@ -27,6 +31,8 @@ export const TAURI_CONFIGS = [
 export const GRADLE_FILES = ['src-tauri/gen/android/app/build.gradle.kts', 'video/src-tauri/gen/android/app/build.gradle.kts'];
 export const XCODEGEN = 'src-tauri/gen/apple/project.yml';
 export const IOS_TARGET = 'kaona-app_iOS';
+export const LICENCE = 'GPL-3.0-only';
+export const MANIFESTS = ['package.json', 'video/package.json', 'packages/music-player/package.json', 'src-tauri/Cargo.toml', 'video/src-tauri/Cargo.toml'];
 
 const defaultRead = (rel) => {
     const file = path.join(root, rel);
@@ -107,6 +113,25 @@ export function checkFiles(exists = (rel) => fs.existsSync(path.join(root, rel))
     return errors;
 }
 
+// LICENSE est le texte joint aux applis, NOTICE donne le titulaire, l'adresse du code et la permission pour les
+// modules fermés, et chaque paquet est offert sous la même licence (seule, ou au choix : « A OR B »).
+export function checkLicence(read = defaultRead) {
+    const text = (rel) => (read(rel) || '').replace(/\r\n/g, '\n');
+    const errors = [];
+    if (!text('LICENSE') || text('LICENSE') !== text('licenses/GPL-3.0.txt')) errors.push('LICENSE : doit être le texte de licenses/GPL-3.0.txt');
+    const parts = {
+        'le titulaire': /^Copyright \(C\) 2026 Lucas Moreau \(Kaonaya\)$/m,
+        "l'adresse du code": /^Source code: https:\/\/github\.com\/kaonaya-studio\/kaona-player$/m,
+        'la permission supplémentaire': /^Additional permission under GNU GPL version 3 section 7$/m,
+    };
+    for (const [name, re] of Object.entries(parts)) if (!re.test(text('NOTICE'))) errors.push(`NOTICE : ${name} manque`);
+    for (const rel of MANIFESTS) {
+        const found = /^\s*"?license"?\s*[:=]\s*"([^"]+)"/m.exec(text(rel))?.[1];
+        if (!(found || '').replace(/[()]/g, '').split(' OR ').includes(LICENCE)) errors.push(`${rel} : licence ${found || 'absente'}, attendu ${LICENCE}`);
+    }
+    return errors;
+}
+
 // What an APK must hold (assets/notices/…), from what the repository has.
 export function noticeAssetNames(prefix = 'assets/notices/') {
     const dir = path.join(root, 'licenses');
@@ -121,9 +146,19 @@ export function missingInApk(entries, expected = noticeAssetNames()) {
     return expected.filter((name) => !have.has(name));
 }
 
+// La version web : sa construction écrit notices/ (web-notices.mjs), au lieu de ressources jointes.
+export function checkWeb(read = defaultRead) {
+    const build = JSON.parse(read('package.json')).scripts?.['build:web'] || '';
+    const out = /--outDir (\S+)/.exec(build)?.[1];
+    return out && build.endsWith(` && node scripts/web-notices.mjs ${out}`) ? [] : ['package.json : build:web doit finir par « node scripts/web-notices.mjs » sur son dossier de sortie'];
+}
+
 export function checkNotices(read = defaultRead) {
     return [
         ...checkFiles(undefined, read),
+        ...checkLicence(read),
+        ...checkLibraries(read),
+        ...checkWeb(read),
         ...TAURI_CONFIGS.flatMap((rel) => checkTauriResources(rel, read(rel))),
         ...GRADLE_FILES.flatMap((rel) => checkGradle(rel, read(rel))),
         ...checkXcodegen(XCODEGEN, read(XCODEGEN)),
@@ -136,5 +171,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         for (const e of errors) console.error('✗ ' + e);
         process.exit(1);
     }
-    console.log('✓ notices : Kaona Player et Kaona Music sur ordinateur, Kaona Video seul, deux APK Android, appli iPhone');
+    console.log('✓ notices : Kaona Player et Kaona Music sur ordinateur, Kaona Video seul, deux APK Android, appli iPhone, version web');
 }

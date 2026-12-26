@@ -41,6 +41,7 @@
 
 import { fold, cleanTitle } from './match.js';
 import { t as tr } from './i18n.js';
+import { withoutStrict, strictTrack } from './spotify-strict.js';
 
 // « Jamie xx featuring Romy » is Jamie xx (ListenBrainz spells it out).
 export const firstArtist = (t) => String((t && t.artist) || '').split(/,|&| feat\.? | ft\.? | featuring | x /i)[0].trim();
@@ -98,7 +99,7 @@ export function seedVariants(t) {
     if (m && bare && fold(m[1]) !== fold(artist)) out.push({ artist: m[1].trim(), title: bare });
     return out;
 }
-const SC_MATCH = 'reco:soundcloud';    // nameKey -> SoundCloud track id ('' : none), 30 days
+const SC_MATCH = 'reco:soundcloud';    // nameKey -> { id: SoundCloud track id ('' : none, `said` by SoundCloud), at }, 30 days
 const SC_MATCH_MS = 30 * 86400000;
 
 export function createRecommender({ library, kaona = null, db = null, known = null, feedback = null, book = null, fetchImpl = (typeof fetch === 'function' ? fetch : null), now = () => Date.now(), ghostLanes = true }) {
@@ -110,10 +111,14 @@ export function createRecommender({ library, kaona = null, db = null, known = nu
     async function scMatches() {
         if (matches) return matches;
         matches = (db ? await db.settings.get(SC_MATCH, null).catch(() => null) : null) || {};
+        // A « none » without `said` may come from a search that never answered: asked again.
+        for (const [k, m] of Object.entries(matches)) if (!m || (!m.id && !m.said)) delete matches[k];
         return matches;
     }
     // The song on SoundCloud: itself, or its best match in the catalogue.
     // `ask` false: only a match kept, never a search (SoundCloud's quota).
+    // Throws when a search failed (the network, a timeout, a 429, offline) and nothing was found: that is no « none »,
+    // nothing is kept.
     async function onSoundcloud(t, ask = true) {
         if (t.service === 'soundcloud') return t.id;
         const key = nameKey(t.artist, t.title);
@@ -121,11 +126,13 @@ export function createRecommender({ library, kaona = null, db = null, known = nu
         if (kept && now() - kept.at < SC_MATCH_MS) return kept.id || '';
         if (!ask) return '';
         let hit = null;
+        let error = null;
         // Two searches at most (SoundCloud's quota): as it is, then without brackets.
         for (const v of seedVariants(t).slice(0, 2)) {
             let groups = [];
-            try { groups = await library.searchCatalogs(`${v.artist} ${v.title}`, { kinds: ['soundcloud'] }); } catch { break; }
+            try { groups = await library.searchCatalogs(`${v.artist} ${v.title}`, { kinds: ['soundcloud'] }); } catch (e) { error = e || new Error('soundcloud'); break; }
             const sc = (groups || []).find((g) => g.kind === 'soundcloud');
+            if (sc && sc.error) { error = Object.assign(new Error(sc.error), { quota: !!sc.quota }); break; }
             const want = fold(v.title);
             const who = fold(v.artist);
             hit = sc && sc.tracks.find((x) => {
@@ -135,12 +142,14 @@ export function createRecommender({ library, kaona = null, db = null, known = nu
             });
             if (hit) break;
         }
-        matches[key] = { id: hit ? hit.id : '', at: now() };
+        if (!hit && !error && library.offlineNow) error = new Error('offline');
+        if (!hit && error) throw error;
+        matches[key] = hit ? { id: hit.id, at: now() } : { id: '', at: now(), said: true };
         if (db) db.settings.set(SC_MATCH, Object.fromEntries(Object.entries(matches).slice(-2000))).catch(() => {});
         return hit ? hit.id : '';
     }
     async function fromSoundcloud(t, ask = true) {
-        const id = await onSoundcloud(t, ask);
+        const id = await onSoundcloud(t, ask).catch(() => '');
         if (!id) return [];
         if (!related.has(id)) {
             if (!ask) return [];
@@ -340,7 +349,9 @@ export function createRecommender({ library, kaona = null, db = null, known = nu
     /// controller mark what is added). `soundcloud: 'kept'`: SoundCloud only
     /// from what is known already (a match kept, its related songs of the
     /// session), never a search nor a request more (a song's radio).
-    async function choices(seeds, { n = 15, avoid = new Set(), avoidNames = new Set(), soundcloud = 'ask', names = 0 } = {}) {
+    async function choices(seeds0, { n = 15, avoid = new Set(), avoidNames = new Set(), soundcloud = 'ask', names = 0 } = {}) {
+        // Strict Spotify: a Spotify song is never a seed, and nothing about it leaves the device.
+        const seeds = withoutStrict(seeds0 || []);
         const seed = seeds[seeds.length - 1];
         if (!seed || !seed.title) return { lanes: noLanes(), why: {}, seed: null };
         if (known && typeof known.refreshNopes === 'function') await known.refreshNopes().catch(() => {});
@@ -729,6 +740,8 @@ export function createAutoplay({ player, recommender, db, library = null, book =
     const ctxOf = (st) => (st && st.ctx ? `${st.ctx.key}#${st.ctx.run || 0}` : '');
     // Every song of the list playing, played or not (the engine's), else those to come.
     const inList = () => new Set(typeof player.contextIds === 'function' ? player.contextIds() : (player.queue().next || []));
+    // Those he took out of it: not offered again while it plays.
+    const removed = () => (typeof player.removedIds === 'function' ? player.removedIds() : []);
     // A wave done (a list end's, or a song's radio for list `ctx`): if the
     // player moved meanwhile (its end come, another list started), the list
     // playing is looked at now; nothing else would ask. One list end's wave
@@ -758,7 +771,7 @@ export function createAutoplay({ player, recommender, db, library = null, book =
     // a lane takes the place of the suite's songs only.
     // Nor a song queued by hand (it would play twice).
     function open(ids, st) {
-        const gone = new Set([...played, st.track, ...(player.queue().queue || [])]);
+        const gone = new Set([...played, st.track, ...(player.queue().queue || []), ...removed()]);
         const list = inList();
         return ids.filter((id) => !gone.has(id) && (!list.has(id) || offer.added.has(id)));
     }
@@ -830,7 +843,7 @@ export function createAutoplay({ player, recommender, db, library = null, book =
         try {
             const seeds = [...played.slice(-3).map(getTrack), ...(q.next || []).map(getTrack)].filter(Boolean);
             // Nothing of the list again: the songs to come, those before where it started (or before a restart), those played.
-            const avoid = new Set([...played, ...inList(), ...(q.next || [])]);
+            const avoid = new Set([...played, ...inList(), ...removed(), ...(q.next || [])]);
             const avoidNames = new Set(played.map(getTrack).filter(Boolean).map((t) => recommender.nameKey(t.artist, t.title)));
             const c = typeof recommender.choices === 'function'
                 ? await recommender.choices(seeds, { avoid, avoidNames })
@@ -907,7 +920,7 @@ export function createAutoplay({ player, recommender, db, library = null, book =
     /// and gives what it offers once done (the toast « … suites au choix »).
     async function radio(track, r) {
         const st = player.state();
-        if (!on || !track || !r || !Array.isArray(r.ids) || !st.ctx || st.ctx.key !== r.key || typeof recommender.choices !== 'function') return null;
+        if (!on || !track || strictTrack(track) || !r || !Array.isArray(r.ids) || !st.ctx || st.ctx.key !== r.key || typeof recommender.choices !== 'function') return null;
         if (library && library.offlineNow) return null;
         const own = r.ids.filter((id) => id !== track.id);
         const q = player.queue();

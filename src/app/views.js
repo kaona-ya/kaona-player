@@ -1,18 +1,23 @@
 // The screens. Each view returns a DOM element (or a promise of one) built
 // from the library; app.js mounts it and re-renders when the library changes.
 
-import { compareVersions, shortNotes } from './updates.js';
+import { offlineIds } from './offline-ids.js';
+export { offlineIds };
+import { compareVersions, shortNotes, UP_TO_DATE_FOR_MS } from './updates.js';
 import { genreChoices, genreArt, albumInFamily } from './genre-mixes.js';
 import { askConfirm } from './dialog.js';
+import { accountLeaving } from './account-switch.js';
+import { deleteAccountFlow } from './session-access.js';
+import { emailSignIn } from './email-sign-in.js';
 import { scrollParent, edgeScroller } from './edge-scroll.js';
-import { t, t as tx, getLangSetting, setLangSetting, dateLocale, LANGS, LANG_LABELS } from './i18n.js';
+import { t, t as tx, getLangSetting, setLangSetting, dateLocale, LANGS, LANG_LABELS, compactCount } from './i18n.js';
 import { pairCodeNotice, ageMinutes } from './pair-warning.js';
 import { formatPairCode, bindPairCodeInput } from './pair-code-input.js';
 import { bugButton } from './bug-report.js';
 import { h, fmtTime, fmtDuration, art, thumb, mosaic, lastSegment, hash, loadAhead } from './dom.js';
 
 import { jumpTo } from './queue-jump.js';
-import { queueModel, movedIds, queueRows, planMove, runMove } from './queue-rows.js';
+import { queueModel, goneCount, movedIds, queueRows, planMove, runMove, takeOut } from './queue-rows.js';
 import { openAlbumMenu, openAlbumEditor } from './album-menu.js';
 import { HIDDEN_KEY as ALBUMS_HIDDEN_KEY } from './album-edits.js';
 import { trackSheet, tracksSheet, openActionSheet, tintFromCover, backdropLevels, haptic, phone } from './mobile.js';
@@ -37,8 +42,10 @@ import { appearanceSection } from './themes.js';
 // « Chaînes YouTube » (yt-channels.js): a playlist per channel he ticks, in Réglages › Musique.
 import { ytChannelsSection } from './yt-channels-view.js';
 import { UPPWIND_DEFAULT_URL, UPPWIND_DEFAULT_ARTISTS } from '../sources/uppwind.js';
-import { soundcloudCredit, openExternal, spotifyMark, soundcloudMark, jellyfinMark } from './attribution.js';
+import { spotifyUrl, capSpotifyRow } from './spotify-brand.js';
+import { soundcloudCredit, openExternal, spotifyMark, spotifyName, spotifyButton, spotifyFullLogo, soundcloudMark, jellyfinMark } from './attribution.js';
 import { legalUrls } from './strings/moderation.js';
+import { SOURCE_URL, noticesUrl } from './source-code.js';
 import { icon, hasIcon, iconPath, iconHtml } from './icons.js';
 import { playlistArt, playlistDescription, setPlaylistDescription } from './playlist-art.js';
 import { readGaps, gapsNow, restoreMissing } from './spotify-mirror.js';
@@ -51,8 +58,9 @@ const svgOf = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="n
 // A page's « … » (Lucas, 21 nov.): three drawn dots, the same size and colour as its other buttons, not the « ⋯ » character.
 const dotsIcon = () => { const el = h('span', { class: 'icon hero__dots', 'aria-hidden': 'true' }); el.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>'; return el; };
 import { rankSearch, normSearch } from './search-rank.js';
-import { mergeVersions, workKey } from './search-merge.js';
+import { mergeVersions, workKey, isSpotifyResult } from './search-merge.js';
 import { soundcloudSection, spotifySection } from './service-view.js';
+import { strictTrack, withoutStrict } from './spotify-strict.js';
 import { scrobbleSettings } from './scrobble-view.js';
 import { historySettings } from './history-import-view.js';
 import { sortEntries, folders } from './library-playlists.js';
@@ -87,14 +95,17 @@ import { formatBytes } from './data-usage.js';
 import { findDuplicates } from './duplicates.js';
 import { dedupePill, openDedupe, cleanAllPlaylists, spotifyExtra } from './dedupe-view.js';
 import { collectQueueIds, shuffleUserQueue, dedupeUserQueue, saveQueueAsPlaylist } from './queue-tools.js';
-import { fetchArtistCatalog, renderArtistCatalogSection } from './artist-catalog.js';
+import { fetchArtistCatalog, renderArtistCatalogSection, knownTracksOf } from './artist-catalog.js';
+import { askOnce, askedBy } from './ask-once.js';
+import { skeletonRows } from './skeleton.js';
 import { getCollabPlaylistMeta, openCollabPlaylistModal, viewBlend as socialViewBlend } from './social.js';
 import { DESK_LAYOUTS, deskLayout, setDeskLayout, deskLayoutApplies, deskTopBar } from './desk-layout.js';
 import { albumJournalStrip, albumJournalRateButton, journalPromptSetting } from './album-journal-view.js';
 import './playlist-glass.css';
 import { swipeSection } from './swipe-view.js';
 import { nextSort, applyCols, colHandle } from './row-cols.js';
-import { STATIONS } from './live-radios.js';
+import { sheetAnswer, downloadSaid } from './sheet-words.js';
+import { STATIONS, retiredStation } from './live-radios.js';
 
 export function viewBlend(ctx) {
     return socialViewBlend({ ...ctx, trackRows });
@@ -114,6 +125,13 @@ function pageWith(title, count, actions, ...body) {
         ...body);
 }
 
+// Réglages, whichever part is shown: one column in the middle of the window (settings-polish.css).
+function settingsPage(actions, ...body) {
+    const el = pageWith(t('common.settings'), null, actions, ...body);
+    el.classList.add('page--settings');
+    return el;
+}
+
 // "Aléatoire": a mix of the albums `albums()` returns, played as one context.
 function mixButton({ library, player, toast, albums, ctxKey, title, label = null }) {
     return h('button', {
@@ -125,7 +143,7 @@ function mixButton({ library, player, toast, albums, ctxKey, title, label = null
                 const ids = await library.mixTrackIds(albums());
                 if (!ids.length) { toast(t('views.mix.nothing')); return; }
                 player.playTracks(ids, 0, ctxKey, title);
-                toast(t('views.mix.toast', { n: ids.length }));
+                toast(t('app.radio.playing', { title: 'Mix', n: ids.length }));
             } catch (err) { toast(t('views.mix.failed', { msg: err.message || err })); } finally { btn.disabled = false; }
         },
     // In a header (.hero__mix) only its icon shows, the words in its title (they were drawn at font-size 0:
@@ -171,9 +189,9 @@ export function albumCard(a, go, library) {
     const sub = [a.artist, a.year].filter(Boolean).join(' · ');
     const card = h('button', { class: 'card card--album', title: source ? `${a.title} · ${source.name}` : a.title, onclick: () => go('/album/' + encodeURIComponent(a.id)) },
         art(thumb(a.cover, 400), { alt: a.title }),
-        h('div', { class: 'card__title' }, a.title),
+        h('div', { class: 'card__title', dir: 'auto' }, a.title),
         // The source in its title only, not under it (Lucas, 21 Nov.: « pas obligé d'afficher le texte Jellyfin »).
-        h('div', { class: 'card__sub' }, sub));
+        h('div', { class: 'card__sub', dir: 'auto' }, sub));
     // A heart on its cover (Lucas, 17 Nov.): liked or not in one click, without opening it.
     const artEl = card.querySelector('.card__art');
     if (artEl) {
@@ -208,8 +226,8 @@ function onlineArtistCard(name, { go, library, hint = null }) {
     const img = h('img', { class: 'card__art', alt: name, decoding: 'async' });
     const card = h('button', { class: 'card card--artist', onclick: () => go(artistNameRoute(name, library)) },
         img,
-        h('div', { class: 'card__title' }, name),
-        h('div', { class: 'card__sub' }, t('views.rows.artist')));
+        h('div', { class: 'card__title', dir: 'auto' }, name),
+        h('div', { class: 'card__sub', dir: 'auto' }, t('views.rows.artist')));
     artistPhoto(img, name, '', hint);
     return card;
 }
@@ -217,8 +235,8 @@ function onlineArtistCard(name, { go, library, hint = null }) {
 function artistCard(a, go) {
     const card = h('button', { class: 'card card--artist', onclick: () => go('/artist/' + encodeURIComponent(a.id)) },
         art(thumb(a.cover, 400), { alt: a.name }),
-        h('div', { class: 'card__title' }, a.name),
-        h('div', { class: 'card__sub' }, t('views.artist.sub', { albums: a.albumCount, n: a.trackCount })));
+        h('div', { class: 'card__title', dir: 'auto' }, a.name),
+        h('div', { class: 'card__sub', dir: 'auto' }, t('views.artist.sub', { albums: a.albumCount, n: a.trackCount })));
     // The artist's own photo (artist-photos.js), not one of the album covers.
     artistPhoto(card.querySelector('.card__art'), a.name, thumb(a.cover, 400));
     return card;
@@ -241,12 +259,13 @@ export function openPlaylistPicker(trackIds) {
 let replaceFn = null;
 export function setReplacer(fn) { replaceFn = fn; }
 
-// A small modal question with one text field; resolves to the text or null.
-export function promptSheet(title, value = '', { placeholder = '', ok = 'OK' } = {}) {
+// A small modal question with one text field; resolves to the text or null (`empty`: '' when nothing is typed,
+// null only when it is closed).
+export function promptSheet(title, value = '', { placeholder = '', ok = 'OK', type = 'text', empty = false } = {}) {
     return new Promise((resolve) => {
         const prev = document.activeElement;
         document.querySelectorAll('dialog.sheet').forEach((d) => d.remove());
-        const input = h('input', { type: 'text', value, placeholder, 'aria-label': title });
+        const input = h('input', { type, value, placeholder, 'aria-label': title });
         const dlg = h('dialog', { class: 'sheet' });
         let done = false;
         const finish = (v) => {
@@ -259,7 +278,7 @@ export function promptSheet(title, value = '', { placeholder = '', ok = 'OK' } =
         };
         dlg.append(
             h('div', { class: 'sheet__head' }, title),
-            h('form', { class: 'sheet__new', onsubmit: (e) => { e.preventDefault(); finish(input.value.trim() || null); } },
+            h('form', { class: 'sheet__new', onsubmit: (e) => { e.preventDefault(); finish(sheetAnswer(input.value, { type, empty })); } },
                 input,
                 h('button', { class: 'btn btn--primary', type: 'submit' }, ok),
                 h('button', { class: 'btn', type: 'button', onclick: () => finish(null) }, t('common.cancel'))));
@@ -397,7 +416,7 @@ function moreBtn(track, removeFromPlaylist = null) {
             const r = pointerFine() && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null;
             trackSheet(track, { addToPlaylist: choosePlaylistFn, removeFromQueue: remove ? () => remove.click() : null, removeFromPlaylist, at: r ? { x: r.right - 260, y: r.bottom + 4 } : null });
         },
-    }, '⋯');
+    }, icon('dots', { size: 20 }));
 }
 
 function miniBtn(label, title, onclick, attrs = null) {
@@ -413,7 +432,7 @@ function queueActions(track, player, toast, extra = null, library = null) {
         // One « + Queue » (Lucas, 18 Nov.: « Ensuite » and « File d'attente » merged, « Remplacer » too wide: it
         // stays in the row's menu, mobile.js trackSheet).
         miniBtn(t('views.row.queue'), t('views.row.queueTitle'), () => { arm(); player.addToQueue([track.id]); queueGesture(); if (toast) toast(t('views.addedToQueue')); }),
-        choosePlaylistFn ? miniBtn('+ Playlist', t('views.row.playlistTitle'), () => choosePlaylistFn([track.id])) : null,
+        choosePlaylistFn && !strictTrack(track) ? miniBtn('+ Playlist', t('views.row.playlistTitle'), () => choosePlaylistFn([track.id])) : null,
         extra);
 }
 
@@ -424,11 +443,13 @@ const SOURCE_KINDS = { jellyfin: 'Jellyfin', emby: 'Emby', plex: 'Plex', subsoni
 function sourceMark(kind) {
     if (kind === 'jellyfin') return jellyfinMark('row__src-mark');
     if (kind === 'soundcloud') return soundcloudMark('row__src-mark');
-    if (kind === 'spotify') return spotifyMark('row__src-mark');
+    if (kind === 'spotify') return spotifyName('row__src-mark');
     if (kind === 'local') return icon('folder', { size: 13, cls: 'row__src-mark' });
     return icon('globe', { size: 13, cls: 'row__src-mark' });
 }
 // The source's kind of a song: 'local', 'youtube', a service, or its server's kind.
+// Strict Spotify (spotify-admin.js): its songs are shown apart and never merged with another source's.
+const strictSearchOf = (library) => !!(library && library.spotifyStrictOn && library.spotifyStrictOn());
 const sourceKind = (x, library) => (x.source === 'local' ? 'local' : x.source === 'youtube' ? 'youtube' : x.service || ((library.serverById && x.serverId && library.serverById(x.serverId)) || {}).kind || 'server');
 
 // A song a search found on several sources (search-merge.js): its own line, then a mark for each other
@@ -661,7 +682,7 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
                 likeBtn.classList.toggle('is-on', liked);
                 likeBtn.setAttribute('aria-pressed', String(liked));
                 likeGesture(likeBtn, liked);
-                if (player && typeof player.paintBar === 'function') player.paintBar(true);
+                if (player && typeof player.paintBar === 'function') player.paintBar();
             },
         // A drawn heart, round and light (Lucas, 21 nov.: the « ♥ » character was « un peu sharp »): outlined,
         // filled in the accent when liked (theme.css .row__like).
@@ -730,7 +751,7 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
                 // The artist's name opens its page (Lucas, 6 nov.), as the bar's does.
                 const aRoute = t.artist ? artistRoute(t, library) : null;
                 const artistEl = aRoute ? h('a', { class: 'row__link', href: '#' + aRoute, onclick: (e) => e.stopPropagation(), ondblclick: (e) => e.stopPropagation() }, t.artist) : t.artist;
-                const txt = [h('span', { class: 'row__name' }, h('span', { class: 'row__name-t' }, t.title), sourcePill(t, library)), h('small', null, library.isOffline && library.isOffline(t.id) ? h('span', { class: 'row__off', title: label.here }, '⤓ ') : null, artistEl)];
+                const txt = [h('span', { class: 'row__name' }, h('span', { class: 'row__name-t', dir: 'auto' }, t.title), sourcePill(t, library)), h('small', null, library.isOffline && library.isOffline(t.id) ? h('span', { class: 'row__off', title: label.here }, '⤓ ') : null, artistEl)];
                 // A playlist mixes albums: each song shows its cover.
                 return covers
                     ? h('span', { class: 'row__title row__title--art' }, rowArt(t), h('span', { class: 'row__tt' }, ...txt))
@@ -869,6 +890,8 @@ export async function viewServerPlaylist(id, { library, player, toast, platform,
     const cover = p.cover || (tracks.find((t) => t.cover) || {}).cover || '';
     const svc = SERVICE_NAMES[p.service] || '';
     const spotify = p.service === 'spotify';
+    // Strict Spotify: its playlist is neither looked for elsewhere, nor a radio's seed, nor copied into Kaona.
+    const strict = spotify && !!library.spotifyStrictOn && library.spotifyStrictOn();
     const kind = svc ? (p.pinned ? `${p.title} · ${svc}` : `Playlist · ${svc}${p.owner ? ' · ' + p.owner : ''}`) : `Playlist · ${p.serverName || t('views.serverPlaylist.server')}`;
     const report = h('div', { class: 'homes' });
     // « Date d'ajout » whenever a song's is known (Lucas, 20 Nov.): Spotify's added_at, else when the song came
@@ -931,7 +954,7 @@ export async function viewServerPlaylist(id, { library, player, toast, platform,
 
     // Played by Spotify itself (spotify-engine.js): no need to look elsewhere first.
     const spotifyPlays = !!(spotify && spEngine && spEngine.ready);
-    const findBtn = spotify && ids.length && !spotifyPlays ? h('button', { class: 'btn', title: t('views.findHomes.title'), onclick: () => findHomes(findBtn) }, '⌕ ' + t('views.findHomes.label')) : null;
+    const findBtn = spotify && !strict && ids.length && !spotifyPlays ? h('button', { class: 'btn', title: t('views.findHomes.title'), onclick: () => findHomes(findBtn) }, '⌕ ' + t('views.findHomes.label')) : null;
     // On a phone, like an album: pin, download and « … » at the left, shuffle
     // and the round play button at the right; the rest goes into « … ».
     const more = () => openActionSheet({
@@ -939,14 +962,14 @@ export async function viewServerPlaylist(id, { library, player, toast, platform,
         items: [
             player && ids.length && { icon: '↳', label: t('views.playNext'), onclick: () => { player.playNext(ids); toast(t('views.playlist.playsNext')); } },
             player && ids.length && { icon: '≡', label: t('views.addToQueue'), onclick: () => { player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); } },
-            ids.length && { iconHtml: svgOf('radio'), label: t('views.playlist.radio'), sub: t('views.playlist.radioSub'), onclick: () => radioPlaylist(id, shellCtx) },
-            choosePlaylistFn && ids.length && { icon: '♫', label: t('views.addToPlaylist'), onclick: () => choosePlaylistFn(ids) },
-            ids.length && { icon: '⧉', label: t('views.serverPlaylist.copy'), sub: t('views.serverPlaylist.copySub'), onclick: () => copy(h('button')) },
+            !strict && ids.length && { iconHtml: svgOf('radio'), label: t('views.playlist.radio'), sub: t('views.playlist.radioSub'), onclick: () => radioPlaylist(id, shellCtx) },
+            choosePlaylistFn && !strict && ids.length && { icon: '♫', label: t('views.addToPlaylist'), onclick: () => choosePlaylistFn(ids) },
+            !strict && ids.length && { icon: '⧉', label: t('views.serverPlaylist.copy'), sub: t('views.serverPlaylist.copySub'), onclick: () => copy(h('button')) },
             findBtn && { icon: '⌕', label: t('views.findHomes.label'), sub: t('views.findHomes.sub'), onclick: () => findHomes(findBtn) },
             svc && p.permalinkUrl && { icon: '↗', label: t('views.serverPlaylist.openIn', { service: svc }), onclick: () => openExternal(platform, p.permalinkUrl) },
             // « Partager » (share-menu.js): to a friend or its link (Lucas, 21 nov.).
             canShare() && tracks.length && { iconHtml: svgOf('share'), label: t('kshare.button'), onclick: () => setTimeout(() => openShare(() => sharePlaylist(p.title, tracks, { cover })), 260) },
-            spotify && go && { icon: '⊘', label: t('views.serverPlaylist.missing'), sub: t('views.serverPlaylist.missingSub'), onclick: () => go('/missing') },
+            spotify && !strict && go && { icon: '⊘', label: t('views.serverPlaylist.missing'), sub: t('views.serverPlaylist.missingSub'), onclick: () => go('/missing') },
             homeShortcutItem(platform, { kind: 'server-playlist', id, title: p.title, sub: 'Playlist', cover }),
         ],
     });
@@ -955,11 +978,11 @@ export async function viewServerPlaylist(id, { library, player, toast, platform,
         h('div', { class: 'hero' },
             art(cover, { cls: 'hero__art', alt: p.title }),
             h('div', null,
-                h('div', { class: 'hero__kind' }, spotify ? spotifyMark() : null, kind),
+                h('div', { class: 'hero__kind' }, spotify ? spotifyFullLogo('sp-logo hero__splogo') : null, kind),
                 h('h1', { class: 'hero__title' }, p.title),
                 h('div', { class: 'hero__sub' }, t('common.trackCount', { n: tracks.length }) + (total ? ' · ' + fmtDuration(total) : '')),
                 h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !player || !ids.length, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, '▶ ' + t('views.play')),
+                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !player || !ids.length, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, icon('play', { size: 15 }), t('views.play')),
                     h('button', { class: 'btn hero__mix', 'aria-label': t('views.shufflePlay'), title: t('views.shufflePlay'), disabled: !player || !ids.length, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title, { shuffle: true, random: true }) }, lineIcon('shuffle', 21), h('span', { class: 'hero__label' }, t('common.shuffle'))),
                     offlineButton({ library, toast, rerender, ids: offlineIds(library, ids), label: p.title, keep: id, db }),
                     findBtn,
@@ -968,10 +991,11 @@ export async function viewServerPlaylist(id, { library, player, toast, platform,
                         try { const d = await spEngine.playContext('spotify:playlist:' + p.subId); toast(t('views.serverPlaylist.spotifyPlaying', { title: p.title, device: d.name })); } catch (err) { toast(t('views.spotifyError', { msg: err.message || err }), 5000); }
                         b.disabled = false;
                     } }, spotifyMark(), t('views.serverPlaylist.playOnSpotify')) : null,
-                    ids.length ? h('button', { class: 'btn hero__wide', title: t('views.plRadio.title'), onclick: () => radioPlaylist(id, shellCtx) }, t('views.playlist.radioBtn')) : null,
-                    h('button', { class: 'btn hero__wide', disabled: !ids.length || !choosePlaylistFn, title: t('views.serverPlaylist.addTitle'), onclick: () => choosePlaylistFn(ids) }, '+ Playlist'),
-                    ids.length ? h('button', { class: 'btn hero__wide', title: t('views.serverPlaylist.copyTitle'), onclick: (e) => copy(e.currentTarget) }, '⧉ ' + t('views.serverPlaylist.copy')) : null,
-                    svc && p.permalinkUrl ? h('button', { class: 'btn hero__wide', onclick: () => openExternal(platform, p.permalinkUrl) }, t('views.serverPlaylist.openIn', { service: svc }) + ' ↗') : null,
+                    !strict && ids.length ? h('button', { class: 'btn hero__wide', title: t('views.plRadio.title'), onclick: () => radioPlaylist(id, shellCtx) }, t('views.playlist.radioBtn')) : null,
+                    strict ? null : h('button', { class: 'btn hero__wide', disabled: !ids.length || !choosePlaylistFn, title: t('views.serverPlaylist.addTitle'), onclick: () => choosePlaylistFn(ids) }, '+ Playlist'),
+                    !strict && ids.length ? h('button', { class: 'btn hero__wide', title: t('views.serverPlaylist.copyTitle'), onclick: (e) => copy(e.currentTarget) }, '⧉ ' + t('views.serverPlaylist.copy')) : null,
+                    svc && !spotify && p.permalinkUrl ? h('button', { class: 'btn hero__wide', onclick: () => openExternal(platform, p.permalinkUrl) }, t('views.serverPlaylist.openIn', { service: svc }) + ' ↗') : null,
+                    spotify ? spotifyButton(spotifyUrl('playlist', p.subId), platform, { how: 'listen', cls: 'btn hero__wide sp-credit__go' }) : null,
                     shareButton(() => sharePlaylist(p.title, tracks, { cover })),
                     h('button', { class: 'hero__icon hero__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'), onclick: more }, dotsIcon())),
                 offlineNote(library, ids),
@@ -1063,7 +1087,7 @@ export async function viewPlaylist(id, { library, player, go, toast, rerender, d
                 off ? null : dedupePill({ id, title: p.title, tracks, gaps: gapsRaw, library, db, toast, rerender }),
                 off ? null : prepPill(id),
                 h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !player || !ids.length, onclick: () => { armAll(); player.playTracks(ids, 0, ctx.key, ctx.title); } }, '▶ ' + t('views.play')),
+                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !player || !ids.length, onclick: () => { armAll(); player.playTracks(ids, 0, ctx.key, ctx.title); } }, icon('play', { size: 15 }), t('views.play')),
                     h('button', { class: 'btn hero__mix', 'aria-label': t('views.shufflePlay'), title: t('views.shufflePlay'), disabled: !player || !ids.length, onclick: () => { armAll(); player.playTracks(ids, 0, ctx.key, ctx.title, { shuffle: true, random: true }); } }, lineIcon('shuffle', 21), h('span', { class: 'hero__label' }, t('common.shuffle'))),
                     offlineButton({ library, toast, rerender, ids: offlineIds(library, ids), label: p.title, keep: id, db }),
                     ids.length ? h('button', { class: 'btn hero__wide', title: t('views.plRadio.title'), onclick: () => radioPlaylist(id, shellCtx) }, t('views.playlist.radioBtn')) : null,
@@ -1401,18 +1425,15 @@ export async function viewArtist(id, { library, go, player, toast, kaona, rerend
                 h('h1', { class: 'hero__title' }, artist.name),
                 sub,
                 h('div', { class: 'hero__actions artist-acts artist-acts--under' },
-                    h('button', { class: 'btn btn--primary hero__play artist-acts__play', 'aria-label': t('views.playAll'), title: t('views.playAll'), disabled: !player, onclick: playAll }, lineIcon('play', 18), h('span', { class: 'artist-acts__label' }, t('views.playAll'))),
+                    h('button', { type: 'button', class: 'hero__play artist-acts__play', 'aria-label': t('views.playAll'), title: t('views.playAll'), disabled: !player, onclick: playAll }, lineIcon('play', 18)),
                     mix,
+                    shareButton(() => shareArtist(artist.name, { cover: (pageEl.querySelector('.artist-banner img.hero__art') || {}).src || '' })),
                     followBtn,
-                    bellBtn,
-                    shareButton(() => shareArtist(artist.name, { cover: (pageEl.querySelector('.artist-banner img.hero__art') || {}).src || '' }))))),
+                    bellBtn))),
         h('div', { class: 'artist-cols' },
             h('div', { class: 'artist-cols__main' },
                 popular,
                 catalogSlot,
-                albums.length ? h('div', { class: 'section artist-disco-sec' },
-                    h('h2', { class: 'section__title' }, t('views.artist.discography')),
-                    h('div', { class: 'grid grid--cols grid--cols-2 artist-disco' }, albums.map((a) => albumCard(a, go, library)))) : null,
                 videosSlot,
                 similar),
             h('aside', { class: 'artist-cols__side' }, pick, artistFriendsBlock({ artist, kaona, library, player, go }), statsSlot)));
@@ -1476,13 +1497,13 @@ function artistPhotoMenu(banner, name, { toast, rerender }) {
 
 // The photos of an artist to choose from, in a sheet: a tap keeps one.
 async function pickArtistPhoto(name, { toast, rerender }) {
-    const grid = h('div', { class: 'photo-pick__grid' }, h('div', { class: 'muted' }, t('views.photo.searching')));
+    const grid = h('div', { class: 'photo-pick__grid' }, h('p', { class: 'muted photo-pick__none' }, t('views.photo.searching')));
     const close = openActionSheet({ cover: null, title: t('views.photo.title', { name }), sub: t('views.photo.sub'), items: [], className: 'asheet--photos' });
     document.querySelector('.asheet--photos .asheet__items')?.replaceWith(grid);
     const list = await artistPhotoChoices(name);
     if (!grid.isConnected) return;
-    if (!list.length) { grid.replaceChildren(h('div', { class: 'muted' }, t('views.photo.none'))); return; }
-    grid.replaceChildren(...list.map((c) => h('button', { class: 'photo-pick__item', onclick: () => {
+    if (!list.length) { grid.replaceChildren(h('p', { class: 'muted photo-pick__none' }, t('views.photo.none'))); return; }
+    grid.replaceChildren(...list.map((c) => h('button', { type: 'button', class: 'photo-pick__item', onclick: () => {
         chooseArtistPhoto(name, c.url);
         close();
         toast(t('views.photo.changed'));
@@ -1490,136 +1511,170 @@ async function pickArtistPhoto(name, { toast, rerender }) {
     } }, h('img', { src: c.url, alt: '', loading: 'lazy' }), h('span', null, c.from))));
 }
 
-// « Populaires »: the artist's most played songs on Last.fm (all listeners),
-// the ones in the library playable, the others named; without Last.fm, the
-// user's own most played. « Artistes similaires »: those in the library.
-async function fillArtistPage({ artist, id, albums, library, player, toast, go, kaona, popular, similar, catalogSlot = null, platform = null, statsSlot = null, sub = null }) {
-    let lf = null;
-    try { if (kaona && typeof kaona.lastfmArtist === 'function') lf = await kaona.lastfmArtist(artist.name); } catch { lf = null; }
-    // The banner says how many listen to him (Last.fm).
-    const listeners = lf && lf.info && Number(lf.info.listeners);
-    if (sub && listeners) sub.append(' · ' + t('views.artist.listeners', { n: new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(listeners) }));
-    if (statsSlot && (statsSlot.isConnected || statsSlot.parentNode)) statsSlot.replaceChildren(artistStats({ artist: { ...artist, id }, albums, library, lf, fetchImpl: platform && platform.fetchImpl }));
-    // The artist's songs here, to match Last.fm's names (four albums at a time).
-    const tracks = [];
-    const list = albums.slice(0, 60);
-    for (let i = 0; i < list.length; i += 4) {
-        const got = await Promise.all(list.slice(i, i + 4).map((a) => library.albumTracks(a.id).catch(() => [])));
-        for (const g of got) tracks.push(...g);
-    }
-    const key = (t) => fold(cleanTitle(t));
-    const byName = new Map();
-    for (const t of tracks) if (!byName.has(key(t.title))) byName.set(key(t.title), t);
-    if (!popular.isConnected && !popular.parentNode) return;
-    if (lf && lf.tracks && lf.tracks.length) {
-        // Last.fm counts every play (« Streams », Lucas, 18 Nov.: « c'est littéralement ça »), shown in the
-        // album's column, titled so: no « auditeurs » repeated on each row.
-        const have = [];
-        const missing = [];
-        for (const x of lf.tracks.slice(0, 10)) {
-            const n = fmtCount(Number(x.playcount) || Number(x.listeners) || 0);
-            const mine = byName.get(key(x.name));
-            if (mine) have.push({ ...mine, album: n, albumKey: null });
-            else {
-                // Not here: its ghost (library.namedTrack), played from wherever it is found (18 Nov.).
-                const g = typeof library.namedTrack === 'function' ? library.namedTrack({ title: x.name, artist: artist.name }) : null;
-                if (g) have.push({ ...g, album: n, albumKey: null });
-                else missing.push(x);
-            }
-        }
-        // « Populaires » with Last.fm's mark and Spotify's beside it (Lucas, 18 Nov.: « pour comparer »): a click
-        // shows that one's top songs. Spotify gives an order, no counts: its rows show their album.
-        const listBox = h('div', { class: 'artist-top__list' });
-        const moreBtn = h('button', { type: 'button', class: 'artist-top__more', onclick: (e) => { const open = popular.classList.toggle('is-open'); e.currentTarget.textContent = open ? t('views.artist.showLess') : t('discover2.seeAll'); } }, t('discover2.seeAll'));
-        const show = (rows, opts) => {
-            popular.classList.remove('is-open');
-            moreBtn.textContent = t('discover2.seeAll');
-            moreBtn.hidden = rows.length <= 6;
-            listBox.replaceChildren(rows.length ? trackRows({ tracks: rows, library, player, toast, covers: true, ...opts }) : h('p', { class: 'muted' }, t('views.artistCatalog.emptySection')));
-        };
-        const srcBtns = [];
-        const srcBtn = (key, label, title, onPick) => {
-            const b = h('button', { type: 'button', class: 'artist-top__src artist-top__src--' + key, title, 'aria-label': title, 'aria-pressed': 'false', onclick: () => { for (const x of srcBtns) { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); } onPick(); } }, ...label);
-            srcBtns.push(b);
-            return b;
-        };
-        const showLastfm = () => show(have, { ctx: { key: 'artist-top:' + id, title: artist.name }, subHead: t('views.artist.streams') });
-        const lfBtn = srcBtn('lastfm', [h('span', { class: 'artist-top__lfmark', 'aria-hidden': 'true' }, 'last.fm')], t('views.artist.popularLastfm'), showLastfm);
-        let spList = null;
-        const spBtn = typeof library.spotifyArtistTop === 'function' ? srcBtn('spotify', [spotifyMark('artist-top__spmark')], t('views.artist.popularSpotify'), async () => {
-            if (!spList) {
-                listBox.replaceChildren(h('p', { class: 'muted' }, t('views.artistCatalog.loading')));
-                try { spList = await library.spotifyArtistTop(artist.name); } catch { spList = []; }
-            }
-            if (spBtn.classList.contains('is-on')) show(spList, { ctx: { key: 'artist-top-sp:' + id, title: artist.name } });
-        }) : null;
-        // Spotify's mark only when it has his top songs (18 Nov.: an empty list was a disappointment; Spotify
-        // no longer gives an app an artist's top songs in every case).
-        if (spBtn) {
-            spBtn.hidden = true;
-            library.spotifyArtistTop(artist.name).then((l) => { spList = l || []; spBtn.hidden = !spList.length; lfBtn.hidden = !spList.length; }).catch(() => { spList = []; });
-        }
-        // Last.fm's mark only beside Spotify's, to switch (19 Nov.: alone, it said what is known already).
-        lfBtn.hidden = true;
-        lfBtn.classList.add('is-on');
-        lfBtn.setAttribute('aria-pressed', 'true');
-        popular.append(h('div', { class: 'section__head artist-top__head' }, h('h2', { class: 'section__title' }, t('views.artist.popular')), h('span', { class: 'artist-top__srcs' }, lfBtn, spBtn)),
-            listBox, moreBtn,
-            ...(missing.length ? [h('div', { class: 'artist-missing' },
-                h('div', { class: 'artist-missing__head' }, t('views.artist.missing', { n: missing.length })),
-                h('ol', null, missing.map((x) => h('li', null, h('span', null, x.name), h('small', null, fmtCount(Number(x.playcount) || Number(x.listeners) || 0))))))] : []));
-        showLastfm();
-    } else {
-        // No Last.fm: the user's own most played.
-        const counts = new Map();
-        for (const p of await library.recentPlays(2000)) {
-            if (p.track.artistKey !== id) continue;
-            const c = counts.get(p.track.id);
-            counts.set(p.track.id, { t: p.track, n: (c ? c.n : 0) + 1 });
-        }
-        const mine = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 10).map((x) => x.t);
-        if (mine.length) popular.append(h('h2', { class: 'section__title' }, t('views.artist.yourTop')), trackRows({ tracks: mine, ctx: { key: 'artist-top:' + id, title: artist.name }, library, player, toast, covers: true }));
-    }
-    const like = (lf && lf.similar || []).map((s) => library.artists().find((a) => fold(a.name) === fold(s.name))).filter(Boolean).slice(0, 12);
-    if (like.length) similar.append(h('h2', { class: 'section__title' }, t('views.artist.similar')), h('div', { class: 'grid grid--carousel grid--artists' }, like.map((a) => artistCard(a, go))));
+// The artist whose « Tout voir » is open: his page drawn again by the library keeps it open.
+let artistTopOpen = '';
+
+// The page's parts, each as soon as it is known: « Discographie » at once with what the library and this device
+// have, filled in as the services answer (artist-catalog.js); « En chiffres »; and with Last.fm's answer « Populaires »
+// (the artist's most played songs, all listeners: the ones in the library playable, the others named; without Last.fm,
+// the user's own most played) and « Artistes similaires » (those in the library). What was asked for this artist a
+// moment ago is not asked again (ask-once.js): the page drawn again by the library shows the same, at once.
+function fillArtistPage({ artist, id, albums, library, player, toast, go, kaona, popular, similar, catalogSlot = null, platform = null, statsSlot = null, sub = null }) {
+    const fetchImpl = platform && platform.fetchImpl;
+    const mayAsk = kaona && typeof kaona.lastfmArtist === 'function' && (typeof kaona.isSignedIn !== 'function' || kaona.isSignedIn());
+    const asked = mayAsk ? askOnce(`lastfm:${askedBy(kaona)}:${artist.name}`, () => kaona.lastfmArtist(artist.name)) : { done: true, value: null };
+    const lastfm = asked.done ? asked.value : asked.promise;
+    const songsOf = (lf) => (lf && Array.isArray(lf.tracks) ? lf.tracks : []);
+    if (statsSlot) statsSlot.replaceChildren(artistStats({ artist: { ...artist, id }, albums, library, lf: lastfm, fetchImpl }));
+    let albumsRead;
+    const reading = new Promise((r) => { albumsRead = r; });
+    let catalog = null;
     if (catalogSlot) {
-        // « Discographie »: the albums and EPs, the singles, the remixes and sets, from every platform, in one
-        // section (18 Nov.); the library's own albums section goes once it is there.
+        // « Discographie »: the albums and EPs, the singles, the remixes and sets, from every platform, in one section.
+        const state = { withPopular: asked.done && !songsOf(asked.value).length, loading: true };
+        let sec = null;
+        const paint = (known) => {
+            if (sec) { sec.update(known, state); return; }
+            sec = known ? renderArtistCatalogSection({ catalog: known, library, player, toast, go, trackRows, art, ...state }) : null;
+            if (sec) catalogSlot.replaceChildren(sec);
+            else if (!state.loading) catalogSlot.replaceChildren();
+        };
         catalogSlot.replaceChildren(h('div', { class: 'section artist-cat artist-cat--loading' }, h('h2', { class: 'section__title' }, t('views.artistCatalog.title')), h('p', { class: 'muted' }, t('views.artistCatalog.loading'))));
-        const hasPopular = !!(lf && lf.tracks && lf.tracks.length);
-        fetchArtistCatalog({ artistName: artist.name, artistId: id, library, kaona, lastfmData: lf, fetchImpl: platform && platform.fetchImpl })
-            .then((catalog) => {
-                if (!catalogSlot.isConnected && !catalogSlot.parentNode) return;
-                const sec = renderArtistCatalogSection({ catalog, library, player, toast, go, trackRows, art, withPopular: !hasPopular });
-                if (sec) {
-                    catalogSlot.replaceChildren(sec);
-                    const own = catalogSlot.closest('.page--artist') && catalogSlot.closest('.page--artist').querySelector('.artist-disco-sec');
-                    if (own && catalog && catalog.albums && catalog.albums.length) own.hidden = true;
-                } else catalogSlot.replaceChildren();
-            })
-            .catch(() => catalogSlot.replaceChildren());
+        fetchArtistCatalog({ artistName: artist.name, artistId: id, library, kaona, lastfmData: lastfm, fetchImpl, reading, onUpdate: paint })
+            .catch(() => null)
+            .then((all) => { state.loading = false; paint(all); });
+        catalog = { popularTab: (on) => { state.withPopular = on; if (sec) sec.update(null, state); } };
     }
+    const withLastfm = (lf) => {
+        // The banner says how many listen to him (Last.fm).
+        const listeners = lf && lf.info && Number(lf.info.listeners);
+        if (sub && listeners) sub.append(' · ' + t('views.artist.listeners', { n: compactCount(listeners) }));
+        if (catalog) catalog.popularTab(!songsOf(lf).length);
+        popular.replaceChildren();
+        popular.removeAttribute('aria-busy');
+        const top = songsOf(lf).length ? fillArtistTop({ songs: songsOf(lf).slice(0, 10), artist, id, library, player, toast, popular }) : null;
+        if (!top) fillArtistOwnTop({ artist, id, library, player, toast, popular }).catch(() => {});
+        readArtistAlbums({ albums, library, top }).then(albumsRead, albumsRead);
+        const like = ((lf && lf.similar) || []).map((s) => library.artists().find((a) => fold(a.name) === fold(s.name))).filter(Boolean).slice(0, 12);
+        if (like.length) similar.append(h('h2', { class: 'section__title' }, t('views.artist.similar')), h('div', { class: 'grid grid--carousel grid--artists' }, like.map((a) => artistCard(a, go))));
+    };
+    if (asked.done) { withLastfm(asked.value); return; }
+    // Its place kept meanwhile: the discography under it does not jump when the songs come.
+    popular.setAttribute('aria-busy', 'true');
+    popular.append(h('h2', { class: 'section__title' }, t('views.artist.popular')), ...skeletonRows(6));
+    asked.promise.then(withLastfm).catch(console.error);
 }
 
-const fmtCount = (n) => (n >= 1e6 ? t('views.count.millions', { n: (n / 1e6).toLocaleString(dateLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : n >= 1e3 ? t('views.count.thousands', { n: Math.round(n / 1e3) }) : String(n || 0));
+// No Last.fm: the user's own most played songs of this artist.
+async function fillArtistOwnTop({ artist, id, library, player, toast, popular }) {
+    const counts = new Map();
+    for (const p of await library.recentPlays(2000)) {
+        if (p.track.artistKey !== id) continue;
+        const c = counts.get(p.track.id);
+        counts.set(p.track.id, { t: p.track, n: (c ? c.n : 0) + 1 });
+    }
+    const mine = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 10).map((x) => x.t);
+    if (mine.length) popular.append(h('h2', { class: 'section__title' }, t('views.artist.yourTop')), h('div', { class: 'artist-top__list artist-top__list--own' }, trackRows({ tracks: mine, ctx: { key: 'artist-top:' + id, title: artist.name }, library, player, toast, covers: true })));
+}
+
+// « Populaires » from Last.fm's songs: shown at once, each one the library's when it is known already, else its ghost
+// (library.namedTrack), played from wherever it is found. Its answer follows the library's albums as they are read
+// (readArtistAlbums), and puts the library's songs in place of the ghosts.
+function fillArtistTop({ songs, artist, id, library, player, toast, popular }) {
+    const key = (t) => fold(cleanTitle(t));
+    const byName = new Map();
+    const learn = (list) => { for (const t of list) if (!byName.has(key(t.title))) byName.set(key(t.title), t); };
+    learn(knownTracksOf(library, artist.name));
+    // Last.fm counts every play (« Streams »), shown in the album's column, titled so: no « auditeurs » repeated on
+    // each row.
+    const missing = [];
+    const rowsNow = () => {
+        missing.length = 0;
+        return songs.map((x) => {
+            const n = compactCount(Number(x.playcount) || Number(x.listeners) || 0);
+            const it = byName.get(key(x.name)) || (typeof library.namedTrack === 'function' ? library.namedTrack({ title: x.name, artist: artist.name }) : null);
+            if (!it) { missing.push(x); return null; }
+            return { ...it, album: n, albumKey: null };
+        }).filter(Boolean);
+    };
+    let have = rowsNow();
+    // « Populaires » with Last.fm's mark and Spotify's beside it: a click shows that one's top songs. Spotify gives an order, no counts: its rows show their album.
+    const listBox = h('div', { class: 'artist-top__list' });
+    const setOpen = (open) => { popular.classList.toggle('is-open', open); moreBtn.textContent = open ? t('views.artist.showLess') : t('discover2.seeAll'); };
+    const moreBtn = h('button', { type: 'button', class: 'artist-top__more', onclick: () => { const open = !popular.classList.contains('is-open'); artistTopOpen = open ? id : ''; setOpen(open); } });
+    const show = (rows, opts) => {
+        setOpen(artistTopOpen === id && rows.length > 6);
+        moreBtn.hidden = rows.length <= 6;
+        listBox.replaceChildren(rows.length ? trackRows({ tracks: rows, library, player, toast, covers: true, ...opts }) : h('p', { class: 'muted' }, t('views.artistCatalog.emptySection')));
+    };
+    const srcBtns = [];
+    const srcBtn = (key, label, title, onPick) => {
+        const b = h('button', { type: 'button', class: 'artist-top__src artist-top__src--' + key, title, 'aria-label': title, 'aria-pressed': 'false', onclick: () => { for (const x of srcBtns) { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); } onPick(); } }, ...label);
+        srcBtns.push(b);
+        return b;
+    };
+    const showLastfm = () => show(have, { ctx: { key: 'artist-top:' + id, title: artist.name }, subHead: t('views.artist.streams') });
+    const lfBtn = srcBtn('lastfm', [h('span', { class: 'artist-top__lfmark', 'aria-hidden': 'true' }, 'last.fm')], t('views.artist.popularLastfm'), showLastfm);
+    let spList = null;
+    const spBtn = typeof library.spotifyArtistTop === 'function' ? srcBtn('spotify', [spotifyMark('artist-top__spmark')], t('views.artist.popularSpotify'), async () => {
+        if (!spList) {
+            listBox.replaceChildren(h('p', { class: 'muted' }, t('views.artistCatalog.loading')));
+            try { spList = capSpotifyRow(await library.spotifyArtistTop(artist.name)); } catch { spList = []; }
+        }
+        if (spBtn.classList.contains('is-on')) show(spList, { ctx: { key: 'artist-top-sp:' + id, title: artist.name } });
+    }) : null;
+    // Spotify's mark only when it has his top songs (18 Nov.: an empty list was a disappointment; Spotify
+    // no longer gives an app an artist's top songs in every case).
+    if (spBtn) {
+        spBtn.hidden = true;
+        library.spotifyArtistTop(artist.name).then((l) => { spList = capSpotifyRow(l || []); spBtn.hidden = !spList.length; lfBtn.hidden = !spList.length; }).catch(() => { spList = []; });
+    }
+    // Last.fm's mark only beside Spotify's, to switch (19 Nov.: alone, it said what is known already).
+    lfBtn.hidden = true;
+    lfBtn.classList.add('is-on');
+    lfBtn.setAttribute('aria-pressed', 'true');
+    popular.append(h('div', { class: 'section__head artist-top__head' }, h('h2', { class: 'section__title' }, t('views.artist.popular')), h('span', { class: 'artist-top__srcs' }, lfBtn, spBtn)),
+        listBox, moreBtn,
+        ...(missing.length ? [h('div', { class: 'artist-missing' },
+            h('div', { class: 'artist-missing__head' }, t('views.artist.missing', { n: missing.length })),
+            h('ol', null, missing.map((x) => h('li', null, h('span', null, x.name), h('small', null, compactCount(Number(x.playcount) || Number(x.listeners) || 0))))))] : []));
+    showLastfm();
+    // The songs not known yet, looked for in the albums as they are read: the rows change once, when all of them are
+    // found or every album is read; not under a song of the list that plays.
+    const lacking = new Set(songs.map((x) => key(x.name)).filter((k) => !byName.has(k)));
+    let found = 0;
+    const swap = () => {
+        if (!found || listBox.querySelector('.row.is-playing')) return;
+        found = 0;
+        have = rowsNow();
+        if (lfBtn.classList.contains('is-on')) showLastfm();
+    };
+    return {
+        first: (title) => lacking.has(key(title)),
+        read: (tracks) => { learn(tracks); for (const k of [...lacking]) if (byName.has(k)) { lacking.delete(k); found += 1; } if (!lacking.size) swap(); },
+        end: swap,
+    };
+}
+
+// The library's albums of the artist (sixty at most), four at a time: their songs are what « Populaires » and the
+// discography's singles and remixes are made of. The albums that carry a missing song's name first: a single is an
+// album named as its song.
+async function readArtistAlbums({ albums, library, top = null }) {
+    const list = (top ? [...albums].sort((a, b) => top.first(b.title) - top.first(a.title)) : albums).slice(0, 60);
+    for (let i = 0; i < list.length; i += 4) {
+        for (const got of await Promise.all(list.slice(i, i + 4).map((a) => library.albumTracks(a.id).catch(() => [])))) if (top) top.read(got);
+    }
+    if (top) top.end();
+}
+
+/// « 22 déc. 2026, 02:15 »: a date and its time, without the seconds.
+const dayAndTime = (ms) => new Date(ms).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 // The album's download button: ⤓ to copy it to the device, a drawn tick once it is
 // there (a click then offers to remove it), n/m while it downloads.
 // What of a list can be kept on this device: the songs of the user's
 // servers, and for a song of a streaming service (Spotify, SoundCloud) the
 // copy found on a server (the fallback's), which plays in its place.
-export function offlineIds(library, ids) {
-    const out = [];
-    for (const id of ids) {
-        const t = library.getTrackSync(id);
-        if (!t) continue;
-        if (t.source === 'sub' && !t.service) { out.push(id); continue; }
-        const alt = typeof library.activeAlternative === 'function' ? library.activeAlternative(t) : null;
-        if (alt && alt.id && alt.source === 'sub' && !alt.service) out.push(alt.id);
-    }
-    return [...new Set(out)];
-}
-
 // « ⤓ 42 titres sur cet appareil » under a playlist's title: they play from
 // the phone first, network or not.
 function offlineNote(library, ids) {
@@ -1659,7 +1714,7 @@ function offlineButton({ library, toast, rerender, ids, label, keep = null, db =
             await setKept(db, keep, true);
             try {
                 const r = await library.downloadTracks(ids, { onProgress: (n, total) => { btn.textContent = `${n}/${total}`; } });
-                toast(r.failed ? t('views.offline.doneFailed', { n: r.done, failed: r.failed }) : t('views.offline.available'));
+                toast(downloadSaid(r, { ready: t('views.offline.available'), failed: t('views.offline.doneFailed', { n: r.done, failed: r.failed }) }));
             } catch (e) { toast(t('views.offline.failed', { msg: e.message || e })); }
             if (rerender) rerender();
         },
@@ -1691,12 +1746,12 @@ export async function viewAlbum(id, { library, player, go, toast, rerender, plat
             player && { icon: '≡', label: t('views.addToQueue'), onclick: () => { player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); } },
             choosePlaylistFn && { icon: '♫', label: t('views.addToPlaylist'), onclick: () => choosePlaylistFn(ids) },
             library.artistById(album.artistKey) && { icon: '◉', label: t('views.album.goToArtist'), onclick: () => go('/artist/' + encodeURIComponent(album.artistKey)) },
-            library.canDownload && album.source === 'sub' && !soundcloud && (ids.every((i) => library.isOffline(i))
+            library.canDownload && album.source === 'sub' && !soundcloud && ids.some((i) => library.isOffline(i) || library.mayDownload(i)) && (ids.every((i) => library.isOffline(i))
                 ? { icon: '', iconHtml: iconHtml('downloaded'), label: t('views.offline.remove'), onclick: async () => { await library.removeOffline(ids); toast(t('views.offline.removed')); } }
-                : { icon: '⤓', label: t('views.album.download'), onclick: async () => { toast(t('views.album.downloading')); try { const r = await library.downloadTracks(ids); toast(r.failed ? t('views.album.doneFailed', { n: r.done, failed: r.failed }) : t('views.offline.available')); } catch (e) { toast(t('views.offline.failed', { msg: e.message || e })); } } }),
+                : { icon: '⤓', label: t('views.album.download'), onclick: async () => { toast(t('views.album.downloading')); try { const r = await library.downloadTracks(ids); toast(downloadSaid(r, { ready: t('views.offline.available'), failed: t('views.album.doneFailed', { n: r.done, failed: r.failed }) })); } catch (e) { toast(t('views.offline.failed', { msg: e.message || e })); } } }),
             soundcloud && album.permalinkUrl && { icon: '↗', label: t('views.album.openSoundcloud'), onclick: () => openExternal(platform, album.permalinkUrl) },
             homeShortcutItem(platform, { kind: 'album', id, title: album.title, sub: album.artist || '', cover: album.cover || '' }),
-            !soundcloud && library.editAlbum && { iconHtml: svgOf('pencil'), label: t('albumMenu.edit'), sub: t('albumMenu.editSub'), onclick: () => openAlbumEditor({ album, library, toast, onSaved: () => rerender() }) },
+            !soundcloud && !(library.strictSpotifyAlbum && library.strictSpotifyAlbum(album)) && library.editAlbum && { iconHtml: svgOf('pencil'), label: t('albumMenu.edit'), sub: t('albumMenu.editSub'), onclick: () => openAlbumEditor({ album, library, toast, onSaved: () => rerender() }) },
         ],
     });
     // No « Lire un mélange aléatoire » on an album (Lucas, 21 Nov.); « Noter cet album » after « + Playlist ».
@@ -1704,22 +1759,23 @@ export async function viewAlbum(id, { library, player, go, toast, rerender, plat
         h('div', { class: 'hero' },
             art(album.cover, { cls: 'hero__art', alt: album.title }),
             h('div', null,
-                h('div', { class: 'hero__kind' }, soundcloud ? (album.subId === 'likes' ? 'Likes · SoundCloud' : 'Playlist · SoundCloud') : server ? `Album · ${server.name}` : t('views.album.local')),
+                h('div', { class: 'hero__kind' }, server && server.kind === 'spotify' ? spotifyFullLogo('sp-logo hero__splogo') : null, soundcloud ? (album.subId === 'likes' ? 'Likes · SoundCloud' : 'Playlist · SoundCloud') : server ? `Album · ${server.name}` : t('views.album.local')),
                 h('h1', { class: 'hero__title' }, album.title),
                 h('div', { class: 'hero__sub' },
                     h('a', { href: '#/artist/' + encodeURIComponent(album.artistKey) }, album.artist),
                     [album.year, t('views.album.trackCount', { n: tracks.length }), (() => { const total = tracks.reduce((s, t) => s + (t.durationMs || 0), 0); return total ? fmtDuration(total) : null; })()].filter(Boolean).map((x) => ' · ' + x).join('')),
                 h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !tracks.length, onclick: () => player && player.playTracks(ids, 0, ctx.key, ctx.title) }, '▶ ' + t('views.play')),
+                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !tracks.length, onclick: () => player && player.playTracks(ids, 0, ctx.key, ctx.title) }, icon('play', { size: 15 }), t('views.play')),
                     albumHeart(album, 'hero__icon hero__heart'),
                     h('button', { class: 'btn hero__wide', disabled: !tracks.length, onclick: () => { if (player) { player.playNext(ids); toast(t('views.album.playsNext')); } } }, t('views.playNext')),
                     h('button', { class: 'btn hero__wide', disabled: !tracks.length, onclick: () => { if (player) { player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); } } }, t('views.addToQueue')),
-                    h('button', { class: 'btn hero__wide', disabled: !tracks.length || !choosePlaylistFn, onclick: () => choosePlaylistFn(ids) }, '+ Playlist'),
+                    tracks.length && !withoutStrict(tracks).length ? null : h('button', { class: 'btn hero__wide', disabled: !tracks.length || !choosePlaylistFn, onclick: () => choosePlaylistFn(ids) }, '+ Playlist'),
                     albumJournalRateButton({ album, tracks, journal: albumJournal, toast }),
-                    album.source === 'sub' && !soundcloud ? offlineButton({ library, toast, rerender, ids, label: album.title }) : null,
+                    album.source === 'sub' && !soundcloud ? offlineButton({ library, toast, rerender, ids: ids.filter((i) => library.isOffline(i) || library.mayDownload(i)), label: album.title }) : null,
                     soundcloud && album.permalinkUrl ? h('button', { class: 'btn hero__wide', onclick: () => openExternal(platform, album.permalinkUrl) }, t('views.album.openSoundcloud') + ' ↗') : null,
+                    server && server.kind === 'spotify' ? spotifyButton(spotifyUrl('album', album.subId), platform, { how: 'listen', cls: 'btn hero__wide sp-credit__go' }) : null,
                     shareButton(() => shareAlbum(album)),
-                    h('button', { class: 'hero__icon', 'aria-label': t('views.moreActions'), disabled: !tracks.length, onclick: more }, '⋯')))),
+                    h('button', { class: 'hero__icon', 'aria-label': t('views.moreActions'), disabled: !tracks.length, onclick: more }, icon('dots', { size: 20 }))))),
         // Its rating in the album journal (album-journal-view.js); « Noter cet album » is in the hero on a computer,
         // here on a phone (the hero's wide buttons are in « ⋯ » there; album-journal.css).
         albumJournalStrip({ album, tracks, journal: albumJournal, toast }),
@@ -1818,7 +1874,7 @@ async function viewTracks0({ library, player, go, toast, platform, db, rerender 
     const actions = tracks.length ? [
         ...(localFilesActions(arguments[0]) || []),
         headSelect(sort, TRACK_SORTS(), t('views.sort.label'), async (v) => { await db.settings.set('tracks:sort', v); rerender(); }),
-        h('button', { class: 'btn btn--ico', disabled: !player, onclick: () => { const ids = tracks.map((x) => x.id); player.playTracks(ids, 0, 'mix:local', t('views.tracks.mixTitle'), { shuffle: true, random: true }); toast(t('views.mix.toast', { n: ids.length })); } }, icon('shuffle', { size: 17 }), h('span', null, t('common.shuffle'))),
+        h('button', { class: 'btn btn--ico', disabled: !player, onclick: () => { const ids = tracks.map((x) => x.id); player.playTracks(ids, 0, 'mix:local', t('views.tracks.mixTitle'), { shuffle: true, random: true }); toast(t('app.radio.playing', { title: 'Mix', n: ids.length })); } }, icon('shuffle', { size: 17 }), h('span', null, t('common.shuffle'))),
     ] : localFilesActions(arguments[0]);
     return pageWith(localFilesPage() ? t('desk.localFiles') : t('common.tracks'), tracks.length ? t('views.tracks.countLocal', { n: tracks.length }) : null, actions,
         tracks.length
@@ -2003,7 +2059,7 @@ async function viewOffline0({ library, player, toast, go, offlineKeeper = null, 
     // « Tout lire » alone at the top (Lucas, 21 Nov.: no « Aléatoire » here); « Tout retirer » is a quiet word at the
     // right end of the list's tools, over the rows' own « Retirer ».
     const actions = all.length ? [
-        h('button', { class: 'btn btn--primary', disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, '▶ ' + t('views.playAll')),
+        h('button', { class: 'btn btn--primary', disabled: !player, onclick: () => player.playTracks(ids, 0, ctx.key, ctx.title) }, icon('play', { size: 15 }), t('views.playAll')),
     ] : null;
     const removeAll = h('button', { type: 'button', class: 'offline-removeall', onclick: async () => { if (!await askConfirm(t('views.offlineSet.removeAllConfirm', { n: all.length }), { ok: t('common.remove'), danger: true, light: true })) return; gone(await library.removeOffline(ids)); } }, t('views.offlinePage.removeAll'));
     if (!all.length) {
@@ -2045,7 +2101,7 @@ async function viewOffline0({ library, player, toast, go, offlineKeeper = null, 
                 h('div', { class: 'offline-group__txt' },
                     h('div', { class: 'offline-group__title' }, first.album || t('views.offlinePage.singles')),
                     h('div', { class: 'offline-group__sub' }, [first.albumArtist || first.artist || '', t('common.trackCount', { n: list.length }), bytes ? offlineSize(bytes) : ''].filter(Boolean).join(' · '))),
-                h('button', { class: 'btn btn--mini', 'aria-label': t('views.play'), disabled: !player, onclick: () => player.playTracks(gids, 0, ctx.key, first.album || ctx.title) }, '▶'),
+                h('button', { class: 'btn btn--mini', 'aria-label': t('views.play'), disabled: !player, onclick: () => player.playTracks(gids, 0, ctx.key, first.album || ctx.title) }, icon('play', { size: 14 })),
                 h('button', { class: 'btn btn--mini btn--danger', onclick: async () => { if (await askConfirm(t('views.offlinePage.removeGroupConfirm', { title: first.album || t('views.offlinePage.theseSongs') }))) gone(await library.removeOffline(gids)); } }, t('common.remove'))),
             trackRows({ tracks: list, ctx: { key: ctx.key, title: first.album || ctx.title }, library, player, toast, showAlbum: false, extra: removeBtn }));
     }
@@ -2115,9 +2171,11 @@ export async function viewKaonaPlaylist({ library, player, toast, rerender }) {
         const off = library.onChange((what) => { if (what !== 'liked-everywhere') return; off(); if (/^#\/liked/.test(location.hash)) rerender(); });
         setTimeout(off, 120000);
     }
-    return pageWith(title, tracks.length ? t('views.kaonaPlaylist.sub', { n: tracks.length }) : null, null,
+    // A strict account's Spotify likes stay in the Spotify section: the page says so instead of « every platform ».
+    const apart = typeof library.spotifyStrictNow === 'function' && library.spotifyStrictNow();
+    return pageWith(title, tracks.length ? t(apart ? 'views.kaonaPlaylist.subApart' : 'views.kaonaPlaylist.sub', { n: tracks.length }) : null, null,
         tracks.length ? likedRows({ tracks, ctx: { key: 'liked', title }, library, player, toast, covers: true })
-            : empty(t('views.kaonaPlaylist.empty'), t('views.kaonaPlaylist.emptySub')));
+            : empty(t('views.kaonaPlaylist.empty'), t(apart ? 'views.kaonaPlaylist.emptySubApart' : 'views.kaonaPlaylist.emptySub')));
 }
 
 // Récents (#/recent) is now Historique, by day: history-view.js.
@@ -2152,8 +2210,8 @@ function tile({ cover, title, sub, onclick, icon, lookup = null, key = '' }) {
     return h('button', { class: 'tile', title, onclick, ...(key ? { 'data-home-item': key, 'data-home-label': title } : {}) },
         pic,
         h('span', { class: 'tile__txt' },
-            h('span', { class: 'tile__title' }, title),
-            sub ? h('span', { class: 'tile__sub' }, sub) : null));
+            h('span', { class: 'tile__title', dir: 'auto' }, title),
+            sub ? h('span', { class: 'tile__sub', dir: 'auto' }, sub) : null));
 }
 
 // What Home shows: everything, or one kind. On a phone: chips under the
@@ -2217,7 +2275,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     const folderName = new Map(folders(pls.entries).map((f) => [f.key, f.name]));
     const entryCard = (e) => h('button', { class: 'card', onclick: () => go(e.route), 'data-home-item': e.route, 'data-home-label': e.title },
         e.cover ? art(thumb(e.cover, 400), { alt: e.title }) : e.covers ? mosaic(e.covers, { size: 400 }) : h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, e.icon || sourceIcon(e.source.kind)),
-        h('div', { class: 'card__title' }, e.title),
+        h('div', { class: 'card__title', dir: 'auto' }, e.title),
         h('div', { class: 'card__sub' }, [e.source.kind === 'kaona' ? 'Playlist' : folderName.get(e.source.key) || e.source.name, t('common.trackCount', { n: e.count })].join(' · ')));
     const hiddenKeys = new Set((await db.settings.get('library:hidden', [])) || []);
     // The sixteen cards the shelf shows, not one per playlist (ninety, each with its four covers).
@@ -2525,7 +2583,7 @@ async function homeMoreShelves({ library, go, pls, entryCard, recent = null }) {
             if (pe) { push(r.route, entryCard(pe)); continue; }
             push(r.route, h('button', { class: 'card', onclick: () => go(r.route) },
                 e.cover ? art(thumb(e.cover, 300), { cls: 'card__art', alt: '' }) : h('div', { class: 'card__art art--empty', 'aria-hidden': 'true' }, '♫'),
-                h('div', { class: 'card__title' }, e.title || ''), h('div', { class: 'card__sub' }, e.sub || '')));
+                h('div', { class: 'card__title', dir: 'auto' }, e.title || ''), h('div', { class: 'card__sub', dir: 'auto' }, e.sub || '')));
         }
     }
     for (const p of listens) {
@@ -2558,8 +2616,8 @@ function mixCard(title, sub, kind, onclick, loadCovers = null) {
     }
     return h('button', { class: 'card card--mix', onclick },
         box,
-        h('div', { class: 'card__title' }, title),
-        h('div', { class: 'card__sub' }, sub));
+        h('div', { class: 'card__title', dir: 'auto' }, title),
+        h('div', { class: 'card__sub', dir: 'auto' }, sub));
 }
 
 /// Home's mix cards get their covers in place once the mixes are made (app.js).
@@ -2690,7 +2748,7 @@ function isVariousArtists(name) { return VARIOUS_RE.test(String(name || '').trim
 function playlistCard(p, go) {
     return h('button', { class: 'card', onclick: () => go('/playlist/' + encodeURIComponent(p.id)) },
         h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, '♫'),
-        h('div', { class: 'card__title' }, p.title),
+        h('div', { class: 'card__title', dir: 'auto' }, p.title),
         h('div', { class: 'card__sub' }, 'Playlist · ' + t('common.trackCount', { n: p.count || 0 })));
 }
 
@@ -2754,7 +2812,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
         const el = mode === 'grid'
             ? h('button', { class: 'card' + (round ? ' card--round' : ''), onclick },
                 ic ? h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, glyph) : covers ? mosaic(covers, { size: 400 }) : art(thumb(cover, 400), { alt: '' }),
-                h('div', { class: 'card__title' }, pinMark(pin), title), sub ? h('div', { class: 'card__sub' }, sub) : null)
+                h('div', { class: 'card__title', dir: 'auto' }, pinMark(pin), title), sub ? h('div', { class: 'card__sub', dir: 'auto' }, sub) : null)
             : h('button', { class: 'shelf', onclick },
                 ic ? h('span', { class: 'shelf__icon', 'aria-hidden': 'true' }, glyph) : covers ? mosaic(covers, { cls: 'shelf__art', size: 168 }) : art(thumb(cover, 168), { cls: 'shelf__art' + (round ? ' shelf__art--round' : ''), alt: '' }),
                 h('span', { class: 'shelf__txt' }, h('span', { class: 'shelf__title' }, title), sub ? h('span', { class: 'shelf__sub' }, pinMark(pin), sub) : null));
@@ -2803,10 +2861,10 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
         const a = kind === 'album' ? library.albumById(id) : null;
         // The radios' folder, Kaona's own, a radio (app.js, live-view.js; 21 Nov.): their names.
         const other = kind === 'folder' && id === 'radios' ? t('folder.radios') : kind === 'folder' && id === 'kaona' ? 'Kaona'
-            : kind === 'radio' ? ((STATIONS.find((s) => s.id === id) || {}).name || null) : null;
+            : kind === 'radio' ? ((STATIONS.find((s) => s.id === id) || retiredStation(id) || {}).name || null) : null;
         const title = e ? e.title : f ? f.name : a ? a.title : other;
         if (!title) return null;
-        const row = item({ cover: (e && e.cover) || (a && a.cover) || undefined, icon: f ? sourceIcon(f.kind) : (e && !e.cover ? sourceIcon(e.source.kind) : null), title, sub: e ? 'Playlist' : (f || kind === 'folder') ? tx('views.library.folder') : kind === 'radio' ? t('live.title') : 'Album', onclick: () => {} });
+        const row = item({ cover: (e && e.cover) || (a && a.cover) || undefined, icon: f ? sourceIcon(f.kind) : (e && !e.cover ? sourceIcon(e.source.kind) : null), title, sub: e ? 'Playlist' : (f || kind === 'folder') ? tx('views.library.folder') : kind === 'radio' ? t(retiredStation(id) ? 'live.gone' : 'live.title') : 'Album', onclick: () => {} });
         const restore = async (ev) => {
             ev.stopPropagation();
             if (hidden.delete(key)) await db.settings.set('library:hidden', [...hidden]);
@@ -2963,6 +3021,7 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
         art(thumb(cover, 120), { cls: 'shelf__art' + (round ? ' shelf__art--round' : ''), alt: '' }),
         h('span', { class: 'shelf__txt' }, h('span', { class: 'shelf__title' }, title), sub ? h('span', { class: 'shelf__sub' }, sub) : null));
     let lastRun = null;
+    const strictSearch = () => strictSearchOf(library);
     async function run(text) {
         // The same search (a space, a letter typed then erased): nothing to redo.
         const key = normSearch(text) + '|' + (library.offlineNow ? 1 : 0);
@@ -3058,16 +3117,17 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
             }
             return searchRow({ cover: e.item.cover, title: e.item.title, sub: ['Album', e.item.artist, e.item.year].filter(Boolean).join(' · '), onclick: () => openAlbumItem(e.item) });
         };
-        const ranking = () => {
-            const pool = mergeVersions([...r.tracks, ...webTracks], (x) => sourceKind(x, library));
-            return rankSearch(q, { artists: [...r.artists, ...onlineArtists], albums: [...r.albums, ...webAlbums], tracks: pool }, { maxArtists: 12, maxAlbums: 12 });
-        };
+        const poolOf = () => mergeVersions([...r.tracks, ...webTracks], (x) => sourceKind(x, library), { strict: strictSearch() });
+        // Strict Spotify: its songs do not stand in the best results; they have a row of their own below.
+        const ranking = (pool = poolOf()) => rankSearch(q, { artists: [...r.artists, ...onlineArtists], albums: [...r.albums, ...webAlbums], tracks: strictSearch() ? pool.filter((x) => !isSpotifyResult(x)) : pool }, { maxArtists: 12, maxAlbums: 12 });
         const paintAll = () => {
-            const ranked = ranking();
+            const pool = poolOf();
+            const ranked = ranking(pool);
+            const spotifyTop = strictSearch() ? pool.filter(isSpotifyResult).slice(0, 5) : [];
             const top = ranked.filter((e) => e.kind === 'track').slice(0, 5).map((e) => e.item);
             const best = ranked[0] || null;
-            topBox.hidden = !best && !top.length;
-            topList.replaceChildren(top.length ? trackRows({ tracks: top, ctx: { key: `search:top:${q}`, title: t('common.search') }, library, player, toast, covers: true }) : h('p', { class: 'muted' }, tx('views.search.nothing')));
+            topBox.hidden = !best && !top.length && !spotifyTop.length;
+            topList.replaceChildren(top.length ? trackRows({ tracks: top, ctx: { key: `search:top:${q}`, title: t('common.search') }, library, player, toast, covers: true }) : (spotifyTop.length ? '' : h('p', { class: 'muted' }, tx('views.search.nothing'))));
             bestEl.replaceChildren(best ? bestCard(best) : '');
             // Then a row of artists and a row of albums (Lucas, 18 Nov.: no mixed list).
             const rowArtists = ranked.filter((e) => e.kind === 'artist').map((e) => e.item);
@@ -3081,13 +3141,16 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
                     h('div', { class: 'grid grid--carousel grid--artists' }, rowArtists.map((a) => (a.id ? artistCard(a, go) : webArtist(a)))))] : []),
                 ...(rowAlbums.length ? [h('section', { class: 'section search-row' }, secTitle(tx('common.albums'), 'albums'),
                     h('div', { class: 'grid grid--carousel' }, rowAlbums.map((a) => (a.id ? albumCard(a, go, library) : h('button', { class: 'card', onclick: () => openAlbumItem(a) },
-                        art(thumb(a.cover || '', 300), { cls: 'card__art', alt: '' }), h('div', { class: 'card__title' }, a.title), h('div', { class: 'card__sub' }, a.artist || ''))))))] : []));
+                        art(thumb(a.cover || '', 300), { cls: 'card__art', alt: '' }), h('div', { class: 'card__title', dir: 'auto' }, a.title), h('div', { class: 'card__sub', dir: 'auto' }, a.artist || ''))))))] : []),
+                ...(spotifyTop.length ? [h('section', { class: 'section search-row search-row--spotify' }, h('h2', { class: 'section__title' }, 'Spotify'),
+                    h('p', { class: 'muted catalog__note' }, tx('views.search.spotifyStrictNote')),
+                    trackRows({ tracks: spotifyTop, ctx: { key: `search:spotify-top:${q}`, title: t('views.search.ctx', { name: 'Spotify' }) }, library, player, toast, covers: true }))] : []));
             // The filters' own pages.
             const artists = ranked.filter((e) => e.kind === 'artist').map((e) => e.item);
             artistsGrid.replaceChildren(...artists.map((a) => (a.id ? artistCard(a, go) : webArtist(a))));
             const albums = ranked.filter((e) => e.kind === 'album').map((e) => e.item);
             albumsGrid.replaceChildren(...albums.map((a) => (a.id ? albumCard(a, go, library) : h('button', { class: 'card', onclick: () => openAlbumItem(a) },
-                art(thumb(a.cover || '', 300), { cls: 'card__art', alt: '' }), h('div', { class: 'card__title' }, a.title), h('div', { class: 'card__sub' }, a.artist || '')))));
+                art(thumb(a.cover || '', 300), { cls: 'card__art', alt: '' }), h('div', { class: 'card__title', dir: 'auto' }, a.title), h('div', { class: 'card__sub', dir: 'auto' }, a.artist || '')))));
             paintFilters(artists.length, albums.length);
         };
         const songs = songResults(text, mine, sources);
@@ -3121,7 +3184,7 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
             paintAll();
             show();
         };
-        songs.set('mine', { kind: 'mine', name: tx('views.search.mine'), tracks: mergeVersions(r.tracks, (x) => sourceKind(x, library)) });
+        songs.set('mine', { kind: 'mine', name: tx('views.search.mine'), tracks: mergeVersions(r.tracks, (x) => sourceKind(x, library), { strict: strictSearch() }) });
         if (parsed.text) catalogs(parsed.text, songs, mine, sources, addOnline); else songs.done();
     }
     // The services' catalogues, a moment after typing stops (their APIs count
@@ -3168,6 +3231,8 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
                 for (const l of lists) {
                     const s = l[i];
                     if (!s) continue;
+                    // Strict Spotify: its songs are in their own section, never one row with another source's.
+                    if (strictSearch() && isSpotifyResult(s)) continue;
                     const key = k2(s);
                     if (seen.has(key)) {
                         const at = seen.get(key);
@@ -3184,14 +3249,23 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
         }
         // The phone: a service's song he has already is not shown again under his; his row gets the
         // service's mark instead.
+        // Strict Spotify: the songs found on Spotify (his saved ones and the catalogue's), each once, apart.
+        function spotifyRows() {
+            if (!strictSearch()) return [];
+            const seenIds = new Set();
+            const out = [];
+            for (const [, g] of sorted()) for (const s of g.tracks || []) if (isSpotifyResult(s) && !seenIds.has(s.id)) { seenIds.add(s.id); out.push(s); }
+            return out;
+        }
         function withoutMine(list) {
             if (!mineList) return list;
             const rows = new Map();
             for (const row of mineList.querySelectorAll('.row[data-track-id]')) {
                 const tr = library.getTrackSync ? library.getTrackSync(row.dataset.trackId) : null;
-                if (tr) rows.set(workKey(tr), row);
+                if (tr && !(strictSearch() && isSpotifyResult(tr))) rows.set(workKey(tr), row);
             }
             return list.filter((s) => {
+                if (strictSearch() && isSpotifyResult(s)) return true;
                 const row = rows.get(workKey(s));
                 if (!row) return true;
                 const kind = sourceKind(s, library);
@@ -3246,13 +3320,13 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
                 chip('all', tx('views.search.all'), mixed().length),
                 ...sorted().filter(([key]) => has(key)).map(([key, g]) => chip(key, g.name, g.tracks.length, markOf(g))),
                 youtubeOk() && !groups.has('youtube') && finished
-                    ? h('button', { type: 'button', class: 'chip chip--ask', disabled: ytAsking, title: t('views.search.ytSearch') + ' —' + t('views.search.ytNote'), onclick: askYoutube }, '▶ ', ytAsking ? t('views.search.ytSearching') : 'YouTube')
+                    ? h('button', { type: 'button', class: 'chip chip--ask', disabled: ytAsking, title: t('views.search.ytSearch') + ' —' + t('views.search.ytNote'), onclick: askYoutube }, icon('play', { size: 13 }), ytAsking ? t('views.search.ytSearching') : 'YouTube')
                     : null,
             ].filter(Boolean));
             const g = filter === 'all' ? null : groups.get(filter);
             notes.replaceChildren(...[
                 ...sorted().filter(([, x]) => x.error).map(([key, x]) => failed(key, x)),
-                g && g.kind === 'spotify' ? h('p', { class: 'muted catalog__note' }, t('views.search.spotifyNote')) : null,
+                g && g.kind === 'spotify' ? h('p', { class: 'muted catalog__note' }, t(strictSearch() ? 'views.search.spotifyStrictNote' : 'views.search.spotifyNote')) : null,
             ].filter(Boolean));
             const tracks = withoutMine(g ? g.tracks : mixed());
             if (remoteOnly) {
@@ -3261,9 +3335,16 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
                 el.hidden = !any;
                 if (!any) { list.replaceChildren(); return; }
             }
-            list.replaceChildren(tracks.length
-                ? trackRows({ tracks, ctx: { key: `search:${filter}:${text}`, title: g ? t('views.search.ctx', { name: g.name }) : t('common.search') }, library, player, toast, covers: true })
-                : h('p', { class: 'muted' }, finished ? t('views.search.noSongs') : t('views.search.searching')));
+            // Strict Spotify, « Tout »: its songs in a section of their own under the others.
+            const apart = !g ? spotifyRows() : [];
+            const spotifySection = apart.length ? [
+                h('h3', { class: 'section__title search-spotify__title' }, 'Spotify'),
+                h('p', { class: 'muted catalog__note' }, t('views.search.spotifyStrictNote')),
+                trackRows({ tracks: apart, ctx: { key: `search:spotify:${text}`, title: t('views.search.ctx', { name: 'Spotify' }) }, library, player, toast, covers: true }),
+            ] : [];
+            list.replaceChildren(...(tracks.length
+                ? [trackRows({ tracks, ctx: { key: `search:${filter}:${text}`, title: g ? t('views.search.ctx', { name: g.name }) : t('common.search') }, library, player, toast, covers: true }), ...spotifySection]
+                : (spotifySection.length ? spotifySection : [h('p', { class: 'muted' }, finished ? t('views.search.noSongs') : t('views.search.searching'))])));
         }
         return {
             el,
@@ -3350,7 +3431,7 @@ function hashHue(name) {
 // has them in its header; `onNow` is its way back to the player's tab, and
 // `firstRows` how many rows it already showed (drawn again at once, so its
 // scroll stays where it was).
-export function viewQueue({ library, player, go, toast, sleep, platform = null, book = null, autoplay = null, feedback = null }, { embedded = false, onNow = null, firstRows = 0 } = {}) {
+export function viewQueue({ library, player, go, toast, sleep, platform = null, book = null, autoplay = null, feedback = null, queueFill = null }, { embedded = false, onNow = null, firstRows = 0 } = {}) {
     const title = tx('common.queue');
     if (!player) return embedded ? empty(tx('views.queue.noPlayer')) : page(title, null, empty(tx('views.queue.noPlayer')));
     const q = player.queue();
@@ -3360,7 +3441,8 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
     const known = q.next.map((id) => resolve(id));
     // Each one with its place in the context's order (jumpTo, removeFromNext).
     const upNext = known.map((t, off) => (t ? { ...t, __off: off } : null)).filter(Boolean);
-    const gone = known.length - upNext.length;
+    const pending = (id) => !!(queueFill && queueFill.pending(id));
+    const gone = goneCount(q, resolve, pending);
     const now = st.track ? (resolve(st.track) || (st.trackData ? { ...st.trackData, albumKey: null } : null)) : null;
     const nowCover = st.trackData ? st.trackData.cover : '';
 
@@ -3472,11 +3554,13 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
     // The queue's tools sit with « Voir l'album » in the « En cours » card;
     // with nothing playing, in the page's head. On the desktop the timer is
     // the bar's moon (bar-sleep.js): its select stays here on a phone only.
+    // Their icons are for the narrow panel on the right (suite-look.css), where the words would take three lines.
+    const queueTool = (name, text, title, disabled, onclick) => h('button', { type: 'button', class: 'btn', disabled, title, onclick }, icon(name, { size: 18, cls: 'qtool__icon' }), h('span', { class: 'qtool__label' }, text));
     const queueTools = () => [
-        h('button', { class: 'btn', disabled: !savableIds.length, title: tx('views.queue.saveTitle'), onclick: onSaveQueue }, tx('views.queue.save')),
-        h('button', { class: 'btn', disabled: user.length < 2, title: tx('views.queue.shuffleTitle'), onclick: () => { shuffleUserQueue(player); toast(tx('views.queue.shuffled')); } }, tx('views.queue.shuffle')),
-        h('button', { class: 'btn', disabled: user.length < 1, title: tx('views.queue.dedupeTitle'), onclick: () => { const r = dedupeUserQueue(player, library); const n = typeof r === 'number' ? r : (r && r.removed) || 0; toast(n > 0 ? tx('views.duplicatesRemoved', { n }) : tx('views.queue.noDuplicates')); } }, tx('views.queue.dedupe')),
-        h('button', { class: 'btn', disabled: !user.length, onclick: () => { player.clearQueue(); toast(tx('views.queue.cleared')); } }, tx('views.queue.clear')),
+        queueTool('playlistAdd', tx('views.queue.save'), tx('views.queue.saveTitle'), !savableIds.length, onSaveQueue),
+        queueTool('shuffle', tx('views.queue.shuffle'), tx('views.queue.shuffleTitle'), user.length < 2, () => { shuffleUserQueue(player); toast(tx('views.queue.shuffled')); }),
+        queueTool('dedupe', tx('views.queue.dedupe'), tx('views.queue.dedupeTitle'), user.length < 1, () => { const r = dedupeUserQueue(player, library); const n = typeof r === 'number' ? r : (r && r.removed) || 0; toast(n > 0 ? tx('views.duplicatesRemoved', { n }) : tx('views.queue.noDuplicates')); }),
+        queueTool('trash', tx('views.queue.clear'), tx('views.queue.clear'), !user.length, () => { player.clearQueue(); toast(tx('views.queue.cleared')); }),
     ];
     // Dropping a row elsewhere rewrites the user's queue in the new order.
     const reorderUser = (from, to) => {
@@ -3511,7 +3595,7 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
     // [data-unqueue], .row__grip, list.kaonaReorder. The player keeps no
     // history (queue-rows.js): nothing is shown above the song playing.
     const phoneQueue = () => {
-        const m = queueModel(q, st, resolve);
+        const m = queueModel(q, st, resolve, pending);
         const rows = queueRows(m);
         const openNow = () => { if (onNow) { haptic(); onNow(); } else if (now && typeof player.openFullscreen === 'function') { haptic(); player.openFullscreen(); } };
         const tabs = embedded ? null : h('div', { class: 'qtabs', role: 'tablist' },
@@ -3526,7 +3610,7 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
         },
             // The song playing has no place to be moved to: a gap, so the covers line up.
             index == null ? h('span', { class: 'row__gap', 'aria-hidden': 'true' }) : h('span', { class: 'row__grip', 'aria-hidden': 'true' }, icon('grip', { size: 20 })),
-            h('span', { class: 'row__title row__title--art' }, art(thumb(t.cover || '', 96), { cls: 'row__art', alt: '' }), h('span', { class: 'row__tt' }, h('span', { class: 'row__t' }, t.title), h('small', null, t.artist, recoTag(t)))),
+            h('span', { class: 'row__title row__title--art' }, art(thumb(t.cover || '', 96), { cls: 'row__art', alt: '' }), h('span', { class: 'row__tt' }, h('span', { class: 'row__t', dir: 'auto' }, t.title), h('small', null, t.artist, recoTag(t)))),
             rate(t),
             playing
                 ? h('span', { class: 'row__playing', role: 'img', 'aria-label': tx('mobile.from.nowPlaying') }, icon('playing', { size: 20 }))
@@ -3552,13 +3636,13 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
             // rubriques »): what was queued by hand then what follows from the context,
             // without a break; a row dropped anywhere plays at that place (queue-rows.js
             // planMove). Where the context's songs come from stays said, small, by the label.
-            h('h2', { class: 'qlabel' }, t('views.queue.upNext'), m.next.length > 0 && q.ctx.title ? h('small', { class: 'qlabel__src' }, q.ctx.title) : null),
+            h('h2', { class: 'qlabel qlabel--src' }, t('views.queue.upNext'), m.next.length > 0 && q.ctx.title ? h('small', { class: 'qlabel__src', dir: 'auto' }, q.ctx.title) : null),
             m.gone ? h('p', { class: 'muted qnote' }, t('views.queue.gone', { n: m.gone })) : null,
             lanes,
             rows.length
                 ? fill(rows, ({ lane, at, t: track }, i) => qrow(track, {
                     index: i,
-                    remove: () => (lane === 'user' ? player.removeFromQueue(at) : player.removeFromNext(at)),
+                    remove: () => takeOut(player, { lane, at, id: ((lane === 'user' ? q.queue : q.next) || [])[at] }),
                     onPlay: () => { if (!jumpTo(player, lane === 'user' ? { user: at } : { next: at })) playNow(track.id); },
                 }), (from, to) => {
                     const listEl = typeof document !== 'undefined' ? document.querySelector('.page--queue .list--q') : null;
@@ -3601,7 +3685,7 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
         user.length
             ? (() => {
                 const list = h('div', { class: 'list' }, listHead(), ...user.map(({ index, t: track }, i) => row(i + 1, track,
-                    h('span', { class: 'row__acts row__acts--show' }, miniBtn(t('common.remove'), t('views.queue.removeTitle'), (e) => unqueueGesture(e && e.currentTarget && e.currentTarget.closest('.row'), () => player.removeFromQueue(index)), { dataset: { unqueue: '1' } })),
+                    h('span', { class: 'row__acts row__acts--show' }, miniBtn(t('common.remove'), t('views.queue.removeTitle'), (e) => unqueueGesture(e && e.currentTarget && e.currentTarget.closest('.row'), () => takeOut(player, { lane: 'user', at: index, id: q.queue[index] })), { dataset: { unqueue: '1' } })),
                     () => { if (!jumpTo(player, { user: index })) playNow(track.id); }, i)));
                 makeSortable(list, reorderUser);
                 return list;
@@ -3616,7 +3700,7 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
                 // A tap: it plays and the songs before it leave (jumpTo). « Retirer »
                 // (data-unqueue): the « ⋯ » menu, a long press and a swipe left find it.
                 const list = h('div', { class: 'list' }, listHead(), ...upNext.map((t, i) => row(i + 1, t,
-                    queueActions(t, player, toast, miniBtn(tx('common.remove'), tx('views.queue.removeTitle'), (e) => unqueueGesture(e && e.currentTarget && e.currentTarget.closest('.row'), () => player.removeFromNext(t.__off)), { dataset: { unqueue: '1' } })),
+                    queueActions(t, player, toast, miniBtn(tx('common.remove'), tx('views.queue.removeTitle'), (e) => unqueueGesture(e && e.currentTarget && e.currentTarget.closest('.row'), () => takeOut(player, { lane: 'next', at: t.__off, id: q.next[t.__off] })), { dataset: { unqueue: '1' } })),
                     () => { if (!jumpTo(player, { next: t.__off })) playNow(t.id); }, i)));
                 makeSortable(list, reorderCtx);
                 return list;
@@ -3646,7 +3730,7 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
             h('div', { class: 'muted', style: { fontSize: '12px' } },
                 scanning && scanning.folder === f.path
                     ? t('views.sources.scanning', { n: scanning.scanned, of: scanning.total || '?' })
-                    : t('views.album.trackCount', { n: f.trackCount }) + (f.lastScanAt ? t('views.sources.scannedOn', { date: new Date(f.lastScanAt).toLocaleString(dateLocale()) }) : t('views.sources.neverScanned'))),
+                    : t('views.album.trackCount', { n: f.trackCount }) + (f.lastScanAt ? t('views.sources.scannedOn', { date: dayAndTime(f.lastScanAt) }) : t('views.sources.neverScanned'))),
             f.missing ? h('div', { class: 'muted', style: { fontSize: '12px' } }, t('localMusic.missing')) : null,
             f.notDownloaded ? h('div', { class: 'muted', style: { fontSize: '12px' } }, t('localMusic.notDownloaded', { n: f.notDownloaded })) : null,
             f.unread ? h('div', { class: 'muted', style: { fontSize: '12px' } }, t('localMusic.unread', { n: f.unread, formats: (f.unreadFormats || []).join(', ') })) : null,
@@ -3688,7 +3772,12 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
                 h('button', {
                     class: 'btn', disabled: !!scanning || !library.folders.length,
                     onclick: async () => {
-                        try { const r = await library.rescan(); toast(t('views.sources.indexed', { n: r.count })); }
+                        try {
+                            const r = await library.rescan();
+                            const shut = r.unreadable || [];
+                            if (shut.length) toast(t('views.sources.unreadable', { names: shut.map((p) => p.split(/[\\/]/).filter(Boolean).pop() || p).join(', ') }), 8000);
+                            else toast(t('views.sources.indexed', { n: r.count }));
+                        }
                         catch (e) { toast(t('common.error', { msg: e.message || e })); }
                     },
                 }, t('views.sources.rescan')),
@@ -3705,26 +3794,34 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
                 : t('views.sources.noFolderSub'))
             : null);
 
+    const isDemo = (s) => !!library.demoSourceId && s.id === library.demoSourceId();
     // Every row, a server whose music is off too (« Musique de ce serveur »).
     const serverRows = (library.allServers || library.servers).map((s) => h('div', { class: 'source' },
         h('div', { class: 'source__main' },
             h('div', { class: 'source__name' }, s.name),
             h('div', { class: 'source__meta' }, s.kind === 'uppwind' ? `${s.url} · ${s.username || t('views.sources.allArtists')}` : s.kind === 'soundcloud' ? t('views.sources.scMeta', { user: s.username }) : s.kind === 'spotify' ? t('views.sources.spotifyMeta') : `${s.url} · ${s.username}${s.kind === 'jellyfin' ? ' · Jellyfin' : s.kind === 'emby' ? ' · Emby' : s.kind === 'plex' ? ' · Plex' : ''}`),
-            h('div', { class: 'muted', style: { fontSize: '12px' } }, s.lastOkAt ? t('views.sources.reachedOn', { date: new Date(s.lastOkAt).toLocaleString(dateLocale()) }) : t('views.sources.neverReached')),
+            h('div', { class: 'muted', style: { fontSize: '12px' } }, s.lastOkAt ? t('views.sources.reachedOn', { date: dayAndTime(s.lastOkAt) }) : t('views.sources.neverReached')),
+            library.movedNote && library.movedNote(s.id) ? h('div', { class: 'form__error' }, library.movedNote(s.id))
+                : library.isAccessExpired && library.isAccessExpired(s.id) ? h('div', { class: 'form__error' }, t('sources.expiredToast', { name: s.name }))
+                : library.isAccessDenied && library.isAccessDenied(s.id) ? h('div', { class: 'form__error' }, t('sources.deniedToast', { name: s.name })) : null,
+            askedNote({ library, toast, server: s, rerender }),
             // Its spare address, and which one answers now.
             s.kind === 'jellyfin' && library.spareUrl(s.id) ? h('div', { class: 'muted', style: { fontSize: '12px' } },
                 t('views.sources.spareSet', { url: library.spareUrl(s.id) }), ' · ', t('views.sources.spareInUse', { url: library.serverBase(s.id) || s.url })) : null,
             // A Jellyfin shared with Kaona Video: its music in Music, or not (off for one given by Video).
-            s.kind === 'jellyfin' && library.setServerMusic ? h('label', { class: 'check', style: { marginTop: '6px' } },
+            // The demonstration catalogue (the label's, added on a first installation): shown, or hidden in one click.
+            (s.kind === 'jellyfin' || isDemo(s)) && library.setServerMusic ? h('label', { class: 'check', style: { marginTop: '6px' } },
                 h('input', { type: 'checkbox', checked: library.musicOn(s.id), onchange: async (e) => {
                     const on = !!e.target.checked;
                     try {
                         await library.setServerMusic(s.id, on);
-                        toast(t(on ? 'views.sources.musicOnToast' : 'views.sources.musicOffToast', { name: s.name }));
+                        toast(isDemo(s) ? t(on ? 'views.demo.shownToast' : 'views.demo.hiddenToast') : t(on ? 'views.sources.musicOnToast' : 'views.sources.musicOffToast', { name: s.name }));
                     } catch (ex) { toast(t('views.failed', { msg: ex.message || ex }), 5000); }
                     rerender();
                 } }),
-                h('span', null, t('views.sources.music'), library.musicOn(s.id) ? null : h('small', { class: 'muted', style: { display: 'block' } }, t('views.sources.musicOffSub')))) : null),
+                h('span', null, isDemo(s) ? t('views.demo.show') : t('views.sources.music'),
+                    isDemo(s) ? h('small', { class: 'muted', style: { display: 'block' } }, t('views.demo.sub'))
+                        : library.musicOn(s.id) ? null : h('small', { class: 'muted', style: { display: 'block' } }, t('views.sources.musicOffSub')))) : null),
         h('button', {
             class: 'btn btn--danger',
             onclick: async () => {
@@ -3739,15 +3836,16 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
                 toast(everywhere ? t('views.sources.removedEverywhere', { name: s.name }) : kaona.isSignedIn() ? t('views.sources.removedHere', { name: s.name }) : t('views.sources.serverRemoved'));
             },
         }, t('common.remove')),
-        // A new address for the same server: its songs, playlists and downloads stay.
-        s.kind === 'jellyfin' || s.kind === 'subsonic' ? h('button', {
-            class: 'btn', title: t('views.sources.changeAddressTitle'),
+        reconnectButton({ library, toast, server: s, rerender }),
+        // A new address for the same server: its songs, playlists and downloads stay. An Emby is on this device only.
+        ['jellyfin', 'emby', 'subsonic'].includes(s.kind) ? h('button', {
+            class: 'btn', title: t(s.kind === 'emby' ? 'views.sources.changeAddressHere' : 'views.sources.changeAddressTitle'),
             onclick: async () => {
-                const url = await promptSheet(t('views.sources.changeAddressTitle'), s.url, { placeholder: 'https://' });
+                const url = await promptSheet(t(s.kind === 'emby' ? 'views.sources.changeAddressHere' : 'views.sources.changeAddressTitle'), s.url, { placeholder: 'https://' });
                 if (!url || url.trim() === s.url) return;
                 try {
                     await library.changeServerAddress(s.id, url);
-                    toast(t('views.sources.addressChanged', { name: s.name }));
+                    toast(t(s.kind === 'emby' ? 'views.sources.addressChangedHere' : 'views.sources.addressChanged', { name: s.name }));
                     rerender();
                 } catch (e) { toast(t('views.failed', { msg: e.message || e }), 5000); }
             },
@@ -3906,7 +4004,7 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
                         finally { b.disabled = false; b.textContent = t('views.sources.refreshMeta'); }
                     },
                 }, t('views.sources.refreshMeta')),
-                h('small', { class: 'muted', style: { display: 'block', width: '100%' } }, t('views.sources.refreshMetaHint')))
+                h('small', { class: 'muted form__note' }, t('views.sources.refreshMetaHint')))
             : null,
         form);
 
@@ -4193,6 +4291,8 @@ export async function startPairing({ kaona, platform, rerender, onSignedIn, isAc
             if (await kaona.pollDeviceSignIn(r.pollToken)) { pairing = null; onSignedIn(); return; }
         } catch (e) {
             if (e.status === 410) break;
+            // Another account's device, kept as it is (account-switch.js): the code is used.
+            if (e.code === 'account_kept') { if (run === pairingRun) { pairing = { code: '', expiresAt: 0, error: e.message }; rerender(); } return; }
             // Anything else (the network): ask again at the next turn.
         }
     }
@@ -4313,20 +4413,30 @@ function KaonaCheck() {
 
 async function updatesSection({ platform, db, toast, updates, rerender }) {
     if (!updates) return null;
+    const box = h('div');
+    await drawUpdates(box, { platform, db, toast, updates, rerender });
+    // The page does not wait for the server: what a new check says is drawn in place.
+    updates.refresh().then((answered) => (answered ? drawUpdates(box, { platform, db, toast, updates, rerender }) : null)).catch(() => {});
+    return box;
+}
+
+async function drawUpdates(box, { platform, db, toast, updates, rerender }) {
     const version = await platform.appVersion().catch(() => '');
     const auto = await db.settings.get('updates:auto', true);
     const last = await db.settings.get('updates:lastCheck', 0);
     const waiting = updates.available;
     // fiche de passation 24 §2.3 (27 Nov.): up to date, a clear « À jour · vX.Y.Z » and nothing that looks like an update
     // (only a quiet « Vérifier à nouveau »); one waiting, its button and 3 or 4 short bullets of its notes.
-    // « À jour » only after a check that answered with nothing newer (this session, or the last daily one).
+    // « À jour » only after a check that answered with nothing newer, and only for a while (UP_TO_DATE_FOR_MS): a version
+    // may have come out since. Older, it is the version, the button to check and the date of the last check.
     const fresh = updates.upToDate;
     const current = (fresh && fresh.version) || version;
     const lastFound = await db.settings.get('updates:lastFound', null);
-    const upToDate = !waiting && (!!fresh || (!!last && lastFound === '') || (!!last && !!lastFound && !!version && compareVersions(lastFound, version) <= 0));
+    const upToDate = !waiting && Date.now() - last < UP_TO_DATE_FOR_MS && (!!fresh || (!!last && lastFound === '') || (!!last && !!lastFound && !!version && compareVersions(lastFound, version) <= 0));
     const notes = waiting ? shortNotes(waiting.notes) : [];
     const checkBtn = (cls, label) => h('button', { class: cls, onclick: async (e) => { e.currentTarget.disabled = true; await updates.check(); rerender(); } }, label);
-    return h('div', { class: 'updates' + (upToDate ? ' is-uptodate' : '') + (waiting ? ' is-waiting' : '') },
+    box.className = 'updates' + (upToDate ? ' is-uptodate' : '') + (waiting ? ' is-waiting' : '');
+    box.replaceChildren(...[
         h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', margin: '10px 0 6px', flexWrap: 'wrap' } },
             upToDate
                 ? h('span', { class: 'updates__state' }, KaonaCheck(), h('span', null, t('kp.updates.upToDate', { v: current || '?' })))
@@ -4340,7 +4450,7 @@ async function updatesSection({ platform, db, toast, updates, rerender }) {
             h('ul', null, notes.map((n) => h('li', null, n)))) : null,
         h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: !!auto, onchange: async (e) => { await db.settings.set('updates:auto', !!e.target.checked); toast(t('common.saved')); } }),
-            h('span', null, t('views.updates.auto'))));
+            h('span', null, t('views.updates.auto')))].filter(Boolean));
 }
 
 // The Microsoft Store package (packaging.rs): its version, and who updates it, without the updater.
@@ -4352,11 +4462,71 @@ async function storeUpdatesSection({ platform }) {
             h('span', { class: 'muted' }, t('store.updates'))));
 }
 
-const FADE_OPTIONS = () => [['0', t('views.fade.off')], ...[2, 4, 6, 8].map((n) => [String(n), t('views.fade.seconds', { n })])];
+const FADE_OPTIONS = () => [['0', t('views.settings.crossfadeOff')], ...[2, 4, 6, 8].map((n) => [String(n), t('views.fade.seconds', { n })])];
 // Réglages › Sources: where the music comes from, one line each (its mark,
 // its name, what it is, whether it answers); « Gérer » opens Sources.
 const KIND_LABELS = () => ({ jellyfin: t('views.kind.jellyfin'), emby: t('views.kind.emby'), plex: t('views.kind.plex'), subsonic: t('views.kind.subsonic'), uppwind: t('views.uppwind.title'), soundcloud: 'SoundCloud', spotify: 'Spotify' });
-function sourcesSummary({ library, platform, go }) {
+// « Masquer » / « Afficher » for the demonstration catalogue's row; the row's state follows.
+function demoToggle(library, id, toast) {
+    const btn = h('button', { class: 'btn btn--mini', type: 'button' });
+    const paint = () => {
+        const on = library.musicOn(id);
+        btn.textContent = on ? t('views.demo.hide') : t('views.demo.showShort');
+        btn.setAttribute('aria-pressed', String(!on));
+        const state = btn.parentNode && btn.parentNode.querySelector && btn.parentNode.querySelector('.src-row__state');
+        if (state) state.textContent = on ? '' : t('views.summary.musicOff');
+    };
+    btn.addEventListener('click', async () => {
+        const on = !library.musicOn(id);
+        try {
+            await library.setServerMusic(id, on);
+            if (toast) toast(t(on ? 'views.demo.shownToast' : 'views.demo.hiddenToast'));
+        } catch (ex) { if (toast) toast(t('views.failed', { msg: ex.message || ex }), 5000); }
+        paint();
+    });
+    paint();
+    return btn;
+}
+// An address of the account waiting for a yes (library.js askAddress): the whole address, never cut, and the two answers.
+function askedNote({ library, toast, server: s, rerender }) {
+    const asked = library.askedAddress && library.askedAddress(s.id);
+    if (!asked) return null;
+    const answer = (label, primary, run) => h('button', {
+        class: 'btn btn--mini' + (primary ? ' btn--primary' : ''), type: 'button',
+        onclick: async (e) => {
+            const both = [...e.currentTarget.parentElement.children];
+            for (const b of both) b.disabled = true;
+            try { await run(); } catch (ex) { toast(t('views.failed', { msg: ex.message || ex }), 6000); }
+            for (const b of both) b.disabled = false;
+            rerender();
+        },
+    }, label);
+    return h('div', { role: 'group', style: { marginTop: '8px', overflowWrap: 'anywhere' } },
+        asked.url ? h('div', null, t('sources.asked', { name: s.name, to: asked.url })) : null,
+        asked.spare ? h('div', null, t('sources.askedSpare', { name: s.name, to: asked.spare })) : null,
+        h('div', { class: 'muted', style: { fontSize: '12px', margin: '4px 0 8px' } }, t('sources.askedSub')),
+        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+            answer(t('sources.keep'), false, () => library.keepAddress(s.id)),
+            answer(t('sources.follow'), true, async () => { await library.acceptAddress(s.id, asked); toast(t('sources.followed', { name: s.name })); })));
+}
+// A session the server no longer accepts: sign in again, on the same row.
+function reconnectButton({ library, toast, server: s, rerender = null }) {
+    if (!library.isAccessExpired || !library.isAccessExpired(s.id)) return null;
+    return h('button', {
+        class: 'btn btn--primary btn--mini', type: 'button',
+        onclick: async () => {
+            const password = await promptSheet(t('sources.passwordFor', { user: s.username, name: s.name }), '', { type: 'password', ok: t('sources.reconnect'), empty: true });
+            if (password === null) return;
+            try {
+                await library.reconnectServer(s.id, password);
+                if (toast) toast(t('sources.reconnected', { name: s.name }));
+                if (rerender) rerender();
+            } catch (e) { if (toast) toast(t('views.failed', { msg: e.message || e }), 5000); }
+        },
+    }, t('sources.reconnect'));
+}
+
+function sourcesSummary({ library, platform, go, toast = null }) {
     const mark = (kind) => (kind === 'jellyfin' ? jellyfinMark('src-row__mark') : kind === 'soundcloud' ? soundcloudMark('src-row__mark') : kind === 'spotify' ? spotifyMark('src-row__mark') : icon('globe', { size: 18, cls: 'src-row__mark' }));
     const rows = [
         ...library.folders.map((f) => h('div', { class: 'src-row', title: f.path },
@@ -4366,11 +4536,18 @@ function sourcesSummary({ library, platform, go }) {
         ...(library.allServers || library.servers).map((s) => {
             const off = !!library.musicOn && !library.musicOn(s.id);
             const down = !off && library.isServerDown && library.isServerDown(s.id);
-            return h('div', { class: 'src-row', title: s.url || '' },
+            const demo = !!library.demoSourceId && s.id === library.demoSourceId();
+            const lost = !!library.isAccessExpired && library.isAccessExpired(s.id);
+            const denied = !!library.isAccessDenied && library.isAccessDenied(s.id);
+            const away = library.movedNote ? library.movedNote(s.id) : '';
+            return h('div', { class: 'src-row' + (demo ? ' src-row--demo' : ''), title: s.url || '' },
                 mark(s.kind),
                 h('span', { class: 'src-row__name' }, s.name),
                 h('span', { class: 'src-row__kind' }, KIND_LABELS()[s.kind] || t('views.src.server')),
-                h('span', { class: 'src-row__state' + (down ? ' is-down' : '') }, down ? t('views.summary.down') : off ? t('views.summary.musicOff') : ''));
+                h('span', { class: 'src-row__state' + (down || lost || denied || away ? ' is-down' : ''), title: away || null }, away ? t('sources.moved') : lost ? t('sources.expired') : denied ? t('sources.denied') : down ? t('views.summary.down') : off ? t('views.summary.musicOff') : ''),
+                reconnectButton({ library, toast, server: s }),
+                // The demonstration catalogue: hidden or shown again right here, without opening Sources.
+                demo && library.setServerMusic ? demoToggle(library, s.id, toast) : null);
         }),
     ];
     return h('div', { class: 'section' },
@@ -4381,7 +4558,7 @@ function sourcesSummary({ library, platform, go }) {
         !rows.length && go ? h('button', { class: 'btn btn--primary', onclick: () => go('/sources') }, t('views.emptyLibrary.addSource')) : null);
 }
 
-const CROSSFADE_OPTIONS = () => [['0', t('views.crossfade.off')], ...[4, 6, 8, 12].map((n) => [String(n), t('views.crossfade.seconds', { n })])];
+const CROSSFADE_OPTIONS = () => [['0', t('views.settings.crossfadeOff')], ...[4, 6, 8, 12].map((n) => [String(n), t('views.crossfade.seconds', { n })])];
 
 // The iPhone's sound: the native engine (KaonaAudio.swift, the default) or
 // the page's own player, as before; read at start (host-tauri.js).
@@ -4565,7 +4742,7 @@ function settingsAccountCard({ kaona, me, go }) {
         av,
         h('div', { class: 'set-acct__txt' },
             nameEl,
-            h('span', { class: 'set-acct__handle' }, handle ? '@' + handle : ''),
+            h('span', { class: 'set-acct__handle', dir: 'auto' }, handle ? '@' + handle : ''),
             me.email ? h('span', { class: 'set-acct__mail' }, me.email) : null),
         go ? h('button', { type: 'button', class: 'btn set-acct__edit', onclick: () => go('/profile') }, icon('pencil', { size: 14 }), h('span', null, t('profile.edit'))) : null);
     if (handle && kaona && typeof kaona.profile === 'function') {
@@ -4577,6 +4754,25 @@ function settingsAccountCard({ kaona, me, go }) {
         }).catch(() => {});
     }
     return card;
+}
+
+/** An administrator whose session does not open the administration: why, and the way in. Nothing for anyone else. */
+function adminAccessNote({ kaona, platform, toast, rerender }) {
+    if (typeof kaona.adminAccess !== 'function' || kaona.isAdmin() !== true || kaona.adminAccess() !== false) return null;
+    const text = t('access.admin');
+    return h('div', { class: 'kaccess-note' },
+        h('p', null, text),
+        kaona.me().email ? h('button', { type: 'button', class: 'btn', onclick: async () => {
+            const r = await emailSignIn({ kaona, device: deviceName(platform), text });
+            if (r === 'other') toast(t('access.other'), 5000);
+            if (r === 'same') { toast(t('views.settings.signedIn')); rerender(); }
+        } }, t('access.signIn')) : null);
+}
+
+/** What an account that leaves takes off this device (account-switch.js); Kaona Video's part inside Kaona Player only. */
+export function clearedNote() {
+    const inPlayer = document.documentElement.dataset.inPlayer === '1';
+    return h('div', { class: 'ask__body muted' }, h('p', null, t('accountSwitch.cleared')), inPlayer ? h('p', null, t('accountSwitch.clearedVideo')) : null);
 }
 
 export async function viewSettings({ kaona, platform, library, db, toast, rerender, sleep, setAccentFromCover, applyDesktopSettings, openMini: openMiniFn, shortcutsTaken = [], bus, announcer = null, audioOut = null, crossfade = null, go = null, themes = null, fx = null, autoplay = null, dataUsage = null }, query = null) {
@@ -4626,23 +4822,40 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     const account = me
         ? h('div', { class: 'form' },
             settingsAccountCard({ kaona, me, go }),
+            adminAccessNote({ kaona, platform, toast, rerender }),
             // « Messages » is in his profile now (Lucas, 22 nov.: a button at its top right, inbox.js entryButton).
             h('dl', { class: 'kv' },
-                h('dt', null, t('views.settings.mode')), h('dd', null, kaona.kind === 'mock' ? t('views.settings.demo') : kaona.baseUrl),
+                kaona.kind === 'mock' ? [h('dt', null, t('views.settings.mode')), h('dd', null, t('views.settings.demo'))] : null,
                 counters ? [h('dt', null, t('views.settings.listensSent')), h('dd', null, fmt(counters.listens)), h('dt', null, t('views.settings.likesOnAccount')), h('dd', null, fmt(counters.likes)), h('dt', null, t('views.settings.sourcesOnAccount')), h('dd', null, fmt(counters.sources || 0))] : null),
             h('div', { class: 'form__row' },
                 approving ? null : approveDeviceBlock({ kaona, toast, rerender }),
-                h('button', { class: 'btn', onclick: async () => { approving = null; await kaona.signOut(); await library.syncSources().catch(() => {}); notifyShell(); toast(t('views.settings.signedOut')); rerender(); } }, t('views.settings.signOut')),
-                // The account and all it holds erased on kaona-api (App Store rule 5.1.1(v)); this device keeps its library.
+                // What was this account's leaves the device (account-switch.js); its folders stay.
+                h('button', { class: 'btn', onclick: async () => {
+                    const signOut = { ok: t('views.settings.signOut') };
+                    if (!await askConfirm(t('accountSwitch.leave'), { ...signOut, body: clearedNote() })) return;
+                    approving = null;
+                    toast(t('accountSwitch.sending'), 15000);
+                    if (!await accountLeaving().flush() && !await askConfirm(t('accountSwitch.unsent'), { ...signOut, danger: true, careful: true })) return;
+                    await accountLeaving().leave();
+                } }, t('views.settings.signOut')),
+                // The account and all it holds erased on kaona-api (App Store rule 5.1.1(v)), and off this device.
                 typeof kaona.deleteAccount === 'function' ? h('button', { class: 'btn btn--danger', onclick: async () => {
-                    if (!await askConfirm(t('views.settings.deleteAccountConfirm', { email: me.email }))) return;
                     try {
+                        // Refused for the kind of session: signed in by e-mail, then asked again (session-access.js).
+                        const done = await deleteAccountFlow({
+                            kaona,
+                            confirm: (who) => askConfirm(t('views.settings.deleteAccountConfirm', { email: who.email }), { danger: true, careful: true, ok: t('views.settings.deleteAccount'), body: clearedNote() }),
+                            signIn: async () => {
+                                const r = await emailSignIn({ kaona, device: deviceName(platform), text: t('access.delete') });
+                                if (r === 'same') rerender();
+                                return r;
+                            },
+                        });
+                        if (done === 'other') toast(t('access.deleteOther'), 6000);
+                        if (done !== 'deleted') return;
                         approving = null;
-                        await kaona.deleteAccount();
-                        await library.syncSources().catch(() => {});
-                        notifyShell();
                         toast(t('views.settings.accountDeleted'), 4000);
-                        rerender();
+                        await accountLeaving().leave({ forget: true });
                     } catch (e) { toast(t('views.settings.deleteAccountFailed', { msg: e.message || e }), 5000); }
                 } }, t('views.settings.deleteAccount')) : null),
             approving ? approveDeviceBlock({ kaona, toast, rerender }) : null,
@@ -4725,6 +4938,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         h('p', { class: 'muted section__sub' }, t('legal.note')),
         h('div', { class: 'klegal' }, legal.terms ? legalLink('legal.terms', legal.terms) : null, legal.privacy ? legalLink('legal.privacy', legal.privacy) : null, legal.support ? legalLink('legal.support', legal.support) : null));
 
+    const aboutLink = (key, url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); openExternal(platform, url); } }, t(key));
     const aboutSection = h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('views.settings.about')),
         // What happened on this device, as text to paste when asking for help (journal.js).
@@ -4744,6 +4958,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('dt', null, t('views.settings.database')), h('dd', null, playerShell ? 'sqlite (kaona.db · kaona-video.db)' : db.kind),
             h('dt', null, t('views.settings.player')), h('dd', null, playerShell ? 'Kaona Player (Music + Video)' : 'uppwind-music-player (packages/music-player)'),
             h('dt', null, t('views.settings.listenRule')), h('dd', null, t('views.settings.listenRuleValue')),
+            h('dt', null, t('views.settings.licence')), h('dd', null, 'GNU GPL 3', ' · ', aboutLink('views.settings.sourceCode', SOURCE_URL), ' · ', aboutLink('views.settings.libraries', noticesUrl(platform))),
             // Kaona Player on a computer: the Atelier's MediaInfo, shipped in lib/ with its licence (Kaona Video's setup-tools.mjs).
             playerShell && !platform.mobile ? [h('dt', null, t('views.settings.bundledTools')), h('dd', null, t('views.settings.bundledToolsValue'), ' · ', h('a', { href: 'https://mediaarea.net/fr/MediaInfo', target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); openExternal(null, 'https://mediaarea.net/fr/MediaInfo'); } }, 'mediaarea.net'),
                 // GPL-2: where the source of the very version shipped is (scripts/setup-tools.mjs of Kaona Video).
@@ -4784,11 +4999,11 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     };
 
     if (playerRubric === 'general') {
-        const srcBlock = sourcesSummary({ library, platform, go });
+        const srcBlock = sourcesSummary({ library, platform, go, toast });
         if (srcBlock && ps && ps.sharedSourcesNote) {
             srcBlock.append(h('p', { class: 'muted', style: { fontSize: '12px', marginTop: '8px', marginBottom: 0 } }, ps.sharedSourcesNote, ps.jellyfinMusicNote ? ' ' + ps.jellyfinMusicNote : ''));
         }
-        return page(t('common.settings'), null,
+        return settingsPage(null,
             h('div', { class: 'section section--profile' }, h('h2', { class: 'section__title' }, t('kp.profile.title')), h('p', { class: 'muted section__sub' }, t('kp.profile.sub')), account),
             srcBlock,
             h('div', { class: 'section' },
@@ -4832,7 +5047,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         crossfade && crossfade.supported && !platform.bitPerfect ? h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
             h('span', null, t('views.settings.crossfade')),
             headSelect(String(await db.settings.get('audio:crossfade', 0)), CROSSFADE_OPTIONS(), t('views.settings.crossfade'), async (v) => { await db.settings.set('audio:crossfade', Number(v)); crossfade.configure(Number(v)); toast(t('common.saved')); }),
-            h('span', { class: 'muted', style: { fontSize: '12px' } }, t('views.settings.crossfadeNote'))) : null,
+            h('span', { class: 'muted form__note' }, t('views.settings.crossfadeNote'))) : null,
         crossfade && crossfade.supported && !platform.bitPerfect ? h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: (await db.settings.get('audio:crossfade-smart', true)) !== false, onchange: async (e) => { await db.settings.set('audio:crossfade-smart', !!e.target.checked); if (crossfade.setSmart) crossfade.setSmart(!!e.target.checked); toast(t('common.saved')); } }),
             t('views.settings.crossfadeSmart')) : null,
@@ -4841,7 +5056,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         crossfade && (!crossfade.supported || platform.bitPerfect) ? h('div', { class: 'form__row is-disabled', style: { alignItems: 'center', gap: '12px', marginBottom: '10px', opacity: '.6' } },
             h('span', null, t('views.settings.crossfade')),
             h('select', { class: 'select', disabled: true }, h('option', null, t('views.settings.crossfadeOff'))),
-            h('span', { class: 'muted', style: { fontSize: '12px' } }, platform.bitPerfect ? t('views.settings.crossfadeBitPerfect') : t('views.settings.crossfadeNative'))) : null,
+            h('span', { class: 'muted form__note' }, platform.bitPerfect ? t('views.settings.crossfadeBitPerfect') : t('views.settings.crossfadeNative'))) : null,
         h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: (await db.settings.get('autoplay:on', true)) !== false, onchange: async (e) => { await db.settings.set('autoplay:on', !!e.target.checked); if (autoplay) autoplay.refresh(); toast(t('common.saved')); } }),
             t('views.settings.autoplay')),
@@ -4877,7 +5092,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('credits:online', true)), onchange: async (e) => { await db.settings.set('credits:online', !!e.target.checked); toast(t('common.saved')); } }),
             t('credits.setting')),
-        h('label', { class: 'form__row' }, scrobbleBox, tx('views.settings.scrobble')));
+        h('label', { class: 'check' }, scrobbleBox, tx('views.settings.scrobble').trim()));
 
     const dataSection = h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('views.settings.data')),
@@ -4943,7 +5158,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
                     h('span', null, t('desk.layout.row')),
                     headSelect(deskLayout(), DESK_LAYOUTS.map((k) => [k, t('desk.layout.' + k)]), t('desk.layout.title'), (v) => setDeskLayout(v))))
             : null;
-        return page(t('common.settings'), null,
+        return settingsPage(null,
             deskSection,
             playbackSection,
             await fallbackSettings({ library, db, toast, rerender, kaona }),
@@ -4968,9 +5183,9 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     }
 
     // « Signaler un bug » beside the title (bug-report.js); under Kaona Player the shell shows its own.
-    return pageWith(t('common.settings'), null, bugButton({ playerShell, platform }),
+    return settingsPage(bugButton({ playerShell, platform }),
         h('div', { class: 'section section--profile' }, h('h2', { class: 'section__title' }, t('kp.profile.title')), h('p', { class: 'muted section__sub' }, t('kp.profile.sub')), account),
-        sourcesSummary({ library, platform, go }),
+        sourcesSummary({ library, platform, go, toast }),
         playbackSection,
         appearanceSection({ themes, toast }),
         await fallbackSettings({ library, db, toast, rerender, kaona }),
@@ -5018,7 +5233,7 @@ export async function viewTrack(id, { library, player, toast, go }) {
     const aRoute = track.artist ? artistRoute(track, library) : '';
     const albRoute = track.album && library.canOpenAlbum && library.canOpenAlbum(track) ? '/album/' + encodeURIComponent(track.albumKey) : '';
     const liked = () => !!(library.isLiked && library.isLiked(track.id));
-    const likeBtn = h('button', { class: 'hero__icon track-like' + (liked() ? ' is-on' : ''), title: t('views.rows.like'), 'aria-label': t('views.rows.like'), onclick: () => { const on = library.toggleLike(track.id); likeBtn.classList.toggle('is-on', on); likeGesture(likeBtn, on); } }, '♥\uFE0E');
+    const likeBtn = h('button', { class: 'hero__icon track-like' + (liked() ? ' is-on' : ''), title: t('views.rows.like'), 'aria-label': t('views.rows.like'), onclick: () => { const on = library.toggleLike(track.id); likeBtn.classList.toggle('is-on', on); likeGesture(likeBtn, on); } }, icon('liked', { size: 18 }));
     const pageEl = h('div', { class: 'page page--album page--track' },
         h('div', { class: 'hero' },
             art(thumb(track.cover || '', 600), { cls: 'hero__art', alt: track.title }),
@@ -5030,11 +5245,11 @@ export async function viewTrack(id, { library, player, toast, go }) {
                     track.album ? ' · ' : '', albRoute ? h('a', { class: 'row__link', href: '#' + albRoute }, track.album) : track.album || '',
                     track.year ? ' · ' + track.year : '', track.durationMs ? ' · ' + fmtTime(track.durationMs / 1000) : ''),
                 h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', disabled: !player || track.unavailable, onclick: play }, '▶ ' + t('views.play')),
+                    h('button', { class: 'btn btn--primary hero__play', disabled: !player || track.unavailable, onclick: play }, icon('play', { size: 15 }), t('views.play')),
                     likeBtn,
                     player ? h('button', { class: 'btn hero__wide', onclick: () => { if (library.armNamed && String(track.id).startsWith('named:')) library.armNamed(track.id); player.addToQueue([track.id]); queueGesture(); toast(t('views.addedToQueue')); } }, t('views.row.queue')) : null,
-                    choosePlaylistFn ? h('button', { class: 'btn hero__wide', onclick: () => choosePlaylistFn([track.id]) }, '+ Playlist') : null,
-                    h('button', { class: 'btn hero__wide', onclick: () => go('/discover?seed=' + encodeURIComponent(track.id)) }, t('discover2.fromHere')),
+                    choosePlaylistFn && !strictTrack(track) ? h('button', { class: 'btn hero__wide', onclick: () => choosePlaylistFn([track.id]) }, '+ Playlist') : null,
+                    strictTrack(track) ? null : h('button', { class: 'btn hero__wide', onclick: () => go('/discover?seed=' + encodeURIComponent(track.id)) }, t('discover2.fromHere')),
                     shareButton(() => shareTrack(track)),
                     h('button', { class: 'hero__icon hero__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); trackSheet(track, { addToPlaylist: choosePlaylistFn, at: pointerFine() ? { x: r.right - 260, y: r.bottom + 4 } : null }); } }, dotsIcon())))));
     tintFromCover(pageEl, track.cover || '');
@@ -5095,7 +5310,7 @@ export async function viewRelease(ref, { library, player, toast, go, platform = 
                 h('div', { class: 'hero__sub' }, aRoute ? h('a', { class: 'row__link', href: '#' + aRoute }, rel.artist) : rel.artist,
                     rel.year ? ' · ' + rel.year : '', ' · ' + t('common.trackCount', { n: tracks.length }), total ? ' · ' + fmtDuration(total) : ''),
                 h('div', { class: 'hero__actions' },
-                    h('button', { class: 'btn btn--primary hero__play', disabled: !player || !ids.length, onclick: () => playAll() }, '▶ ' + t('views.play')),
+                    h('button', { class: 'btn btn--primary hero__play', disabled: !player || !ids.length, onclick: () => playAll() }, icon('play', { size: 15 }), t('views.play')),
                     h('button', { class: 'btn hero__mix', disabled: !player || !ids.length, onclick: () => playAll({ shuffle: true, random: true }) }, icon('shuffle', { size: 22, cls: 'hero__ico' }), h('span', { class: 'hero__label' }, t('common.shuffle'))),
                     player && ids.length ? h('button', { class: 'btn hero__wide', onclick: () => { ids.forEach((x) => library.armNamed && library.armNamed(x)); player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); } }, t('views.row.queue')) : null,
                     rel.url ? h('button', { class: 'btn hero__wide', onclick: () => openExternal(platform, rel.url) }, t('views.release.openThere', { name: ref.startsWith('dz') ? 'Deezer' : 'Apple Music' })) : null,

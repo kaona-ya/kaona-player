@@ -36,7 +36,7 @@ function fakeApi({ lookup = {} } = {}) {
             return reply(200, { token, user: { id: 'u1', email: b.email, handle: 'lucas' }, expiresAt: Date.now() + 1e9 });
         }
         if (method === 'POST' && path === '/v1/auth/device-code') {
-            const code = 'ABCD-EFG' + ++n; codes.set(code.replace('-', ''), { pollToken: 'poll' + n, device: b.device, email: null });
+            const code = 'ABCD-EFG' + ++n; codes.set(code.replace('-', ''), { pollToken: 'poll' + n, device: b.device, app: b.app, email: null });
             return reply(200, { code, pollToken: 'poll' + n, expiresAt: Date.now() + 300000, interval: 2 });
         }
         if (method === 'POST' && path === '/v1/auth/device-code/poll') {
@@ -51,7 +51,7 @@ function fakeApi({ lookup = {} } = {}) {
             if (!email) return reply(401, { error: 'connexion requise' });
             const c = codes.get(String(b.code).toUpperCase().replace(/[\s-]+/g, ''));
             if (!c) return reply(404, { error: 'code inconnu ou expiré' });
-            if (path.endsWith('/lookup')) return reply(200, { device: c.device, expiresAt: Date.now() + 300000, ...lookup });
+            if (path.endsWith('/lookup')) return reply(200, { device: c.device, app: c.app || null, expiresAt: Date.now() + 300000, ...lookup });
             c.email = email;
             return reply(200, { ok: true, device: c.device });
         }
@@ -120,7 +120,9 @@ export async function pairingTests(test) {
 
         const shown = await phone.kaona.startDeviceSignIn({ device: 'Kaona mobile · Android' });
         assert.equal(await phone.kaona.pollDeviceSignIn(shown.pollToken), null);
-        assert.equal((await pc.kaona.lookupDeviceCode(shown.code)).device, 'Kaona mobile · Android');
+        const asked = await pc.kaona.lookupDeviceCode(shown.code);
+        assert.equal(asked.device, 'Kaona mobile · Android');
+        assert.equal(asked.app, 'kaona-player', 'the code says which app asks for its session');
         await pc.kaona.approveDeviceCode(shown.code);
         assert.equal((await phone.kaona.pollDeviceSignIn(shown.pollToken)).email, 'lucas@example.org');
 

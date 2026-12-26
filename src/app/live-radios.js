@@ -20,7 +20,7 @@ export const LOGOS = {
     dublab: new URL('./radio-logos/dublab.png', import.meta.url).href,
     kexp: new URL('./radio-logos/kexp.png', import.meta.url).href,
     // 22 Nov. 2026 (Lucas: « les logos »): from each radio's site (apple-touch-icon, manifest, logo of its pages),
-    // SomaFM's and laut.fm's own station images; drawn at 256 px on the radio's colour. FluxFM keeps its initials.
+    // laut.fm's own station images; drawn at 256 px on the radio's colour. FluxFM keeps its initials.
     ahfm: new URL('./radio-logos/ahfm.webp', import.meta.url).href,
     bassdrive: new URL('./radio-logos/bassdrive.webp', import.meta.url).href,
     bristolsound: new URL('./radio-logos/bristolsound.webp', import.meta.url).href,
@@ -74,21 +74,6 @@ export const LOGOS = {
     rinsefr: new URL('./radio-logos/rinsefr.webp', import.meta.url).href,
     rp: new URL('./radio-logos/rp.webp', import.meta.url).href,
     soho: new URL('./radio-logos/soho.webp', import.meta.url).href,
-    soma7soul: new URL('./radio-logos/soma7soul.webp', import.meta.url).href,
-    somabeat: new URL('./radio-logos/somabeat.webp', import.meta.url).href,
-    somacliq: new URL('./radio-logos/somacliq.webp', import.meta.url).href,
-    somadeep: new URL('./radio-logos/somadeep.webp', import.meta.url).href,
-    somadubstep: new URL('./radio-logos/somadubstep.webp', import.meta.url).href,
-    somafluid: new URL('./radio-logos/somafluid.webp', import.meta.url).href,
-    somagroove: new URL('./radio-logos/somagroove.webp', import.meta.url).href,
-    somaindie: new URL('./radio-logos/somaindie.webp', import.meta.url).href,
-    somalush: new URL('./radio-logos/somalush.webp', import.meta.url).href,
-    soman5md: new URL('./radio-logos/soman5md.webp', import.meta.url).href,
-    somapoptron: new URL('./radio-logos/somapoptron.webp', import.meta.url).href,
-    somasonic: new URL('./radio-logos/somasonic.webp', import.meta.url).href,
-    somasynph: new URL('./radio-logos/somasynph.webp', import.meta.url).href,
-    somatrip: new URL('./radio-logos/somatrip.webp', import.meta.url).href,
-    somavapor: new URL('./radio-logos/somavapor.webp', import.meta.url).href,
     soweto: new URL('./radio-logos/soweto.webp', import.meta.url).href,
     subcity: new URL('./radio-logos/subcity.webp', import.meta.url).href,
     subfm: new URL('./radio-logos/subfm.webp', import.meta.url).href,
@@ -136,9 +121,6 @@ export const STATIONS = [
     { id: 'netil', logo: 'netil', name: 'Netil Radio', where: 'Londres', tag: 'House, garage', url: 'https://netilradio.out.airtime.pro/netilradio_a', colors: ['#38bdf8', '#082f49'] },
     { id: 'soho', logo: 'soho', name: 'Soho Radio', where: 'Londres', tag: 'House, disco, indie', url: 'https://sohoradiomusic.doughunt.co.uk:8010/320mp3', colors: ['#ef4444', '#450a0a'] },
     { id: 'raheem', name: 'Radio Raheem', where: 'Milan', tag: 'House, disco', url: 'https://radioraheem.out.airtime.pro/radioraheem_a', colors: ['#a3e635', '#1a2e05'] },
-    { id: 'somabeat', logo: 'somabeat', name: 'SomaFM Beat Blender', where: 'San Francisco', tag: 'Deep house, downtempo', url: 'https://ice2.somafm.com/beatblender-128-mp3', colors: ['#8b5cf6', '#1e1b4b'] },
-    { id: 'somagroove', logo: 'somagroove', name: 'SomaFM Groove Salad', where: 'San Francisco', tag: 'Downtempo, chill', url: 'https://ice2.somafm.com/groovesalad-128-mp3', colors: ['#84cc16', '#1a2e05'] },
-    { id: 'somafluid', logo: 'somafluid', name: 'SomaFM Fluid', where: 'San Francisco', tag: 'Beats instrumentaux', url: 'https://ice2.somafm.com/fluid-128-mp3', colors: ['#06b6d4', '#083344'] },
     { id: 'fluxchill', name: 'FluxFM Chillhop', where: 'Berlin', tag: 'Lofi, chillhop', url: 'https://streams.fluxfm.de/Chillhop/mp3-320/audio/', colors: ['#f97316', '#431407'] },
     // Électronique, expérimental
     { id: 'igfm1', logo: 'igfm', name: 'Intergalactic FM 1', where: 'La Haye', tag: 'Electro, italo', url: 'https://radio.intergalactic.fm/1', colors: ['#e11d48', '#1c1917'] },
@@ -155,19 +137,11 @@ export const STATIONS = [
     { id: 'relativa', logo: 'relativa', name: 'Radio Relativa', where: 'Madrid', tag: 'Électronique, expérimental', url: 'https://streamer.radio.co/sd6131729c/listen', colors: ['#fb7185', '#4c0519'] },
     { id: 'tilos', logo: 'tilos', name: 'Tilos Rádió', where: 'Budapest', tag: 'Électronique, éclectique', url: 'https://stream.tilos.hu/tilos', colors: ['#22d3ee', '#164e63'] },
     { id: 'bassdrive', logo: 'bassdrive', name: 'Bassdrive', where: 'En ligne', tag: 'Drum and bass', url: 'https://ice.bassdrive.net/stream', colors: ['#f97316', '#1c1917'] },
-    { id: 'somacliq', logo: 'somacliq', name: 'SomaFM cliqhop idm', where: 'San Francisco', tag: 'IDM, electronica', url: 'https://ice2.somafm.com/cliqhop-128-mp3', colors: ['#a855f7', '#2e1065'] },
-    { id: 'somasynph', logo: 'somasynph', name: 'SomaFM Synphaera', where: 'San Francisco', tag: 'Ambient électronique', url: 'https://ice2.somafm.com/synphaera-128-mp3', colors: ['#3b82f6', '#172554'] },
-    { id: 'somadeep', logo: 'somadeep', name: 'SomaFM Deep Space One', where: 'San Francisco', tag: 'Ambient spatial', url: 'https://ice2.somafm.com/deepspaceone-128-mp3', colors: ['#1e40af', '#020617'] },
-    { id: 'soman5md', logo: 'soman5md', name: 'SomaFM n5MD', where: 'San Francisco', tag: 'Electronica, post-rock', url: 'https://ice2.somafm.com/n5md-128-mp3', colors: ['#64748b', '#020617'] },
-    { id: 'somavapor', logo: 'somavapor', name: 'SomaFM Vaporwaves', where: 'San Francisco', tag: 'Vaporwave', url: 'https://ice2.somafm.com/vaporwaves-128-mp3', colors: ['#ec4899', '#3b0764'] },
     { id: 'plaza', logo: 'plaza', name: 'Nightwave Plaza', where: 'En ligne', tag: 'Vaporwave, future funk', url: 'https://radio.plaza.one/mp3', colors: ['#f0abfc', '#4c1d95'] },
     // Indie, shoegaze, alternatif
-    { id: 'somalush', logo: 'somalush', name: 'SomaFM Lush', where: 'San Francisco', tag: 'Dream pop', url: 'https://ice2.somafm.com/lush-128-mp3', colors: ['#f9a8d4', '#831843'] },
     { id: 'dkfm', name: 'DKFM Shoegaze Radio', where: 'Toronto', tag: 'Shoegaze', url: 'https://kathy.torontocast.com:2005/stream', colors: ['#94a3b8', '#1e293b'] },
     { id: 'lautshoe', logo: 'lautshoe', name: 'laut.fm Shoegaze', where: 'Allemagne', tag: 'Shoegaze, noise pop', url: 'https://shoegaze.stream.laut.fm/shoegaze', colors: ['#c4b5fd', '#2e1065'] },
     { id: 'lautdream', logo: 'lautdream', name: 'Dreampop Radio', where: 'Allemagne', tag: 'Dream pop', url: 'https://dreampopradio.stream.laut.fm/dreampopradio', colors: ['#fbcfe8', '#4a044e'] },
-    { id: 'somaindie', logo: 'somaindie', name: 'SomaFM Indie Pop Rocks!', where: 'San Francisco', tag: 'Indie pop, indie rock', url: 'https://ice2.somafm.com/indiepop-128-mp3', colors: ['#fb923c', '#431407'] },
-    { id: 'somapoptron', logo: 'somapoptron', name: 'SomaFM PopTron', where: 'San Francisco', tag: 'Électro-pop, indie dance', url: 'https://ice2.somafm.com/poptron-128-mp3', colors: ['#e879f9', '#3b0764'] },
     { id: 'kcrwe24', logo: 'kcrw', name: 'KCRW Eclectic24', where: 'Los Angeles', tag: 'Indie, électronique', url: 'https://streams.kcrw.com/e24_mp3', colors: ['#f97316', '#111827'] },
     { id: 'wfmu', logo: 'wfmu', name: 'WFMU', where: 'Jersey City', tag: 'Freeform, bizarre', url: 'https://stream0.wfmu.org/freeform-128k', colors: ['#0f766e', '#042f2e'] },
     { id: 'wfmudrum', logo: 'wfmu', name: 'WFMU Give the Drummer Radio', where: 'Jersey City', tag: 'Rythmique, éclectique', url: 'https://stream0.wfmu.org/drummer', colors: ['#115e59', '#020617'] },
@@ -215,11 +189,9 @@ export const STATIONS = [
     { id: 'wiphop', logo: 'wiphop', name: 'WipHop Beatz', where: 'En ligne (laut.fm)', tag: 'Boom bap, hip-hop soulful', group: 'Rap & hip-hop', url: 'https://wiphopbeatz.stream.laut.fm/wiphopbeatz', colors: ['#ec4899', '#500724'] },
     { id: 'novasoul', logo: 'nova', name: 'Nova Soul', where: 'Paris', tag: 'Soul, R&B', group: 'R&B & soul', url: 'https://nova-soul.ice.infomaniak.ch/nova-soul-128.mp3', colors: ['#ec4899', '#500724'] },
     { id: 'ntsfeelings', logo: 'nts', name: 'NTS Feelings', where: 'Londres', tag: 'Soul, gospel, boogie', group: 'R&B & soul', url: 'https://stream-mixtape-geo.ntslive.net/mixtape27', colors: ['#a855f7', '#2e1065'] },
-    { id: 'soma7soul', logo: 'soma7soul', name: 'SomaFM Seven Inch Soul', where: 'San Francisco', tag: 'Soul vintage en 45 tours', group: 'R&B & soul', url: 'https://ice2.somafm.com/7soul-128-mp3', colors: ['#64748b', '#0f172a'] },
     { id: 'jazz24', logo: 'jazz24', name: 'Jazz24', where: 'Seattle', tag: 'Jazz', group: 'Funk, jazz & groove', url: 'https://knkx-live-a.edge.audiocdn.com/6285_128k', colors: ['#f43f5e', '#4c0519'] },
     { id: 'wwoz', logo: 'wwoz', name: 'WWOZ', where: 'La Nouvelle-Orléans', tag: 'Jazz, funk, soul de La Nouvelle-Orléans', group: 'Funk, jazz & groove', url: 'https://wwoz-sc.streamguys1.com/wwoz-hi.mp3', colors: ['#22c55e', '#052e16'] },
     { id: 'swissjazz', logo: 'swissjazz', name: 'Radio Swiss Jazz', where: 'Bâle', tag: 'Jazz, swing, soul', group: 'Funk, jazz & groove', url: 'https://stream.srg-ssr.ch/srgssr/rsj/mp3/128', colors: ['#ec4899', '#500724'] },
-    { id: 'somasonic', logo: 'somasonic', name: 'SomaFM Sonic Universe', where: 'San Francisco', tag: 'Jazz moderne, fusion', group: 'Funk, jazz & groove', url: 'https://ice2.somafm.com/sonicuniverse-128-mp3', colors: ['#64748b', '#0f172a'] },
     { id: 'ntsexpansions', logo: 'nts', name: 'NTS Expansions', where: 'Londres', tag: 'Jazz, spiritual, fusion', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape3', colors: ['#22c55e', '#052e16'] },
     { id: 'ntspoolside', logo: 'nts', name: 'NTS Poolside', where: 'Londres', tag: 'Balearic, boogie, sophisti-pop', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape4', colors: ['#64748b', '#0f172a'] },
     { id: 'flyfm', logo: 'flyfm', name: 'FLY FM', where: 'En ligne (laut.fm)', tag: 'City pop', group: 'Funk, jazz & groove', url: 'https://flyfm.stream.laut.fm/flyfm', colors: ['#0ea5e9', '#082f49'] },
@@ -227,9 +199,7 @@ export const STATIONS = [
     { id: 'technofm', name: 'Techno.FM', where: 'Royaume-Uni', tag: 'Techno, émissions de DJ', group: 'Techno & minimal', url: 'https://stream.techno.fm/radio1.mp3', colors: ['#eab308', '#422006'] },
     { id: 'dnbradio', logo: 'dnbradio', name: 'DnB Radio', where: 'En ligne', tag: 'Drum and bass', group: 'Drum and bass & bass', url: 'https://azura.drmnbss.org/listen/dnbradio/radio.mp3', colors: ['#ec4899', '#500724'] },
     { id: 'nr1dnb', logo: 'nr1dnb', name: 'NR1 DNB Radio', where: 'Royaume-Uni', tag: 'Drum and bass', group: 'Drum and bass & bass', url: 'https://radio.listen-nr1dnb.com/listen/nr1_dnb_radio/radio.mp3', colors: ['#6366f1', '#1e1b4b'] },
-    { id: 'somadubstep', logo: 'somadubstep', name: 'SomaFM Dub Step Beyond', where: 'San Francisco', tag: 'Dubstep, dub, deep bass', group: 'Drum and bass & bass', url: 'https://ice2.somafm.com/dubstep-128-mp3', colors: ['#f43f5e', '#4c0519'] },
     { id: 'ahfm', logo: 'ahfm', name: 'AH.FM', where: 'En ligne', tag: 'Trance, progressive', group: 'Trance & rave', url: 'https://eu.ah.fm/live', colors: ['#f97316', '#431407'] },
-    { id: 'somatrip', logo: 'somatrip', name: 'SomaFM The Trip', where: 'San Francisco', tag: 'House progressive, trance', group: 'Trance & rave', url: 'https://ice2.somafm.com/thetrip-128-mp3', colors: ['#0ea5e9', '#082f49'] },
     { id: 'psyndora', logo: 'psyndora', name: 'Psyndora Psytrance', where: 'Grèce', tag: 'Psytrance', group: 'Trance & rave', url: 'https://cast.magicstreams.gr/sc/psyndora/stream', colors: ['#64748b', '#0f172a'] },
     { id: 'dopesoundz', logo: 'dopesoundz', name: 'Radio Dope Soundz', where: 'En ligne (laut.fm)', tag: 'Breakcore, électro', group: 'Breakcore & hyperpop', url: 'https://radiodopesoundzfm.stream.laut.fm/radiodopesoundzfm', colors: ['#22c55e', '#052e16'] },
     { id: 'lauthyperpop', logo: 'lauthyperpop', name: 'laut.fm Hyperpop', where: 'En ligne (laut.fm)', tag: 'Hyperpop', group: 'Breakcore & hyperpop', url: 'https://hyperpop.stream.laut.fm/hyperpop', colors: ['#14b8a6', '#042f2e'] },
@@ -267,12 +237,12 @@ const GROUP_OF = new Map([
     ...G('House & garage', 'rinse swu foundation netil soho raheem rinsefr ola radio80k fluxclub'),
     ...G('Techno & minimal', 'operator subcity fluxberlin'),
     ...G('Drum and bass & bass', 'subfm kool bassdrive'),
-    ...G('Électronique', 'fipelectro kiosk refuge dublab noods igfm1 palanga quantica movement somacliq lyl tsugi pinata dublabde fluxelektro'),
-    ...G('Ambient & expérimental', 'igfm3 ida relativa somasynph somadeep soman5md grenouille cashmere reboot'),
-    ...G('Downtempo, lofi & trip-hop', 'somabeat somagroove somafluid fluxchill rpmellow'),
-    ...G('Indie, rock & shoegaze', 'fiprock fippop kexp somalush dkfm lautshoe lautdream somaindie somapoptron kxlu fm4 campusparis couleur3 bytefm fluxfm egofm dlfnova fritz'),
+    ...G('Électronique', 'fipelectro kiosk refuge dublab noods igfm1 palanga quantica movement lyl tsugi pinata dublabde fluxelektro'),
+    ...G('Ambient & expérimental', 'igfm3 ida relativa grenouille cashmere reboot'),
+    ...G('Downtempo, lofi & trip-hop', 'fluxchill rpmellow'),
+    ...G('Indie, rock & shoegaze', 'fiprock fippop kexp dkfm lautshoe lautdream kxlu fm4 campusparis couleur3 bytefm fluxfm egofm dlfnova fritz'),
     ...G('Funk, jazz & groove', 'fipjazz fipgroove worldwide igfm2 mellotron djam'),
-    ...G('Synthwave & rétro', 'somavapor plaza'),
+    ...G('Synthwave & rétro', 'plaza'),
     ...G('Monde & afro', 'fipworld fipreggae alhara oroko'),
 ]);
 /** A station's folder: its own (`group`), the list's, « Mes radios » for one he added. */
@@ -303,14 +273,56 @@ export const HLS_PREFIX = 'kaona-stream:' + PREFIX;
 // The stations played through the app's local relay where it exists (live_relay.rs, `a?u=`): it asks for the
 // stream with its titles, filters the titles out and leaves out the sound of a segment they mark.
 const AD_MARKED = new Set(['nova', 'kexp', 'meuh', 'egofm', 'lautshoe', 'lautdream', 'tsugi', 'fluxfm', 'fluxchill', 'fluxelektro', 'fluxclub', 'fluxberlin', 'novahiphop', 'novasoul', 'novamonde', 'novadanse']);
-// SomaFM refuses a stream asked from another page (403 with the app's Referer, checked on 22 Nov.): through the
-// relay too, which sends none. Elsewhere (phones, Mac, Linux) its channels do not play yet.
-const relayed = (st) => AD_MARKED.has(st.id) || /^https:\/\/ice\d\.somafm\.com\//.test(st.url || '');
+
+// Stations of an earlier list, by their name only: one he had put in his order, hidden, chosen for the alarm or
+// left in the player keeps its name, and says it is no longer offered. No address: nothing plays.
+const RETIRED = new Map(Object.entries({
+    somabeat: 'SomaFM Beat Blender',
+    somagroove: 'SomaFM Groove Salad',
+    somafluid: 'SomaFM Fluid',
+    somacliq: 'SomaFM cliqhop idm',
+    somasynph: 'SomaFM Synphaera',
+    somadeep: 'SomaFM Deep Space One',
+    soman5md: 'SomaFM n5MD',
+    somavapor: 'SomaFM Vaporwaves',
+    somalush: 'SomaFM Lush',
+    somaindie: 'SomaFM Indie Pop Rocks!',
+    somapoptron: 'SomaFM PopTron',
+    soma7soul: 'SomaFM Seven Inch Soul',
+    somasonic: 'SomaFM Sonic Universe',
+    somadubstep: 'SomaFM Dub Step Beyond',
+    somatrip: 'SomaFM The Trip',
+}));
+/** A station no longer in the list, by its id, or null; `edits`: the name he had given it. */
+export function retiredStation(id, edits = null) {
+    if (!RETIRED.has(id)) return null;
+    const own = edits && edits[id];
+    return { ...withEdit({ id, name: RETIRED.get(id), colors: ['#64748b', '#0f172a'] }, own && { name: own.name, art: own.art }), url: '', retired: true };
+}
+
+// SomaFM asks that its streams not be sent on by others: an address of theirs he added himself is read from
+// where it is, never through one of the app's relays (adFreeUrl, audio-output.js).
+export function directOnly(url) {
+    try { return /(^|\.)somafm\.com$/i.test(new URL(String(url || '')).hostname); } catch { return false; }
+}
+// A station's own site, for that message: by the host of its stream, '' when not known.
+const SITES = [
+    [/(^|\.)somafm\.com$/, 'https://somafm.com/'],
+    [/(^|\.)ntslive\.net$/, 'https://www.nts.live/'],
+    [/(^|\.)radiofrance\.fr$/, 'https://www.radiofrance.fr/'],
+];
+export function siteOf(st) {
+    let host = '';
+    try { host = new URL(st.url).hostname.toLowerCase(); } catch { return ''; }
+    const found = SITES.find(([re]) => re.test(host));
+    return found ? found[1] : '';
+}
+
 /**
  * How this device plays the radios: FIP by HLS (`hls`) on Windows, where hls.js plays it in the page, and on the
  * iPhone, whose engine (AVPlayer) plays HLS itself; there the local relay too (`relay`, platform.liveBase,
- * live_relay.rs). Elsewhere (Android's
- * engine, Linux's GStreamer, the Mac) each station's own stream, as before: not tried there.
+ * live_relay.rs), for the stations of AD_MARKED. Elsewhere (Android's engine, Linux's GStreamer, the Mac)
+ * each station's own stream: not tried there.
  */
 export function liveWay(platform) {
     const hls = !!(platform && ((platform.os === 'windows' && !platform.mobile) || platform.os === 'ios'));
@@ -318,7 +330,8 @@ export function liveWay(platform) {
 }
 
 /** The address a station plays from: through the local relay (`relay`: platform.liveBase), or its own. */
-export const adFreeUrl = (st, relay = '') => (relay && st && !st.custom && relayed(st) ? relay + '/a?u=' + encodeURIComponent(st.url) : st.url);
+export const adFreeUrl = (st, relay = '') => (relay && st && !st.custom && AD_MARKED.has(st.id) ? relay + '/a?u=' + encodeURIComponent(st.url) : st.url);
+
 export const CUSTOM_KEY = 'radios:custom';
 export const CUSTOM_MAX = 50;
 
@@ -387,7 +400,9 @@ export function stationCover(st) {
 }
 
 /** The player's track for a station (a song of passage): no duration, its stream as the source. */
-export function stationTrack(st, { liveWord = 'En direct', now = null, songArt = true, hls = false, relay = '' } = {}) {
+export function stationTrack(st, { liveWord = 'En direct', goneWord = '', now = null, songArt = true, hls = false, relay = '' } = {}) {
+    // No longer in the list: its name, and that it is gone; no source.
+    if (st.retired) return { id: PREFIX + st.id, title: st.name, artist: goneWord, album: '', cover: stationCover(st), duration: 0, streamUrl: '', live: true };
     // `hls`: this device plays FIP by its HLS stream; `relay`: the local relay's address (live-view.js).
     const streamUrl = hls && hlsUrl(st) ? HLS_PREFIX + st.id : adFreeUrl(st, relay);
     // What it plays now (live-now.js): the song and its artist, the station as the album; its cover if the radio

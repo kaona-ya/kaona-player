@@ -4,17 +4,10 @@
 // what his library holds. Each tile shows when its numbers come; none is made up.
 
 import { h } from './dom.js';
-import { t } from './i18n.js';
+import { t, compactCount as fmt } from './i18n.js';
+import { deezerNumbers } from './artist-catalog.js';
 
 const WEEK = 7 * 86400000;
-const fmt = (n) => {
-    const v = Number(n) || 0;
-    if (v >= 1e9) return (v / 1e9).toFixed(v >= 1e10 ? 0 : 1).replace('.0', '') + ' Md';
-    if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace('.0', '') + ' M';
-    if (v >= 1e4) return Math.round(v / 1e3) + ' k';
-    return v.toLocaleString();
-};
-const fold = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** His listens of this artist: { plays, rank (among his artists, 1 = most played), share (0–1), weeks: [12] }. */
 export function ownStats(log, artistId, now = Date.now()) {
@@ -68,7 +61,7 @@ const tile = (label, value, sub = null, extra = null, cls = '') => h('div', { cl
 
 /**
  * The block, drawn at once with his own numbers; the world's tiles join when they answer.
- * `lf`: kaona.lastfmArtist's answer (its `info` when the server gives it), or null.
+ * `lf`: kaona.lastfmArtist's answer (its `info` when the server gives it), a promise of it, or null.
  */
 export function artistStats({ artist, albums, library, lf = null, fetchImpl = null }) {
     const grid = h('div', { class: 'astats__grid' });
@@ -88,24 +81,25 @@ export function artistStats({ artist, albums, library, lf = null, fetchImpl = nu
     const mins = Math.round(albums.reduce((m, a) => m + (Number(a.durationMs) || 0), 0) / 60000);
     grid.append(tile(t('artist.stats.library'), String(albums.length), t('artist.stats.libraryAlbums', { n: tracks }) + (mins ? ' · ' + t('artist.stats.minutes', { n: mins }) : '')));
     // Last.fm: the artist's numbers when the server gives them (info), else its most popular song's listeners.
-    const info = lf && lf.info;
-    if (info && (info.listeners || info.playcount)) {
-        grid.append(tile(t('artist.stats.lastfmListeners'), fmt(info.listeners), t('artist.stats.lastfmPlays', { n: fmt(info.playcount) }), null, 'astats__tile--lastfm'));
-        if (info.userplaycount) grid.append(tile(t('artist.stats.yourScrobbles'), fmt(info.userplaycount), t('artist.stats.onLastfm'), null, 'astats__tile--lastfm'));
-    } else if (lf && Array.isArray(lf.tracks) && lf.tracks.length) {
-        const top = lf.tracks.reduce((a, b) => ((b.listeners || 0) > (a.listeners || 0) ? b : a), lf.tracks[0]);
-        if (top && top.listeners) grid.append(tile(t('artist.stats.topSong'), fmt(top.listeners), t('artist.stats.topSongSub', { title: top.name }), null, 'astats__tile--lastfm'));
-    }
-    // Deezer's fans (its public API).
-    const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
-    if (doFetch) {
-        doFetch('https://api.deezer.com/search/artist?limit=8&q=' + encodeURIComponent(artist.name), { headers: { Accept: 'application/json' } })
-            .then((r) => (r && r.ok ? r.json() : null))
-            .then((d) => {
-                const m = d && (d.data || []).filter((a) => fold(a.name) === fold(artist.name)).sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0))[0];
-                if (m && m.nb_fan) grid.append(tile(t('artist.stats.deezerFans'), fmt(m.nb_fan), m.nb_album ? t('artist.stats.deezerAlbums', { n: m.nb_album }) : null, null, 'astats__tile--deezer'));
-            })
-            .catch(() => {});
+    const deezerPlace = h('span', { hidden: true });
+    grid.append(deezerPlace);
+    const lastfm = (ans) => {
+        const info = ans && ans.info;
+        if (info && (info.listeners || info.playcount)) {
+            deezerPlace.before(tile(t('artist.stats.lastfmListeners'), fmt(info.listeners), t('artist.stats.lastfmPlays', { n: fmt(info.playcount) }), null, 'astats__tile--lastfm'));
+            if (info.userplaycount) deezerPlace.before(tile(t('artist.stats.yourScrobbles'), fmt(info.userplaycount), t('artist.stats.onLastfm'), null, 'astats__tile--lastfm'));
+        } else if (ans && Array.isArray(ans.tracks) && ans.tracks.length) {
+            const top = ans.tracks.reduce((a, b) => ((b.listeners || 0) > (a.listeners || 0) ? b : a), ans.tracks[0]);
+            if (top && top.listeners) deezerPlace.before(tile(t('artist.stats.topSong'), fmt(top.listeners), t('artist.stats.topSongSub', { title: top.name }), null, 'astats__tile--lastfm'));
+        }
+    };
+    if (lf && typeof lf.then === 'function') lf.then(lastfm).catch(() => {}); else lastfm(lf);
+    // Deezer's fans (its public API): the discography's own answer (artist-catalog.js).
+    const doFetch = fetchImpl || (typeof fetch === 'function' ? (...a) => fetch(...a) : null);
+    if (doFetch && !library.offlineNow) {
+        deezerNumbers(artist.name, doFetch).then((d) => {
+            if (d) deezerPlace.replaceWith(tile(t('artist.stats.deezerFans'), fmt(d.fans), d.albums ? t('artist.stats.deezerAlbums', { n: d.albums }) : null, null, 'astats__tile--deezer'));
+        }).catch(() => {});
     }
     return box;
 }

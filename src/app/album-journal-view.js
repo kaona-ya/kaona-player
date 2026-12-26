@@ -9,6 +9,7 @@ import { t, dateLocale } from './i18n.js';
 import { askConfirm } from './dialog.js';
 import { albumKey, isJournalAlbum, createAlbumJournal, createAlbumWatcher, dayOf, NOTE_MAX, PROMPT_KEY } from './album-journal.js';
 import './album-journal.css';
+import { icon } from './icons.js';
 
 const STAR = 'M12 2.6l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z';
 const STARS_SVG = `<svg viewBox="0 0 120 24" width="100%" height="100%" aria-hidden="true" focusable="false">${[0, 1, 2, 3, 4].map((i) => `<path transform="translate(${i * 24} 0)" d="${STAR}"/>`).join('')}</svg>`;
@@ -150,7 +151,7 @@ function onJournal(journal, box, paint) {
 /// hidden once the album is rated (the strip under the title shows the rating then).
 export function albumJournalRateButton({ album, tracks, journal, toast = null, cls = 'btn hero__wide' }) {
     if (!journal || !isJournalAlbum(album)) return null;
-    const btn = h('button', { type: 'button', class: cls + ' ajournal-rate', onclick: () => openJournalEditor({ journal, album, tracks, toast }) }, '☆ ' + t('journal.rate'));
+    const btn = h('button', { type: 'button', class: cls + ' ajournal-rate', onclick: () => openJournalEditor({ journal, album, tracks, toast }) }, icon('star', { size: 15 }), t('journal.rate'));
     onJournal(journal, btn, () => { btn.hidden = !!journal.forAlbum(album); });
     return btn;
 }
@@ -166,7 +167,7 @@ export function albumJournalStrip({ album, tracks, journal, toast = null, rate =
         const e = journal.forAlbum(album);
         if (!e) {
             box.classList.toggle('ajournal-strip--rate', !!rate);
-            box.replaceChildren(...(rate ? [h('button', { type: 'button', class: 'btn btn--mini ajournal-strip__rate', onclick: edit }, '☆ ' + t('journal.rate'))] : []));
+            box.replaceChildren(...(rate ? [h('button', { type: 'button', class: 'btn btn--mini ajournal-strip__rate', onclick: edit }, icon('star', { size: 15 }), t('journal.rate'))] : []));
             return;
         }
         box.classList.remove('ajournal-strip--rate');

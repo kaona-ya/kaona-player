@@ -2,6 +2,9 @@
 // MainActivity transmet les touches à window.__kaonaTvKey et le Retour à window.kaonaBack ;
 // sur téléphone, seul le Retour sert.
 
+import { L } from './i18n.js';
+import { androidOrder } from '../hosts/android-video.js';
+
 // Un élément marqué tabindex="-1" est sauté (sur une carte du carrousel, seul le bouton Lecture compte).
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), [tabindex="0"]';
 
@@ -363,6 +366,7 @@ export function setupRemote({ isTv, root, content = root, player }) {
             if (name === 'PAUSE') return !p.paused && p.togglePause(), true;
             if (name === 'FF') return p.seek(10), true;
             if (name === 'RW') return p.seek(-10), true;
+            if (name === 'NEXT' || name === 'PREV') return p.episode?.(name === 'NEXT' ? 'next' : 'prev'), true;
             // La télécommande Xiaomi n'a pas de touches lecture : OK met en pause,
             // gauche/droite reculent ou avancent de 10 s, haut/bas vont aux boutons.
             if (!overlayRoot() && (wasIdle || !playerFocus())) {
@@ -506,8 +510,7 @@ export function setupRemote({ isTv, root, content = root, player }) {
         // Avec la page réduite (applyTvViewport), un pixel CSS fait moins d'un pixel de l'écran.
         const s = Math.min(1, ((window.screen && window.screen.width) || window.innerWidth) / (window.innerWidth || 1));
         try {
-            window.KaonaAndroidVideo?.tapAt?.((r.left + r.width / 2) * s, (r.top + r.height / 2) * s);
-            return true;
+            return androidOrder('tapAt', (r.left + r.width / 2) * s, (r.top + r.height / 2) * s);
         } catch {
             return false;
         }
@@ -816,7 +819,7 @@ function createTvKeyboard({ focus, fieldKind }) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'tv-kbd__key' + (cls ? ' ' + cls : '');
-        b.textContent = label;
+        b.textContent = L(label);
         b.setAttribute('data-tv-key', 'kbd:' + label.toLowerCase());
         // Pas de focus au clic de souris : rien ne bouge, et le champ garde son curseur.
         b.addEventListener('mousedown', (e) => e.preventDefault());
@@ -895,7 +898,7 @@ function createTvKeyboard({ focus, fieldKind }) {
             veil = document.createElement('div');
             veil.className = 'tv-kbd';
             veil.setAttribute('role', 'dialog');
-            veil.setAttribute('aria-label', 'Clavier');
+            veil.setAttribute('aria-label', L('Clavier'));
             preview = document.createElement('div');
             preview.className = 'tv-kbd__preview';
             const keys = document.createElement('div');

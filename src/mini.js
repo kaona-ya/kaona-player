@@ -1,14 +1,17 @@
 // The mini-player's window (mini.html): shows what the main window plays and
-// sends transport commands back over Tauri events (`kaona:mini-state` →
-// `kaona:mini-cmd`). Supports both the classic horizontal bar (340×92) and a
-// resizable 1:1 cover-art square mode (160×160 to 420×420).
+// sends transport commands back over Tauri events (mini-events.js). Supports both
+// the classic horizontal bar (92 px high) and a resizable 1:1 cover-art square
+// mode (160×160 to 420×420).
 
+import { iconHtml } from './app/icons.js';
+import { MINI_STATE, MINI_CMD } from './mini-events.js';
 import { t, getLang, setLangSetting, onLangChange } from './app/i18n.js';
 
 export const MINI_SQUARE_MIN = 160;
 export const MINI_SQUARE_MAX = 420;
 export const MINI_SQUARE_DEFAULT = 240;
-export const MINI_BAR_SIZE = Object.freeze({ width: 340, height: 92 });
+export const MINI_BAR_SIZE = Object.freeze({ width: 420, height: 92 });
+export const MINI_BAR_MIN_WIDTH = 320;
 
 const MODE_KEY = 'kaona:mini-mode';
 const SIZE_KEY = 'kaona:mini-square-size';
@@ -24,6 +27,13 @@ export function windowSizeForMini(mode, squareSize = MINI_SQUARE_DEFAULT) {
         return { width: s, height: s };
     }
     return { width: MINI_BAR_SIZE.width, height: MINI_BAR_SIZE.height };
+}
+
+// What the window's edges allow: the bar only widens; the square is sized by its corner and the wheel, so that it stays one.
+export function windowLimitsForMini(mode, squareSize = MINI_SQUARE_DEFAULT) {
+    const { width, height } = windowSizeForMini(mode, squareSize);
+    if (mode === 'square') return { minWidth: width, minHeight: height, maxWidth: width, maxHeight: height };
+    return { minWidth: MINI_BAR_MIN_WIDTH, minHeight: height, maxHeight: height };
 }
 
 function initMiniWindow() {
@@ -54,9 +64,9 @@ function initMiniWindow() {
         squareSize = clampSquareSize(localStorage.getItem(SIZE_KEY) || MINI_SQUARE_DEFAULT);
     } catch { /* ignore */ }
 
-    const send = (cmd, extra = {}) => emit('kaona:mini-cmd', { cmd, ...extra });
+    const send = (cmd, extra = {}) => emit(MINI_CMD, { cmd, ...extra });
 
-    async function applyWindowGeometry() {
+    async function applyWindowGeometry({ keepBar = false } = {}) {
         root.classList.toggle('is-square', mode === 'square');
         if (squareBtn) {
             const label = mode === 'square' ? t('desktop.mini.barMode') : t('desktop.mini.squareMode');
@@ -67,6 +77,12 @@ function initMiniWindow() {
         if (!tauriWin) return;
         const { width, height } = windowSizeForMini(mode, squareSize);
         try {
+            await tauriWin.setSizeConstraints(windowLimitsForMini(mode, squareSize));
+            // The bar opens again as wide as it was left (window_places.rs).
+            if (keepBar && mode === 'bar') {
+                const [size, scale] = [await tauriWin.innerSize(), await tauriWin.scaleFactor()];
+                if (Math.abs(size.height / scale - height) < 2 && size.width / scale >= MINI_BAR_MIN_WIDTH - 1) return;
+            }
             if (LogicalSizeCtor) await tauriWin.setSize(new LogicalSizeCtor(width, height));
             else await tauriWin.setSize({ type: 'Logical', width, height });
         } catch { /* ignore */ }
@@ -88,6 +104,8 @@ function initMiniWindow() {
         document.documentElement.lang = getLang();
         if (!hasTrack) title.textContent = t('desktop.mini.nothing');
         prog.title = t('desktop.mini.seek');
+        $('prev').innerHTML = iconHtml('prev', 17);
+        $('next').innerHTML = iconHtml('next', 17);
         $('prev').setAttribute('aria-label', t('desktop.mini.prevTrack'));
         $('prev').title = t('desktop.mini.prevTrack');
         $('next').setAttribute('aria-label', t('desktop.mini.nextTrack'));
@@ -99,7 +117,7 @@ function initMiniWindow() {
         $('full').setAttribute('aria-label', t('desktop.mini.fullScreen'));
         $('full').title = t('desktop.mini.fullScreen');
         if (likeBtn) {
-            likeBtn.textContent = liked ? '♥' : '♡';
+            likeBtn.innerHTML = iconHtml('liked', 17);
             likeBtn.classList.toggle('is-liked', liked);
             likeBtn.title = t('desktop.tray.like');
             likeBtn.setAttribute('aria-label', t('desktop.tray.like'));
@@ -110,6 +128,7 @@ function initMiniWindow() {
             squareBtn.setAttribute('aria-label', label);
         }
         const playLabel = playing ? t('common.pause') : t('common.play');
+        toggle.innerHTML = iconHtml(playing ? 'pause' : 'play', 17);
         toggle.title = playLabel;
         toggle.setAttribute('aria-label', playLabel);
     }
@@ -125,12 +144,12 @@ function initMiniWindow() {
         else { art.removeAttribute('src'); art.classList.add('is-empty'); }
         playing = !!st.playing;
         liked = !!st.liked;
-        toggle.textContent = playing ? '❚❚' : '▶';
+        toggle.innerHTML = iconHtml(playing ? 'pause' : 'play', 17);
         const playLabel = playing ? t('common.pause') : t('common.play');
         toggle.title = playLabel;
         toggle.setAttribute('aria-label', playLabel);
         if (likeBtn) {
-            likeBtn.textContent = liked ? '♥' : '♡';
+            likeBtn.innerHTML = iconHtml('liked', 17);
             likeBtn.classList.toggle('is-liked', liked);
         }
         duration = Number(st.duration) || 0;
@@ -191,9 +210,9 @@ function initMiniWindow() {
             emit = ev.emit;
             tauriWin = winMod.getCurrentWindow();
             LogicalSizeCtor = winMod.LogicalSize || null;
-            await ev.listen('kaona:mini-state', (e) => render(e.payload || {}));
-            $('close').addEventListener('click', () => tauriWin.hide());
-            await applyWindowGeometry();
+            await ev.listen(MINI_STATE, (e) => render(e.payload || {}));
+            $('close').addEventListener('click', () => tauriWin.close());
+            await applyWindowGeometry({ keepBar: true });
             // Dragging anywhere that is not a control moves the window: WebView2's
             // data-tauri-drag-region does not reach through the child text nodes.
             document.addEventListener('mousedown', (e) => {

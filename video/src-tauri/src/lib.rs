@@ -28,8 +28,25 @@ mod platform {
         })
     }
 
-    /// Writes a text file chosen in the « Enregistrer » dialog (the export of the films seen,
-    /// for Letterboxd): a `.csv`, nothing else.
+    /// The export of the films seen, for Letterboxd: the « Enregistrer » dialog opens here, the page names
+    /// no path. Gives where it was written, `None` when the dialog is closed.
+    #[cfg(desktop)]
+    #[tauri::command]
+    pub async fn save_text_file(app: tauri::AppHandle, suggested_name: String, contents: String) -> Result<Option<String>, String> {
+        use tauri_plugin_dialog::DialogExt;
+        let picked = tauri::async_runtime::spawn_blocking(move || {
+            app.dialog().file().set_title("Enregistrer").set_file_name(&suggested_name).add_filter("CSV", &["csv"]).blocking_save_file()
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        let Some(file) = picked else { return Ok(None) };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(&path, contents).map_err(|e| e.to_string())?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }
+
+    /// On a phone the page's dialog gives the path: a `.csv`, nothing else.
+    #[cfg(mobile)]
     #[tauri::command]
     pub fn save_text_file(path: String, contents: String) -> Result<(), String> {
         let target = std::path::Path::new(&path);

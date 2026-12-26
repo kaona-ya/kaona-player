@@ -19,6 +19,7 @@
 // the engine plays already instead of starting it again.
 
 import { upcomingAll } from './queue-ahead.js';
+import { playsOffline } from './offline-next.js';
 
 const AHEAD = 12;
 // How far the page looks for the song the engine says it plays (catchUp, onNativeTrack): past the player's
@@ -203,6 +204,8 @@ export function createNativeQueue({ library, getPlayer, send, gainOf = () => 1, 
         const cur = songOf(st.track);
         const items = [];
         for (const id of upcomingIds(p)) {
+            // No network: only what is on the device goes ahead, the engine would stop on the rest.
+            if (library.offlineNow && !playsOffline(library, id)) continue;
             // Only the song next may have its SoundCloud address asked for now: the crossfade needs no more.
             const s = songOf(id, items.length === 0);
             if (!s) break;
@@ -254,7 +257,7 @@ export function createNativeQueue({ library, getPlayer, send, gainOf = () => 1, 
         // A SoundCloud song's address arrived: the list goes further.
         if (streams && typeof streams.onReady === 'function') streams.onReady(schedule);
         // A name of the list found (discover-play.js, ahead): the list goes further.
-        if (typeof library.onChange === 'function') library.onChange((what) => { if (what === 'fallback') schedule(); });
+        if (typeof library.onChange === 'function') library.onChange((what) => { if (what === 'fallback' || what === 'offline-mode') schedule(); });
         schedule();
     }
 

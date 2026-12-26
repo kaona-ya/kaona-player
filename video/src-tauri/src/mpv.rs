@@ -6,8 +6,9 @@ use libloading::{Library, Symbol};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use serde::{Deserialize, Serialize};
 use std::ffi::{c_char, c_int, c_ulong, c_void, CStr, CString};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::BTreeSet;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 
@@ -165,7 +166,8 @@ impl MpvApi {
         ptrs.push(std::ptr::null());
         let rc = unsafe { (self.command)(ctx, ptrs.as_ptr()) };
         if rc < 0 {
-            Err(format!("mpv_command({:?}): {}", args, self.err_msg(rc)))
+            // Le nom seul : la suite peut être une adresse avec le jeton du serveur.
+            Err(format!("mpv_command({}): {}", args.first().unwrap_or(&""), self.err_msg(rc)))
         } else {
             Ok(())
         }
@@ -188,18 +190,23 @@ fn candidate_paths() -> Vec<String> {
                 paths.push(dir.join("lib").join(n));
                 paths.push(dir.join(n));
             }
-            // In `tauri dev`, current_exe is in target/debug/
-            if let Some(parent) = dir.parent().and_then(|p| p.parent()) {
-                for n in names {
-                    paths.push(parent.join("lib").join(n));
+            // In `tauri dev`, current_exe is in target/debug/: two folders up, debug builds only.
+            if cfg!(debug_assertions) {
+                if let Some(parent) = dir.parent().and_then(|p| p.parent()) {
+                    for n in names {
+                        paths.push(parent.join("lib").join(n));
+                    }
                 }
             }
         }
     }
 
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    for n in names {
-        paths.push(manifest_dir.join("lib").join(n));
+    // The folder of the build: a release takes the libmpv it carries.
+    if cfg!(debug_assertions) {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        for n in names {
+            paths.push(manifest_dir.join("lib").join(n));
+        }
     }
 
     #[cfg(target_os = "windows")]
@@ -454,14 +461,22 @@ mod win_hdr {
 #[cfg(not(target_os = "windows"))]
 mod win_hdr {
     use super::DisplayHdrInfo;
+    /// Hors Windows, ni le HDR de l'écran, ni sa profondeur, ni sa fréquence ne se lisent d'ici : rien n'est
+    /// annoncé (0 : inconnu), et l'interface ne propose pas de les changer.
     pub fn query_or_set_hdr(_set_enable: Option<bool>) -> DisplayHdrInfo {
         DisplayHdrInfo {
-            supported: true,
-            enabled: true,
-            bits_per_channel: 10,
-            refresh_hz: 120.0,
+            supported: false,
+            enabled: false,
+            bits_per_channel: 0,
+            refresh_hz: 0.0,
         }
     }
+}
+
+/// `target-colorspace-hint` : l'écran est en HDR (Windows) ; sur Mac, toujours demandé, l'état de l'écran n'y
+/// étant pas connu.
+fn colorspace_hint(display: &DisplayHdrInfo) -> bool {
+    display.enabled || cfg!(target_os = "macos")
 }
 
 struct MpvContext {
@@ -519,6 +534,8 @@ pub struct MpvTelemetry {
     pub muted: bool,
     pub speed: f64,
     pub eof: bool,
+    /// Au repos, sans fichier : après un fichier qui ne s'est pas ouvert (open-failure.js).
+    pub idle: bool,
     pub video_codec: String,
     pub video_format: String,
     pub width: i64,
@@ -545,6 +562,8 @@ pub struct MpvTelemetry {
     pub display_hdr: DisplayHdrInfo,
     /// La fréquence posée sur l'écran principal pour cette lecture (Auto-Hz du PC), 0 sinon.
     pub aligned_hz: u32,
+    /// The local Smooth filter's own counts while it is on the film (None: not on).
+    pub smooth: Option<SmoothLead>,
     pub tracks: Vec<MpvTrack>,
 }
 
@@ -605,6 +624,14 @@ fn extract_wid(app: &AppHandle) -> Result<i64, String> {
     }
 }
 
+/// Set at the creation of the player: it opens the films it is given, with no helper and no script of the computer.
+/// A libmpv built without scripts does not know them.
+fn close_options(api: &MpvApi, ctx: *mut c_void) {
+    for name in ["ytdl", "load-scripts"] {
+        let _ = api.set_option(ctx, name, "no");
+    }
+}
+
 fn ensure_context<'a>(
     guard: &'a mut Option<MpvContext>,
     app: &AppHandle,
@@ -641,7 +668,7 @@ fn ensure_context<'a>(
         api.set_option(
             ctx,
             "target-colorspace-hint",
-            if initial_hdr.enabled { "yes" } else { "no" },
+            if colorspace_hint(&initial_hdr) { "yes" } else { "no" },
         )?;
         api.set_option(ctx, "hdr-compute-peak", "yes")?;
         let _ = api.set_option(ctx, "hdr-peak-percentile", "99.995");
@@ -653,6 +680,7 @@ fn ensure_context<'a>(
         // No audio-spdif here: the sound is decoded unless the device sends some formats as they
         // are to an amplifier, set at each playback (mpv_play, audio_spdif).
 
+        close_options(&api, ctx);
         // Player behavior inside embedded window
         api.set_option(ctx, "keep-open", "yes")?;
         api.set_option(ctx, "force-window", "yes")?;
@@ -691,7 +719,7 @@ fn ensure_context<'a>(
             ctx,
             active: AtomicBool::new(false),
             auto_enabled_os_hdr: AtomicBool::new(false),
-            last_os_hdr: AtomicBool::new(initial_hdr.enabled),
+            last_os_hdr: AtomicBool::new(colorspace_hint(&initial_hdr)),
         });
     }
 
@@ -773,6 +801,11 @@ pub fn mpv_play(
     url: String,
     options: Option<PlayOptions>,
 ) -> Result<(), String> {
+    let scope = app.asset_protocol_scope();
+    let opens = |file: &str| page_may_open(file, &|path| proposed(&scope, path));
+    if !opens(&url) {
+        return Err("fichier refusé : il n’est ni dans les dossiers de l’appli ni choisi ici".into());
+    }
     let mut guard = state.inner.lock().map_err(|_| "Mutex mpv empoisonné")?;
     let m = ensure_context(&mut guard, &app)?;
     let opts = options.unwrap_or_default();
@@ -813,8 +846,8 @@ pub fn mpv_play(
     }
     // Only send raw PQ HDR swapchain hint when the physical screen is in HDR mode;
     // when the screen is in SDR, libplacebo tone-maps Dolby Vision RPU exclusively inside the window.
-    let use_hdr_swapchain = opts.hdr_passthrough.unwrap_or(true) && cur_hdr.enabled;
-    m.last_os_hdr.store(cur_hdr.enabled, Ordering::SeqCst);
+    let use_hdr_swapchain = opts.hdr_passthrough.unwrap_or(true) && colorspace_hint(&cur_hdr);
+    m.last_os_hdr.store(colorspace_hint(&cur_hdr), Ordering::SeqCst);
     let _ = m.api.set_property(
         m.ctx,
         "target-colorspace-hint",
@@ -865,7 +898,7 @@ pub fn mpv_play(
     }
     // 7. Mode Smooth local: kept (after the filter above, which replaced the whole chain) or taken off.
     if opts.smooth_local.unwrap_or(false) {
-        smooth_reapply(m);
+        smooth_reapply(m, &url);
     } else {
         smooth_reset(m);
     }
@@ -897,7 +930,7 @@ pub fn mpv_play(
         }
     }
     if let Some(subs) = &opts.external_subs {
-        for sub_url in subs {
+        for sub_url in subs.iter().filter(|sub| opens(sub)) {
             let _ = m.api.command(m.ctx, &["sub-add", sub_url, "cached"]);
         }
     }
@@ -906,15 +939,106 @@ pub fn mpv_play(
     Ok(())
 }
 
+// Ce que la page peut demander à mpv : ce dont l'interface se sert, rien d'autre. mpv sait aussi lancer un
+// programme, charger un script ou écrire un fichier ; aucune de ces demandes ne vient de la page.
+// video/scripts/check-mpv-names.mjs compare ces listes au code de l'interface.
+const PAGE_PROPERTIES: &[&str] = &[
+    "af", "aid", "audio-delay", "audio-device", "audio-exclusive", "audio-spdif", "brightness", "cache",
+    "demuxer-lavf-o", "interpolation", "mute", "panscan", "pause", "sid", "speed", "start",
+    "sub-back-color", "sub-bold", "sub-border-size", "sub-border-style", "sub-color", "sub-delay",
+    "sub-font", "sub-font-size", "sub-margin-y", "sub-shadow-offset", "time-pos", "tone-mapping",
+    "video-crop", "video-sync", "volume",
+];
+const PAGE_READS: &[&str] = &["audio-device", "audio-device-list", "eof-reached", "time-pos"];
+const PAGE_CYCLES: &[&str] = &["audio", "mute", "pause", "sub"];
+/// Les options d'un fichier chargé par la page (audio-follow.js).
+const PAGE_LOAD_OPTIONS: &[&str] = &["aid", "alang", "audio-pitch-correction", "sid", "start", "vid"];
+
+/// Les films que l'appli connaît hors des dossiers ouverts à la page : déjà lus (l'historique, donné au démarrage),
+/// ou écrits par elle (« Préparer en 60 i/s », « Assembler un film »).
+static PROPOSED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+pub fn propose(files: impl IntoIterator<Item = PathBuf>) {
+    if let Ok(mut known) = PROPOSED.lock() {
+        known.extend(files.into_iter().map(|f| f.components().collect::<PathBuf>()));
+    }
+}
+
+/// Un fichier que l'appli a proposé : dans un dossier de la bibliothèque, choisi dans une fenêtre du système, déposé
+/// sur l'appli (Tauri les note dans la portée « asset »), ou donné par `propose`. Un lien rangé dans un dossier de la
+/// bibliothèque compte comme ce dossier.
+fn proposed(scope: &tauri::scope::fs::Scope, path: &Path) -> bool {
+    proposed_by_name(path, scope.allowed_patterns().iter()) || scope.is_allowed(path)
+}
+
+/// Le nom seul, sans rien demander au disque : `is_allowed` suit les liens, ce qui peut prendre quelques secondes sur
+/// un disque réseau endormi, et « Lire » répond sur le fil de la fenêtre. Il ne sert donc qu'aux noms inconnus.
+fn proposed_by_name<'a>(path: &Path, mut patterns: impl Iterator<Item = &'a tauri::scope::fs::Pattern>) -> bool {
+    PROPOSED.lock().is_ok_and(|known| known.contains(path)) || patterns.any(|p| p.matches_path(path))
+}
+
+/// Ce que la page fait ouvrir à mpv : une adresse http(s), ou un fichier que l'appli a proposé. mpv connaît bien
+/// d'autres sortes d'adresses, dont l'interface ne se sert pas.
+fn page_may_open(file: &str, proposed: &dyn Fn(&Path) -> bool) -> bool {
+    let starts = |with: &str| file.get(..with.len()).is_some_and(|start| start.eq_ignore_ascii_case(with));
+    if starts("http://") || starts("https://") {
+        return true;
+    }
+    // « appending:// » : un film préparé en 60 i/s, lu pendant qu'il s'écrit.
+    let path = Path::new(file.strip_prefix("appending://").unwrap_or(file));
+    path.is_absolute() && !path.components().any(|c| matches!(c, Component::ParentDir)) && proposed(&path.components().collect::<PathBuf>())
+}
+
+/// Les filtres du son que l'interface compose (mode nuit, NIGHT_AF de app.js), avec des nombres seulement.
+const PAGE_AUDIO_FILTERS: &[&str] = &["acompressor", "alimiter"];
+
+fn page_may_set(name: &str, value: &str) -> bool {
+    let settings = |s: &str| {
+        s.split(':').all(|o| {
+            o.split_once('=').is_some_and(|(k, v)| {
+                !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') && v.bytes().all(|b| b.is_ascii_digit() || b == b'.') && v.parse::<f64>().is_ok()
+            })
+        })
+    };
+    let filter = |s: &str| s.split_once('=').is_some_and(|(n, with)| PAGE_AUDIO_FILTERS.contains(&n) && settings(with));
+    match name {
+        "af" => value.is_empty() || value.strip_prefix("lavfi=[").and_then(|v| v.strip_suffix(']')).is_some_and(|chain| chain.split(',').all(filter)),
+        // Une sortie que l'interface propose (loadAudioOutputs de app.js).
+        "audio-device" => value == "auto" || value.strip_prefix("wasapi/").is_some_and(|n| (1..=200).contains(&n.chars().count())),
+        "demuxer-lavf-o" => value.is_empty() || value.strip_prefix("live_start_index=").is_some_and(|n| n.parse::<i32>().is_ok()),
+        _ => PAGE_PROPERTIES.contains(&name),
+    }
+}
+
+fn page_may_ask(args: &[&str], opens: &dyn Fn(&str) -> bool) -> bool {
+    let number = |s: &str| s.parse::<f64>().is_ok_and(f64::is_finite);
+    let options = |s: &str| s.split(',').all(|o| o.split_once('=').is_some_and(|(k, _)| PAGE_LOAD_OPTIONS.contains(&k)));
+    match args {
+        ["stop"] => true,
+        ["seek", at] => number(at),
+        ["seek", at, how] => number(at) && matches!(*how, "absolute" | "absolute+exact" | "relative" | "relative+exact"),
+        ["cycle", what] => PAGE_CYCLES.contains(what),
+        ["sub-add", file, "select"] => opens(file),
+        ["loadfile", file, "replace"] => opens(file),
+        // Avec sa place dans la file (mpv 0.38 et après), ou sans.
+        ["loadfile", file, "replace", "-1", with] | ["loadfile", file, "replace", with] => opens(file) && options(with),
+        _ => false,
+    }
+}
+
 #[tauri::command]
 pub fn mpv_command(
     app: AppHandle,
     state: tauri::State<'_, MpvState>,
     args: Vec<String>,
 ) -> Result<(), String> {
+    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let scope = app.asset_protocol_scope();
+    if !page_may_ask(&refs, &|file| page_may_open(file, &|path| proposed(&scope, path))) {
+        return Err(format!("commande refusée : {}", refs.first().unwrap_or(&"")));
+    }
     let mut guard = state.inner.lock().map_err(|_| "Mutex mpv empoisonné")?;
     let m = ensure_context(&mut guard, &app)?;
-    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     m.api.command(m.ctx, &refs)
 }
 
@@ -925,6 +1049,9 @@ pub fn mpv_set_property(
     name: String,
     value: String,
 ) -> Result<(), String> {
+    if !page_may_set(&name, &value) {
+        return Err(format!("réglage refusé : {name}"));
+    }
     let mut guard = state.inner.lock().map_err(|_| "Mutex mpv empoisonné")?;
     let m = ensure_context(&mut guard, &app)?;
     m.api.set_property(m.ctx, &name, &value)
@@ -937,6 +1064,9 @@ pub fn mpv_get_property(
     state: tauri::State<'_, MpvState>,
     name: String,
 ) -> Result<Option<String>, String> {
+    if !PAGE_READS.contains(&name.as_str()) {
+        return Err(format!("lecture refusée : {name}"));
+    }
     let mut guard = state.inner.lock().map_err(|_| "Mutex mpv empoisonné")?;
     let m = ensure_context(&mut guard, &app)?;
     Ok(m.api.get_property(m.ctx, &name))
@@ -1065,6 +1195,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
             muted: false,
             speed: 1.0,
             eof: false,
+            idle: false,
             video_codec: String::new(),
             video_format: String::new(),
             width: 0,
@@ -1089,18 +1220,20 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
             video_filter: String::new(),
             display_hdr,
             aligned_hz: crate::screen_sync::aligned_hz(),
+            smooth: None,
             tracks: Vec::new(),
         });
     };
 
     // If the user manually toggled HDR in Windows Settings (or via Win+Alt+B) while playing,
     // immediately sync `target-colorspace-hint` on the D3D11 swapchain so windowed SDR / full-screen HDR stays in sync!
-    let prev_hdr = m.last_os_hdr.swap(display_hdr.enabled, Ordering::SeqCst);
-    if prev_hdr != display_hdr.enabled {
+    let hint = colorspace_hint(&display_hdr);
+    let prev_hdr = m.last_os_hdr.swap(hint, Ordering::SeqCst);
+    if prev_hdr != hint {
         let _ = m.api.set_property(
             m.ctx,
             "target-colorspace-hint",
-            if display_hdr.enabled { "yes" } else { "no" },
+            if hint { "yes" } else { "no" },
         );
     }
 
@@ -1128,6 +1261,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
         .and_then(|v| v.parse::<f64>().ok())
         .unwrap_or(1.0);
     let eof = m.api.get_property(m.ctx, "eof-reached").as_deref() == Some("yes");
+    let idle = m.api.get_property(m.ctx, "idle-active").as_deref() == Some("yes");
 
     let video_codec = m.api.get_property(m.ctx, "video-codec").unwrap_or_default();
     let video_format = m
@@ -1283,6 +1417,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
     }
 
     perf_log(m, active, paused, time_pos, width, height);
+    smooth_tend(m, paused);
 
     Ok(MpvTelemetry {
         available: true,
@@ -1294,6 +1429,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
         muted,
         speed,
         eof,
+        idle,
         video_codec,
         video_format,
         width,
@@ -1318,6 +1454,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
         video_filter,
         display_hdr,
         aligned_hz: crate::screen_sync::aligned_hz(),
+        smooth: smooth_lead(),
         tracks,
     })
 }
@@ -1339,6 +1476,8 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
 //   copy of the environment taken at its first use, a later change is never seen (tried on 24 Nov.).
 // - `hr-seek=no` while the filter is on: an exact seek passes every picture from the key frame through RIFE
 //   (5 s) and shows a picture ahead of the clock (1.4 to 2.7 s); to the key frame: 0.7 s and on time.
+// - `hr-seek-framedrop=no` with it, for the one exact seek made here, in a pause (smooth_tend): the filter counts the
+//   pictures it is given, so all of them must reach it for the right one to be shown.
 // - The engine is built beforehand, never during a film (60 to 220 s): smooth_local_prepare starts the pack's
 //   python.exe on the same script (`--prepare`) in a process of its own, with its progress (an estimate:
 //   trtexec says nothing on the way) in smooth_local_status and the event `smooth-local:progress`.
@@ -1361,6 +1500,13 @@ struct SmoothRuntime {
     /// `hr-seek` as it was before the filter, put back after.
     saved_hr_seek: Option<String>,
     vf: String,
+    /// The film under the filter, as mpv was asked to open it.
+    film: String,
+    /// Its pictures carry data of their own (smooth_may_keep): no lead. Seen once, true until another film.
+    own_data: bool,
+    /// The lead was given back during a pause: none until the film plays again.
+    resting: bool,
+    paused_since: Option<std::time::Instant>,
 }
 
 static SMOOTH: Mutex<SmoothRuntime> = Mutex::new(SmoothRuntime {
@@ -1369,7 +1515,137 @@ static SMOOTH: Mutex<SmoothRuntime> = Mutex::new(SmoothRuntime {
     engine: String::new(),
     saved_hr_seek: None,
     vf: String::new(),
+    film: String::new(),
+    own_data: false,
+    resting: false,
+    paused_since: None,
 });
+
+/// The state block shared with the script while it runs (smooth_local.vpy, STATE): 64-bit integers, in this order. The
+/// script writes them all, but for `allowed` (1: frames may be kept ahead), which it only reads.
+const SMOOTH_STATE_FIELDS: [&str; 11] = ["generation", "engine", "fps_num", "fps_den", "asked", "lead", "limit", "frame_bytes", "made", "held", "allowed"];
+const SMOOTH_LEAD_SLOT: usize = 5;
+const SMOOTH_ALLOWED_SLOT: usize = 10;
+static SMOOTH_STATE: [AtomicI64; SMOOTH_STATE_FIELDS.len()] = [const { AtomicI64::new(0) }; SMOOTH_STATE_FIELDS.len()];
+
+/// What the filter counts, never an estimate: the engine that really runs, the frames mpv asked for, those kept
+/// ready ahead of it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SmoothLead {
+    /// When these counts were read (ms, any origin): a rate is measured between two of them.
+    pub read_ms: i64,
+    /// One more each time mpv evaluates the script again (a seek, another film): the lead is empty again.
+    pub generation: i64,
+    /// "rife", "mv", or "" when the script lets the picture through as it is.
+    pub engine: String,
+    /// The rate of what the filter gives.
+    pub fps: f64,
+    pub asked: i64,
+    pub lead: i64,
+    /// The most frames the lead may keep, from the memory that was free.
+    pub limit: i64,
+    pub frame_bytes: i64,
+    /// Frames computed ahead since the last seek.
+    pub made: i64,
+    /// Why no new frame is computed ahead: 1, the memory is nearly full; 2, the battery is low; 4, this film has no lead
+    /// (its pictures carry data of their own, or are not known yet); 8, the lead was given back during the pause.
+    pub held: i64,
+}
+const SMOOTH_HELD_FILM: i64 = 4;
+const SMOOTH_HELD_REST: i64 = 8;
+
+fn smooth_lead_of(v: &[i64; SMOOTH_STATE_FIELDS.len()]) -> SmoothLead {
+    SmoothLead {
+        read_ms: 0,
+        generation: v[0],
+        engine: match v[1] {
+            1 => "mv",
+            2 => "rife",
+            _ => "",
+        }
+        .into(),
+        fps: if v[3] > 0 { v[2] as f64 / v[3] as f64 } else { 0.0 },
+        asked: v[4],
+        lead: v[5],
+        limit: v[6],
+        frame_bytes: v[7],
+        made: v[8],
+        held: v[9],
+    }
+}
+
+/// None while the filter is off, and until its script has run once.
+fn smooth_lead() -> Option<SmoothLead> {
+    let resting = SMOOTH.lock().ok().filter(|rt| rt.active)?.resting;
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let mut lead = smooth_lead_of(&std::array::from_fn(|i| SMOOTH_STATE[i].load(Ordering::Relaxed)));
+    lead.read_ms = START.get_or_init(std::time::Instant::now).elapsed().as_millis() as i64 + 1;
+    if resting {
+        lead.held |= SMOOTH_HELD_REST;
+    } else if SMOOTH_STATE[SMOOTH_ALLOWED_SLOT].load(Ordering::Relaxed) != 1 {
+        lead.held |= SMOOTH_HELD_FILM;
+    }
+    (lead.generation > 0).then_some(lead)
+}
+
+/// The codecs mpv says enough of. Not AV1 nor VVC: their film grain is drawn at display, from data that goes with each
+/// picture, and no mpv property tells whether a film has any.
+const SMOOTH_PLAIN_CODECS: &[&str] = &["h264", "hevc", "mpeg1video", "mpeg2video", "mpeg4", "msmpeg4v3", "vc1", "vp8", "vp9", "wmv3"];
+
+/// May frames of the film be kept ahead of the playback? A frame kept loses what its picture carries of its own
+/// (smooth_local.vpy, safe_record): not with Dolby Vision, HDR10+ or film grain, nor when mpv cannot tell. `None` until
+/// a picture is decoded.
+fn smooth_may_keep(prop: &dyn Fn(&str) -> Option<String>) -> Option<bool> {
+    let matrix = prop("video-params/colormatrix").filter(|v| !v.is_empty())?;
+    let codec = prop("current-tracks/video/codec").unwrap_or_default();
+    let own = ["current-tracks/video/dolby-vision-profile", "video-params/scene-max-r", "video-params/max-pq-y"];
+    Some(!matrix.eq_ignore_ascii_case("dolbyvision") && SMOOTH_PLAIN_CODECS.contains(&codec.as_str()) && !own.iter().any(|name| prop(name).is_some()))
+}
+
+/// The lead takes up to 4 GB: it is given back after this long in pause, or as soon as this little memory is left.
+const SMOOTH_REST_AFTER: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+const SMOOTH_FREE_FLOOR: u64 = 2 << 30;
+
+fn smooth_gives_back(paused_for: Option<std::time::Duration>, lead: i64, free: Option<u64>) -> bool {
+    paused_for.is_some_and(|t| lead > 0 && (t >= SMOOTH_REST_AFTER || free.is_some_and(|b| b < SMOOTH_FREE_FLOOR)))
+}
+
+/// The physical memory left, in bytes.
+fn free_memory() -> Option<u64> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() {
+            return Some(m.ullAvailPhys);
+        }
+    }
+    None
+}
+
+/// The lead's keeper, at each reading of the player's state: allowed or not for the film being played, and given back
+/// during a long pause. mpv has let go of the pictures the frames kept came from, so they cannot be dropped and computed
+/// again later: an exact seek to where the film already is empties the filter and shows the same picture.
+fn smooth_tend(m: &MpvContext, paused: bool) {
+    let Ok(mut rt) = SMOOTH.lock() else { return };
+    if !rt.active {
+        return;
+    }
+    let prop = |name: &str| m.api.get_property(m.ctx, name);
+    // Another version of the film is still opening: mpv speaks of the one before.
+    let keep = if prop("path").as_deref() == Some(rt.film.as_str()) { smooth_may_keep(&prop) } else { None };
+    rt.own_data |= keep == Some(false);
+    rt.resting &= paused;
+    rt.paused_since = if paused { rt.paused_since.or_else(|| Some(std::time::Instant::now())) } else { None };
+    let lead = SMOOTH_STATE[SMOOTH_LEAD_SLOT].load(Ordering::Relaxed);
+    let at = prop("time-pos").filter(|_| !rt.resting && smooth_gives_back(rt.paused_since.map(|t| t.elapsed()), lead, free_memory()));
+    rt.resting |= at.is_some();
+    SMOOTH_STATE[SMOOTH_ALLOWED_SLOT].store((keep.is_some() && !rt.own_data && !rt.resting) as i64, Ordering::Relaxed);
+    if let Some(at) = at {
+        let _ = m.api.command(m.ctx, &["seek", &at, "absolute+exact"]);
+    }
+}
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -1714,6 +1990,9 @@ fn smooth_settings(pack: &SmoothPack, data: &std::path::Path, engine: &str, matr
         "sceneThreshold": 0.12,
         "vsmlrt": pack.vsmlrt().to_string_lossy(),
         "engines": data.join("engines").to_string_lossy(),
+        // mpv runs the script in this process: it writes its counts straight there (state_block checks the pid).
+        "pid": std::process::id(),
+        "state": SMOOTH_STATE.as_ptr() as usize,
     })
 }
 
@@ -1726,15 +2005,20 @@ fn smooth_reset(m: &MpvContext) {
     let _ = m.api.command(m.ctx, &["vf", "remove", SMOOTH_LABEL]);
     let hr = rt.saved_hr_seek.take().unwrap_or_else(|| "default".into());
     let _ = m.api.set_property(m.ctx, "hr-seek", &hr);
+    let _ = m.api.set_property(m.ctx, "hr-seek-framedrop", "yes");
     rt.active = false;
 }
 
-/// The same film loaded again (another quality): the filter back after mpv_play's own `vf`.
-fn smooth_reapply(m: &MpvContext) {
-    let Ok(rt) = SMOOTH.lock() else { return };
+/// The same film loaded again (another quality): the filter back after mpv_play's own `vf`. No lead until smooth_tend has
+/// seen the pictures of `url`.
+fn smooth_reapply(m: &MpvContext, url: &str) {
+    let Ok(mut rt) = SMOOTH.lock() else { return };
     if !rt.active || rt.vf.is_empty() {
         return;
     }
+    SMOOTH_STATE[SMOOTH_ALLOWED_SLOT].store(0, Ordering::Relaxed);
+    rt.film = url.to_string();
+    (rt.own_data, rt.resting, rt.paused_since) = (false, false, None);
     let _ = m.api.command(m.ctx, &["vf", "remove", SMOOTH_LABEL]);
     let _ = m.api.command(m.ctx, &["vf", "add", &rt.vf]);
     let _ = m.api.set_property(m.ctx, "hr-seek", "no");
@@ -1786,15 +2070,25 @@ pub fn smooth_local_set(
     let pack = smooth_pack_at(PathBuf::from(&status.pack_dir));
     let script = smooth_write_files(&data, "kaona_smooth.json", &smooth_settings(&pack, &data, chosen, matrix))?;
     let vf = smooth_vf_arg(&script);
+    for slot in &SMOOTH_STATE {
+        slot.store(0, Ordering::Relaxed);
+    }
     let mut rt = SMOOTH.lock().map_err(|_| "Mutex smooth empoisonné")?;
     if !rt.active {
         rt.saved_hr_seek = m.api.get_property(m.ctx, "hr-seek");
     }
     let _ = m.api.command(m.ctx, &["vf", "remove", SMOOTH_LABEL]);
+    let film = m.api.get_property(m.ctx, "path").unwrap_or_default();
+    let keep = smooth_may_keep(&|name| m.api.get_property(m.ctx, name));
+    rt.own_data = keep == Some(false) || (rt.own_data && rt.film == film);
+    (rt.film, rt.resting, rt.paused_since) = (film, false, None);
+    SMOOTH_STATE[SMOOTH_ALLOWED_SLOT].store((keep.is_some() && !rt.own_data) as i64, Ordering::Relaxed);
     m.api.set_property(m.ctx, "hr-seek", "no")?;
+    let _ = m.api.set_property(m.ctx, "hr-seek-framedrop", "no");
     if let Err(e) = m.api.command(m.ctx, &["vf", "add", &vf]) {
         let hr = rt.saved_hr_seek.take().unwrap_or_else(|| "default".into());
         let _ = m.api.set_property(m.ctx, "hr-seek", &hr);
+        let _ = m.api.set_property(m.ctx, "hr-seek-framedrop", "yes");
         rt.active = false;
         return Err(e);
     }
@@ -2004,6 +2298,148 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_page_asks_what_the_interface_uses_and_nothing_else() {
+        for ok in [
+            &["stop"][..],
+            &["seek", "12.5", "absolute"],
+            &["seek", "-10", "relative"],
+            &["seek", "754.32", "absolute+exact"],
+            &["cycle", "pause"],
+            &["sub-add", "https://films.example/sub.srt?ApiKey=x", "select"],
+            &["loadfile", "D:\\Films\\a, b.mkv", "replace"],
+            &["loadfile", "https://films.example/a.mkv", "replace", "-1", "start=12.00,vid=no,sid=no,alang=fr,audio-pitch-correction=no"],
+            &["loadfile", "https://films.example/a.mkv", "replace", "start=0.00,vid=no,sid=no,aid=auto,audio-pitch-correction=no"],
+        ] {
+            assert!(page_may_ask(ok, &|_| true), "{ok:?}");
+        }
+        for no in [
+            &[][..],
+            &["run", "calc.exe"],
+            &["subprocess"],
+            &["load-script", "x.lua"],
+            &["screenshot-to-file", "x.png"],
+            &["set", "log-file", "x"],
+            &["quit"],
+            &["seek", "nan"],
+            &["seek", "10", "keyframes"],
+            &["cycle", "fullscreen"],
+            &["cycle-values", "log-file", "a"],
+            &["sub-add", "x.srt", "select", "titre", "fr"],
+            &["loadfile", "a.mkv", "append"],
+            &["loadfile", "a.mkv", "replace", "-1", "start=1,log-file=x"],
+            &["loadfile", "a.mkv", "replace", "-1", "start=\"1,script=x.lua\""],
+            &["loadfile", "a.mkv", "replace", "script=x.lua"],
+        ] {
+            assert!(!page_may_ask(no, &|_| true), "{no:?}");
+        }
+        for name in ["log-file", "input-ipc-server", "scripts", "script-opts", "stream-record", "screenshot-directory", "vf", "options/log-file"] {
+            assert!(!PAGE_PROPERTIES.contains(&name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_film_or_a_subtitle_is_one_the_app_has_proposed() {
+        let folder = if cfg!(windows) { "C:\\Films" } else { "/films" };
+        let in_folder = |path: &Path| path.starts_with(folder);
+        let film = |name: &str| format!("{folder}{}{name}", std::path::MAIN_SEPARATOR);
+        for ok in [film("a, b [2026].mkv"), film("a.srt"), format!("appending://{}", film("a.mkv").replace('\\', "/")), "https://films.example/a.mkv?ApiKey=x".into(), "HTTP://192.0.2.4:8096/a".into()] {
+            assert!(page_may_open(&ok, &in_folder), "{ok}");
+            assert!(page_may_ask(&["loadfile", &ok, "replace"], &|f| page_may_open(f, &in_folder)), "{ok}");
+            assert!(page_may_ask(&["sub-add", &ok, "select"], &|f| page_may_open(f, &in_folder)), "{ok}");
+        }
+        let elsewhere = if cfg!(windows) { "D:\\a.mkv" } else { "/ailleurs/a.mkv" };
+        for no in ["", "a.mkv", "edl://a.mkv", "lavf://file:a", "memory://x", "file:///films/a.mkv", "appending://a.mkv", "httpx://a", elsewhere] {
+            assert!(!page_may_open(no, &in_folder), "{no}");
+            for command in [&["loadfile", no, "replace"][..], &["loadfile", no, "replace", "-1", "start=1"], &["loadfile", no, "replace", "start=1"], &["sub-add", no, "select"]] {
+                assert!(!page_may_ask(command, &|f| page_may_open(f, &in_folder)), "{command:?}");
+            }
+        }
+        for no in [film("../a.mkv"), format!("appending://{}", film("../a.mkv"))] {
+            assert!(!page_may_open(&no, &|_| true), "{no}");
+        }
+        // Ce que l'appli a écrit ou déjà lu, quelle que soit l'écriture du chemin.
+        propose([PathBuf::from(elsewhere.replace('\\', "/"))]);
+        assert!(proposed_by_name(Path::new(elsewhere), [].iter()));
+    }
+
+    #[test]
+    fn a_film_of_the_library_is_known_by_its_name_alone() {
+        // Aucun de ces fichiers n'existe, et le nom suffit : le disque n'est pas interrogé.
+        let pattern = |p: &str| tauri::scope::fs::Pattern::new(p).unwrap();
+        let (folders, inside, outside) = if cfg!(windows) {
+            (
+                [pattern("Z:\\Vidéos\\**"), pattern("\\\\serveur.example\\partage\\**")],
+                ["Z:\\Vidéos\\a, b [2026].mkv", "Z:\\Vidéos\\Série\\Saison 1\\é.mkv", "\\\\serveur.example\\partage\\a.mkv"],
+                ["D:\\Vidéos\\a.mkv", "Z:\\a.mkv", "\\\\serveur.example\\autre\\a.mkv"],
+            )
+        } else {
+            (
+                [pattern("/absent/films/**"), pattern("/absent/partage/**")],
+                ["/absent/films/a, b [2026].mkv", "/absent/films/Série/Saison 1/é.mkv", "/absent/partage/a.mkv"],
+                ["/absent/autres/a.mkv", "/a.mkv", "/absent/partage2/a.mkv"],
+            )
+        };
+        for path in inside {
+            assert!(proposed_by_name(Path::new(path), folders.iter()), "{path}");
+        }
+        for path in outside {
+            assert!(!proposed_by_name(Path::new(path), folders.iter()), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_sound_filters_have_the_shape_of_the_interfaces() {
+        let night = "lavfi=[acompressor=threshold=0.05:ratio=6:attack=10:release=250:makeup=3,alimiter=limit=0.9]";
+        for (name, value) in [("af", ""), ("af", night), ("demuxer-lavf-o", "live_start_index=0"), ("demuxer-lavf-o", ""), ("volume", "80"), ("audio-device", "auto"), ("audio-device", "wasapi/{0.0.0.00000000}.{a}")] {
+            assert!(page_may_set(name, value), "{name}={value}");
+        }
+        for (name, value) in [
+            ("af", "acompressor"),
+            ("af", "lavfi=[anull]"),
+            ("af", "lavfi=[alimiter=limit=0.9,ametadata=print:file=x]"),
+            ("af", "lavfi=[alimiter=limit=x]"),
+            ("af", "lavfi=[alimiter=limit=0.9:file=x]"),
+            ("af", "lavfi=[alimiter=limit=0.9;anull]"),
+            ("af", "lavfi=[alimiter=limit=0.9],lavfi=[anull]"),
+            ("demuxer-lavf-o", "live_start_index=0,protocol_whitelist=file"),
+            ("log-file", "x"),
+            ("audio-device", ""),
+            ("audio-device", "wasapi/"),
+            ("audio-device", "pcm/x"),
+        ] {
+            assert!(!page_may_set(name, value), "{name}={value}");
+        }
+        // Le libmpv livré prend celui de l'interface, et les options de la création.
+        let api = MpvApi::load().expect("libmpv-2.dll should load");
+        let ctx = unsafe { (api.create)() };
+        api.set_option(ctx, "vo", "null").unwrap();
+        api.set_option(ctx, "ao", "null").unwrap();
+        close_options(&api, ctx);
+        assert!(unsafe { (api.initialize)(ctx) } >= 0);
+        api.set_property(ctx, "af", night).expect("mode nuit");
+        for name in ["ytdl", "load-scripts"] {
+            assert_eq!(api.get_property(ctx, name).as_deref(), Some("no"), "{name}");
+        }
+        unsafe { (api.terminate_destroy)(ctx) };
+    }
+
+    /// Chaque réglage permis existe dans le libmpv livré : un nom mal écrit ne changerait rien, sans le dire.
+    #[test]
+    fn every_permitted_property_is_mpvs() {
+        let api = MpvApi::load().expect("libmpv-2.dll should load");
+        let ctx = unsafe { (api.create)() };
+        api.set_option(ctx, "vo", "null").unwrap();
+        api.set_option(ctx, "ao", "null").unwrap();
+        assert!(unsafe { (api.initialize)(ctx) } >= 0);
+        let known = api.get_property(ctx, "property-list").unwrap_or_default();
+        let known: Vec<&str> = known.split(',').collect();
+        for name in PAGE_PROPERTIES.iter().chain(PAGE_READS) {
+            assert!(known.contains(name), "{name}");
+        }
+        unsafe { (api.terminate_destroy)(ctx) };
+    }
+
+    #[test]
     fn test_libmpv_loads_and_creates_context() {
         let status = mpv_status();
         println!("mpv_status = {}", status);
@@ -2036,6 +2472,39 @@ mod tests {
         unsafe { (api.terminate_destroy)(ctx) };
     }
 
+    /// The films whose frames may be kept ahead: those whose pictures carry nothing of their own, and that mpv tells.
+    #[test]
+    fn test_smooth_lead_by_film() {
+        let film = |codec: &str, matrix: &str, more: &[(&str, &str)]| {
+            let mut known: Vec<(String, String)> = more.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            for (k, v) in [("current-tracks/video/codec", codec), ("video-params/colormatrix", matrix)] {
+                if !v.is_empty() {
+                    known.push((k.into(), v.into()));
+                }
+            }
+            smooth_may_keep(&|name| known.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()))
+        };
+        assert_eq!(film("h264", "bt.709", &[]), Some(true));
+        assert_eq!(film("hevc", "bt.2020-ncl", &[("video-params/max-luma", "1000")]), Some(true), "HDR10: the same data for the whole film");
+        assert_eq!(film("hevc", "dolbyvision", &[]), Some(false));
+        assert_eq!(film("hevc", "bt.2020-ncl", &[("current-tracks/video/dolby-vision-profile", "8")]), Some(false), "Dolby Vision said by the file alone");
+        assert_eq!(film("hevc", "bt.2020-ncl", &[("video-params/max-pq-y", "0.7")]), Some(false));
+        assert_eq!(film("hevc", "bt.2020-ncl", &[("video-params/scene-max-r", "242.4")]), Some(false), "HDR10+");
+        assert_eq!(film("av1", "bt.709", &[]), Some(false), "film grain, never told by mpv");
+        assert_eq!(film("", "bt.709", &[]), Some(false), "a codec not known");
+        assert_eq!(film("hevc", "", &[("video-params/w", "3840")]), None, "no picture decoded yet");
+
+        let min = |n: u64| Some(std::time::Duration::from_secs(n * 60));
+        assert!(!smooth_gives_back(None, 600, Some(1 << 30)), "playing: the frames kept go one by one");
+        assert!(!smooth_gives_back(min(1), 600, Some(8 << 30)));
+        assert!(smooth_gives_back(min(5), 600, Some(8 << 30)), "a long pause");
+        assert!(smooth_gives_back(min(0), 600, Some(1 << 30)), "the memory runs out");
+        assert!(!smooth_gives_back(min(9), 0, Some(1 << 30)), "nothing to give back");
+        assert!(!smooth_gives_back(min(1), 600, None), "memory not known");
+        #[cfg(target_os = "windows")]
+        assert!(free_memory().is_some_and(|b| b > 0));
+    }
+
     #[test]
     fn test_smooth_local_filter_and_pack() {
         assert_eq!(smooth_matrix("bt.2020-ncl"), "2020ncl");
@@ -2049,6 +2518,17 @@ mod tests {
         assert!(SMOOTH_SCRIPT.contains(&format!("'{}'", SMOOTH_MANIFEST)), "the same manifest's name");
         assert!(!SMOOTH_SCRIPT.contains("eval_marks"), "no timing marker of the trials");
         assert!(SMOOTH_SCRIPT.contains(&format!("MV_MAX_W = {SMOOTH_MV_MAX_WIDTH}")), "the same 4K limit in the script");
+        let fields = SMOOTH_STATE_FIELDS.map(|f| format!("'{f}'")).join(", ");
+        assert!(SMOOTH_SCRIPT.contains(&format!("STATE = ({fields})")), "the same state block in the script");
+        assert!(SMOOTH_SCRIPT.contains("ENGINES = {'': 0, 'mv': 1, 'rife': 2}"), "the same engine numbers");
+        assert_eq!((SMOOTH_STATE_FIELDS[SMOOTH_LEAD_SLOT], SMOOTH_STATE_FIELDS[SMOOTH_ALLOWED_SLOT]), ("lead", "allowed"));
+        let lead = smooth_lead_of(&[3, 2, 60000, 1001, 308, 690, 690, 6_220_800, 976, 0, 1]);
+        assert_eq!((lead.engine.as_str(), lead.generation, lead.lead, lead.limit), ("rife", 3, 690, 690));
+        assert!((lead.fps - 59.94006).abs() < 1e-4);
+        assert_eq!(smooth_lead_of(&[1, 0, 24, 1, 9, 0, 0, 0, 0, 0, 0]).engine, "", "the picture as it is");
+        assert_eq!(smooth_lead_of(&[0; 11]).fps, 0.0);
+        assert_eq!(smooth_lead(), None, "the filter is off");
+        assert!(SMOOTH_SCRIPT.contains("LEAD_FREE_FLOOR = 2 << 30") && SMOOTH_FREE_FLOOR == 2 << 30, "the same floor in the script");
 
         // The engine: RIFE when built; nothing while it is being built; never MVTools on a 4K source.
         assert_eq!(smooth_choose_engine("auto", "rife", 3840, false), Ok("rife"));

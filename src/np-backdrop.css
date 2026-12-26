@@ -282,3 +282,6 @@
 .section > .npbg-set .npbg-set__chip,
 .section > .npbg-set .npbg-set__reset { border-color: var(--k-line, rgba(255, 255, 255, 0.1)); color: var(--k-fg, #efeaff); }
 .section > .npbg-set .npbg-set__sw:not([aria-checked="true"]) .npbg-set__track { background: var(--k-line, rgba(255, 255, 255, 0.15)); }
+
+/* A strict account's Spotify cover: no layer behind it. */
+.npbg.npbg--held { display: none; }

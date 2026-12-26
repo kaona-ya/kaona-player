@@ -87,6 +87,9 @@ export async function lyricsToolsTests(test) {
         assert.equal(saved.synced.length, 2);
         assert.equal(prefs.getCustom('t1').synced[0].text, 'Ligne un');
         assert.equal(prefs.setCustom('t1', '   '), null);
+        assert.equal(saved.saved, true);
+        const full = createLyricsPrefs({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } });
+        assert.equal(full.setCustom('t1', 'Ligne un').saved, false, 'no room left: said, not « enregistrées »');
         assert.equal(prefs.getCustom('t1'), null);
     });
 }

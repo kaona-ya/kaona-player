@@ -8,7 +8,8 @@
 // people come from kaona-api's profiles.js once the server has it: before, the page says so plainly.
 
 import { h, art, thumb } from './dom.js';
-import { t, getLang } from './i18n.js';
+import { isScopeRefusal } from '../kaona-client/index.js';
+import { t, getLang, dateLocale } from './i18n.js';
 import { icon } from './icons.js';
 import { openActionSheet } from './mobile.js';
 import { playlistArt } from './playlist-art.js';
@@ -37,7 +38,9 @@ import { listenBrainzSource } from './history.js';
 const DAY = 86400000;
 const tmdb = (path, size = 'w342') => (path ? (String(path).startsWith('http') ? path : `https://image.tmdb.org/t/p/${size}${path}`) : '');
 const fold = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-export const nf = (n) => (Number(n) || 0).toLocaleString();
+export const nf = (n) => (Number(n) || 0).toLocaleString(dateLocale());
+/// « 1 écoute », « 1 234 écoutes ».
+const playsText = (n) => (Number(n) === 1 ? t('profile.cal.one') : t('profile.plays', { n: nf(n) }));
 const LEVELS = ['public', 'followers', 'private'];
 const CATS = ['listens', 'stats', 'films', 'watchlist', 'activity'];
 // Everything public by default (Lucas, 18 Nov.), as kaona-api profiles.js; the Hub's activity (lot 4, 22 Nov.):
@@ -105,7 +108,7 @@ function calTipShow(cell, topOf) {
     const top = n && Number(n) ? topOf(k) : [];
     calTip.replaceChildren(
         h('b', null, new Date(k + 'T12:00:00').toLocaleDateString(getLang(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
-        h('span', null, n === '' ? t('profile.cal.unknown') : Number(n) === 1 ? t('profile.cal.one') : Number(n) ? t('profile.plays', { n: nf(n) }) : t('profile.cal.none'),
+        h('span', null, n === '' ? t('profile.cal.unknown') : Number(n) ? playsText(n) : t('profile.cal.none'),
             top.length ? h('span', { class: 'pf-caltip__top' }, ' · ' + top.join(', ')) : null));
     calTip.classList.add('is-on');
     const r = cell.getBoundingClientRect();
@@ -312,7 +315,7 @@ function poster(f, { size = 'w342', onclick = null } = {}) {
     const src = f.poster || tmdb(f.posterPath, size);
     return h('button', { type: 'button', class: 'pf-poster', title: [f.title, f.year].filter(Boolean).join(' · '), onclick },
         src ? h('img', { src, alt: f.title || '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'pf-poster__t' }, f.title || ''),
-        f.rating || f.liked ? h('span', { class: 'pf-poster__meta' }, stars(f.rating), f.liked ? h('span', { class: 'pf-heart' }, '♥') : null) : null);
+        f.rating || f.liked ? h('span', { class: 'pf-poster__meta' }, stars(f.rating), f.liked ? h('span', { class: 'pf-heart' }, icon('liked', { size: 12 })) : null) : null);
 }
 
 // A favourite album as the profile shows it to others: a cover of a public catalogue only (share-card.js
@@ -663,7 +666,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     chips.replaceChildren(...[['month', t('profile.period.month')], ['half', t('profile.period.half')], ['all', t('profile.period.all')]].map(([k, l]) => h('button', { type: 'button', class: 'chip' + (k === period ? ' is-on' : ''), onclick: () => { period = k; paint(); } }, l)));
                     left.replaceChildren(...[
                         tp.artists.length ? section(t('profile.topArtists'), h('div', { class: 'pf-artists' }, tp.artists.slice(0, 10).map((a) => artistBubble(a, go)))) : null,
-                        tp.albums.length ? section(t('profile.topAlbums'), h('div', { class: 'pf-grid' }, tp.albums.slice(0, 10).map((a) => square({ ...a, sub: t('profile.plays', { n: a.n }) }, go)))) : null,
+                        tp.albums.length ? section(t('profile.topAlbums'), h('div', { class: 'pf-grid' }, tp.albums.slice(0, 10).map((a) => square({ ...a, sub: playsText(a.n) }, go)))) : null,
                         !tp.artists.length ? h('p', { class: 'muted' }, t('profile.noListens')) : null,
                         playlistsSec].filter(Boolean));
                     right.replaceChildren(...[
@@ -923,7 +926,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                         r.album
                             ? (albumId ? textLink(r.tr.album, () => go('/album/' + encodeURIComponent(albumId))) : r.tr.album)
                             : textLink(r.tr.title, () => openTrack(() => (r.tr.id ? r.tr : namedOf(r.tr))))),
-                    rowEnd(h('span', { class: 'pf-diary__c' }, t('profile.plays', { n: r.n }))));
+                    rowEnd(h('span', { class: 'pf-diary__c' }, playsText(r.n))));
                 // An album played that day: played from its start (its page when its songs cannot be read); a song: itself.
                 const play = albumId
                     ? () => playAlbum(albumId)
@@ -1044,11 +1047,11 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
             const stop = (f) => (e) => { e.stopPropagation(); f(); };
             const btn = (label, title, onclick, cls = '') => h('button', { type: 'button', class: 'btn btn--mini pf-diary__btn' + (cls ? ' ' + cls : ''), title, 'aria-label': title, onclick: stop(onclick) }, label);
             const liked = () => !!(typeof library.isLiked === 'function' && library.isLiked(id));
-            const like = typeof library.toggleLike === 'function' ? btn('♥︎', t('views.rows.like'), () => {
+            const like = typeof library.toggleLike === 'function' ? btn(icon('liked', { size: 15 }), t('views.rows.like'), () => {
                 const on = library.toggleLike(id);
                 like.classList.toggle('is-on', on);
                 like.setAttribute('aria-pressed', String(on));
-                if (player && typeof player.paintBar === 'function') player.paintBar(true);
+                if (player && typeof player.paintBar === 'function') player.paintBar();
             }, 'pf-diary__like' + (liked() ? ' is-on' : '')) : null;
             if (like) like.setAttribute('aria-pressed', String(liked()));
             const acts = h('span', { class: 'pf-diary__acts' },
@@ -1116,8 +1119,8 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     (() => { const src = f.poster || tmdb(f.posterPath, 'w92'); return src ? h('img', { class: 'pf-diary__p', src, alt: '', loading: 'lazy' }) : h('span', { class: 'pf-diary__p' }); })(),
                     h('span', { class: 'pf-diary__t' }, filmLink(f, f.title), f.year ? h('small', null, ' ' + f.year) : null),
                     h('span', { class: 'pf-diary__r' }, stars(f.rating)),
-                    h('span', { class: 'pf-diary__l' }, f.liked ? '♥' : ''),
-                    h('span', { class: 'pf-diary__w' }, f.rewatch ? '↻' : '')))));
+                    h('span', { class: 'pf-diary__l' }, f.liked ? icon('liked', { size: 13 }) : ''),
+                    h('span', { class: 'pf-diary__w' }, f.rewatch ? icon('refresh', { size: 13 }) : '')))));
     }
     Object.assign(PAINT, {
         friends() {
@@ -1182,7 +1185,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     }
 
     function hiddenOrEmpty(cat) {
-        return h('div', { class: 'pf-locked' }, h('span', { class: 'pf-locked__i' }, '🔒'), h('p', null, self ? t('profile.nothingYet') : t('profile.hidden.' + cat, { name })));
+        return h('div', { class: 'pf-locked' }, h('span', { class: 'pf-locked__i' }, icon('lock', { size: 26 })), h('p', null, self ? t('profile.nothingYet') : t('profile.hidden.' + cat, { name })));
     }
     function socialSoon() {
         return h('div', { class: 'pf-locked' }, h('span', { class: 'pf-locked__i' }, '✦'), h('p', null, t('profile.socialSoon')));
@@ -1208,11 +1211,16 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
             footer: { label: t('profile.save'), onclick: async () => {
                 const chosen = picked.map((id) => all.find((f) => f.tmdbId === id)).filter(Boolean).map((f) => ({ tmdbId: f.tmdbId, title: f.title, year: f.year || null, poster: f.poster || tmdb(f.posterPath) }));
                 await db.settings.set('profile:favFilms', chosen);
-                if (remote) await kaona.putProfile({ favorites: { films: chosen, albums: favAlbums().map(shownAlbum) } }).catch(() => {});
-                toast(t('profile.saved'));
+                const refused = remote ? await putFavorites({ films: chosen, albums: favAlbums().map(shownAlbum) }) : '';
+                toast(refused || t('profile.saved'));
                 if (rerender) rerender();
             } },
         });
+    }
+
+    /** Kept on this device either way; what the account refuses for the kind of session is said ('' otherwise). */
+    async function putFavorites(favorites) {
+        try { await kaona.putProfile({ favorites }); return ''; } catch (e) { return isScopeRefusal(e) ? e.message : ''; }
     }
 
     // ----- choosing his four albums (Lucas, 18 Nov.: « un petit plus à côté de l'album favori ») -----
@@ -1241,8 +1249,8 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
             footer: { label: t('profile.save'), onclick: async () => {
                 await db.settings.set('profile:favAlbums', picked);
                 const albums = picked.map((k) => byKey.get(k)).filter(Boolean).map(shownAlbum);
-                if (remote) await kaona.putProfile({ favorites: { films: favFilms(), albums } }).catch(() => {});
-                toast(t('profile.saved'));
+                const refused = remote ? await putFavorites({ films: favFilms(), albums }) : '';
+                toast(refused || t('profile.saved'));
                 if (rerender) rerender();
             } },
         });
@@ -1408,7 +1416,7 @@ export function artistBubble(a, go) {
     return h('button', { type: 'button', class: 'pf-artist', onclick: go ? () => go(a.id ? '/artist/' + encodeURIComponent(a.id) : '/artist/' + encodeURIComponent('name:' + a.name)) : null },
         withPhoto('pf-artist__art', a),
         h('span', { class: 'pf-artist__n' }, a.name || ''),
-        h('span', { class: 'pf-artist__c' }, t('profile.plays', { n: a.n })));
+        h('span', { class: 'pf-artist__c' }, playsText(a.n)));
 }
 
 function personRow(p, go, extra = null) {
@@ -1446,7 +1454,7 @@ export function miniArtist(a, i, go) {
         h('span', { class: 'pf-mini-row__n' }, String(i + 1)),
         withPhoto('pf-mini-row__art', a),
         h('span', { class: 'pf-mini-row__t' }, a.name || ''),
-        h('span', { class: 'pf-mini-row__c' }, t('profile.plays', { n: a.n })));
+        h('span', { class: 'pf-mini-row__c' }, playsText(a.n)));
 }
 
 // An artist's photo as elsewhere in the app (artist-photos.js: the one he chose, Jellyfin, TheAudioDB, Deezer).

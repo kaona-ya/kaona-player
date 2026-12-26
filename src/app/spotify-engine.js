@@ -1,6 +1,6 @@
 // Spotify songs are played by Spotify itself, through its official SDK or
-// Spotify Connect, for the administrator account only (spotify-admin.js; any
-// other account: the fallback). Only Spotify's official means, never the audio
+// Spotify Connect, for the administrator account and the accounts where Spotify
+// is strict (spotify-admin.js; an account not known yet: the fallback). Only Spotify's official means, never the audio
 // itself: the Web Playback SDK in the web version when
 // the browser has Widevine, and in the Windows app in a page of its own
 // (spotify-relay.js: Spotify's script kept away from the app), otherwise
@@ -33,6 +33,7 @@
 
 import { createRelayPlayer, spotifyRelayUrl } from './spotify-relay.js';
 import { t as tr } from './i18n.js';
+import { failureWords } from './offline-next.js';
 
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js';
 const PICKED_KEY = 'kaona:spotify-device'; // the Connect device chosen on this device (never synced)
@@ -87,6 +88,8 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     let picked = (() => { try { return (store && store.getItem(PICKED_KEY)) || ''; } catch { return ''; } })();
     const here = () => allowed() && (mode === 'sdk' || (mode === 'connect' && !!device && !!picked && device.id === picked));
     if (enabled && typeof library.setSpotifyHere === 'function') library.setSpotifyHere(here);
+    // Spotify said this account is not Premium: every song it refuses then says so, not only the first.
+    const needPremium = (v) => { if (typeof library.setSpotifyNeedsPremium === 'function') library.setSpotifyNeedsPremium(v); };
     const listeners = new Set();
     const changed = () => { for (const f of listeners) { try { f(); } catch { /* ignore */ } } };
     const client = () => { const s = library.spotifyServer; return s ? library.clientOf(s.id) : null; };
@@ -100,9 +103,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         if (!enabled || starting) return;
         // Not the administrator account (or no longer): no SDK, no Connect; Spotify's songs go to the fallback.
         if (!allowed()) {
-            if (sdk && typeof sdk.disconnect === 'function') { try { sdk.disconnect(); } catch { /* gone */ } }
-            sdk = null;
-            device = null;
+            leave();
             setMode(null);
             return;
         }
@@ -111,9 +112,10 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         starting = true;
         try {
             const c = client();
+            if (!c) leave(); // Spotify removed: its player goes with it
             if (!c || !kaona.isSignedIn() || typeof kaona.spotifyStatus !== 'function') { setMode(null); return; }
             const st = await kaona.spotifyStatus().catch(() => null);
-            if (!st || !st.linked || !st.canPlay) { setMode(null); return; }
+            if (!st || !st.linked || !st.canPlay) { if (st && !st.linked) needPremium(false); setMode(null); return; }
             // Windows' WebView2 has Widevine too: Spotify plays inside Kaona there.
             const relay = platform.kind === 'tauri' && platform.os === 'windows';
             if ((platform.kind === 'web' || relay) && st.canStream && await hasWidevine()) {
@@ -123,6 +125,15 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             // The device that plays now, else one like this one (the app on this computer, this phone).
             await pickDevice(c).catch(() => {});
         } finally { starting = false; }
+    }
+
+    /// Spotify's player in the page stopped and let go (the source removed, the account no longer allowed).
+    function leave() {
+        if (sdk && typeof sdk.disconnect === 'function') { try { sdk.disconnect(); } catch { /* gone */ } }
+        sdk = null;
+        device = null;
+        cur = null;
+        hold = false;
     }
 
     function setMode(m) {
@@ -147,7 +158,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             const Spotify = await loadSdk();
             sdk = new Spotify.Player({ name, getOAuthToken: (cb) => { c.token().then(cb).catch(() => {}); }, volume });
         }
-        sdk.addListener('ready', ({ device_id: id }) => { device = { id, name }; setMode('sdk'); });
+        sdk.addListener('ready', ({ device_id: id }) => { device = { id, name }; needPremium(false); setMode('sdk'); });
         sdk.addListener('not_ready', () => { device = null; changed(); });
         sdk.addListener('player_state_changed', (s) => {
             if (!s) return;
@@ -155,7 +166,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             sp = fromSpotify({ playing: !s.paused, positionMs: s.position, at: Date.now(), id: t ? asked(t) : '' });
         });
         sdk.addListener('authentication_error', () => toast(tr('spotifyEngine.authError'), 6000));
-        sdk.addListener('account_error', () => { toast(tr('spotifyEngine.premium'), 6000); setMode(null); });
+        sdk.addListener('account_error', () => { needPremium(true); toast(tr('spotifyEngine.premium'), 6000); setMode(null); });
         sdk.addListener('autoplay_failed', () => toast(tr('spotifyEngine.autoplay'), 4000));
         // Safari and phones want the first sound from a touch.
         const wake = () => { try { sdk.activateElement(); } catch { /* old SDK */ } document.removeEventListener('pointerdown', wake, true); };
@@ -201,6 +212,8 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     // late answers moot, so an older request never wins nor reports a failure (20 Nov.).
     let playGen = 0;
     async function playHere(st, s) {
+        // No network: Spotify cannot be asked, the fallback goes on with the songs on the device.
+        if (library.offlineNow) return;
         const c = client();
         const gen = ++playGen;
         try {
@@ -212,6 +225,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             clockPause();
             await c.play({ deviceId: d.id, uris: [s.uri], positionMs: (st.time || 0) * 1000 });
             if (gen !== playGen) return;
+            needPremium(false);
             // Not playing yet for us: the clock waits until Spotify says so (poll, SDK state).
             sp = { playing: false, positionMs: (st.time || 0) * 1000, at: Date.now(), id: s.id };
         } catch (e) {
@@ -220,9 +234,11 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             cur = null;
             hold = false;
             if (e.status === 404) device = null;
+            const premium = e.reason === 'PREMIUM_REQUIRED';
+            if (premium) needPremium(true);
             // Spotify's pause (a 429): said once by the fallback, which plays the song from elsewhere.
-            if (!e.quota) toast(tr('spotifyEngine.error', { msg: e.message || e }), 5000);
-            if (was || st.track) onFail({ trackId: st.track, message: e.message || String(e) });
+            if (!e.quota) toast(premium ? tr('spotifyEngine.premium') : tr('spotifyEngine.error', { msg: failureWords(e) }), 5000);
+            if (was || st.track) onFail({ trackId: st.track, message: failureWords(e) });
         }
     }
 

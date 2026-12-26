@@ -7,6 +7,9 @@
 /* A phone's width (a computer keeps its own sizes, theme.css and mobile.css): one size, weight and colour. */
 @media (max-width: 860px) {
     .page .hero__actions { align-items: center; }
+    /* The wide buttons are in « ⋯ » here (views.js), and an icon button keeps its icon alone. */
+    .page .hero__actions > .hero__wide,
+    .page .hero__actions > .btn--ico:not(.hero__wide) > span:not(.icon):not(.hero__ico) { display: none; }
     .page .hero__actions > .hero__mix,
     .page .hero__actions > .hero__icon,
     .page .hero__actions > .kshare-btn,
@@ -23,6 +26,7 @@
         cursor: pointer;
         transition: color .15s ease, background .15s ease, border-color .15s ease;
     }
+    .page .hero__actions > .hero__icon[hidden],
     .page .hero__actions > .hero__mix .hero__label { display: none; }
     .page .hero__actions > .hero__mix svg,
     .page .hero__actions > .hero__icon svg,
@@ -32,7 +36,7 @@
     .page .hero__actions > .hero__icon .icon,
     .page .hero__actions > .kshare-btn .icon { display: inline-grid; place-items: center; margin: 0; }
     .page .hero__actions > .hero__icon.is-on,
-    .page .hero__actions > .hero__icon[aria-pressed="true"] { color: var(--k-accent); }
+    .page .hero__actions > .hero__icon[aria-pressed="true"] { color: var(--k-accent-ink, var(--k-accent)); }
     .page .hero__actions > .hero__mix[disabled], .hero__actions > .hero__icon[disabled] { opacity: .4; cursor: default; }
     @media (hover: hover) {
         .page .hero__actions > .hero__mix:hover:not([disabled]),
@@ -62,12 +66,12 @@ html[data-btn-style="square"] .page .hero__actions > .hero__icon,
 html[data-btn-style="square"] .page .hero__actions > .kshare-btn,
 html[data-btn-style="square"] .page .hero__actions > .btn--ico:not(.hero__wide) { border-radius: 12px; }
 html[data-btn-style="circle"] .page .hero__actions > .hero__icon.is-on,
-html[data-btn-style="square"] .page .hero__actions > .hero__icon.is-on { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
+html[data-btn-style="square"] .page .hero__actions > .hero__icon.is-on { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
 
 /* The rows' heart, drawn (views.js): outlined, filled in the accent when liked. */
 .row__like { display: inline-grid; place-items: center; font-size: 0; }
 .row__like svg { width: 18px; height: 18px; stroke-width: 1.6; }
-.row__like.is-on svg { fill: currentColor; }
+.row__like.is-on svg, .hero__icon.track-like.is-on svg { fill: currentColor; }
 /* The rows' times: the app's own letters, not the monospaced ones (Lucas, 21 nov.: « trop strict »). */
 .row__time { font-family: inherit; letter-spacing: .01em; font-weight: 400; }
 

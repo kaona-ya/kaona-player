@@ -12,7 +12,7 @@
 .upc__sub { margin-top: 2px; color: var(--k-dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upc__when { text-align: right; white-space: nowrap; }
 .upc__date { font-size: 13px; color: var(--k-muted); }
-.upc__count { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--k-accent); }
+.upc__count { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--k-accent-ink, var(--k-accent)); }
 .upc--vague .upc__date { color: var(--k-dim); }
 .upc__links { display: flex; gap: 6px; }
 .upc__links .chip { padding: 4px 10px; font-size: 12px; }
@@ -40,4 +40,4 @@
 .upcal__sub, .upcal__when { font-size: 12px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upcal__mark { font-size: 11px; opacity: 0.75; }
 .upcal__mark.is-heard { opacity: 1; }
-.upcal__mark.is-ahead { color: var(--k-accent); opacity: 1; }
+.upcal__mark.is-ahead { color: var(--k-accent-ink, var(--k-accent)); opacity: 1; }

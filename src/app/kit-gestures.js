@@ -560,9 +560,13 @@ export async function deletePlaylistGesture({ id, title, remove, restore, fallba
 /**
  * A song taken out of the queue (« Retirer » of its row): the row comes apart (its cover in tiles, the rest fades),
  * then `remove` runs and the queue page is drawn again (app.js scheduleRender: the list closes up by itself). Without
- * motion (a guard, a video in full screen, a row off screen): `remove` at once. No sound.
+ * motion (a guard, a video in full screen, a row off screen): `remove` at once. No sound. A second click on a row
+ * already coming apart does nothing.
  */
+const leaving = new WeakSet();
 export function unqueueGesture(row, remove) {
+    if (row && leaving.has(row)) return false;
+    if (row) { leaving.add(row); setTimeout(() => leaving.delete(row), 1500); }
     const m = motion();
     const run = () => { if (typeof remove === 'function') remove(); };
     if (!m || typeof m.dissolve !== 'function' || !row || !onScreen(row)) { run(); return false; }

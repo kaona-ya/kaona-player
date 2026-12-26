@@ -9,6 +9,7 @@
 
 import { h, art } from './dom.js';
 import { t as tr } from './i18n.js';
+import { icon } from './icons.js';
 
 export const COLLAB_SETTINGS_KEY = 'social:collab-playlists';
 export const BLENDS_SETTINGS_KEY = 'social:blends';
@@ -271,7 +272,7 @@ export async function openCollabPlaylistModal({ playlistId, playlistTitle, track
                 h('div', { class: 'collab__titles' },
                     h('div', { class: 'collab__title' }, tr('views.collab.heading')),
                     h('div', { class: 'collab__sub' }, playlistTitle)),
-                h('button', { type: 'button', class: 'collab__close', 'aria-label': tr('common.close'), title: tr('common.close'), onclick: close }, '✕')),
+                h('button', { type: 'button', class: 'collab__close', 'aria-label': tr('common.close'), title: tr('common.close'), onclick: close }, icon('close', { size: 16 }))),
             h('label', { class: 'collab__switch' },
                 h('span', { class: 'collab__switchtxt' },
                     h('span', null, tr('views.collab.enable')),
@@ -506,7 +507,7 @@ export async function viewBlend({ library, player, kaona, db, toast, go, trackRo
                         h('button', { type: 'button', class: 'bl-btn bl-btn--accent', disabled: !player || !playable.length, onclick: () => {
                             const ids = playable.map((t) => { if (library && library.armNamed) library.armNamed(t.id); return t.id; });
                             player.playTracks(ids, 0, 'blend:' + active.friendHandle, title);
-                        } }, '▶ ' + tr('views.play')),
+                        } }, icon('play', { size: 15 }), tr('views.play')),
                         h('button', { type: 'button', class: 'bl-btn', disabled: !library || !playable.length, onclick: async () => {
                             const pl = await library.createPlaylist(title);
                             await library.addToPlaylist(pl.id, playable.map((t) => t.id));
@@ -538,7 +539,7 @@ export async function viewBlend({ library, player, kaona, db, toast, go, trackRo
                     h('button', { type: 'button', class: 'bl-btn bl-btn--danger', onclick: async () => { if (await remove(active)) { go('/blend'); forgetKept(); } } }, tr('blend.delete')),
                     h('span', { class: 'muted' }, tr('blend.deleteSub')))),
             playable.length && trackRows
-                ? h('section', { class: 'section bl-sec' }, h('h2', { class: 'section__title' }, tr('blend.songs', { n: playable.length })),
+                ? h('section', { class: 'section bl-sec' }, h('h2', { class: 'section__title' }, tr('common.trackCount', { n: playable.length })),
                     trackRows({
                         tracks: playable, ctx: { key: 'blend:' + active.friendHandle, title }, library, player, toast, covers: true,
                         extra: (track) => h('span', { class: 'collab-badge' + (track.blendShared ? ' collab-badge--shared' : ''), title: track.blendContributor || '' },

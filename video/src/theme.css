@@ -503,7 +503,7 @@ body.is-playing .k-winbar__quick,
 body.is-fullscreen .k-winbar {
     display: none;
 }
-body:has(.theater.is-idle) .k-winbar {
+body.is-playing.is-theater-idle .k-winbar {
     opacity: 0;
     pointer-events: none;
 }
@@ -539,7 +539,7 @@ body.has-winctl:not(.is-fullscreen) .theater__top {
     color: var(--k-fg);
 }
 .k-winbtn.is-on {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 /* « Mise à jour disponible » (8 déc.) : dans l'accent, seulement quand une version attend. */
 .k-winbtn[hidden] {
@@ -547,7 +547,7 @@ body.has-winctl:not(.is-fullscreen) .theater__top {
 }
 .k-winbtn.k-winbtn--update,
 body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .k-winbtn:active {
     background: rgba(255, 255, 255, 0.14);
@@ -585,7 +585,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     padding: 2px 7px;
     border-radius: 999px;
     background: linear-gradient(135deg, rgba(var(--k-accent-rgb), 0.22), rgba(var(--k-accent-2-rgb), 0.18));
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border: 1px solid rgba(var(--k-accent-rgb), 0.32);
 }
 
@@ -665,7 +665,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     font-weight: 500;
 }
 .nav__item.is-active .icon {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .nav__label {
     flex: 1;
@@ -834,7 +834,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
 }
 .badge--4k {
     background: rgba(196, 168, 255, 0.15);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(196, 168, 255, 0.35);
 }
 .badge--audio {
@@ -879,7 +879,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     margin-bottom: 4px;
 }
 .hebdo-hero__title {
@@ -956,7 +956,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    flex: 1;
+    flex: none;
 }
 .hebdo-card__actions {
     display: flex;
@@ -1097,7 +1097,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     white-space: nowrap;
 }
 .cross-ost__liked {
-    color: var(--k-accent, #c4a8ff);
+    color: var(--k-accent-ink, var(--k-accent, #c4a8ff));
 }
 .cross-ost__go {
     flex: none;
@@ -1116,6 +1116,12 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 18px;
+}
+/* Les affiches commencent sous la première lettre du titre : la marge de la carte (8 px) déborde de la grille. */
+@media (min-width: 901px) {
+    .poster-grid {
+        margin-inline: -8px;
+    }
 }
 .poster-card {
     display: flex;
@@ -1209,9 +1215,21 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     height: 100%;
     background: var(--k-accent);
 }
-/* Vu sur Letterboxd : « ✓ 4,5★ ♥ » en bas à gauche de l'affiche */
+/* Vu sur Letterboxd : la coche ou la note, et le cœur, en bas à gauche de l'affiche */
+.empty-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+}
+.empty-panel .card-panel__desc {
+    margin: 0;
+}
 .poster-card__seen {
     position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     left: 8px;
     bottom: 10px;
     padding: 3px 7px;
@@ -1497,7 +1515,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     height: 40px;
     border-radius: 10px;
     background: rgba(196, 168, 255, 0.12);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     display: grid;
     place-items: center;
 }
@@ -1517,6 +1535,13 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* Ce qu'il y a à faire pour cette ligne : lu en entier. */
+.video-row__note {
+    margin-top: 4px;
+    line-height: 1.4;
+    color: var(--k-accent-ink, var(--k-accent));
+    white-space: normal;
 }
 
 /* ============================================================================
@@ -1798,6 +1823,32 @@ body.is-playing .theater {
 .theater.osd-minimal .theater__centre .osd-btn.osd-btn--centre:active {
     transform: scale(0.92);
 }
+/* Avec les épisodes précédent et suivant : cinq boutons sur la largeur d'un téléphone (320 px et plus). */
+.theater__centre.has-episodes {
+    gap: clamp(8px, 3vw, 40px);
+}
+.theater.osd-minimal .theater__centre.has-episodes .osd-btn.osd-btn--centre.osd-btn--skip,
+.theater.osd-minimal .theater__centre.has-episodes .osd-btn.osd-btn--centre.osd-btn--skip:hover {
+    width: clamp(46px, 13vw, 60px);
+    min-width: clamp(46px, 13vw, 60px);
+    height: clamp(46px, 13vw, 60px);
+}
+.theater.osd-minimal .theater__centre.has-episodes .osd-btn.osd-btn--centre.osd-btn--skip svg {
+    width: clamp(26px, 8vw, 34px);
+    height: clamp(26px, 8vw, 34px);
+}
+/* Au bout de la série : le bouton reste à sa place, éteint. */
+.theater.osd-minimal .osd-btn--episode:disabled,
+.theater.osd-minimal .osd-btn--episode:disabled:hover {
+    color: rgba(255, 255, 255, 0.36);
+    background: transparent;
+    cursor: default;
+}
+.theater.osd-minimal .theater__centre .osd-btn.osd-btn--centre.osd-btn--episode:disabled {
+    color: rgba(255, 255, 255, 0.36);
+    background: transparent;
+    pointer-events: none;
+}
 /* Cachés, ils ne prennent pas les doigts : un toucher à leur place montre les commandes, sans rien lancer. */
 .theater.osd-minimal.is-idle .theater__centre .osd-btn.osd-btn--centre,
 .theater.osd-minimal.is-pause-screen .theater__centre .osd-btn.osd-btn--centre {
@@ -1851,7 +1902,7 @@ body.is-playing .theater {
     transition: color 0.18s ease;
 }
 .theater__level.is-drag .theater__level-icon {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 @media (prefers-reduced-motion: reduce) {
     .theater__level,
@@ -1989,7 +2040,7 @@ body.is-playing .theater {
 }
 .theater__trickplay-chapter {
     font-size: 11px;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     max-width: 220px;
     white-space: nowrap;
     overflow: hidden;
@@ -2139,7 +2190,7 @@ body.is-playing .ios-tabbar {
     transition: color 0.15s ease, background 0.15s ease;
 }
 .ios-tabbar__item.is-active {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-weight: 600;
 }
 .ios-tabbar__icon-wrap {
@@ -2225,7 +2276,7 @@ html.os-android:not(.is-tv) {
         transform: scale(0.93);
     }
     html.os-android:not(.is-tv) .ios-tabbar__item.is-active {
-        color: var(--k-accent);
+        color: var(--k-accent-ink, var(--k-accent));
     }
     html.os-android:not(.is-tv) .ios-tabbar__icon-wrap {
         height: 27px;
@@ -2258,6 +2309,12 @@ html.os-android:not(.is-tv) {
         transform: translateX(calc(var(--tab-index, 0) * (100% - 13px)));
         transition: transform 0.42s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.2s ease;
         pointer-events: none;
+    }
+    /* En arabe, les onglets vont de droite à gauche : la bulle part de la droite et glisse vers la gauche. */
+    html[dir='rtl'].os-android:not(.is-tv) .ios-tabbar__bubble {
+        left: auto;
+        right: 4.5px;
+        transform: translateX(calc(var(--tab-index, 0) * (13px - 100%)));
     }
     html.os-android:not(.is-tv) .ios-tabbar__bubble.is-none {
         opacity: 0;
@@ -2294,8 +2351,11 @@ html.os-android:not(.is-tv) {
     display: none;
 }
 .ios-subnav__pill {
+    display: inline-flex;
+    align-items: center;
     flex: 0 0 auto;
-    padding: 6px 13px;
+    height: 32px;
+    padding: 1px 13px 0;
     border-radius: 999px;
     background: var(--k-panel);
     border: 1px solid var(--k-line);
@@ -2307,14 +2367,18 @@ html.os-android:not(.is-tv) {
 .ios-subnav__pill.is-active {
     background: rgba(196, 168, 255, 0.2);
     border-color: rgba(196, 168, 255, 0.45);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-weight: 600;
 }
 
 /* Responsive Mobile Layout (iPhone 393×852 Portrait & 852×393 Landscape) */
 @media (max-width: 900px) {
+    /* Une seule colonne : la page prend toute la largeur, même avec peu de titres. */
     .kaona {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            'main'
+            'bar';
     }
     .kaona__side {
         display: none;
@@ -2615,7 +2679,7 @@ html.os-android:not(.is-tv) {
 }
 .osd-popover__item.is-selected {
     background: rgba(196, 168, 255, 0.18);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-weight: 600;
 }
 
@@ -2647,7 +2711,7 @@ html.os-android:not(.is-tv) {
 }
 .osd-stepper__btn:hover {
     background: rgba(196, 168, 255, 0.24);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 
 /* mpv Signal & Dolby Vision Diagnostic Overlay (Touche I) */
@@ -2784,6 +2848,14 @@ html:not(.is-tv) .theater__stats-key {
 }
 
 /* Toast Notification */
+/* Le démarrage qui échoue (app/boot-error.js). */
+.boot-error { max-width: 520px; margin: 18vh auto 0; padding: 0 24px; }
+.boot-error h1 { margin: 0 0 8px; font-size: 22px; }
+.boot-error p { margin: 0 0 20px; color: var(--k-muted); line-height: 1.5; }
+.boot-error details { margin-top: 24px; color: var(--k-dim); font-size: 13px; }
+.boot-error summary { cursor: pointer; }
+.boot-error pre { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; font-size: 12px; user-select: text; }
+
 .toast {
     position: fixed;
     bottom: 84px;
@@ -2798,6 +2870,15 @@ html:not(.is-tv) .theater__stats-key {
     font-size: 13px;
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
     pointer-events: none;
+}
+/* Sur un téléphone, la bulle va jusqu'aux bords de l'écran s'il le faut, et ses coins gardent la rondeur d'une seule
+   ligne : un message long reste dedans. */
+@media (max-width: 900px) {
+    .toast {
+        width: max-content;
+        max-width: calc(100vw - 28px);
+        border-radius: 21px;
+    }
 }
 
 /* Un message avec un bouton (« Reprendre » un téléchargement arrêté) : il se touche, et tient sur deux
@@ -3114,9 +3195,10 @@ body.is-playing .update-banner {
     background: rgba(var(--k-accent-rgb), 0.16);
 }
 .cmd-palette__icon {
+    display: grid;
+    place-items: center;
     width: 24px;
-    text-align: center;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     flex: none;
 }
 .cmd-palette__main {
@@ -3235,7 +3317,7 @@ body.is-playing .update-banner {
 /* iPhone en portrait : la WebView ne donne pas toujours la marge de l'encoche (env() vaut 0), et le
    titre des pages passait sous l'heure et la Dynamic Island. Au moins 59 px (16 Pro Max) en haut. */
 @media (max-width: 900px) and (orientation: portrait) {
-    html.os-ios {
+    html.os-ios:not(.is-browser) {
         --safe-top: max(env(safe-area-inset-top, 0px), 59px);
     }
 }
@@ -3261,7 +3343,7 @@ body.is-playing .update-banner {
     font-size: 12px;
 }
 .lib-error {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-size: 13px;
 }
 .lib-head {
@@ -3660,7 +3742,7 @@ body.is-playing .update-banner {
     stroke-width: 4;
 }
 .dl-control.is-done .icon {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .offline-progress-inline {
     display: flex;
@@ -4123,7 +4205,7 @@ body.is-oled-rest .theater::after {
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 10px 14px;
-    margin: 4px 0 8px;
+    margin: 4px 0 20px;
 }
 .journal-filter {
     display: flex;
@@ -4493,7 +4575,7 @@ html.is-tv .settings-link.tv-focused {
     transform: none;
 }
 .settings-link .icon {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     flex: none;
 }
 .settings-link__text {
@@ -4570,9 +4652,11 @@ html.is-tv .settings-link.tv-focused {
     );
     pointer-events: none;
 }
+/* Sur une carte étroite, les logos rapetissent tous ensemble : le dernier n'est jamais coupé au bord. */
 .card-logos__item {
     display: inline-flex;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
     height: 11px;
     filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
 }
@@ -4580,6 +4664,8 @@ html.is-tv .settings-link.tv-focused {
     display: block;
     height: 100%;
     width: auto;
+    min-width: 0;
+    max-width: 100%;
 }
 .wide-card .card-logos {
     padding: 22px 10px 8px;
@@ -4624,7 +4710,7 @@ html.is-tv .card-logos__item {
     cursor: pointer;
 }
 .kv-bar__sleep.is-on {
-    color: var(--k-accent, #c4a8ff);
+    color: var(--k-accent-ink, var(--k-accent, #c4a8ff));
     border-color: color-mix(in srgb, var(--k-accent, #c4a8ff) 45%, transparent);
 }
 .kv-bar__sleep-icon,
@@ -4805,23 +4891,28 @@ html.has-native-tabbar .ios-tabbar {
         border: 0;
         border-radius: 999px;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.92);
-        color: #0b0c10;
+        /* Le verre clair du bouton de l'accueil (.hero-card__play), teinté par l'affiche. */
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+        color: #fff;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+        -webkit-backdrop-filter: blur(14px) saturate(1.4);
+        backdrop-filter: blur(14px) saturate(1.4);
         font: 700 16px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
         transition: background 0.5s ease, transform 0.12s ease;
     }
     html .detail-hero.is-phone.has-tint .item-hero__play {
-        background: var(--tint);
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)), color-mix(in srgb, var(--tint) 30%, transparent);
     }
     html .detail-hero.is-phone .item-hero__play:active {
         transform: scale(0.97);
     }
     html .detail-hero.is-phone .item-hero__play-fill {
-        /* L'avancement de la reprise : une bande plus sombre de la même teinte. */
+        /* L'avancement de la reprise : une bande plus claire. */
         position: absolute;
         inset: 0 auto 0 0;
         width: var(--progress, 0%);
-        background: rgba(0, 0, 0, 0.16);
+        background: rgba(255, 255, 255, 0.2);
     }
     html .detail-hero.is-phone .item-hero__play-label {
         position: relative;
@@ -4966,7 +5057,7 @@ html.has-native-tabbar .ios-tabbar {
     overflow: hidden;
     background: rgba(255, 255, 255, 0.92);
     color: #0b0c10;
-    font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+    font: 700 15px/1 var(--k-font, inherit);
     transition: background 0.5s ease, transform 0.12s ease;
 }
 .hero-card.has-tint .hero-card__play {
@@ -4986,6 +5077,10 @@ html.has-native-tabbar .ios-tabbar {
     display: inline-flex;
     align-items: center;
     gap: 7px;
+    line-height: 16px;
+}
+.hero-card__play .icon {
+    line-height: 0;
 }
 .hero-cards__dots {
     display: flex;
@@ -5128,6 +5223,7 @@ html.is-tv .hero-card__play:focus {
 }
 .remote-pad__textrow {
     display: flex;
+    align-items: center;
     gap: 8px;
 }
 .remote-pad__text {
@@ -5279,10 +5375,25 @@ html.is-tv .hero-card__play:focus {
     border-radius: 999px;
     border: 1px dashed rgba(196, 168, 255, 0.5);
     background: rgba(196, 168, 255, 0.08);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-weight: 600;
 }
 /* Réglages (téléphone) : le lien vers l'administration ou l'espace VIP, sous « Mon profil ». */
+/* L'administrateur dont la session n'ouvre pas l'administration (app.js, adminAccessNote). */
+.admin-access {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+.admin-access .card-panel__desc {
+    flex: 1 1 260px;
+    margin: 0;
+}
+.kv-email .form-field[hidden] {
+    display: none;
+}
 .settings-staff {
     margin-bottom: 18px;
 }
@@ -5391,9 +5502,13 @@ html.is-tv .hero-card__play:focus {
 }
 /* Le choix Pointeur / Flèches du pavé tactile, au-dessus de lui. */
 .remote-pad__mode {
+    display: inline-flex;
+    align-items: center;
     align-self: flex-end;
+    justify-self: end;
+    height: 32px;
     margin: 0 0 8px;
-    padding: 6px 12px;
+    padding: 1px 12px 0;
     border: 1px solid var(--k-line);
     border-radius: 999px;
     background: var(--k-panel);
@@ -5463,6 +5578,11 @@ html.is-tv .hero-card__play:focus {
     font-size: 15px;
     font-weight: 600;
     line-height: 1.3;
+}
+.binge-card__note {
+    color: var(--k-dim);
+    font-size: 12.5px;
+    line-height: 1.35;
 }
 .binge-card__bar {
     height: 3px;
@@ -6051,6 +6171,21 @@ html.is-tv .theater.osd-minimal .osd-btn.tv-focused svg {
 .theater.osd-minimal:has(.osd-popover) .osd-btn__label {
     opacity: 0 !important;
 }
+/* Au-dessus de son bouton (app.js, placePopover), à 24 px au moins des bords, comme la barre. */
+.theater.osd-minimal > .osd-popover.is-placed.is-from-left {
+    right: auto;
+    left: max(24px, min(calc(var(--pop-at) - var(--pop-half)), calc(100% - 24px - 2 * var(--pop-half))));
+}
+.theater.osd-minimal > .osd-popover.is-placed.is-from-right {
+    right: max(24px, min(calc(var(--pop-at) - var(--pop-half)), calc(100% - 24px - 2 * var(--pop-half))));
+}
+/* Le titre et ses informations s'effacent pendant qu'une de ces fenêtres est ouverte : le verre les laisserait voir. */
+.theater.osd-minimal .theater__info {
+    transition: opacity 0.16s ease;
+}
+.theater.osd-minimal:has(> .osd-popover.is-placed) .theater__info {
+    opacity: 0;
+}
 
 /* ── Retours du 9 nov. sur le nouveau look ────────────────────────────────────────────────────────────── */
 /* La barre de lecture sur la ligne des boutons, entre Lecture et la qualité. Sur la TV (gauche et droite y
@@ -6493,7 +6628,7 @@ html.is-tv .sub-style__chip.tv-focused {
     gap: 6px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .cast-remote__poster {
     width: min(46vw, 200px);
@@ -6785,6 +6920,7 @@ html.is-tv .sub-style__chip.tv-focused {
 .home-req {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 5px;
     flex: 0 0 auto;
     width: 128px;
@@ -6992,7 +7128,7 @@ html.is-tv .sub-style__chip.tv-focused {
     font-weight: 700;
     letter-spacing: 0.09em;
     text-transform: uppercase;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .rq-hero__title {
     margin: 4px 0 8px;
@@ -7080,7 +7216,7 @@ html.is-tv .sub-style__chip.tv-focused {
     border: 0;
     border-radius: 8px;
     background: none;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font: inherit;
     font-size: 13px;
     font-weight: 650;
@@ -7175,6 +7311,7 @@ html.is-tv .sub-style__chip.tv-focused {
 .rq-q {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 3px;
     min-width: 0;
     padding: 14px 14px 12px;
@@ -7231,7 +7368,7 @@ html.is-tv .sub-style__chip.tv-focused {
     padding: 2px 7px;
     border-radius: 999px;
     background: rgba(var(--k-accent-rgb), 0.18);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-size: 10.5px;
     font-weight: 750;
     letter-spacing: 0.05em;
@@ -7349,7 +7486,7 @@ html.is-tv .sub-style__chip.tv-focused {
     align-items: baseline;
     gap: 4px 10px;
     margin-bottom: 9px;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-size: 11.5px;
     font-weight: 750;
     letter-spacing: 0.07em;
@@ -8324,6 +8461,7 @@ html.is-tv .rq-season.tv-focused {
     flex: 0 0 auto;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 5px;
     width: 150px;
     padding: 0;
@@ -8370,6 +8508,9 @@ html.is-tv .rq-season.tv-focused {
     color: var(--k-dim);
 }
 .disc-card__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     position: absolute;
     top: 8px;
     left: 8px;
@@ -8883,6 +9024,7 @@ button.cast-card:hover .cast-card__photo {
     flex: 0 0 300px;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 3px;
     min-width: 0;
     padding: 0;
@@ -8928,7 +9070,7 @@ button.cast-card:hover .cast-card__photo {
     backdrop-filter: blur(6px);
 }
 .video-card__type {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     font-size: 11px;
     font-weight: 750;
     letter-spacing: 0.07em;
@@ -9470,8 +9612,16 @@ html.is-tv .video-card__play {
     color: rgba(255, 255, 255, 0.66);
     font-weight: 500;
 }
-.theater__pause-end:empty {
+.theater__pause-end:empty,
+.theater__pause-lead:empty {
     display: none;
+}
+.theater__pause-lead {
+    margin-top: 10px;
+    color: rgba(255, 255, 255, 0.66);
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 .theater.is-pause-screen .theater__top,
 .theater.is-pause-screen .theater__bottom,
@@ -9912,14 +10062,29 @@ html.is-tv .still-watching .btn.tv-focused {
     gap: 10px;
 }
 /* l'attribution d'un film libre de la démo web (titre, auteur, licence) : sa propre ligne en haut au centre, hors des
-   commandes, toujours à l'écran (commandes cachées comprises, .theater.is-idle ne la touche pas) ; la barre du haut
-   descend d'autant pour ne jamais passer dessous, quelle que soit l'apparence du lecteur */
+   commandes, toujours à l'écran (commandes cachées comprises, .theater.is-idle ne la touche pas) ; tout ce qui
+   s'affiche en haut du lecteur se place dessous, quelle que soit son apparence. --credit-h : la hauteur du crédit,
+   d'une à plusieurs lignes selon l'écran, mesurée par watchCredit (app.js) */
+.theater.has-credit {
+    --credit-top: max(6px, var(--safe-top));
+    --credit-end: calc(var(--credit-top) + var(--credit-h, 24px));
+}
+/* une bordure transparente, pas une marge : le dégradé sombre part du bord de l'écran, derrière le crédit */
 .theater.has-credit .theater__top {
-    margin-top: 30px;
+    border-top: calc(var(--credit-h, 24px) + 6px) solid transparent;
+    background-origin: border-box;
+}
+.theater.has-credit .theater__format,
+.theater.has-credit .theater__corner-badges,
+.theater.has-credit .theater__speed-pill {
+    top: calc(var(--credit-end) + 8px);
+}
+.theater.has-credit .theater__stats {
+    top: calc(82px + var(--safe-top) + var(--credit-h, 24px));
 }
 .theater__credit {
     position: absolute;
-    top: max(6px, env(safe-area-inset-top));
+    top: var(--credit-top, 6px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 6;
@@ -9932,6 +10097,12 @@ html.is-tv .still-watching .btn.tv-focused {
     text-align: center;
     color: rgba(255, 255, 255, 0.78);
     pointer-events: auto;
+}
+@media (max-width: 600px) {
+    .theater__credit {
+        width: max-content;
+        max-width: calc(100% - 24px);
+    }
 }
 .theater__credit-link {
     color: inherit;
@@ -10258,7 +10429,7 @@ html.is-tv .still-watching .btn.tv-focused {
 .osd-skin.is-selected .osd-skin__name::after {
     content: '✓';
     font-weight: 700;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 html.is-tv .osd-popover .osd-skin:focus,
 html.is-tv .osd-popover .osd-skin.tv-focused {
@@ -10369,7 +10540,8 @@ html.is-tv {
    renderCompactNav (app.js) pose ses onglets dans .kaona__side ; .kaona[data-nav] dit lequel. Sur le
    téléphone (900 px au plus), la barre d'onglets du bas reste : tout ceci ne vaut qu'au-delà. */
 .kaona {
-    --winbar-h: 0px;
+    /* Une tablette couchée : la barre commence sous celle du système (l'heure, la batterie). Ailleurs, zéro. */
+    --winbar-h: var(--k-sa-top, env(safe-area-inset-top, 0px));
 }
 .kaona.has-winbar {
     --winbar-h: 30px;
@@ -10677,7 +10849,7 @@ html.is-tv {
     }
     .kaona[data-nav='rail'] .nav-tab.is-active {
         background: rgba(var(--k-accent-rgb), 0.2);
-        color: var(--k-accent);
+        color: var(--k-accent-ink, var(--k-accent));
     }
     .kaona[data-nav='rail'] .nav-actions {
         margin-top: auto;
@@ -11018,7 +11190,7 @@ html.is-tv .ctx-menu__item.tv-focused {
     float: right;
     margin-left: 6px;
     font-weight: 800;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .choice__preview {
     display: block;
@@ -11665,17 +11837,18 @@ html.is-tv .choice__tile.tv-focused {
         row-gap: 10px;
     }
     .catalog-controls {
-        width: 100%;
+        width: auto;
+        margin-right: -16px;
+        padding-right: 16px;
         flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .catalog-controls::-webkit-scrollbar {
+        display: none;
     }
     .catalog-pick {
-        flex: 1 1 0;
-        min-width: 0;
-    }
-    .catalog-pick__select {
-        flex: 1 1 auto;
-        min-width: 0;
-        text-overflow: ellipsis;
+        flex: none;
     }
 }
 
@@ -11823,7 +11996,7 @@ html.is-tv .choice__tile.tv-focused {
     flex: 0 0 auto;
     margin-left: 6px;
     font-weight: 700;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .osd-popover__item .badge {
     border-radius: 999px;
@@ -12070,7 +12243,7 @@ html.is-tv .sub-style__chip.tv-focused {
     padding-top: 1px;
     font: 600 13px/1.45 var(--k-mono);
     font-variant-numeric: tabular-nums;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .subsearch__text {
     flex: 1 1 auto;
@@ -12223,7 +12396,7 @@ html:not(.is-tv) .kaona .brand .brand__dot {
     margin-left: 0;
     text-align: center;
     font-weight: 700;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .osd-popover__item.is-selected::after {
     content: '✓';
@@ -12722,10 +12895,7 @@ html.os-ios .detail-hero.is-phone {
         gap: 6px;
     }
     html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage > .page__head .page__title {
-        font-size: 30px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        line-height: 1.12;
+        line-height: 1.2;
     }
     html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage > .page__head .page__count {
         flex-basis: 100%;
@@ -12797,13 +12967,7 @@ html.os-ios .detail-hero.is-phone {
 
     /* Les boutons : une hauteur, un arrondi, des boutons secondaires en verre (plus de texte seul qui flotte) */
     html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .btn {
-        min-height: 42px;
-        padding: 9px 16px;
-        border-radius: 13px;
         justify-content: center;
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 1.2;
         text-align: center;
     }
     html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage .btn--sm,
@@ -13274,7 +13438,7 @@ html.os-ios .detail-hero.is-phone {
     color: var(--k-fg);
 }
 .p60-btn.is-done {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(var(--k-accent-rgb), 0.45);
     background: rgba(var(--k-accent-rgb), 0.12);
 }
@@ -13326,7 +13490,7 @@ html.os-ios .detail-hero.is-phone {
     cursor: pointer;
 }
 .p60-where__opt.is-on {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(var(--k-accent-rgb), 0.45);
     background: rgba(var(--k-accent-rgb), 0.12);
 }
@@ -13439,6 +13603,7 @@ html.os-ios .detail-hero.is-phone {
     min-width: 0;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 4px;
     padding: 9px 10px;
     border: 0;
@@ -13500,30 +13665,35 @@ html.os-ios .detail-hero.is-phone {
     scrollbar-width: none;
 }
 .kv-offtab {
+    display: inline-flex;
+    align-items: center;
     flex: none;
-    padding: 7px 14px;
-    border-radius: 999px;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
     font: inherit;
     font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.28);
-    color: rgba(255, 255, 255, 0.9);
-    transition: background 0.2s ease, box-shadow 0.2s ease;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--k-line);
+    color: var(--k-muted);
+    transition: background 0.2s ease, color 0.2s ease;
+}
+.kv-offtab:hover {
+    color: var(--k-fg);
+    background: rgba(255, 255, 255, 0.05);
 }
 .kv-offtab.is-on {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(225, 225, 235, 0.82));
-    border-color: rgba(255, 255, 255, 0.7);
-    color: #0b0c10;
-    font-weight: 600;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35);
+    background: var(--k-panel-2);
+    color: var(--k-fg);
     cursor: default;
 }
 
 /* Les boutons d'accent des fenêtres du 60 i/s : translucides eux aussi (verre léger), l'accent en trait. */
 .p60-sheet .btn.btn--primary {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(var(--k-accent-rgb), 0.5);
     background: rgba(var(--k-accent-rgb), 0.16);
 }
@@ -13537,7 +13707,7 @@ html.os-ios .detail-hero.is-phone {
 html[dir='rtl'] :is(#theater, .kv-logos, .kv-logo, .card-logos) {
     direction: ltr;
 }
-html[dir='rtl'] :is(.hero-card__meta, .poster-card__meta, .section__sub, .detail-hero__meta > span, select, option) {
+html[dir='rtl'] :is(.hero-card__meta, .poster-card__meta, .section__sub, .detail-hero__meta > span, .theater__stats-title, .theater__stats-key, .theater__stats-val, .osd-popover *, select, option) {
     unicode-bidi: plaintext;
 }
 /* Les rangées qui défilent de côté (carrousel « À la une », affiches, sous-onglets) : leur défilement est
@@ -13547,4 +13717,40 @@ html[dir='rtl'] :is(.ios-subnav, .hero-cards__track, .home-req-row, .disc-more, 
 }
 html[dir='rtl'] :is(.ios-subnav, .hero-cards__track, .home-req-row, .disc-more, .disc-row, .poster-row, .video-row) > * {
     direction: rtl;
+}
+
+/* Les films à découvrir : le titre, la phrase et « Masquer » ne se touchent jamais ; sur un téléphone, la phrase
+   passe sous le titre, sur toute la largeur. */
+.demo-films > .section__head {
+    gap: 16px;
+}
+@media (max-width: 900px) {
+    .demo-films > .section__head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 12px;
+    }
+    .demo-films > .section__head > .section__sub {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+    /* Dans Kaona Player, sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo »
+       (player/shell.css, .p-switch : 6 px sous l'heure, 40 px de haut). */
+    html[data-in-player='1']:not(.is-tv):not([data-kp-desk='1']) .kaona__main.is-home:not(.has-hero-top) {
+        padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 58px);
+    }
+}
+
+/* Le logo TMDB sous l'avis des films à découvrir : le fichier officiel, en une seule couleur (celle du texte discret),
+   petit et estompé, moins visible que le logo de l'appli. */
+.tmdb-logo {
+    display: block;
+    width: 72px;
+    aspect-ratio: 273.42 / 35.52;
+    margin: 6px 0 0;
+    background-color: currentColor;
+    opacity: 0.55;
+    -webkit-mask: url("./assets/tmdb-logo.svg") left center / contain no-repeat;
+    mask: url("./assets/tmdb-logo.svg") left center / contain no-repeat;
 }

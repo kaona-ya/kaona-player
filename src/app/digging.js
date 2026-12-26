@@ -79,7 +79,7 @@ export function refreshDiggingAlbums({ library, force = false, onChange = null, 
     if (inflight) return inflight;
     const s = library && library.spotifyServer;
     const c = s && library.clientOf(s.id);
-    if (!c || typeof c.savedAlbums !== 'function' || library.offlineNow || spotifyBlocked()) return Promise.resolve(false);
+    if (!c || typeof c.savedAlbums !== 'function' || library.offlineNow || spotifyBlocked('library')) return Promise.resolve(false);
     if (!force && (now - stored().at < ALBUMS_TTL_MS || now - lastTry < ALBUMS_TTL_MS)) return Promise.resolve(false);
     lastTry = now;
     inflight = c.savedAlbums()

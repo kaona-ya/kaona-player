@@ -33,7 +33,7 @@ export async function viewRadio(id, { library, player, toast, radio, go }) {
         const built = { ...r, ids: tracks.map((x) => x.id) };
         const iconBtn = (name, label, onclick, cls = '') => h('button', { class: 'btn hero__mix ' + cls, 'aria-label': label, title: label, onclick }, icon(name, { size: 22, cls: 'hero__ico' }), h('span', { class: 'hero__label' }, label));
         actions.replaceChildren(
-            h('button', { class: 'btn btn--primary hero__play', 'aria-label': tr('mixView.play'), disabled: !player, onclick: () => radio.play(seed, built) }, '▶ ' + tr('mixView.play')),
+            h('button', { class: 'btn btn--primary hero__play', 'aria-label': tr('mixView.play'), disabled: !player, onclick: () => radio.play(seed, built) }, icon('play', { size: 15 }), tr('mixView.play')),
             iconBtn('shuffle', tr('common.shuffle'), () => radio.play(seed, built, { shuffle: true })),
             iconBtn('refresh', tr('radioView.renew'), (e) => {
                 const b = e.currentTarget;

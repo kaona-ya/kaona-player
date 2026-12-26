@@ -15,6 +15,13 @@ import { androidBridge, isAndroidTv, androidHost } from './android-video.js';
 // La session Kaona ID dans le trousseau, comme celle de Musique : la même règle de lecture,
 // de migration et de repli (player/shell-lib.js secureSessionStore), une entrée à part (secret_store.rs VIDEO_SESSION).
 import { secureSessionStore } from '../../../player/shell-lib.js';
+// Les jetons des serveurs, dans le trousseau eux aussi : les mêmes règles pour les deux bases.
+import { createServerSecrets, serverSecretOf, readAgainOnScreen, cleanHistory, withoutKey } from '../../../player/server-secrets.js';
+// Une réponse que personne ne lit est rendue, avec sa connexion.
+import { releasingFetch } from '../../../player/native-fetch.js';
+import { ownHostFetch } from '../../../player/own-host.js';
+import { addressMoved } from '../sources/answer-within.js';
+import { L } from '../app/i18n.js';
 
 // Kaona Player sur iPhone : les dossiers choisis dans l'app Fichiers sont tenus par le natif de l'appli
 // (KaonaFolders, KaonaAudio.swift de kaona-player) : un signet gardé, l'accès repris à chaque lancement,
@@ -75,12 +82,19 @@ export async function createTauriPlatform() {
         tv,
         hardwareDecoder: bridge ? 'MediaCodec (Media3)' : 'libmpv gpu-next (libplacebo)',
         nativeMpv: !isMobile || !!bridge,
-        fetchImpl: (...args) => tauriFetch(...args),
+        fetchImpl: releasingFetch(ownHostFetch(tauriFetch, { say: addressMoved }), { silent: () => L('Le serveur ne répond pas') }),
         fileUrl: (path) => convertFileSrc(path),
 
         async openDb() {
             const sql = await Database.load('sqlite:kaona-video.db');
-            return withSecureSession(wrapSqlDb(sql), await videoSessionSecret());
+            // iPhone : la page relancée au retour à l'écran si le trousseau n'a pas répondu, jamais sous un film.
+            const call = info.os === 'ios' ? readAgainOnScreen(invoke, {
+                again: () => location.reload(),
+                busy: () => { const app = window.kaonaVideo; return !!(app && app.getActiveSession && app.getActiveSession()); },
+            }) : invoke;
+            const session = await videoSessionSecret(call);
+            const db = withServerSecrets(wrapSqlDb(sql), serverSecretOf({ call, available: () => session.available }));
+            return withSecureSession(db, session);
         },
 
         async pickVideoFile() {
@@ -123,9 +137,10 @@ export async function createTauriPlatform() {
         },
 
         // A text file to keep (the films seen, for Letterboxd's import): where, in the « Enregistrer »
-        // dialog, then written by the Rust side. null when the dialog is closed.
+        // dialog, opened by the Rust side on a computer. null when the dialog is closed.
         async saveTextFile(name, text) {
-            const path = await saveDialog({ title: 'Enregistrer', defaultPath: name, filters: [{ name: 'CSV', extensions: ['csv'] }] });
+            if (!info.mobile) return invoke('save_text_file', { suggestedName: name, contents: text });
+            const path = await saveDialog({ title: L('Enregistrer'), defaultPath: name, filters: [{ name: 'CSV', extensions: ['csv'] }] });
             if (!path) return null;
             await invoke('save_text_file', { path, contents: text });
             return path;
@@ -204,7 +219,7 @@ export async function createTauriPlatform() {
             return selected || null;
         },
         async pickSaveMkv(defaultPath) {
-            const path = await saveDialog({ title: 'Nouveau fichier', defaultPath, filters: [{ name: 'Matroska', extensions: ['mkv'] }] });
+            const path = await saveDialog({ title: L('Nouveau fichier'), defaultPath, filters: [{ name: 'Matroska', extensions: ['mkv'] }] });
             return path || null;
         },
 
@@ -374,15 +389,15 @@ export async function createTauriPlatform() {
     return bridge ? Object.assign(host, androidHost(bridge, invoke)) : host;
 }
 
-// Le jeton Kaona ID de Vidéo dans le trousseau du système (Windows, Mac, iPhone) : dans Kaona Player, les commandes
-// session_secret_* du plugin « video » (frame-boot.js les préfixe), qui ne joignent que l'entrée de Vidéo. Ailleurs
-// (Kaona Video seule, Android, Linux) `available` est faux : le jeton reste dans la base, comme avant.
-async function videoSessionSecret() {
+// Le jeton Kaona ID de Vidéo dans le trousseau du système (Windows, Mac, iPhone, Android) : dans Kaona Player, les commandes
+// session_secret_* du plugin « video » (frame-boot.js les préfixe), qui ne joignent que l'entrée de Vidéo.
+// `available` : ce que répond le côté Rust.
+async function videoSessionSecret(call = invoke) {
     let available = false;
     try { available = (await invoke('session_secret_available')) === true; } catch { available = false; }
     return {
         available,
-        get: () => invoke('session_secret_get'),
+        get: () => call('session_secret_get'),
         set: (value) => invoke('session_secret_set', { value }),
         del: () => invoke('session_secret_delete'),
     };
@@ -418,7 +433,21 @@ export function withSecureSession(db, secret) {
     return db;
 }
 
-function wrapSqlDb(sql) {
+// Les serveurs de la base avec leurs jetons dans le trousseau (player/server-secrets.js), et « Reprendre » sans la
+// clé du serveur dans ses adresses. Ce qui reste d'avant est rangé en arrière-plan, sans retenir l'ouverture.
+export function withServerSecrets(db, secret) {
+    const { sql, getServers, saveServer, removeServer, saveHistory } = db;
+    const conn = { select: (q, v = []) => sql.select(q, v), execute: (q, v = []) => sql.execute(q, v), warn: (m) => console.warn(m) };
+    const secrets = createServerSecrets({ ...conn, secret });
+    db.getServers = async () => secrets.open(await getServers());
+    db.saveServer = (srv) => secrets.save({ id: srv.id, kind: srv.kind || 'jellyfin', token: srv.token, secretUnread: srv.secretUnread }, ({ token }) => saveServer({ ...srv, token }));
+    db.removeServer = (id) => secrets.forget([id], () => removeServer(id));
+    db.saveHistory = (e) => saveHistory({ ...e, streamUrl: withoutKey(e.streamUrl), posterUrl: withoutKey(e.posterUrl), backdropUrl: withoutKey(e.backdropUrl) });
+    secrets.migrate().then(() => cleanHistory(conn));
+    return db;
+}
+
+export function wrapSqlDb(sql) {
     return {
         sql,
         settings: {

@@ -163,7 +163,7 @@ if (args.has('--publish')) {
     const signature = 'sha256:' + crypto.createHash('sha256').update(data).digest('hex');
     const notes = process.env.RELEASE_NOTES || '';
     const put = async (pathname, body, type) => {
-        const res = await fetch(target.putBase + pathname, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+        const res = await fetch(target.putBase + pathname, { method: 'PUT', redirect: 'error', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
         const text = await res.text();
         if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
     };

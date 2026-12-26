@@ -2,6 +2,7 @@ package fr.lucasmoreau.kaona.player
 
 import android.app.Activity
 import android.content.Intent
+import androidx.activity.result.ActivityResult
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -15,12 +16,14 @@ import app.tauri.PermissionState
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.util.concurrent.Executors
 
 @InvokeArg
 class ApkArgs {
@@ -31,7 +34,8 @@ class ApkArgs {
  * The app's own Android plugin, registered from Rust (src-tauri/src/android.rs).
  * `update` receives what the iPhone widget receives (the track, and the
  * lists of Android Auto) and hands it to KaonaMedia; `installApk` opens
- * Android's installer on a downloaded update.
+ * Android's installer on a downloaded update; `secret…` keep the tokens sealed
+ * (SecretVault).
  * It also owns the back button (see load).
  */
 @TauriPlugin(
@@ -108,6 +112,41 @@ class KaonaPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
+  // ----- The tokens, sealed (secret_store.rs, SecretVault) --------------------
+  // One at a time, off the main thread: the Keystore may take its time.
+
+  private val vault by lazy { SecretVault(activity) }
+  private val vaultCalls = Executors.newSingleThreadExecutor()
+
+  private fun onVault(invoke: Invoke, work: (name: String) -> JSObject) = vaultCalls.execute {
+    try {
+      invoke.resolve(work(invoke.getArgs().optString("name", "")))
+    } catch (t: Throwable) {
+      invoke.reject("coffre d'Android : ${t.message ?: t.javaClass.simpleName}")
+    }
+  }
+
+  @Command
+  fun secretAvailable(invoke: Invoke) = onVault(invoke) { JSObject().put("available", vault.available()) }
+
+  @Command
+  fun secretGet(invoke: Invoke) = onVault(invoke) { name ->
+    val value = vault.get(name)
+    JSObject().put("found", value != null).put("value", value ?: "")
+  }
+
+  @Command
+  fun secretSet(invoke: Invoke) = onVault(invoke) { name ->
+    vault.set(name, invoke.getArgs().getString("value"))
+    JSObject()
+  }
+
+  @Command
+  fun secretDelete(invoke: Invoke) = onVault(invoke) { name ->
+    vault.delete(name)
+    JSObject()
+  }
+
   // The APK is in the app's cache (android.rs checked its hash). Android asks
   // the user to confirm, and refuses an APK not signed with this app's key.
   // ----- The music stored on the phone ----------------------------------------
@@ -150,14 +189,30 @@ class KaonaPlugin(private val activity: Activity) : Plugin(activity) {
       invoke.reject(why, "refused")
       return
     }
-    // The first time: the user lets Kaona Music install apps, then tries again.
+    // The first time: Android's screen where the user lets Kaona Player install
+    // apps; the installation goes on when they come back (installAllowed).
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
-      activity.startActivity(
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.packageName))
+      startActivityForResult(
+        invoke,
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.packageName)),
+        "installAllowed"
       )
-      invoke.reject("Autorise Kaona Music à installer des applis, puis relance la mise à jour", "permission")
       return
     }
+    openInstaller(invoke, file)
+  }
+
+  // Back from that screen, which gives no result of its own: the right is read again.
+  @ActivityCallback
+  private fun installAllowed(invoke: Invoke, result: ActivityResult) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+      invoke.reject("Autorise Kaona Player à installer des applis, puis relance la mise à jour", "permission")
+      return
+    }
+    openInstaller(invoke, File(invoke.parseArgs(ApkArgs::class.java).path))
+  }
+
+  private fun openInstaller(invoke: Invoke, file: File) {
     val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", file)
     val intent = Intent(Intent.ACTION_VIEW)
       .setDataAndType(uri, "application/vnd.android.package-archive")

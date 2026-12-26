@@ -28,7 +28,7 @@ export function viewDevices({ connect, kaona, toast, go, library }) {
         list);
 
     if (!kaona.isSignedIn()) {
-        list.append(h('div', { class: 'empty' }, h('strong', null, t('connectView.signInTitle')), t('connectView.signInText'),
+        list.append(h('div', { class: 'empty' }, h('strong', null, t('connectView.signInTitle')), h('p', null, t('connectView.signInText')),
             h('button', { class: 'btn', onclick: () => go('/settings') }, t('connectView.signIn'))));
         return root;
     }

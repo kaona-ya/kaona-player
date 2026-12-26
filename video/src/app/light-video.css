@@ -25,5 +25,70 @@ html[data-theme="light"] .toast {
     border-color: rgba(var(--k-accent-rgb), 0.3);
     box-shadow: 0 14px 40px -14px rgba(30, 35, 55, 0.35);
 }
-/* Accent-coloured words on pale glass: the accent, darkened for contrast. */
-html[data-theme="light"] .sources-card__add { color: color-mix(in srgb, var(--k-accent) 62%, black); }
+/* Words and icons in the accent's colour, on a light ground: the same hue, darker (the lavender, a colour chosen in
+   Apparence or the cover's). Rules write color: var(--k-accent-ink, var(--k-accent)); a switch, a slider or a
+   progress line, --k-accent-fill; a button filled with the accent keeps --k-accent under its dark words. */
+html[data-theme="light"]:root {
+    --k-accent-ink: color-mix(in srgb, var(--k-accent) 52%, #14062e);
+    --k-accent-fill: color-mix(in srgb, var(--k-accent) 74%, #14062e);
+    --kg-tint-ink: color-mix(in srgb, var(--kg-tint) 52%, #14062e);
+}
+@supports (color: oklch(from red min(l, .47) c h)) {
+    html[data-theme="light"]:root {
+        --k-accent-ink: oklch(from var(--k-accent) min(l, .47) c h);
+        --k-accent-fill: oklch(from var(--k-accent) min(l, .6) c h);
+        --kg-tint-ink: oklch(from var(--kg-tint) min(l, .47) c h);
+    }
+}
+/* The player and the TV's remote stay dark rooms, and a film's page without its wide picture keeps its dark veil: titles, clock, lists and
+   glass buttons there are the dark theme's. */
+html[data-theme="light"] :is(.theater, .cast-remote, .osd-popover, .osd-skin, .trailer-modal, .detail-hero:not(.is-wide, .is-phone)) {
+    --k-fg: #f3f4f8;
+    --k-muted: rgba(243, 244, 248, 0.72);
+    --k-dim: rgba(243, 244, 248, 0.56);
+    --k-panel: rgba(255, 255, 255, 0.04);
+    --k-panel-2: rgba(255, 255, 255, 0.07);
+    --k-line: rgba(255, 255, 255, 0.08);
+    --kg-fg: #f3f4f8;
+    --kg-muted: rgba(243, 244, 248, 0.66);
+    --kg-dim: rgba(243, 244, 248, 0.44);
+    --kg-hover: rgba(255, 255, 255, 0.06);
+    --kg-tint-ink: color-mix(in srgb, var(--kg-tint) 70%, white);
+}
+html[data-theme="light"] :is(.theater, .cast-remote, .trailer-modal, .detail-hero:not(.is-wide, .is-phone)) { color: var(--k-fg); }
+html[data-theme="light"] :where(.theater, .cast-remote, .detail-hero:not(.is-wide, .is-phone)) .k-liquid:not(:where(.btn--dv, .btn--danger)) {
+    color: var(--k-fg);
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html[data-theme="light"] :where(.theater, .cast-remote, .detail-hero:not(.is-wide, .is-phone)) .k-liquid:hover { background: rgba(255, 255, 255, 0.1); }
+html[data-theme="light"] :where(.theater, .cast-remote, .detail-hero:not(.is-wide, .is-phone)) .k-liquid--accent { color: var(--kg-tint-ink); background: color-mix(in srgb, var(--kg-tint) 13%, rgba(255, 255, 255, 0.05)); }
+html[data-theme="light"] :where(.theater, .cast-remote, .detail-hero:not(.is-wide, .is-phone)) .k-liquid--accent:hover { background: color-mix(in srgb, var(--kg-tint) 18%, rgba(255, 255, 255, 0.06)); }
+/* With its wide picture, and on a phone, the ground under the story is light: dark words. */
+html[data-theme="light"] .detail-hero:is(.is-wide, .is-phone) .detail-hero__overview { color: rgba(28, 30, 36, 0.82); }
+/* a narrow window: the bar of tabs at the bottom, in light glass */
+html[data-theme="light"]:not(.os-android) .ios-tabbar { background: rgba(240, 241, 245, 0.82); }
+html[data-theme="light"] .ktoggle { --ktg-on: var(--k-accent-fill); --ktg-off: rgba(20, 24, 34, .2); }
+/* still a dark ground: the player, its menus, and what is written over a film's picture */
+html[data-theme="light"] :is(.theater, .cast-remote, .osd-popover, .osd-skin, .hero-card, .item-hero, .detail-hero:not(.is-wide, .is-phone), .hebdo-hero, .rq-hero, .video-card, .kvswipe) { --k-accent-ink: var(--k-accent); --k-accent-fill: var(--k-accent); }
+/* Panels, menus and windows over the page: the light glass of Kaona Music (suite-look.css). Those of the player keep its dark room. */
+html[data-theme="light"]:not(.is-tv) :is(.vfp, .p60-bellpop, .kvshare-pop, .kvmn-sheet, .kvmn-panel, .kv-modal__card, .cmd-palette, .keys, .update-banner, .dl-pill):not(:where(.theater, .cast-remote) *) {
+    background: rgba(240, 241, 245, 0.7);
+    border-color: rgba(28, 30, 36, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 18px 40px -12px rgba(30, 35, 55, 0.3);
+}
+html[data-theme="light"]:not(.is-tv) :is(.cmd-palette, .keys, .update-banner) { -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); }
+/* their veil has no blur of its own: one glass, not two */
+html[data-theme="light"]:not(.is-tv) :is(.cmd-palette-veil, .keys-veil) { background: rgba(223, 226, 232, 0.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme="light"]:is(.os-ios, .os-android):not(.is-tv) .kv-modal:not(.rq-modal) :is(.kv-modal__card, .kv-modal__head) { background: rgba(236, 238, 242, 0.94); }
+/* quiet words written in white for the dark glass */
+html[data-theme="light"] :is(.kvshare-note, .kvmn-note, .kvmn-when, .kvmn-mine, .kvmn-head__txt small, .kvshare-person__txt small, .kvmn-person__txt small):not(:where(.theater, .cast-remote) *) { color: var(--k-muted); }
+html[data-theme="light"] :is(.kvshare-field, .kvmn-field, .kvmn-chip, .kvmn-ghost, .cmd-palette__input):not(:where(.theater, .cast-remote) *) { border-color: rgba(28, 30, 36, 0.14); color-scheme: light; }
+html[data-theme="light"] .kvmn-dot:not(.is-on) { background: rgba(28, 30, 36, 0.3); }
+html[data-theme="light"] :is(.kvshare-item, .kvshare-person, .kvmn-person, .kvmn-chip, .kvmn-ghost, .p60-bellpop__row, .vfp__x, .p60-bellpop__x):hover:not(.is-on, :where(.theater, .cast-remote) *) { background: rgba(28, 30, 36, 0.06); }
+/* The words that say a state (ready, waiting, refused…), on a light ground: the same hue, darker. */
+html[data-theme="light"] { --k-ok-ink: #14703a; --k-info-ink: #1a5f92; --k-warn-ink: #855300; --k-bad-ink: #b0322a; }
+html[data-theme="light"] :is(.badge--ai, .badge--nas-ok, .p60-bellpop__sub--green, .rq-q.is-ok .rq-q__state, .rq-lang.is-audio, .rq-seed.is-high, .rq-seed.is-mid, .rq-badge.is-green, .adm-req__badge.is-green, .home-req__state.is-ready):not(:where(.theater, .cast-remote, .osd-popover, .osd-skin, .trailer-modal, .hero-card, .item-hero, .detail-hero:not(.is-wide, .is-phone), .hebdo-hero, .rq-hero, .video-card, .kvswipe, .poster-card__art-wrap) *) { color: var(--k-ok-ink); }
+html[data-theme="light"] :is(.badge--hdr, .badge--4k, .p60-bellpop__sub--blue, .rq-res.is-1080, .rq-hdr.is-hdr, .rq-lang.is-subs, .adm-req__badge.is-blue):not(:where(.theater, .cast-remote, .osd-popover, .osd-skin, .trailer-modal, .hero-card, .item-hero, .detail-hero:not(.is-wide, .is-phone), .hebdo-hero, .rq-hero, .video-card, .kvswipe, .poster-card__art-wrap) *) { color: var(--k-info-ink); }
+html[data-theme="light"] :is(.badge--dv, .badge--warn, .badge--nas-dl, .p60-bellpop__sub--amber, .rq-q.is-weak .rq-q__state, .rq-hdr.is-dv, .rq-badge.is-amber, .adm-req__badge.is-amber, .btn--dv.k-liquid):not(:where(.theater, .cast-remote, .osd-popover, .osd-skin, .trailer-modal, .hero-card, .item-hero, .detail-hero:not(.is-wide, .is-phone), .hebdo-hero, .rq-hero, .video-card, .kvswipe, .poster-card__art-wrap) *) { color: var(--k-warn-ink); }
+html[data-theme="light"] :is(.kvdash__error, .lib-flag, .badge.badge--warn, .p60-bellpop__sub--red, .kvmn-when.is-bad, .kvmn-mine.is-bad, .home-req__state.is-refused, .rq-q__off, .rq-q__tag.is-red, .rq-q:is(.is-dead, .is-refused) .rq-q__state, .rq-badge.is-red, .rq-foot__sub.is-red, .rq-foot__status, .adm-req__badge.is-red, .poster-card.is-device.is-missing .poster-card__meta, .btn--danger, .btn--danger.k-liquid, .btn--danger.k-aura, .btn.k-aura--danger):not(:where(.theater, .cast-remote, .osd-popover, .osd-skin, .trailer-modal, .hero-card, .item-hero, .detail-hero:not(.is-wide, .is-phone), .hebdo-hero, .rq-hero, .video-card, .kvswipe, .poster-card__art-wrap) *) { color: var(--k-bad-ink); }

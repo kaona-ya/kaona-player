@@ -71,9 +71,9 @@ assert.deepEqual(await kaona.accountRole(), { isAdmin: true });
     assert.ok(flat.includes('const isRealAdmin = () => accountAdmin === true && !!accountAdminFor && accountAdminFor === currentAccount();'), 'isRealAdmin, pour le compte connecté seulement');
     assert.ok(flat.includes('if (who !== currentAccount()) return;'), 'la réponse pour un compte qui n’est plus connecté est jetée');
     assert.ok(flat.includes('const canPlayOnTv = () => !previewNonAdmin() && isRealAdmin() && !platform.tv;'), 'canPlayOnTv');
-    assert.ok(flat.includes('window.KaonaAndroidVideo?.setPcTile?.(isRealAdmin());') && (flat.match(/setPcTile\?\.\(/g) || []).length === 1, 'la tuile de la box');
+    assert.ok(flat.includes("androidOrder('setPcTile', isRealAdmin());") && (flat.match(/\bsetPcTile\b/g) || []).length === 1, 'la tuile de la box');
     assert.ok(flat.includes("isRealAdmin() ? h('span', { class: 'badge badge--dv', style: { marginLeft: '8px' } }, 'Admin') : null"), 'la pastille « Admin »');
-    assert.ok(flat.includes('if (isRealAdmin() && srv) {') && flat.includes("kaona.admin('/admin/v1/moi'"), 'le port admin');
+    assert.ok(flat.includes('if (hasAdminAccess() && srv) {') && flat.includes("kaona.admin('/admin/v1/moi'"), 'le port admin');
     assert.ok(flat.includes('allowed = typeof kaona.accountAdmin === \'function\' ? (await kaona.accountAdmin()) === true : false;'), 'le rôle vient de resolveAccountAdmin');
     assert.ok(flat.includes('ensureAccountAdmin().then(syncTvAdmin);'), 'la box demande le rôle du compte même sans profil Jellyfin');
 }

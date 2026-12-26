@@ -2,7 +2,7 @@
 // src/app/playlist-io.js. Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
-import { formatM3u8, formatPlaylistJson, parsePlaylistImport, resolveImportedItems, isPlaylistLink, readPlaylistLink } from '../src/app/playlist-io.js';
+import { IMPORT_MAX, formatM3u8, formatPlaylistJson, parsePlaylistImport, resolveImportedItems, isPlaylistLink, readPlaylistLink } from '../src/app/playlist-io.js';
 
 export async function playlistIoTests(test) {
     await test('playlist-io: exports .m3u8 and .json with portable refs, and parses them back', async () => {
@@ -29,6 +29,17 @@ export async function playlistIoTests(test) {
         assert.equal(parsedJson.title, 'French Touch');
         assert.equal(parsedJson.items.length, 2);
         assert.equal(parsedJson.items[1].artist, 'Air');
+    });
+
+    await test('playlist-io: a list out of measure is cut, quickly', () => {
+        const started = Date.now();
+        const long = parsePlaylistImport('#EXTM3U\n#PLAYLIST:' + 'x'.repeat(5000) + '\n' + ' '.repeat(3) + 'a' + ' '.repeat(2_000_000) + 'b\n' + 'Ann - Aube\n'.repeat(30000));
+        assert.equal(long.title.length, IMPORT_MAX.chars);
+        assert.equal(long.items.length, IMPORT_MAX.songs);
+        assert.deepEqual(long.items[1], { artist: 'Ann', title: 'Aube', ref: null, path: null });
+        const json = parsePlaylistImport(JSON.stringify([{ title: 'y'.repeat(9000), artist: 5, path: {} }, 7, null, 'x', { ref: 'r' }]));
+        assert.deepEqual(json.items.map((x) => [x.title.length, x.artist, x.ref]), [[IMPORT_MAX.chars, '5', null], [0, '', 'r']]);
+        assert.ok(Date.now() - started < 3000, `${Date.now() - started} ms`);
     });
 
     await test('playlist-io: parses plain text « Artist - Title » lines and resolves tracks across the library', async () => {

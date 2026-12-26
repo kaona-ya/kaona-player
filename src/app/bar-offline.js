@@ -38,7 +38,7 @@ export function setupBarOffline({ bar, library, getPlayer, toast }) {
     function paint() {
         if (!btn) return;
         const cur = current();
-        const state = !cur || !eligible(cur.track) ? '' : busy.has(cur.id) ? 'busy' : library.isOffline(cur.id) ? 'on' : 'off';
+        const state = !cur || !eligible(cur.track) ? '' : busy.has(cur.id) ? 'busy' : library.isOffline(cur.id) ? 'on' : library.mayDownload(cur.id) ? 'off' : '';
         const sig = state + '|' + (cur ? cur.id : '');
         if (sig === shown) return; // nothing to write: the bar's observer is not woken for nothing
         shown = sig;
@@ -72,7 +72,7 @@ export function setupBarOffline({ bar, library, getPlayer, toast }) {
         try {
             const r = await library.downloadTracks([id]);
             const ok = r && (r.done || r.skipped);
-            toast(ok ? t('views.offline.available') : t('views.offline.doneFailed', { n: 0, failed: 1 }));
+            toast(r && r.refused ? t('offline.refused') : ok ? t('views.offline.available') : t('views.offline.doneFailed', { n: 0, failed: 1 }));
         } catch (e) {
             toast(t('views.offline.failed', { msg: (e && e.message) || e }));
         }

@@ -9,6 +9,8 @@
 #   - « mv »: MVTools (FlowFPS), on the processor, when there is no Nvidia card or no engine yet.
 #   - 24000/1001 -> 60000/1001 (and 30000/1001), 24 / 25 / 30 -> 60; a film already above 47 i/s is left as is.
 #   - a scene change repeats the source picture (no blend across a cut): _SceneChangeNext from a luma difference.
+#   - the frames are computed ahead of the playback and kept in memory (Lead, below), paused or not, up to a bound
+#     drawn from the memory that is free. What is written in the state block for mpv.rs is counted, never estimated.
 #
 # Run by the pack's own python.exe with `--prepare <settings.json>` it builds the TensorRT engine and writes
 # the manifest (kaona-rife.json in the engines folder) that mpv.rs and this script read.
@@ -17,13 +19,21 @@
 # environment is frozen at its start: a file is the only reliable channel).
 KS_SETTINGS = r'@KAONA_SMOOTH_SETTINGS@'
 
+import ctypes
 import json
 import os
 import sys
+import threading
 import time
 from fractions import Fraction
 
 import vapoursynth as vs
+
+# An app without a console has neither sys.stdout nor sys.stderr. VapourSynth flushes both when mpv drops the script (a
+# seek, the mode off): without them it stops there, and the script stays in memory with its engine (1.8 GB each time).
+for _name in ('stdout', 'stderr'):
+    if getattr(sys, _name) is None:
+        setattr(sys, _name, open(os.devnull, 'w', encoding='utf-8'))
 
 core = vs.core
 
@@ -141,6 +151,210 @@ def mvflow(clip, src, dst):
     return core.mv.FlowFPS(clip, sup, bv, fv, num=dst.numerator, den=dst.denominator, mask=2)
 
 
+# ── The lead: the frames computed before mpv asks for them ──
+# mpv keeps only its few concurrent requests ahead. Lead asks for the next frames itself, in order, and hands them
+# over when mpv comes to them. mpv goes on feeding the filter while the film is paused: so does the lead, up to its
+# bound, then nothing runs any more. A seek makes mpv evaluate this script again: a new Lead starts, empty.
+#
+# mpv ties each picture to a record (_MP_IMAGE) that points into the film's own picture, which it frees once its input
+# window has gone past it. A frame kept longer therefore carries another record, one that points nowhere (safe_record).
+# What a picture carries of its own (Dolby Vision, HDR10+, film grain) is lost that way: mpv.rs allows the lead only for
+# the films that have none of it (`allowed`). Otherwise nothing is kept and every frame goes with its own record.
+
+# The state block, 64-bit integers shared with mpv.rs (SmoothState), in this order: written here, but for `allowed`.
+STATE = ('generation', 'engine', 'fps_num', 'fps_den', 'asked', 'lead', 'limit', 'frame_bytes', 'made', 'held', 'allowed')
+ENGINES = {'': 0, 'mv': 1, 'rife': 2}
+HELD_MEMORY, HELD_BATTERY = 1, 2
+
+LEAD_MAX_BYTES = 4 << 30    # never more than this for the frames kept
+LEAD_MAX_SECONDS = 30
+LEAD_MIN_SECONDS = 0.5      # less room than this: no lead at all
+LEAD_FREE_FLOOR = 2 << 30   # below this much free memory, nothing more is kept
+LOW_BATTERY = 30            # per cent, unplugged
+IN_FLIGHT = 8               # frames computed at once for the lead
+SPAN = 24                   # the furthest frame asked for beyond the oldest one not done: mpv's input window
+
+
+class _Memory(ctypes.Structure):
+    _fields_ = [('size', ctypes.c_uint32), ('load', ctypes.c_uint32)] + [
+        (n, ctypes.c_uint64) for n in ('total', 'free', 'page_total', 'page_free', 'virt_total', 'virt_free', 'ext')]
+
+
+class _Power(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_uint8) for n in ('plugged', 'battery', 'percent', 'saver')] + [
+        ('left', ctypes.c_uint32), ('full', ctypes.c_uint32)]
+
+
+def memory():
+    """(total, free) physical memory in bytes; (0, 0) when Windows does not say."""
+    m = _Memory()
+    m.size = ctypes.sizeof(m)
+    return (m.total, m.free) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else (0, 0)
+
+
+def on_low_battery():
+    p = _Power()
+    if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(p)):
+        return False
+    return p.plugged == 0 and (p.saver == 1 or p.percent <= LOW_BATTERY)
+
+
+def lead_limit(total, free, frame_bytes, fps):
+    """How many frames may be kept: a quarter of the free memory, an eighth of the machine's, never over the caps."""
+    if frame_bytes <= 0 or fps <= 0 or free <= LEAD_FREE_FLOOR:
+        return 0
+    n = int(min(free // 4, total // 8, LEAD_MAX_BYTES) // frame_bytes)
+    return 0 if n < fps * LEAD_MIN_SECONDS else min(n, int(fps * LEAD_MAX_SECONDS))
+
+
+def frame_size(clip):
+    f = clip.format
+    chroma = 2 * (clip.width >> f.subsampling_w) * (clip.height >> f.subsampling_h) if f.num_planes > 1 else 0
+    return (clip.width * clip.height + chroma) * f.bytes_per_sample
+
+
+def state_block(cfg):
+    """mpv.rs's block, in this same process; a block of our own when the settings are another process's."""
+    block = ctypes.c_int64 * len(STATE)
+    if cfg.get('state') and cfg.get('pid') == os.getpid():
+        return block.from_address(int(cfg['state']))
+    return block()
+
+
+def safe_record(source):
+    """The record of the blank picture mpv gives while it evaluates the script (any number: the last one is never
+    played): the film's size and colours, and no picture to point to. None in Dolby Vision, where the colours
+    themselves point into the first picture: mpv then names no colour matrix (2, unspecified)."""
+    try:
+        props = source.get_frame(source.num_frames - 1).props
+        return props['_MP_IMAGE'] if props.get('_ColorSpace', 2) != 2 else None
+    except (vs.Error, KeyError):
+        return None
+
+
+class Lead:
+    def __init__(self, clip, fps, state, source):
+        self.clip, self.fps, self.state = clip, float(fps), state
+        record = safe_record(source)
+        # What the lead asks for. A frame asked for from outside is never shared by VapourSynth with the same one asked
+        # for by a filter: through this filter, a frame being computed for the lead is not computed again when mpv
+        # comes to it.
+        self.ahead = core.std.SetFrameProps(clip, _MP_IMAGE=record) if record else None
+        self.env = vs.get_current_environment()
+        self.lock = threading.Condition()
+        self.kept = {}          # number -> frame, not asked for yet
+        self.pending = set()    # asked for by the lead, not done
+        self.asked = -1         # the last frame mpv asked for
+        self.next = 0
+        self.stopped = False    # no new frame ahead: the end of the film, or the script is going away
+        self.bytes = frame_size(clip)
+        self.limit = lead_limit(*memory(), self.bytes, self.fps) if self.ahead else 0
+        self.held = 0
+        self.checked = 0.0
+        # This module's names are already cleared when mpv drops the script: close() holds what it calls.
+        self.clock, self.memory, self.on_low_battery = time.monotonic, memory, on_low_battery
+        self.slot = {name: i for i, name in enumerate(STATE)}
+        self.put(asked=0, lead=0, limit=self.limit, frame_bytes=self.bytes, made=0, held=0)
+
+    def allowed(self):
+        return self.state[self.slot['allowed']] == 1
+
+    def put(self, **values):
+        for name, value in values.items():
+            self.state[self.slot[name]] = int(value)
+
+    def output(self):
+        """The clip for mpv: a frame kept when there is one, else the filter itself (no thread ever waits here). A frame
+        the lead has asked for never goes out with its own record; without a lead, all do."""
+        if not self.limit:
+            return core.std.FrameEval(self.clip, self.plain)
+        # The few frames just done, for the one mpv asks for at that very moment.
+        core.std.SetVideoCache(self.clip, mode=1, fixedsize=1, maxsize=IN_FLIGHT, maxhistory=0)
+        blank = core.std.BlankClip(width=16, height=16, format=vs.GRAY8, length=self.clip.num_frames, keep=1)
+        kept = core.std.ModifyFrame(self.clip, blank, lambda n, f: self.take(n))
+        vs.register_on_destroy(self.close)
+        return core.std.FrameEval(self.clip, lambda n: self.pick(n, kept))
+
+    def plain(self, n):
+        self.asked = max(self.asked, n)
+        self.put(asked=self.asked + 1)
+        return self.clip
+
+    def pick(self, n, kept):
+        with self.lock:
+            self.asked = max(self.asked, n)
+            have = n in self.kept
+            own = n >= self.next and not self.allowed()
+            self.count()
+        self.fill()
+        return kept if have else self.clip if own else self.ahead
+
+    def take(self, n):
+        with self.lock:
+            return self.kept.pop(n)
+
+    def count(self):
+        """The frames ready right after the last one mpv asked for, without a gap."""
+        k = self.asked + 1
+        while k in self.kept:
+            k += 1
+        self.put(asked=self.asked + 1, lead=k - self.asked - 1, held=self.held)
+
+    def check(self):
+        """Once a second: the memory left, the battery."""
+        now = self.clock()
+        if now - self.checked < 1:
+            return
+        self.checked = now
+        total, free = self.memory()
+        self.held = (HELD_MEMORY if total and free < LEAD_FREE_FLOOR else 0) | (HELD_BATTERY if self.on_low_battery() else 0)
+        self.put(held=self.held)
+
+    def fill(self):
+        while True:
+            with self.lock:
+                if self.stopped or self.asked < 0 or not self.allowed():
+                    return
+                self.check()
+                self.next = max(self.next, self.asked + 1)
+                n = self.next
+                if self.held or len(self.pending) >= IN_FLIGHT or n > self.asked + self.limit or n >= self.clip.num_frames:
+                    return
+                if self.pending and n - min(self.pending) > SPAN:
+                    return
+                self.next = n + 1
+                self.pending.add(n)
+            self.ahead.get_frame_async(n).add_done_callback(lambda done, n=n: self.done(n, done))
+
+    def done(self, n, future):
+        failed = future.exception() is not None
+        with self.lock:
+            self.pending.discard(n)
+            if failed:
+                self.stopped = True
+            elif not self.stopped and n > self.asked:
+                self.kept[n] = future.result()
+                self.state[self.slot['made']] += 1
+                self.count()
+            stopped = self.stopped
+            self.lock.notify_all()
+        if not stopped:
+            with self.env.use():
+                self.fill()
+
+    def close(self):
+        """mpv drops the script (seek, film closed, mode off): nothing more is asked for, and what is being computed
+        is waited for, so that nothing outlives the filter."""
+        with self.lock:
+            self.stopped = True
+            self.kept.clear()
+            self.put(lead=0)
+            until = self.clock() + 5
+            while self.pending and self.clock() < until:
+                self.lock.wait(0.05)
+            self.kept.clear()
+
+
 def engine_ready(cfg):
     try:
         with open(os.path.join(cfg['engines'], MANIFEST), encoding='utf-8') as f:
@@ -152,19 +366,29 @@ def engine_ready(cfg):
 
 def for_mpv(clip, container_fps_value):
     cfg = settings()
+    state = state_block(cfg)
     src = source_fps(container_fps_value, clip)
     dst = target_fps(src)
+
+    def start(engine, out, fps):
+        for i in range(1, STATE.index('allowed')):
+            state[i] = 0
+        state[STATE.index('engine')] = ENGINES[engine]
+        state[STATE.index('fps_num')], state[STATE.index('fps_den')] = fps.numerator, fps.denominator
+        state[STATE.index('generation')] += 1
+        return Lead(out, fps, state, clip).output() if engine else out
+
     if dst is None:
-        return clip
+        return start('', clip, src)
     if cfg.get('engine') == 'rife' and engine_ready(cfg):
         try:
-            return rife(clip, src, dst, cfg)
+            return start('rife', rife(clip, src, dst, cfg), dst)
         except Exception as e:  # no CUDA, engine refused: the light engine rather than no picture
             print(f'kaona smooth: RIFE indisponible ({e}), MVTools à la place', file=sys.stderr)
     if clip.width > MV_MAX_W:
         print('kaona smooth: 4K sans RIFE, lecture normale (MVTools trop lent)', file=sys.stderr)
-        return clip
-    return mvflow(clip, src, dst)
+        return start('', clip, src)
+    return start('mv', mvflow(clip, src, dst), dst)
 
 
 # ── --prepare: the TensorRT engine, built out of band by the pack's python.exe (mpv.rs, smooth_local_prepare) ──

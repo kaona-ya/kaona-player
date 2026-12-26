@@ -55,8 +55,23 @@ export async function zipRead(buf, entry) {
     const data = b.subarray(start, start + entry.size);
     if (entry.method === 0) return data;
     if (entry.method !== 8) throw new Error(`${entry.name} : compression non prise en charge`);
-    const out = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(out).arrayBuffer());
+    // Lu morceau par morceau et compté : la taille annoncée n'est pas crue sur parole.
+    const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const out = new Uint8Array(entry.rawSize);
+    let n = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (n + value.byteLength > out.length) throw new Error(`${entry.name} est plus gros qu’annoncé`);
+            out.set(value, n);
+            n += value.byteLength;
+        }
+    } catch (e) {
+        reader.cancel().catch(() => {});
+        throw e;
+    }
+    return out.subarray(0, n);
 }
 
 // Le texte des fichiers nommés, les autres ne sont pas lus : { nom: texte }.

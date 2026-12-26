@@ -106,6 +106,33 @@ html[data-theme="light"] {
     --mp-play-bg: #1c1e24;
     --mp-play-fg: #f4f5f8;
 }
+/* Words and icons in the accent's colour, on a light ground: the same hue, darker (the lavender, a colour chosen in
+   Apparence or the cover's). Rules write color: var(--k-accent-ink, var(--k-accent)); a switch, a slider or a
+   progress line, --k-accent-fill; a button filled with the accent keeps --k-accent under its dark words. */
+html[data-theme="light"]:root {
+    --k-accent-ink: color-mix(in srgb, var(--k-accent) 52%, #14062e);
+    --k-accent-fill: color-mix(in srgb, var(--k-accent) 74%, #14062e);
+    --kg-tint-ink: color-mix(in srgb, var(--kg-tint) 52%, #14062e);
+}
+@supports (color: oklch(from red min(l, .47) c h)) {
+    html[data-theme="light"]:root {
+        --k-accent-ink: oklch(from var(--k-accent) min(l, .47) c h);
+        --k-accent-fill: oklch(from var(--k-accent) min(l, .6) c h);
+        --kg-tint-ink: oklch(from var(--kg-tint) min(l, .47) c h);
+    }
+}
+/* an artist's tile (Recherche) keeps its own deep colour: its name stays white */
+html[data-theme="light"] .genre__name { color: #fff; }
+/* still a dark ground: the full screen, the stars and the heart over a cover */
+html[data-theme="light"] :is(.mp-npfs, .d2-card .d2-card__rate, .card__heart) { --k-accent-ink: var(--k-accent); --k-accent-fill: var(--k-accent); }
+html[data-theme="light"] :is(.mu-bar .mu-ib[aria-pressed="true"], .mu-np__like.is-on) { color: var(--k-accent-ink); }
+/* written over a cover (« Garder », « Passer », the preview's button): dark glass, light words, as beside the home page */
+html[data-theme="light"] :is(.sw-tag, .sw-card__play) { background: rgba(12, 12, 20, .46); border-color: rgba(255, 255, 255, .34); color: #fff; }
+html[data-theme="light"] .sw-card__play:hover:not(:disabled) { background: rgba(12, 12, 20, .58); }
+html[data-theme="light"] .sw-tag--keep { color: color-mix(in srgb, var(--k-accent) 55%, #fff); }
+/* the pills of a shared listen and of a shared film: slightly white glass */
+html[data-theme="light"] .sb-pill { background: rgba(246, 247, 250, .72); border-color: rgba(255, 255, 255, .7); box-shadow: 0 10px 30px -10px rgba(30, 35, 55, .3); }
+html[data-theme="light"] .sb-filmpill { background: rgba(240, 241, 245, .93); }
 /* the player's bar (packages/music-player reads these on it); its full screen keeps its dark room */
 html[data-theme="light"] .kaona__bar {
     --mu-fg: #1c1e24;
@@ -118,7 +145,7 @@ html[data-theme="light"] .kaona__bar {
 /* the top bar's round buttons: theme.css writes them for a dark room (white at 72 %) */
 html[data-theme="light"][data-desk-layout] .desk-right :is(.desk-icon, .nav__item) { color: rgba(28, 30, 36, .62); }
 html[data-theme="light"][data-desk-layout] .desk-right :is(.desk-icon, .nav__item):is(:hover, :focus-visible, [aria-expanded="true"], .is-active) { background: rgba(20, 24, 34, .06); color: #1c1e24; }
-html[data-theme="light"][data-desk-layout] .desk-right .desk-icon.is-on { color: var(--k-accent); }
+html[data-theme="light"][data-desk-layout] .desk-right .desk-icon.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 /* the islands: the ribbon, the rail, the side panels, as slightly white glass */
 @media (min-width: 1001px) {
     html[data-look="uppwind"]:not([data-look-off~="ribbon"])[data-theme="light"]:not(.is-tv) .kaona__bar.mu-bar {
@@ -131,7 +158,7 @@ html[data-theme="light"] .kaona {
     background: #e3e5ea;
 }
 html[data-theme="light"] .kaona__bar :is(.mu-np__t, .mu-np__t.mu-link) { color: var(--k-fg); }
-html[data-theme="light"] .kaona__bar .mu-play { background: #1c1e24; color: #f4f5f8; box-shadow: 0 6px 14px -6px rgba(28, 30, 36, .45); }
+html[data-theme="light"] :is(.kaona__bar .mu-play, .artist-acts .artist-acts__play) { background: #1c1e24; color: #f4f5f8; box-shadow: 0 6px 14px -6px rgba(28, 30, 36, .45); }
 /* tiles and cards: a slightly white glass, a thin light edge */
 html[data-theme="light"] .tiles .tile,
 html[data-theme="light"] .card { background: rgba(255, 255, 255, .32); border-color: rgba(255, 255, 255, .5); }
@@ -233,33 +260,53 @@ html[data-theme="light"]:not(.os-android) ::-webkit-scrollbar-thumb:active { bac
 }
 .d2-rail__row { padding: 6px 4px 14px; }
 
-/* The sidebar's edge, dragged to set its width (side-resize.js): the east-west arrows, and the handle on
-   the other side in Arabic. */
-.side-resize { cursor: ew-resize; }
+/* The sidebar's edge (side-resize.js) on the other side in Arabic. */
 html[dir="rtl"] .side-resize { left: auto; right: calc(var(--side-w, 256px) - 3px); }
 html[dir="rtl"][data-look="uppwind"]:not([data-look-off~="glass"]):not([data-desk-layout]):not(.is-tv) .side-resize { left: auto; right: calc(var(--side-w, 256px) + 4px); }
 
 /* The right panel (friends-panel.js): one island with three tabs (queue, history, friends' activity). The
    head holds the tabs and the close button; each pane scrolls on its own, its bar seen only while it scrolls. */
-.fpanel__head { padding: 0 8px 0 10px; gap: 4px; }
+.fpanel__head { padding: 0; padding-inline: 14px 10px; gap: 4px; }
 .fpanel__body[hidden] { display: none; }
 /* The pages' rows inside the panel: no page heading, no page padding. */
 .fpanel .page { padding: 0; }
 .fpanel .page__head, .fpanel .hist-src { display: none; }
+.fpanel .page--history > :is(.hist-hint, .hist-note) { padding-inline: 6px; }
+.fpanel .page--history .empty { margin-inline: 6px; }
 .fpanel .np-q { padding: 0; }
-/* The panel takes the page's room, and in Arabic (the page mirrors) it sits on the left. */
-html[dir="rtl"] .fpanel { right: auto; left: 12px; }
-html[dir="rtl"] .fpanel__grip { left: auto; right: -3px; }
-html[dir="rtl"] .fpanel__grip::after { left: auto; right: 3px; }
-@media (min-width: 861px) { html[dir="rtl"].has-fpanel .kaona__main { margin-right: 0; margin-left: calc(var(--fpanel-w, 300px) + 24px); } }
 /* Light theme. */
 html[data-theme="light"] .fpanel { background: rgba(255, 255, 255, .26); border-color: rgba(28, 30, 36, .08); box-shadow: 0 24px 60px rgba(60, 66, 84, .18), inset 0 1px 0 rgba(255, 255, 255, .5); }
 /* Track rows inside the panel: number, title with its cover, time, heart; the album and the row's tools stay out. */
 .fpanel__pane--history .row { grid-template-columns: 22px minmax(0, 1fr) auto 28px; gap: 8px; padding: 6px 6px; }
 .fpanel__pane--history .row > .row__sub, .fpanel__pane--history .row > .row__acts, .fpanel__pane--history .row > .row__more { display: none; }
 .fpanel__pane--history .row__time { font-size: 11.5px; color: var(--k-dim); }
-/* Queue rows: the page's wide grid gives the title no room here; the grip (when shown), the title, the
-   playing bars or the remove button. */
-.fpanel__pane--queue .row--q { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 6px 6px; }
-.fpanel__pane--queue .row--q > .row__grip[style*="none"], .fpanel__pane--queue .row--q > .row__gap { display: none; }
-.fpanel__pane--queue .qlabel { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+/* The queue in the panel: one left edge (14 px: the tools, the titles, the covers) and one column at the end, 30 px
+   wide under the close button, for the playing bars and the remove buttons. The title takes what is between them. */
+.fpanel__body.fpanel__pane--queue { scrollbar-gutter: stable; padding-inline: 8px 0; }
+/* A phone's list goes 8 px past its page on both sides (mobile.css): not here. */
+.fpanel__pane--queue .list--q { margin: 0; }
+.fpanel__pane--queue .row--q { display: flex; align-items: center; gap: 10px; padding: 6px 0; padding-inline-start: 6px; }
+.fpanel__pane--queue .row--q > .row__grip, .fpanel__pane--queue .row--q > .row__gap { display: none; }
+.fpanel__pane--queue .row--q > .row__title { flex: 1 1 0; min-width: 0; }
+.fpanel__pane--queue .row--q .row__t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpanel__pane--queue .row--q .reco-rate { flex: none; margin: 0; gap: 0; }
+.fpanel__pane--queue .row--q > .row__x, .fpanel__pane--queue .row--q > .row__playing { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0; padding: 0; border-radius: 50%; line-height: 0; }
+.fpanel__pane--queue .row--q > .row__x { color: var(--k-dim); }
+.fpanel__pane--queue .row--q > .row__x:hover { background: rgba(255, 255, 255, .1); color: var(--k-fg); }
+.fpanel__pane--queue .row--q > .row__playing { color: var(--k-accent-ink, var(--k-accent)); }
+.fpanel__pane--queue :is(.row__x, .row__playing) :is(.icon, svg) { display: block; margin: 0; }
+.fpanel__pane--queue .qlabel--src { display: flex; align-items: baseline; gap: 8px; }
+.fpanel__pane--queue .qlabel { margin: 14px 0 4px; padding-inline: 6px 10px; font-size: 13.5px; font-weight: 600; letter-spacing: 0; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpanel__pane--queue .qlabel__src { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 500; color: var(--k-muted); }
+.fpanel__pane--queue .qnote { margin: 0; padding-inline: 6px 10px; font-size: 12.5px; }
+/* Its tools: their icons on one line, their words kept for the tooltip and the screen reader. The first drawing starts
+   on the left edge, 7 px inside its round. */
+.qtool__icon { display: none; }
+.fpanel__pane--queue .qtools { justify-content: flex-start; align-items: center; flex-wrap: nowrap; gap: 2px; width: auto; max-width: none; margin: 2px 0 0; margin-inline-start: -1px; }
+.fpanel__pane--queue .qtools .btn.btn.btn { width: 32px; height: 32px; min-width: 0; min-height: 0; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--k-muted); }
+.fpanel__pane--queue .qtools .btn.btn.btn:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: var(--k-fg); }
+.fpanel__pane--queue .qtools .btn.btn.btn:disabled { opacity: .4; }
+.fpanel__pane--queue .qtools .qtool__icon { display: grid; place-items: center; line-height: 0; margin: 0; }
+.fpanel__pane--queue .qtools .qtool__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fpanel__pane--queue .qtools .page__count { margin-inline-start: auto; padding-inline-end: 10px; font-size: 12px; white-space: nowrap; }
+html[data-theme="light"] .fpanel__pane--queue :is(.row--q > .row__x, .qtools .btn.btn.btn):hover:not(:disabled) { background: rgba(28, 30, 36, .08); }

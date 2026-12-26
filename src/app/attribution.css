@@ -18,12 +18,15 @@
 .np-credit .sc-mark svg { width: 34px; height: 16px; }
 .np-credit .sc-credit__go { color: #ff8a47; font-weight: 600; }
 
-/* Spotify's attribution (attribution.js spotifyCredit): its logo, at least 70 px wide, and the link that opens the song in Spotify. */
+/* Spotify's attribution (attribution.js spotifyCredit): its full logo, at least 70 px wide, and the button that opens
+   it in Spotify. The logo is white on a dark page and black on a light one, never another colour. */
 .sp-credit { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.sp-credit__logo { display: inline-flex; align-items: center; gap: 6px; min-width: 70px; color: #fff; font-weight: 700; letter-spacing: -.01em; }
-.sp-credit__logo .sp-mark svg { width: 21px; height: 21px; }
-.sp-credit__go { color: #1ed760; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.sp-credit a:hover { text-decoration: underline; }
+.sp-credit__logo, .sp-logo { display: inline-flex; flex: none; color: #fff; }
+.sp-credit__logo svg, .sp-logo svg { display: block; min-width: 70px; max-width: none; height: auto; }
+.sp-credit__go { color: inherit; font-weight: 700; font-size: 11px; letter-spacing: .08em; text-decoration: none; white-space: nowrap; padding: 5px 12px; border: 1px solid currentColor; border-radius: 999px; }
+.sp-credit__logolink { display: inline-flex; color: inherit; }
+.sp-credit a:hover { text-decoration: none; opacity: .8; }
+html[data-theme="light"] .sp-credit__logo, html[data-theme="light"] .sp-logo { color: #000; }
 
 /* The bar: one small line under the artist. */
 .bar-credit { display: flex; margin-top: 1px; font-size: 11px; }
@@ -36,11 +39,35 @@
 .btn--soundcloud:hover { background: #ff6a1f; }
 .btn--soundcloud .sc-mark { color: #fff; }
 
-/* Spotify: its mark (green circle, dark arcs), the button that links it. */
-.sp-mark { display: inline-flex; color: #1ed760; flex: none; }
-.sp-mark svg { width: 16px; height: 16px; display: block; }
-.btn--spotify { background: #1ed760; color: #000; border-color: transparent; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
-.btn--spotify:hover { background: #3be477; }
-.btn--spotify .sp-mark { color: #000; --sp-cut: #1ed760; }
+/* Spotify: its icon (21 px high at least, never stretched), the button that links it. */
+.sp-mark { display: inline-flex; color: #fff; flex: none; }
+.sp-mark svg { height: 21px; width: auto; min-height: 21px; display: block; }
+html[data-theme="light"] .sp-mark { color: #000; }
+.btn--spotify { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
 .jf-mark { display: inline-flex; flex: none; }
 .jf-mark svg { width: 15px; height: 15px; display: block; }
+
+/* The name where the logo has no room (it never goes under 21 px): plain letters. */
+.sp-name { font-size: 10px; font-weight: 700; letter-spacing: .02em; line-height: 1; width: auto !important; height: auto !important; white-space: nowrap; }
+.np-fmt__src .sp-name, .row__pill .sp-name { font-size: 10px; }
+
+/* Wherever the icon shows it is 21 px high at least, its width following. */
+.sp-mark.nav__mark, .sp-mark.nav__mark svg, .sp-mark.chip__mark, .sp-mark.chip__mark svg, .sp-mark.src-row__mark, .sp-mark.src-row__mark svg,
+.artist-top__spmark, .artist-top__spmark svg { width: auto; height: 21px; }
+.sp-mark.lib-mark svg, .chip--src .sp-mark.lib-mark svg { width: auto; height: 21px; }
+.artist-top__spmark { color: #fff; }
+html[data-theme="light"] .artist-top__spmark { color: #000; }
+.hero__kind .hero__splogo { margin-inline-end: 10px; vertical-align: middle; }
+.hero__actions .btn.sp-credit__go { font-size: 12px; padding: 0 16px; border-radius: 999px; }
+
+/* A strict account's Spotify cover is shown as Spotify gives it (Design Guidelines): square corners of 4 px (8 px on a
+   large screen), no filter, no blur, no veil, no zoom or lean, no control or sheen laid on it, no crop. The marks come
+   from attribution.js, dom.js (data-svc on the picture) and app.js (data-sp-strict, data-sp-held on the page). The
+   administrator's covers keep every effect: none of these rules apply to them. */
+html[data-sp-strict] img[data-svc="spotify"] { border-radius: 4px; filter: none; transform: none; opacity: 1; mix-blend-mode: normal; object-fit: contain; box-shadow: none; }
+html[data-sp-strict] .art-mosaic:has(img[data-svc="spotify"]) { display: block; }
+html[data-sp-strict] :is(.card__artwrap, .d2-card, .hero-card, .shelf__item):has(img[data-svc="spotify"]) :is(.card__heart, .d2-card__play, .hero-card__play) { display: none; }
+@media (min-width: 1024px) { html[data-sp-strict] img[data-svc="spotify"] { border-radius: 8px; } }
+html[data-sp-held] .k-tilt { transform: none !important; }
+html[data-sp-held] .mp-npfs .npfs__art.k-tilt::after, html[data-sp-held] .k-czoom__sheen { display: none; }
+html[data-sp-held] .mp-npfs :is(.npfs__art, .npfs__img) { filter: none; }

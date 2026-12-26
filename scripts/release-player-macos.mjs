@@ -2,13 +2,16 @@
 // Kaona Player for the Mac, from this PC: assembles the app's web half here (Kaona Music and
 // Kaona Video in one shell, as release-player.mjs does for Windows), sends the commit and what
 // git does not carry to the Mac, then opens scripts/release-player-macos.command in the Mac's
-// Terminal, which builds, signs, notarizes and publishes (scripts/release-player-macos-build.mjs).
-// This script waits for it, reading its log, and says how it went.
+// Terminal, which builds, signs for Apple and notarizes (scripts/release-player-macos-build.mjs).
+// This script waits for it, reading its log, says how it went, and takes the update archive and the
+// .zip back into livraison/. It publishes nothing: scripts/release-player.mjs --artifact signs the
+// update and sends it (the command is printed at the end). It refuses to start with the updater's key
+// in the environment, and its children get no token.
 //
-//   node scripts/release-player-macos.mjs             checks, assembly, build on the Mac, publish
-//   node scripts/release-player-macos.mjs --dry-run   the same, but nothing is sent to kaona-api
+//   node scripts/release-player-macos.mjs             checks, assembly, build on the Mac, files back
+//   node scripts/release-player-macos.mjs --dry-run   a trial build: files not committed are accepted
 //   node scripts/release-player-macos.mjs --no-check  without the tests
-//   node scripts/release-player-macos.mjs --no-send   nothing sent to the Mac: publish what it has
+//   node scripts/release-player-macos.mjs --no-send   nothing sent to the Mac: build what it has
 //   node scripts/release-player-macos.mjs --version=0.2.53-1
 //                                                     a number of Kaona Player's own (release-player.mjs)
 //
@@ -17,8 +20,8 @@
 // here as a git bundle and is checked out there, detached; dist-player/ and src-tauri/video-src/,
 // which git does not carry, go as a tar. The Mac serves the iPhone too: nothing starts while it
 // builds or while /tmp/kaona-mac.lock exists (mkdir = taken, rmdir = given back), and this script
-// holds that lock until it ends. No secret is needed here: keys, certificate and token stay on
-// the Mac. Needs here: ssh and scp to KAONA_MAC_HOST, KAONA_MAC_DIR; KAONA_VIDEO_DIR as release-player.mjs.
+// holds that lock until it ends. No secret is needed here: the certificate stays on the Mac.
+// Needs here: ssh and scp to KAONA_MAC_HOST, KAONA_MAC_DIR; KAONA_VIDEO_DIR as release-player.mjs.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,6 +29,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { localEnv } from './local-config.mjs';
+import { signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
 import { requireServersEnv } from '../video/scripts/servers-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,13 +45,10 @@ const MAC_DIR = String(process.env.KAONA_MAC_DIR || '').trim();
 const COMMAND = `${MAC_DIR}/scripts/release-player-macos.command`;
 const LOG = '~/kaona-player-macos-release.log';
 const OPTIONS = '~/kaona-player-macos-release.options';
-// RELEASE_NOTES given here (the update's words, shown by the installed app) go to the Mac in a file,
-// read once by release-player-macos-build.mjs: the Terminal's .command has no environment of ours.
-const NOTES = '~/kaona-player-macos-release.notes';
 const LOCK = '/tmp/kaona-mac.lock';
 const BUNDLE = 'kaona-player-mac.bundle';
 const ARCHIVE = 'kaona-player-mac-build.tgz';
-// Build, notarization and upload take some 20 minutes; the Terminal starts the .command at once.
+// Build and notarization take some 20 minutes; the Terminal starts the .command at once.
 const WAIT_MINUTES = 60;
 const START_MINUTES = 3;
 const POLL_SECONDS = 30;
@@ -62,7 +64,12 @@ class Stop extends Error {}
 const fail = (msg) => { throw new Stop(msg); };
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
-const env = { ...process.env };
+{
+    const present = signingKeyVarsIn(localEnv(root));
+    if (present.length) { console.error('✗ ' + buildKeyMessage(present)); process.exit(1); }
+}
+// What every child gets: no key, no publication token, no admin address.
+const env = withoutPublishSecrets(process.env);
 // A stray quote in the system PATH would keep cmd.exe from finding node.
 for (const k of Object.keys(env)) if (k.toUpperCase() === 'PATH') env[k] = env[k].replace(/"/g, '');
 
@@ -229,7 +236,7 @@ function sendToMac(branch, head) {
 function showMac() {
     const r = ssh(`cd ${MAC_DIR} 2>/dev/null && test -e .git || { echo '#none'; exit 0; }; git log -1 --format='#head %h %s'; cat dist-player/player-build.json 2>/dev/null; exit 0`);
     if (r.status !== 0) fail(`le Mac ne répond pas : ${r.err}`);
-    if (r.out.includes('#none')) fail(`${MAC_DIR} n’existe pas sur le Mac : rien à publier`);
+    if (r.out.includes('#none')) fail(`${MAC_DIR} n’existe pas sur le Mac : rien à construire`);
     const [first, ...rest] = r.out.split('\n');
     let made = null;
     try { made = JSON.parse(rest.join('\n')); } catch { /* said below */ }
@@ -242,11 +249,6 @@ function showMac() {
 async function runOnMac() {
     const mark = crypto.randomBytes(4).toString('hex');
     const opts = [`--run=${mark}`, ...(dry ? ['--dry-run'] : []), ...(asked ? [`--version=${asked}`] : [])];
-    // The notes by ssh's input, never in a command line; none: the file of an earlier run goes.
-    const notes = String(env.RELEASE_NOTES || '').trim();
-    const n = spawnSync('ssh', [...SSH, MAC, notes ? `cat > ${NOTES}` : `rm -f ${NOTES}`], { input: notes, encoding: 'utf8', env, timeout: 60000 });
-    if (n.status !== 0) fail(`notes de version vers le Mac : ${(String(n.stderr || '') + (n.error ? n.error.message : '')).trim()}`);
-    if (notes) console.log(`  notes : ${notes}`);
     const launch = ssh([
         `test -x ${COMMAND} || { echo '#noexec'; exit 0; }`,
         `printf '%s\\n' ${opts.join(' ')} > ${OPTIONS}`,
@@ -294,13 +296,42 @@ async function runOnMac() {
     const tail = ssh(`tail -n 25 ${LOG}`);
     if (tail.out.trim()) console.log(`\n--- fin du journal du Mac (${LOG}) ---\n${tail.out.trimEnd()}\n---`);
     if (end === 'OK') {
-        console.log(dry ? '✓ OK (essai) : Kaona Player pour macOS construite, signée, notarisée et vérifiée ; rien n’est publié'
-            : '✓ OK : Kaona Player pour macOS publiée sur son canal (darwin-aarch64)');
+        console.log(`✓ OK${dry ? ' (essai)' : ''} : Kaona Player pour macOS construite, signée pour Apple, notarisée et vérifiée ; rien n’est publié`);
         console.log(`  copie à installer à la main sur le Mac : ${MAC_DIR}/livraison/Kaona Player.app`);
+        if (!dry) takeBack();
         return 0;
     }
     console.error(`✗ ÉCHEC : ${reason || 'voir le journal du Mac'} (journal complet : ssh ${MAC} cat ${LOG})`);
     return 1;
+}
+
+// The update archive and the .zip, from the Mac's livraison/ to this one, checked on arrival.
+function takeBack() {
+    const r = ssh(`cat ${MAC_DIR}/livraison/kaona-player-macos.json`);
+    let made = null;
+    try { made = JSON.parse(r.out); } catch { /* said below */ }
+    if (r.status !== 0 || !made || !Array.isArray(made.files) || made.files.length !== 2) fail(`les fichiers construits ne sont pas décrits sur le Mac (livraison/kaona-player-macos.json) ${r.err}`);
+    const to = path.join(root, 'livraison');
+    fs.mkdirSync(to, { recursive: true });
+    for (const f of made.files) {
+        // The name goes into a command on the Mac and a path here.
+        if (!/^KaonaPlayer_[0-9A-Za-z.-]+_darwin-aarch64\.(app\.tar\.gz|zip)$/.test(String(f.name))) fail(`nom de fichier inattendu sur le Mac : ${f.name}`);
+        const dest = path.join(to, f.name);
+        // A .sig of an earlier build of this version would not match the new file.
+        for (const old of [dest, `${dest}.sig`]) fs.rmSync(old, { force: true });
+        const fd = fs.openSync(dest, 'w');
+        const got = spawnSync('ssh', [...SSH, MAC, `cat ${MAC_DIR}/livraison/${f.name}`], { stdio: ['ignore', fd, 'pipe'], env, timeout: 15 * 60000 });
+        fs.closeSync(fd);
+        const sha256 = got.status === 0 ? crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex') : '';
+        if (!sha256 || sha256 !== f.sha256) {
+            fs.rmSync(dest, { force: true });
+            fail(`${f.name} n’est pas arrivé entier du Mac ${String(got.stderr || '').trim()}`);
+        }
+        console.log(`  livraison/${f.name}\n    SHA-256 ${sha256}`);
+    }
+    const archive = made.files.find((f) => f.name.endsWith('.app.tar.gz'));
+    if (!archive) fail('l’archive de mise à jour manque parmi les fichiers du Mac');
+    console.log(`  signer et publier : node scripts/release-player.mjs --artifact="livraison/${archive.name}"${asked ? ` --version=${asked}` : ''}`);
 }
 
 process.on('SIGINT', () => {

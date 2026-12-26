@@ -10,6 +10,8 @@
 // Construit à la main (createElement) : rien ne dépend du h() de cette app. Textes en français seulement (Kaona Video
 // n'a pas de traductions).
 
+import { L } from './i18n.js';
+import { isScopeRefusal } from '../kaona-client/index.js';
 import { createMovieSync } from './movie-sync.js';
 import {
     cleanFilm, filmView, otherOf, firstName, joinPlan, partnerLine, overlayText, whenLabel, countdownLabel, startAtFrom,
@@ -40,29 +42,36 @@ export function movieInviteButton({ getKaona, film, toast = () => {} }) {
     if (!clean || !k || typeof k.duoStart !== 'function' || !k.isSignedIn()) return null;
     const btn = el('button', 'btn kvmn-btn');
     btn.type = 'button';
-    btn.append(svg(ICON_DUO, 17), el('span', null, 'Inviter à regarder'));
+    btn.append(svg(ICON_DUO, 17), el('span', null, L('Inviter à regarder')));
     btn.addEventListener('click', (e) => { e.stopPropagation(); openInviteSheet({ kaona: getKaona(), film: clean, toast }); });
     return btn;
+}
+
+/** « Ce soir à 21:00 », « Demain à 21:00 », sinon « Le vendredi 3 mai à 21:00 ». */
+function dayLine(at) {
+    const label = whenLabel(at);
+    const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    return days <= 1 ? label.replace(/^./, (c) => c.toUpperCase()) : L('Le {quand}', { quand: label });
 }
 
 function openInviteSheet({ kaona, film, toast }) {
     document.querySelector('.kvmn-sheet')?.remove();
     const sheet = el('div', 'kvmn-sheet');
     sheet.setAttribute('role', 'dialog');
-    sheet.setAttribute('aria-label', 'Inviter à regarder');
+    sheet.setAttribute('aria-label', L('Inviter à regarder'));
     const close = () => { sheet.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', outside, true); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
     const outside = (e) => { if (!sheet.contains(e.target)) close(); };
 
     const head = el('div', 'kvmn-head');
     const titles = el('div', 'kvmn-head__txt');
-    titles.append(el('b', null, 'Inviter à regarder'), el('small', null, film.year ? `${film.title} (${film.year})` : film.title));
-    const x = button('kvmn-x', '', close); x.title = 'Fermer'; x.setAttribute('aria-label', 'Fermer'); x.append(svg(ICON_X, 16));
+    titles.append(el('b', null, L('Inviter à regarder')), el('small', null, film.year ? `${film.title} (${film.year})` : film.title));
+    const x = button('kvmn-x', '', close); x.title = L('Fermer'); x.setAttribute('aria-label', L('Fermer')); x.append(svg(ICON_X, 16));
     head.append(svg(ICON_DUO, 20), titles, x);
 
-    const field = el('input', 'kvmn-field'); field.type = 'search'; field.placeholder = 'Chercher parmi vos abonnements';
+    const field = el('input', 'kvmn-field'); field.type = 'search'; field.placeholder = L('Chercher parmi vos abonnements');
     const list = el('div', 'kvmn-list');
-    list.append(el('p', 'kvmn-note', 'Chargement…'));
+    list.append(el('p', 'kvmn-note', L('Chargement…')));
 
     // Le jour : ce soir, demain, ou une date.
     let day = 'tonight';
@@ -81,7 +90,7 @@ function openInviteSheet({ kaona, film, toast }) {
     const time = el('input', 'kvmn-field kvmn-field--time'); time.type = 'time'; time.value = '21:00'; time.step = '300';
     time.addEventListener('input', () => paintWhen());
     const when = el('p', 'kvmn-when');
-    const send = button('kvmn-send', 'Envoyer l’invitation', () => go());
+    const send = button('kvmn-send', L('Envoyer l’invitation'), () => go());
     send.disabled = true;
 
     const row = el('div', 'kvmn-row'); row.append(days, time);
@@ -97,7 +106,7 @@ function openInviteSheet({ kaona, film, toast }) {
         for (const c of chips) c.classList.toggle('is-on', c.dataset.v === day);
         const at = startAt();
         const problem = startAtProblem(at, Date.now());
-        when.textContent = problem || (chosen ? `Avec ${firstName(chosen)}, ${whenLabel(at)}` : `Le ${whenLabel(at)}`.replace('Le ce soir', 'Ce soir').replace('Le demain', 'Demain').replace('Le aujourd’hui', 'Aujourd’hui'));
+        when.textContent = problem || (chosen ? L('Avec {nom}, {quand}', { nom: firstName(chosen), quand: whenLabel(at) }) : dayLine(at));
         when.classList.toggle('is-bad', !!problem);
         send.disabled = !chosen || !!problem;
     }
@@ -105,7 +114,7 @@ function openInviteSheet({ kaona, film, toast }) {
         list.replaceChildren();
         if (!people) return;
         const shown = pickablePeople(people, field.value);
-        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? 'Personne de ce nom' : 'Vous ne suivez encore personne sur Kaona')); return; }
+        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaona'))); return; }
         for (const p of shown) {
             const b = button('kvmn-person' + (chosen && chosen.handle === p.handle ? ' is-on' : ''), '', () => { chosen = p; paintPeople(); paintWhen(); });
             const txt = el('span', 'kvmn-person__txt'); txt.append(el('b', null, p.name || p.handle), el('small', null, '@' + p.handle));
@@ -115,21 +124,21 @@ function openInviteSheet({ kaona, film, toast }) {
     }
     field.addEventListener('input', paintPeople);
     paintWhen();
-    Promise.resolve(kaona.follows()).then((r) => { people = r || { following: [] }; paintPeople(); }).catch((e) => { list.replaceChildren(el('p', 'kvmn-note', 'Impossible : ' + errText(e))); });
+    Promise.resolve(kaona.follows()).then((r) => { people = r || { following: [] }; paintPeople(); }).catch((e) => { list.replaceChildren(el('p', 'kvmn-note', L('Impossible : ') + errText(e))); });
     field.focus();
 
     async function go() {
         const at = startAt();
         if (!chosen || startAtProblem(at, Date.now())) return;
-        send.disabled = true; send.textContent = 'Envoi…';
+        send.disabled = true; send.textContent = L('Envoi…');
         try {
             await kaona.duoStart(chosen.handle, { film, startAt: at });
-            say(toast, `Invitation envoyée à ${firstName(chosen)} pour ${whenLabel(at)}`);
+            say(toast, L('Invitation envoyée à {nom} : {quand}', { nom: firstName(chosen), quand: whenLabel(at) }));
             close();
         } catch (e) {
-            const msg = e && e.status === 409 ? `Une soirée film est déjà prévue avec ${firstName(chosen)}` : e && e.status === 403 ? `${firstName(chosen)} ne peut pas recevoir d’invitation de votre part` : 'Impossible : ' + errText(e);
+            const msg = e && e.status === 409 ? L('Une soirée film est déjà prévue avec {nom}', { nom: firstName(chosen) }) : e && e.status === 403 && !isScopeRefusal(e) ? L('{nom} ne peut pas recevoir d’invitation de votre part', { nom: firstName(chosen) }) : 'Impossible : ' + errText(e);
             say(toast, msg);
-            send.disabled = false; send.textContent = 'Envoyer l’invitation';
+            send.disabled = false; send.textContent = L('Envoyer l’invitation');
         }
     }
 }
@@ -155,13 +164,13 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
         onChange: (s) => { if (s.view) view = s.view; paint(); paintOverlay(); },
         onEvent: (ev, v, reason) => {
             const n = firstName(otherOf(v || view));
-            if (ev === 'paused') say(toast, `${n} a mis en pause`);
-            else if (ev === 'resumed') say(toast, `${n} a repris la lecture`);
-            else if (ev === 'left') say(toast, `${n} s’est absenté`);
-            else if (ev === 'back') say(toast, `${n} est de retour`);
-            else if (ev === 'noFilm') say(toast, `${n} n’a pas ce film sur son Jellyfin`);
-            else if (ev === 'ended') say(toast, `${n} a quitté la soirée film`);
-            else if (ev === 'finished' && reason === 'declined') say(toast, `${n} ne peut pas cette fois`);
+            if (ev === 'paused') say(toast, L('{nom} a mis en pause', { nom: n }));
+            else if (ev === 'resumed') say(toast, L('{nom} a repris la lecture', { nom: n }));
+            else if (ev === 'left') say(toast, L('{nom} s’est absenté', { nom: n }));
+            else if (ev === 'back') say(toast, L('{nom} est de retour', { nom: n }));
+            else if (ev === 'noFilm') say(toast, L('{nom} n’a pas ce film sur son Jellyfin', { nom: n }));
+            else if (ev === 'ended') say(toast, L('{nom} a quitté la soirée film', { nom: n }));
+            else if (ev === 'finished' && reason === 'declined') say(toast, L('{nom} ne peut pas cette fois', { nom: n }));
             else if (ev === 'finished' && reason === 'gone') say(toast, 'La soirée film n’existe plus');
             if (v) view = v;
             paint();
@@ -229,7 +238,7 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
         try {
             view = filmView(await kaona().duoAnswer(ctx.duoId, accept)) || view;
             if (!accept) say(toast, 'Invitation refusée');
-        } catch (e) { say(toast, 'Impossible : ' + errText(e)); }
+        } catch (e) { say(toast, L('Impossible : ') + errText(e)); }
         plan();
     }
 
@@ -248,7 +257,7 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
         const head = el('div', 'kvmn-head');
         const txt = el('div', 'kvmn-head__txt');
         const o = otherOf(v);
-        txt.append(el('b', null, 'Soirée film'), el('small', null, o ? `Avec ${o.name || '@' + o.handle}` : 'Chargement…'));
+        txt.append(el('b', null, L('Soirée film')), el('small', null, o ? L('Avec {nom}', { nom: o.name || '@' + o.handle }) : L('Chargement…')));
         head.append(o ? avatar(o) : svg(ICON_DUO, 20), txt);
         panel.append(head);
         if (!v) return;
@@ -271,12 +280,12 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
             : mine === 'ready' ? (v.state === 'live' ? 'C’est parti' : 'Prêt, en pause au début du film') : '';
         if (me) panel.append(el('p', 'kvmn-mine' + (mine === 'noFilm' || mine === 'failed' ? ' is-bad' : ''), me));
         const acts = el('div', 'kvmn-actions');
-        if (p === 'answer') acts.append(button('kvmn-send', 'J’y serai', () => answer(true)), button('kvmn-ghost', 'Pas dispo', () => answer(false)));
-        else if (p === 'waitAnswer') acts.append(button('kvmn-ghost', 'Annuler l’invitation', () => quit()));
-        else if (p === 'early') acts.append(button('kvmn-send', 'Rejoindre maintenant', () => join()), button('kvmn-ghost', 'Annuler', () => quit()));
+        if (p === 'answer') acts.append(button('kvmn-send', L('J’y serai'), () => answer(true)), button('kvmn-ghost', L('Pas dispo'), () => answer(false)));
+        else if (p === 'waitAnswer') acts.append(button('kvmn-ghost', L('Annuler l’invitation'), () => quit()));
+        else if (p === 'early') acts.append(button('kvmn-send', L('Rejoindre maintenant'), () => join()), button('kvmn-ghost', L('Annuler'), () => quit()));
         else if (p === 'join') {
-            if (mine === 'failed' || (!sync.id && !joining)) acts.append(button('kvmn-send', 'Rejoindre', () => { mine = ''; join(); }));
-            acts.append(button('kvmn-ghost', 'Quitter', () => quit()));
+            if (mine === 'failed' || (!sync.id && !joining)) acts.append(button('kvmn-send', L('Rejoindre'), () => { mine = ''; join(); }));
+            acts.append(button('kvmn-ghost', L('Quitter'), () => quit()));
         }
         if (acts.childNodes.length) panel.append(acts);
     }
@@ -296,10 +305,10 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
         const loc = player.session();
         const pb = v.playback;
         if (v.state === 'live' && pb && pb.playing && loc && loc.paused && phase === 'sync' && sharedPosition(pb, serverNowOf({ serverNow: v.now, at: Date.now() }, Date.now())) > 0) {
-            box.append(button('kvmn-mini', 'Lancer', (e) => { e.stopPropagation(); player.release(); player.play(); }));
+            box.append(button('kvmn-mini', L('Lancer'), (e) => { e.stopPropagation(); player.release(); player.play(); }));
         }
         const q = button('kvmn-mini kvmn-mini--x', '', (e) => { e.stopPropagation(); quit(); });
-        q.title = 'Quitter la soirée'; q.setAttribute('aria-label', 'Quitter la soirée'); q.append(svg(ICON_X, 13));
+        q.title = L('Quitter la soirée'); q.setAttribute('aria-label', L('Quitter la soirée')); q.append(svg(ICON_X, 13));
         box.append(q);
     }
     function paintOverlay() {
@@ -334,10 +343,10 @@ export function createMovieNight({ getKaona, toast = () => {}, player, findItem,
                 view = filmView(await kaona().duoRead(duoId, { after: 0, wait: false }));
             } catch (e) {
                 view = null;
-                panel.replaceChildren(el('p', 'kvmn-mine is-bad', e && e.status === 404 ? 'Cette soirée film n’existe plus' : 'Soirée film indisponible : ' + errText(e)));
+                panel.replaceChildren(el('p', 'kvmn-mine is-bad', e && e.status === 404 ? L('Cette soirée film n’existe plus') : L('Soirée film indisponible : ') + errText(e)));
                 return;
             }
-            if (!view || view.kind !== 'film') { panel.replaceChildren(el('p', 'kvmn-mine is-bad', 'Cette soirée film n’existe plus')); return; }
+            if (!view || view.kind !== 'film') { panel.replaceChildren(el('p', 'kvmn-mine is-bad', L('Cette soirée film n’existe plus'))); return; }
             plan();
         },
         /** L'élément du lecteur (playerExtras) : vide tant qu'il n'y a pas de soirée. */

@@ -152,7 +152,7 @@ regexes = ['''/Users/(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-
 description = "Tests de reconnaissance des plages privées du garde-fou réseau et du relais (10/8, 172.16/12, 100.64/10, IPv6 locales) : les valeurs sont le sujet du test"
 targetRules = ["kaona-ip-privee-10", "kaona-ip-privee-172", "kaona-tailnet-adresse", "kaona-ipv6-locale"]
 condition = "AND"
-paths = ['''^src-tauri/src/(?:net_guard|proxy)\.rs$''']
+paths = ['''^(?:src-tauri/src/(?:net_guard|proxy)|video/src-tauri/src/net_guard)\.rs$''']
 regexes = ['''^(?:10\.0\.0\.5|172\.16\.3\.4|100\.101\.102\.103|100\.64\.1\.2|fe80::1?|fc00::|fd7a:115c:a1e0::1|fd00:ec2::254)$''']
 
 [[allowlists]]
@@ -161,3 +161,8 @@ targetRules = ["kaona-ip-privee-192-168"]
 condition = "AND"
 paths = ['''^(?:scripts/check-(?:audio-output|jellyfin-relay)\.mjs|src-tauri/src/local_http\.rs|video/src-tauri/src/offline\.rs|src-tauri/gen/android/app/src/test/java/fr/lucasmoreau/kaona/player/KaonaRelayTest\.kt)$''']
 regexes = ['''^192\.168\.5\.(?:1|5|10|66)$''']
+
+[[allowlists]]
+description = "Textes de licence des bibliothèques tierces, recopiés mot pour mot comme leurs licences le demandent : ils portent les adresses publiques de leurs auteurs (fichier généré)"
+targetRules = ["kaona-adresse-gmail"]
+paths = ['''^licenses/THIRD-PARTY-rust\.txt$''']

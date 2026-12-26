@@ -262,11 +262,14 @@ function fitDeskTabs() {
             const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
             const widths = tabs.map((el) => el.getBoundingClientRect().width);
             const keep = tabs.map((el, i) => (i === 0 || el === plBtn || el.classList.contains('is-active') ? i : -1)).filter((i) => i >= 0);
-            let room = rr.left - PILL_RESERVE - nr.left;
+            // The room from the bar's first tab: to the right of it, to the left in a language written from right to left.
+            const rtl = getComputedStyle(nav).direction === 'rtl';
+            const roomTo = (r, keepFree) => (rtl ? nr.right - r.right : r.left - nr.left) - keepFree;
+            let room = roomTo(rr, PILL_RESERVE);
             // The Uppwind look's search pill (look-uppwind.js) sits in the middle of the bar: the tabs stop before it.
             const mid = side.querySelector(':scope > .lk-search');
             if (mid) placeSearch(mid, null);
-            if (mid && mid.offsetParent) room = Math.min(room, mid.getBoundingClientRect().left - 12 - nr.left);
+            if (mid && mid.offsetParent) room = Math.min(room, roomTo(mid.getBoundingClientRect(), 12));
             const out = pickFolds({ widths, gap, room, plus: moreBtn.getBoundingClientRect().width, keep });
             if (out.length) more.prepend(...out.map((i) => tabs[i]));
             moreBtn.hidden = !more.children.length;

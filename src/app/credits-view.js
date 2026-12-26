@@ -97,7 +97,7 @@ export function albumCreditsSection(album, tracks, { credits, go, platform = nul
     if (!credits || !album || !album.title || album.service === 'soundcloud') return null;
     const body = h('div', { class: 'credits__body' }, h('p', { class: 'muted credits__wait' }, tr('credits.loading')));
     const sec = h('section', { class: 'section credits', 'aria-live': 'polite' }, h('h2', { class: 'section__title' }, tr('credits.title')), body);
-    const again = (label) => h('button', { type: 'button', class: 'chip credits__again', onclick: () => { body.replaceChildren(h('p', { class: 'muted credits__wait' }, tr('credits.loading'))); load(true); } }, label);
+    const again = (label) => h('button', { type: 'button', class: 'btn btn--mini credits__again', onclick: () => { body.replaceChildren(h('p', { class: 'muted credits__wait' }, tr('credits.loading'))); load(true); } }, label);
     function paint(entry) {
         const groups = albumCredits(entry);
         if (!groups.length) {

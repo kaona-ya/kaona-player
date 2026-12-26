@@ -17,6 +17,8 @@
 // findHomes here (a Spotify search per song), never YouTube nor Spotify on
 // the phones, nothing at all offline.
 
+import { t, dateLocale } from './i18n.js';
+
 export const SPEND_KEY = 'discover:spend';
 // Per day and device, on top of the services' own budgets: SoundCloud
 // resolutions (2 searches at most each), Spotify requests, YouTube searches
@@ -52,6 +54,14 @@ const GONE = new Set(['missing', 'limit', 'offline']);
 const KINDS = ['sc', 'spotify', 'youtube'];
 const isNamed = (id) => String(id || '').startsWith('named:');
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10); // SoundCloud's budget day
+
+/// The foot of Découvrir: a sentence for each search paused, then how many songs were shown.
+export function footLines(pauses, shown) {
+    return [
+        ...pauses.map((p) => t('discover2.paused', { service: p.service, time: new Date(p.until).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) })),
+        t('discover2.spent', { shown }),
+    ];
+}
 
 export function createNamedPlayer({ library, platform = {}, db = null, soundcloudMatch = null, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)), soundcloudUsage = null, storage } = {}) {
     const phone = !!(platform.mobile && (platform.os === 'ios' || platform.os === 'android'));
@@ -89,7 +99,24 @@ export function createNamedPlayer({ library, platform = {}, db = null, soundclou
             youtube: s.youtube >= DISCOVER_CAPS.youtube,
         };
     }
-    /// What the footer says: « SoundCloud n/600 · YouTube n/10 ».
+    /// The searches paused at their cap, among those this device has, each with when it starts again (ms).
+    function pauses() {
+        const st = steps();
+        const lim = limits();
+        const s = today();
+        const u = usage();
+        // The day's counts start again at midnight UTC; SoundCloud's own pause ends when it says.
+        const midnight = Date.parse(s.day + 'T00:00:00Z') + 86400000;
+        const out = [];
+        if (st.sc && lim.sc) {
+            const counted = s.sc >= DISCOVER_CAPS.sc || (Number(u.search) || 0) >= SC_GUARD;
+            const held = u.blocked ? Number(u.blockedUntil) || 0 : 0;
+            out.push({ service: 'SoundCloud', until: Math.max(counted ? midnight : 0, held) || midnight });
+        }
+        if (st.youtube && lim.youtube) out.push({ service: 'YouTube', until: midnight });
+        return out;
+    }
+    /// Today's counts, the caps and which are reached.
     function spent() {
         const s = today();
         const u = usage();
@@ -390,7 +417,7 @@ export function createNamedPlayer({ library, platform = {}, db = null, soundclou
     return {
         phone, iphone,
         state, warm, readyOnly, forPlay, resolve, attempt, prepare, standIn,
-        limits, spent,
+        limits, pauses, spent,
         /// One paid request of `kind` within the day's caps (source-prep.js asks before each Spotify search).
         take,
         /// 'limit' ({ kind }, once a day: one message), 'spent', 'found', 'missing', 'dropped'.

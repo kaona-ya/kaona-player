@@ -5,12 +5,11 @@
 // uppwind-music-player, so `createNowPlayingCredit` mounts it into them, the
 // way the lyrics panel mounts itself (lyrics-panel.js).
 //
-// The mark below is drawn here (cloud and bars, SoundCloud orange). Before a
-// public release, swap SOUNDCLOUD_MARK for the official logo from SoundCloud's
-// brand assets (soundcloud.com/pages/brand, "Powered by SoundCloud").
+// The SoundCloud mark below is drawn here (cloud and bars, SoundCloud orange).
 
 import { h } from './dom.js';
 import { t as tr, onLangChange } from './i18n.js';
+import { spotifyIconSvg, spotifyFullLogoSvg, MIN_ICON, MIN_FULL_LOGO, spotifyItemUrl, spotifyLinkText } from './spotify-brand.js';
 import './attribution.css';
 
 export const SOUNDCLOUD_ORANGE = '#ff5500';
@@ -21,22 +20,27 @@ export const SOUNDCLOUD_MARK = '<svg viewBox="0 0 34 16" aria-hidden="true" focu
     + '<path d="M12.2 14V3.3c.9-.6 2-.9 3.2-.9 3.2 0 5.8 2.3 6.3 5.3.5-.2 1-.3 1.6-.3 2.5 0 4.4 1.9 4.4 4.3S25.8 14 23.3 14z"/>'
     + '</g></svg>';
 
-// Spotify's mark, drawn the same way (circle and three arcs). Spotify asks
-// for its logo next to its content and a link back to it: the playlist pages
-// and the sidebar's Spotify folder carry both. Swap for the official logo
-// (developer.spotify.com, Design guidelines) before a public release.
-export const SPOTIFY_GREEN = '#1ed760';
-export const SPOTIFY_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
-    + '<circle cx="12" cy="12" r="12" fill="currentColor"/>'
-    + '<g fill="none" stroke="var(--sp-cut, #0b0c10)" stroke-linecap="round">'
-    + '<path d="M5.8 9.1c3.9-1.2 8.7-.8 12.3 1.3" stroke-width="2"/>'
-    + '<path d="M6.6 12.7c3.2-.9 7.2-.6 10.1 1.1" stroke-width="1.7"/>'
-    + '<path d="M7.4 16c2.6-.7 5.6-.4 7.9.9" stroke-width="1.4"/>'
-    + '</g></svg>';
+// Spotify's logo is its own artwork (spotify-brand.js): the icon at 21 px high at least, the full logo at 70 px wide
+// at least, white on a dark page and black on a light one (attribution.css). The playlist pages, the rows of a
+// Spotify folder and everything Spotify plays carry it, with a link back to Spotify.
+export const SPOTIFY_MARK = spotifyIconSvg(MIN_ICON);
+
+// The name in plain letters, for a place too small for the logo (a pill of a row, the quality badge): Spotify's logo
+// is never shown under its minimum size.
+export function spotifyName(cls = 'sp-name') {
+    return h('span', { class: cls + ' sp-name', title: 'Spotify' }, 'Spotify');
+}
 
 export function spotifyMark(cls = 'sp-mark') {
     const span = h('span', { class: cls, title: 'Spotify', role: 'img', 'aria-label': 'Spotify' });
     span.innerHTML = SPOTIFY_MARK;
+    return span;
+}
+
+// Spotify's full logo (icon and word together), `width` px wide, 70 at least.
+export function spotifyFullLogo(cls = 'sp-logo', width = MIN_FULL_LOGO) {
+    const span = h('span', { class: cls, role: 'img', 'aria-label': 'Spotify' });
+    span.innerHTML = spotifyFullLogoSvg(width);
     return span;
 }
 
@@ -102,21 +106,35 @@ const isSpotify = (t) => !!t && t.service === 'spotify';
 
 /// A Spotify song's page on Spotify (its link, or one made from its id), or ''.
 export function spotifyTrackUrl(t) {
-    if (!isSpotify(t)) return '';
-    const link = String(t.permalinkUrl || '');
-    if (/^https:\/\/open\.spotify\.com\//.test(link)) return link;
-    const sub = String(t.subId || '');
-    return /^[A-Za-z0-9]{22}$/.test(sub) ? `https://open.spotify.com/track/${sub}` : '';
+    return isSpotify(t) ? spotifyItemUrl(t, 'track') : '';
 }
 
-/// Spotify's attribution for a song of its catalogue (its Design Guidelines): its logo, and a link that
-/// opens the song in Spotify. The logo's box is at least 70 px wide (attribution.css .sp-credit__logo).
-export function spotifyCredit(t, platform) {
-    if (!isSpotify(t)) return null;
-    const url = spotifyTrackUrl(t);
+/// Whether Spotify's app is installed on this device: true, false, or null when the platform cannot say.
+export function spotifyInstalled(platform) {
+    platform = platform || shellPlatform;
+    if (!platform) return null;
+    try {
+        const v = typeof platform.spotifyInstalled === 'function' ? platform.spotifyInstalled() : platform.spotifyInstalled;
+        return typeof v === 'boolean' ? v : null;
+    } catch { return null; }
+}
+
+/// The button that leads back to Spotify (its Design Guidelines): « OPEN SPOTIFY », « PLAY ON SPOTIFY » or
+/// « LISTEN ON SPOTIFY », « GET SPOTIFY FREE » when the app is known not to be there. `url`: a page of
+/// open.spotify.com. The words are Spotify's own, not translated.
+export function spotifyButton(url, platform, { how = 'open', cls = 'sp-credit__go' } = {}) {
+    if (!/^https:\/\/open\.spotify\.com\//.test(String(url || ''))) return null;
+    return link(platform, url, spotifyLinkText({ installed: spotifyInstalled(platform), how }), cls);
+}
+
+/// Spotify's attribution for what comes from its catalogue (its Design Guidelines): its full logo, and a button
+/// that opens the song, album, playlist or artist in Spotify. `item`: a song of the app, or { subId } with `kind`.
+export function spotifyCredit(item, platform, { kind = 'track', how = 'open' } = {}) {
+    if (!isSpotify(item)) return null;
+    const url = spotifyItemUrl(item, kind);
     return h('span', { class: 'sp-credit' },
-        h('span', { class: 'sp-credit__logo', role: 'img', 'aria-label': 'Spotify' }, spotifyMark('sp-mark'), h('span', { class: 'sp-credit__word', 'aria-hidden': 'true' }, 'Spotify')),
-        url ? link(platform, url, tr('attribution.openSpotify'), 'sp-credit__go') : null);
+        spotifyFullLogo('sp-credit__logo'),
+        url ? spotifyButton(url, platform, { how }) : null);
 }
 
 /// The credit of the track that plays, inside the player's "now playing"
@@ -163,9 +181,15 @@ export function createNowPlayingCredit({ getPlayer, platform, getStream = () => 
             const meta = fs.querySelector('.npfs__meta');
             place(meta, 'np-credit', credit, meta && meta.querySelector('.npfs__rel'));
         }
-        // Not in the bar (Lucas: a small cloud badly centred, and no room):
-        // the "now playing" screen and the rows credit SoundCloud.
-        if (bar) place(bar, 'bar-credit', () => null);
+        // The bar carries Spotify's full logo for a Spotify song (a link in it leads back to Spotify); the "now
+        // playing" screen and the rows credit SoundCloud.
+        if (bar) place(bar, 'bar-credit', () => {
+            if (!isSpotify(t) && !spId) return null;
+            const item = isSpotify(t) ? t : { service: 'spotify', subId: spId[1] };
+            const url = spotifyItemUrl(item, 'track');
+            const logo = spotifyFullLogo('sp-credit__logo');
+            return h('span', { class: 'sp-credit sp-credit--bar' }, url ? link(platform, url, logo, 'sp-credit__logolink') : logo);
+        });
     }
 
     // The player builds its "now playing" screen on first open: credit it then.

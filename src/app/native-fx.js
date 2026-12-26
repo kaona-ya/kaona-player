@@ -28,6 +28,7 @@
 //   3 min at 8× is 24 min on the bar.
 
 import { t } from './i18n.js';
+import { strictPlayingNow, onStrictPlaying } from './spotify-strict.js';
 
 export const PRESETS = Object.freeze([
     { id: 'normal', name: 'Normal', rate: 1, reverb: false },
@@ -185,7 +186,10 @@ export function createNativeFx({ platform, getPlayer = () => null, toast = () =>
     // runner's, { rate, keepPitch, send(args) }. The user's own settings wait
     // as they are (and are still saved); their reverb stays, « Stretched » does not.
     let driver = null;
-    const effective = () => (driver
+    // Strict Spotify: while a Spotify song plays the engine is told nothing but the plain settings.
+    const effective = () => (strictPlayingNow()
+        ? { ...st, preset: 'normal', rate: 1, reverb: false, club: false }
+        : driver
         ? { ...st, preset: 'custom', rate: driver.rate, keepPitch: !!driver.keepPitch, reverb: st.preset === ETIRE ? false : st.reverb }
         : st);
     function clock() {
@@ -253,6 +257,7 @@ export function createNativeFx({ platform, getPlayer = () => null, toast = () =>
             // The engine's answer to `fx` (KaonaFx.swift): it has the effects.
             // An older build says nothing: no section, the clock as it was.
             globalThis.__kaonaFx = () => { if (ready) return; ready = true; send(); notify(); };
+            onStrictPlaying(() => { send(); notify(); });
             if (os === 'ios') {
                 globalThis.__kaonaStretch = onStretch;
                 // Back on screen: the engine went on alone meanwhile, its words
@@ -270,6 +275,8 @@ export function createNativeFx({ platform, getPlayer = () => null, toast = () =>
         },
         get supported() { return native() && ready; },
         get kind() { return os; },
+        /// A strict Spotify song is playing: the controls wait (fx-view.js).
+        get blocked() { return strictPlayingNow(); },
         get stretchMax() { return max; },
         /// Under the controls of « Stretched » (fx-view.js): a song that stays at
         /// the player's slowest, or one the engine is still preparing.

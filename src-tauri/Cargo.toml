@@ -1,7 +1,7 @@
 [package]
 name = "kaona-app"
-version = "0.3.10"
-license = "FSL-1.1-ALv2"
+version = "0.5.2"
+license = "GPL-3.0-only"
 description = "Kaona : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
 authors = ["Lucas Moreau (Kaonaya)"]
 edition = "2021"
@@ -28,7 +28,9 @@ lofty = "0.22"
 walkdir = "2"
 notify = "8.2.0"
 notify-debouncer-mini = "0.7.0"
-tauri-plugin-http = "2"
+# The page's fetch(). The same number as @tauri-apps/plugin-http in package.json and video/package.json: the two
+# halves speak a private protocol, and 2.8 kept the connection of every answer without a body (204).
+tauri-plugin-http = "=2.9.0"
 tauri-plugin-opener = "~2.5"
 # Migration 1's checksum across line endings (db_checksum.rs): the sqlx and
 # sha2 tauri-plugin-sql already builds, nothing more compiled.
@@ -39,16 +41,24 @@ sha2 = "0.10"
 getrandom = "0.3"
 # Kaona Video's offline.rs (video-src/): its waits that a cancel interrupts.
 # The tokio tauri already builds.
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["sync", "time"] }
 
-# The Kaona ID token in the system's keychain (secret_store.rs): the Credential
-# Manager, the Mac's and the iPhone's Keychain. Android and Linux keep it as before.
+# The tokens in the system's keychain (secret_store.rs): the Credential Manager,
+# the Mac's and the iPhone's Keychain, Linux's Secret Service (over the libdbus
+# tao already links, what is sent encrypted). Android has none here.
 [target.'cfg(windows)'.dependencies.keyring]
 version = "3.6.3"
 features = ["windows-native"]
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.keyring]
 version = "3.6.3"
 features = ["apple-native"]
+# An entry readable with the iPhone locked (secret_store.rs `iphone`): the two crates `keyring` already brings.
+[target.'cfg(target_os = "ios")'.dependencies]
+core-foundation = "0.10"
+security-framework-sys = "2.17"
+[target.'cfg(target_os = "linux")'.dependencies.keyring]
+version = "3.6.3"
+features = ["sync-secret-service", "crypto-rust"]
 
 # Kaona Video's offline.rs (video-src/): the free space before a film's
 # original file is converted on the iPhone (statvfs). The libc tauri already
@@ -73,7 +83,7 @@ discord-rich-presence = "1.1"
 # Windows: the taskbar preview's buttons (taskbar.rs) and the startup list
 # (startup.rs). The same version as tauri's own, so it is built once.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Foundation", "Media", "Storage_Streams", "Win32_System_WinRT", "Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Registry", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.61", features = ["Foundation", "Media", "Storage_Streams", "Win32_System_WinRT", "Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
 # The native audio engine (engine/): WASAPI plays in exclusive mode at the
 # file's own format (bit-perfect). wasapi brings its own windows 0.62 next to
 # the one above.

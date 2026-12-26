@@ -7,18 +7,23 @@
 // The player says nothing of the songs already played (queue() starts at the
 // one playing, and a shuffled context has no « before »): no history here.
 
+/// How many songs to come the catalog no longer knows (left out of the rows), queued by hand or of the context,
+/// without the ones being looked for (queue-fill.js).
+export function goneCount(q, resolve, pending = () => false) {
+    return [...(q.queue || []), ...(q.next || [])].filter((id) => !pending(id) && !resolve(id)).length;
+}
+
 /// { now, user: [{ index, t }], next: [{ off, t }], gone, count }
 ///   index: its place in q.queue; off: its place in q.next
-///   gone:  songs the catalog no longer knows (left out of the rows)
+///   gone:  goneCount()
 ///   count: the rows to come, the tab's « File d'attente (N) »
-export function queueModel(q, st, resolve) {
+export function queueModel(q, st, resolve, pending = () => false) {
     const find = (id) => (id ? resolve(id) || null : null);
     const user = (q.queue || []).map((id, index) => ({ index, t: find(id) })).filter((x) => x.t);
-    const all = (q.next || []).map((id, off) => ({ off, t: find(id) }));
-    const next = all.filter((x) => x.t);
+    const next = (q.next || []).map((id, off) => ({ off, t: find(id) })).filter((x) => x.t);
     const id = st && st.track;
     const now = id ? (find(id) || (st.trackData ? { ...st.trackData, albumKey: null } : null)) : null;
-    return { now, user, next, gone: all.length - next.length, count: user.length + next.length };
+    return { now, user, next, gone: goneCount(q, find, pending), count: user.length + next.length };
 }
 
 /// What the queue shows, as one string: another one, and it is drawn again.
@@ -72,7 +77,7 @@ export function queueRows(m) {
 /// plays at the place `to`:
 ///   inside what was queued by hand        moveInQueue(a, b)
 ///   inside the context                     moveInNext(a, b)
-///   a context song up among the others     insertInQueue([id], b), removeFromNext(a)
+///   a context song up among the others     insertInQueue([id], b), removeFromNext(a, skip: it stays in the list)
 ///   a queued song down into the context    insertInNext([id], b), removeFromQueue(a)
 /// Dropped at the seam of the two (after the last queued song, before the
 /// first of the context) a song stays in its own list: nothing to convert,
@@ -97,8 +102,18 @@ export function planMove(rows, from, to) {
         const dest = before && before.lane === lane ? sans(before) + 1 : 0;
         return dest === moved.at ? [] : [{ op: lane === 'user' ? 'moveInQueue' : 'moveInNext', args: [moved.at, dest] }];
     }
-    if (lane === 'user') return [{ op: 'insertInQueue', args: [[id], before ? before.at + 1 : 0] }, { op: 'removeFromNext', args: [moved.at] }];
+    if (lane === 'user') return [{ op: 'insertInQueue', args: [[id], before ? before.at + 1 : 0] }, { op: 'removeFromNext', args: [moved.at, { skip: true }] }];
     return [{ op: 'insertInNext', args: [[id], before.at + 1] }, { op: 'removeFromQueue', args: [moved.at] }];
+}
+
+/// « Retirer » of a row drawn a moment ago (its row comes apart first, and another one may have left meanwhile): the
+/// song where it is now, at `at` or a little before. false when it is not there any more.
+export function takeOut(player, { lane, at, id }) {
+    const q = player.queue() || {};
+    const list = (lane === 'user' ? q.queue : q.next) || [];
+    let i = Math.min(at, list.length - 1);
+    while (i >= 0 && list[i] !== id) i -= 1;
+    return i >= 0 && (lane === 'user' ? player.removeFromQueue(i) : player.removeFromNext(i));
 }
 
 /// Runs a plan on the player; stops at the first step it refuses (a full

@@ -1,24 +1,33 @@
 #!/usr/bin/env node
-// Builds Kaona for this desktop, signs the updater artifacts and publishes
-// them on kaona-api, which serves them to the installed apps.
+// Builds Kaona for this desktop, then, as a separate step, signs the finished
+// file and publishes it on kaona-api, which serves it to the installed apps.
 //
-//   node scripts/release-desktop.mjs            build + publish
-//   node scripts/release-desktop.mjs --no-build publish what is already built
-//   node scripts/release-desktop.mjs --dry-run  build, show what would be sent
-//   node scripts/release-desktop.mjs --artifact=<file> --target=linux-x86_64
-//                                               publish a build made elsewhere (Linux,
-//                                               scripts/release-linux.mjs), signed here
+//   node scripts/release-desktop.mjs            build only: no key, no token. Prints the file, its
+//                                               SHA-256 and the command of the next step
+//   node scripts/release-desktop.mjs --artifact=<file> [--target=<platform>]
+//                                               sign that file and publish it
+//   node scripts/release-desktop.mjs --artifact=<file> --dry-run
+//                                               sign it, show what would be sent
+//
+// The build runs the code of every dependency, so it refuses to start when the updater's key or its password
+// is in the environment, and its children get no publication token. --artifact is the only step that reads the
+// key (run it in a shell of its own); it runs the tauri signer alone, and reads the token just before sending.
+// The signature and the upload happen on the machine that runs that step, never in the CI (which only builds,
+// without the local addresses: its files are not for publication). Linux: scripts/release-linux.mjs builds,
+// then --artifact with --target=linux-x86_64 (and linux-x86_64-deb). Mac: scripts/release-macos.command builds,
+// signs and notarizes for Apple, then --artifact=<…app.tar.gz> with --target=darwin-aarch64, and again with
+// --target=darwin-x86_64 for a universal build. A <file>.sig already beside the file is reused (no key needed).
 //
 // Needs (environment only: a NAME_FILE variable names a file to read instead):
-//   KAONA_UPDATE_SIGNING_KEY            the updater's key file (or TAURI_SIGNING_PRIVATE_KEY)
-//   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
-//   KAONA_UPDATES_TOKEN_ROOT            Kaona Music's channel (or _FILE), else the shared
+//   KAONA_UPDATE_SIGNING_KEY            --artifact only: the updater's key file (or TAURI_SIGNING_PRIVATE_KEY)
+//   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  --artifact only: its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
+//   KAONA_UPDATES_TOKEN_ROOT            --artifact only: Kaona Music's channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
 //   KAONA_API (the public address of kaona-api, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (optional, else the last commit's subject)
-// On a Mac, also the signature and the notarization, from the login keychain
+// On a Mac, also, for the build, the Apple signature and the notarization, from the login keychain
 // unless set (scripts/release-macos.command runs it from Terminal):
 //   APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID  the « Developer ID Application » certificate
 //   APPLE_CERTIFICATE(_PASSWORD)           the « Developer ID » .p12 (base64), or
@@ -35,6 +44,7 @@
 //                                          notarized here once the keychains are back.
 // The version is the one of src-tauri/tauri.conf.json: bump it first.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,7 +52,7 @@ import { localConfigArgs, localEnv } from './local-config.mjs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { releaseNotes } from './release-notes.mjs';
-import { targetOrExit, preflight, updaterKeyOrExit, missingTokenMessage, envValueOrExit } from './publish-target.mjs';
+import { targetOrExit, preflight, updaterKeyOrExit, tokenOrExit, envValueOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
 import { signArgs, signedVersionProblem } from './signed-version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,21 +61,23 @@ const opt = (name) => { const a = process.argv.find((x) => x.startsWith(`--${nam
 const prebuilt = opt('artifact');
 
 const env = localEnv(root);
-updaterKeyOrExit(env);
-// Where the uploads go and with which token (scripts/publish-target.mjs): the admin address when
-// KAONA_API_ADMIN_URL (or KAONA_API_ADMIN_URL_FILE) says so, else the public address.
-const upload = targetOrExit('root', env);
-const token = upload.token;
+const fail = (msg) => { console.error('✗ ' + msg); process.exit(1); };
+if (args.has('--no-build')) fail('--no-build n’existe plus : signer et publier le fichier construit avec --artifact=<fichier>');
+if (process.argv.some((x) => x === '--artifact' || x === '--artifact=')) fail('écrire --artifact=<fichier>');
+if (!prebuilt) {
+    const present = signingKeyVarsIn(env);
+    if (present.length) fail(buildKeyMessage(present));
+}
+// Where the uploads go (scripts/publish-target.mjs): the admin address when KAONA_API_ADMIN_URL (or
+// KAONA_API_ADMIN_URL_FILE) says so, else the public address. The token is read at the time of sending.
+const upload = targetOrExit('root', env, { withToken: false });
 const api = upload.readBase; // reads and links: the address the installed apps use
 const conf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
 const version = conf.version;
-
-const fail = (msg) => { console.error('✗ ' + msg); process.exit(1); };
 // notarytool's stored credentials: the app-specific password stays in the
 // keychain (macOS's own, not the login keychain file: no --keychain).
 const notaryProfile = env.KAONA_NOTARY_PROFILE || 'kaona-notary';
-if (!token && !args.has('--dry-run')) fail(missingTokenMessage('root'));
-await preflight(upload, { dry: args.has('--dry-run') });
+if (prebuilt) await preflight(upload, { dry: args.has('--dry-run') });
 
 // The platform key the updater asks with ({{target}}-{{arch}}).
 // --target=linux-x86_64 (or linux-x86_64-deb, the .deb's) for a build made elsewhere.
@@ -74,6 +86,12 @@ const optArch = optRest.join('-');
 const target = optTarget || { win32: 'windows', darwin: 'darwin', linux: 'linux' }[process.platform];
 const arch = optArch || { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
 if (!target || !arch) fail(`plateforme non gérée : ${process.platform}/${process.arch}`);
+if (prebuilt) {
+    // Kaona Player's files are signed with the same key: one of them here would take Kaona Music's place.
+    if (/^Kaona ?(Player|Video)/.test(path.basename(prebuilt))) fail(`${path.basename(prebuilt)} n’est pas un fichier de Kaona Music`);
+    const ends = { windows: '.exe', darwin: '.app.tar.gz', linux: arch.endsWith('-deb') ? '.deb' : '.AppImage' }[target];
+    if (!ends || !prebuilt.endsWith(ends)) fail(`${path.basename(prebuilt)} ne va pas avec --target=${target}-${arch}${ends ? ` (attendu : un fichier ${ends})` : ''}`);
+}
 
 // macOS opens only a signed and notarized app without a warning.
 if (target === 'darwin' && !prebuilt) {
@@ -92,7 +110,7 @@ if (target === 'darwin' && !prebuilt) {
     // Never to tauri: its bundler hands them to notarytool as arguments (seen in ps).
     for (const k of ['APPLE_ID', 'APPLE_PASSWORD', 'APPLE_API_KEY', 'APPLE_API_KEY_PATH', 'APPLE_API_ISSUER']) delete env[k];
     // The profile, before a long build.
-    const r = args.has('--no-build') ? { status: 0 } : spawnSync('xcrun', ['notarytool', 'history', '--keychain-profile', notaryProfile], { encoding: 'utf8' });
+    const r = spawnSync('xcrun', ['notarytool', 'history', '--keychain-profile', notaryProfile], { encoding: 'utf8' });
     // A locked keychain (the Mac's screen locked overnight) says so on stderr: shown as is.
     if (r.status !== 0 && /keychainLocked/.test(`${r.stderr || ''}${r.stdout || ''}`)) fail('notarisation impossible : le trousseau du Mac est verrouillé (écran verrouillé ?). Déverrouille la session du Mac puis relance l’étape macos.');
     if (r.status !== 0) fail(`notarisation impossible : profil « ${notaryProfile} » absent ou refusé. Dans le Terminal du Mac : xcrun notarytool store-credentials ${notaryProfile} --apple-id <ton Apple ID> --team-id ${env.APPLE_TEAM_ID || '<Team ID>'}`);
@@ -111,7 +129,7 @@ function restoreKeychains() {
     try { execFileSync('security', ['list-keychains', '-d', 'user', '-s', ...keychains]); } catch { /* said below */ }
     keychains = null;
 }
-if (target === 'darwin' && env.APPLE_CERTIFICATE && !args.has('--no-build')) {
+if (target === 'darwin' && env.APPLE_CERTIFICATE && !prebuilt) {
     const list = execFileSync('security', ['list-keychains', '-d', 'user'], { encoding: 'utf8' })
         .split('\n').map((l) => l.trim().replace(/^"|"$/g, '')).filter(Boolean);
     if (list.length) {
@@ -127,12 +145,12 @@ if (target === 'darwin' && env.APPLE_CERTIFICATE && !args.has('--no-build')) {
     }
 }
 
-if (!args.has('--no-build') && !prebuilt) {
-    console.log(`→ build ${version} (${target}-${arch}), artefacts de mise à jour signés`);
+if (!prebuilt) {
+    console.log(`→ build ${version} (${target}-${arch}), sans signature de mise à jour`);
     // A Mac needs only the app (and its update archive): no disk image, whose
     // window layout is scripted through the Finder.
     const bundles = target === 'darwin' ? ['--bundles', 'app'] : [];
-    const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', ...bundles, '--config', path.join(root, 'src-tauri/tauri.release.conf.json'), ...localConfigArgs(root, 'base')], { cwd: root, env, stdio: 'inherit' });
+    const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', ...bundles, '--config', path.join(root, 'src-tauri/tauri.release.conf.json'), ...localConfigArgs(root, 'base'), '--config', JSON.stringify({ bundle: { createUpdaterArtifacts: false } })], { cwd: root, env: withoutPublishSecrets(env), stdio: 'inherit' });
     restoreKeychains();
     if (r.status !== 0) fail('le build a échoué');
 }
@@ -142,8 +160,8 @@ const bundle = path.join(root, 'src-tauri/target/release/bundle');
 
 // macOS: notarized here, the keychains back in place. Apple's ticket is
 // stapled on the app (it opens without a network too), then the update
-// archive, made by tauri before, is made again from it and signed again.
-if (target === 'darwin' && !prebuilt && !args.has('--no-build')) notarizeMac();
+// archive is made from it (signed by the --artifact step).
+if (target === 'darwin' && !prebuilt) notarizeMac();
 function notarizeMac() {
     const dir = path.join(bundle, 'macos');
     const app = fs.readdirSync(dir).find((f) => f.endsWith('.app'));
@@ -170,9 +188,7 @@ function notarizeMac() {
         const tgz = path.join(dir, `${app}.tar.gz`);
         for (const f of [tgz, tgz + '.sig']) fs.rmSync(f, { force: true });
         execFileSync('tar', ['--no-mac-metadata', '-czf', tgz, '-C', dir, app], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-        const sg = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), ...signArgs(tgz, version)], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
-        if (sg.status !== 0) fail('signature de l’archive de mise à jour impossible');
-        console.log('→ ticket agrafé, archive de mise à jour refaite et signée');
+        console.log('→ ticket agrafé, archive de mise à jour faite');
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -192,32 +208,50 @@ function artifact() {
     const img = fs.readdirSync(dir).find((f) => f.endsWith('.AppImage'));
     return img && { file: path.join(dir, img), sig: path.join(dir, img + '.sig') };
 }
-// A build made elsewhere: signed here, the key never leaves this machine.
-function prebuiltArtifact() {
+const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+// The build ends here. A .sig left by an earlier build of this version would not match the new file.
+if (!prebuilt) {
+    const built = artifact();
+    if (!built || !fs.existsSync(built.file)) fail(`installeur ${version} introuvable dans ${bundle}`);
+    fs.rmSync(built.sig, { force: true });
+    const file = path.relative(root, built.file).split(path.sep).join('/');
+    console.log(`✓ Kaona ${version} construit pour ${target}-${arch}, pas publié : ${file}`);
+    console.log(`  SHA-256 ${sha256(built.file)}`);
+    console.log(`  signer et publier : node scripts/release-desktop.mjs --artifact="${file}" --target=${target}-${arch}`);
+    process.exit(0);
+}
+// The finished file, built here or elsewhere: the only step that reads the key, given to the signer alone.
+function signed() {
     const file = path.resolve(prebuilt);
     const sig = file + '.sig';
-    if (!fs.existsSync(sig)) {
-        const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), ...signArgs(file, version)], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+    if (!fs.existsSync(file)) fail(`fichier introuvable : ${prebuilt}`);
+    console.log(`  SHA-256 ${sha256(file)}`);
+    if (fs.existsSync(sig)) console.log(`→ signature déjà là, réutilisée (${path.basename(sig)})`);
+    else {
+        const keyed = { ...env };
+        updaterKeyOrExit(keyed);
+        const signerEnv = { ...withoutPublishSecrets(env), TAURI_SIGNING_PRIVATE_KEY: keyed.TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: keyed.TAURI_SIGNING_PRIVATE_KEY_PASSWORD };
+        const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), ...signArgs(file, version)], { cwd: root, env: signerEnv, stdio: ['ignore', 'ignore', 'inherit'] });
         if (r.status !== 0) fail('signature impossible de ' + path.basename(file));
     }
     return { file, sig };
 }
-const a = prebuilt ? prebuiltArtifact() : artifact();
-if (!a || !fs.existsSync(a.file)) fail(`installeur ${version} introuvable dans ${bundle}`);
-if (!fs.existsSync(a.sig)) fail(`signature absente (${path.basename(a.sig)}) : le build doit passer par tauri.release.conf.json`);
+const a = signed();
+if (!fs.existsSync(a.sig)) fail(`signature absente (${path.basename(a.sig)})`);
 
 // A name without spaces, unique per version and platform.
 const name = `Kaona_${version}_${target}-${arch}${path.extname(a.file) === '.gz' ? '.app.tar.gz' : path.extname(a.file)}`;
 const signature = fs.readFileSync(a.sig, 'utf8').trim();
 { const p = signedVersionProblem(signature, version); if (p) fail(p); }
 let notes = env.RELEASE_NOTES || '';
-if (!notes) { try { notes = releaseNotes(execFileSync('git', ['log', '-12', '--format=%s'], { cwd: root, encoding: 'utf8' }).split('\n')); } catch { notes = ''; } }
+if (!notes) { try { notes = releaseNotes(execFileSync('git', ['log', '-12', '--format=%s'], { cwd: root, encoding: 'utf8', env: withoutPublishSecrets(env) }).split('\n')); } catch { notes = ''; } }
 
 console.log(`→ ${path.basename(a.file)} (${(fs.statSync(a.file).size / 1e6).toFixed(1)} Mo) → ${api}/v1/updates/files/${name}`);
 if (args.has('--dry-run')) { console.log('(essai : rien n\'est envoyé)'); process.exit(0); }
 
+const token = tokenOrExit('root', env);
 async function put(pathname, body, type) {
-    const res = await fetch(upload.putBase + pathname, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+    const res = await fetch(upload.putBase + pathname, { method: 'PUT', redirect: 'error', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
     const text = await res.text();
     if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
     return text;

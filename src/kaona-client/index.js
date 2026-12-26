@@ -11,9 +11,15 @@
 // once.
 
 import { t } from '../app/i18n.js';
+import { pageFetch } from '../sources/answering.js';
 
 // Errors kaona-api names by a code (its moderation.js): their words in the app's language.
 const CODE_TEXT = { filtered: 'mod.filtered', suspended: 'mod.suspended' };
+
+// Refused for the kind of session (opened by a device code, by a media server, for one app): signing in by e-mail opens
+// it. An account without an address reads the server's own words, which name its way in.
+const SCOPE_TEXT = { code_scope: 'access.code', media_scope: 'access.media', app_scope: 'access.app' };
+export const isScopeRefusal = (e) => !!e && Object.hasOwn(SCOPE_TEXT, e.code || '');
 
 export const SOURCE_FIELDS = ['id', 'kind', 'name', 'url', 'username', 'addedAt', 'key', 'spare'];
 
@@ -78,12 +84,15 @@ const query = (params) => {
     return parts.length ? '?' + parts.join('&') : '';
 };
 
+const LOGOUT_MS = 8000;
+
 function createHttpClient({ db, base, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = fetchImpl || pageFetch;
     let session = null; // { token, user: { id, email, handle }, expiresAt }
 
     async function call(method, path, { body, auth = true, jam = '', bearer = '' } = {}) {
         const headers = { Accept: 'application/json' };
+        const sent = auth && !bearer && !jam && session ? session.token : '';
         if (body) headers['Content-Type'] = 'application/json';
         if (auth && session) headers.Authorization = `Bearer ${session.token}`;
         // A session not kept yet (verify with hold): its own token, sent only for its own logout.
@@ -98,21 +107,37 @@ function createHttpClient({ db, base, fetchImpl }) {
         }
         let data = null;
         try { data = await res.json(); } catch { data = null; }
-        if (res.status === 401 && auth && session) {
-            // The session died on the server (expired, revoked): forget it here too.
-            session = null;
-            scToken = null;
-            spToken = null;
-            features = null; // what this account may see and its terms: not the next one's
-            await db.settings.set('kaona:session', null);
-            await db.settings.set(FEATURES_KEY, null).catch(() => {});
-        }
+        // The session died on the server (expired, revoked): forgotten here too. Not on the word of a request sent
+        // with an earlier one, nor while this page closes it itself.
+        if (res.status === 401 && sent && session && session.token === sent && !closing) await sessionEnded();
         if (!res.ok) {
             const code = data && typeof data.code === 'string' ? data.code : '';
-            const key = CODE_TEXT[code];
+            const byEmail = !!(session && session.user && session.user.email);
+            const key = CODE_TEXT[code] || (byEmail && Object.hasOwn(SCOPE_TEXT, code) ? SCOPE_TEXT[code] : '');
             throw Object.assign(new Error(key ? t(key) : (data && data.error) || t('kaonaClient.http', { status: res.status })), { status: res.status, data, code });
         }
         return data;
+    }
+
+    let closing = false; // signing out, or the account being erased: what is refused meanwhile says nothing
+    let onEnded = null;
+    async function forgetSession() {
+        session = null;
+        scToken = null;
+        spToken = null;
+        features = null; // what this account may see and its terms: not the next one's
+        await db.settings.set('kaona:session', null);
+        await db.settings.set(FEATURES_KEY, null).catch(() => {});
+    }
+    async function sessionEnded() {
+        await forgetSession();
+        if (onEnded) onEnded();
+    }
+    /// A session closed on the server, by its own token. An answer that never comes holds nothing up.
+    async function logout(token) {
+        let timer = 0;
+        const late = new Promise((resolve) => { timer = setTimeout(resolve, LOGOUT_MS); });
+        try { await Promise.race([call('POST', '/v1/auth/logout', { auth: false, bearer: token }), late]); } catch { /* it expires anyway */ } finally { clearTimeout(timer); }
     }
 
     const me = () => (session ? { ...session.user, signedInAt: session.signedInAt, mock: false } : null);
@@ -122,10 +147,31 @@ function createHttpClient({ db, base, fetchImpl }) {
     // it the same; signed out: nothing. A kaona-api without `features` (older): as before, Spotify for all.
     let features = null;
     let termsHook = null;
+    let accessHook = null;
     const FEATURES_KEY = 'kaona:features';
     // A verified sign-in becomes this device's session.
+    // Another account than the device's (account-switch.js): asked about first; refused, that session is closed and
+    // nothing changes; accepted, it is kept for the next start only, this page never has it.
+    let accountGate = null;
+    let restart = null;
     async function installSession(r) {
-        session = { token: r.token, user: r.user, expiresAt: r.expiresAt, signedInAt: Date.now() };
+        const next = { token: r.token, user: r.user, expiresAt: r.expiresAt, signedInAt: Date.now() };
+        const verdict = accountGate ? await accountGate(r.user) : 'keep';
+        if (verdict === 'refuse') {
+            await logout(r.token);
+            throw Object.assign(new Error(t('kaonaClient.accountKept')), { code: 'account_kept' });
+        }
+        if (verdict === 'restart') {
+            closing = true;
+            try {
+                if (session) await logout(session.token);
+                await db.settings.set(FEATURES_KEY, null).catch(() => {});
+                await db.settings.set('kaona:session', next);
+            } catch (e) { closing = false; throw e; }
+            restart();
+            return new Promise(() => {});
+        }
+        session = next;
         await db.settings.set('kaona:session', session);
         features = null; // a new session: its own features and terms, never the last account's
         await db.settings.set(FEATURES_KEY, null).catch(() => {});
@@ -142,7 +188,9 @@ function createHttpClient({ db, base, fetchImpl }) {
             : typeof r.isAdmin === 'boolean' ? r.isAdmin
             : r.user && typeof r.user.isAdmin === 'boolean' ? r.user.isAdmin
             : r.features && typeof r.features.admin === 'boolean' ? r.features.admin : null;
-        features = { spotify: r && r.features ? !!r.features.spotify : true, suspended: !!(r && r.suspended), terms: (r && r.terms) || null, admin, at: Date.now() };
+        // access: adminAccess of the answer, whether this very session opens the administration; null from an older kaona-api.
+        const access = r && typeof r.adminAccess === 'boolean' ? r.adminAccess : null;
+        features = { spotify: r && r.features ? !!r.features.spotify : true, suspended: !!(r && r.suspended), terms: (r && r.terms) || null, admin, access, at: Date.now() };
         await db.settings.set(FEATURES_KEY, features).catch(() => {});
         return features;
     }
@@ -176,6 +224,20 @@ function createHttpClient({ db, base, fetchImpl }) {
         }
     }
 
+    // Something he asked for, refused for the kind of session: the hook signs him in by e-mail on the same account
+    // (session-access.js), then the same call again, once. Never around a call the app makes by itself, nor around the
+    // account's deletion, which asks again (deleteAccountFlow).
+    async function withAccess(fn) {
+        try { return await fn(); } catch (e) {
+            if (!isScopeRefusal(e) || !(await signInForAccess(e))) throw e;
+            return fn();
+        }
+    }
+    async function signInForAccess(e) {
+        if (!accessHook || !session || !session.user || !session.user.email) return false;
+        return (await accessHook({ code: e.code, text: e.message })) === true;
+    }
+
     // SoundCloud through the account: the access token kaona-api hands out,
     // kept in memory until a minute before it expires; one request at a time.
     let scToken = null;
@@ -198,6 +260,8 @@ function createHttpClient({ db, base, fetchImpl }) {
         features: () => (session ? (features || { spotify: false, unknown: true }) : { spotify: false }),
         /** Whether this account is the administrator (GET /v1/auth/me): true, false, or null when not said. */
         isAdmin: () => (session && features && typeof features.admin === 'boolean' ? features.admin : null),
+        /** Whether this session opens the administration: adminAccess when kaona-api says it, isAdmin otherwise. */
+        adminAccess() { return session && features && typeof features.access === 'boolean' ? features.access : this.isAdmin(); },
         refreshAccount,
         /** The terms of use (GET /v1/me/terms) and their acceptance (POST /v1/me/terms). */
         async terms() { needSession(); return call('GET', '/v1/me/terms'); },
@@ -206,6 +270,14 @@ function createHttpClient({ db, base, fetchImpl }) {
         async report(body) { needSession(); return call('POST', '/v1/report', { body: { ...body, handle: String(body.handle || '').replace(/^@/, '') } }); },
         /** What shows the terms when a message is refused for them: async ({ version, url }) → accepted? */
         setTermsHook(fn) { termsHook = typeof fn === 'function' ? fn : null; },
+        /** What signs in again by e-mail when an action is refused for the kind of session: async ({ code, text }) → done? */
+        setAccessHook(fn) { accessHook = typeof fn === 'function' ? fn : null; },
+        /** The same, from a button beside a list that could not be read (`e`: its refusal). */
+        signInForAccess,
+        /** What is asked before another account takes this device (account-switch.js), and what starts the page again. */
+        setAccountGate(gate, onRestart) { accountGate = gate; restart = onRestart; },
+        /** `fn()`: the session ended on the server's word, already forgotten here (never this page's own sign-out). */
+        onSessionEnded(fn) { onEnded = fn; },
         isSignedIn: () => !!session,
         me,
 
@@ -226,27 +298,23 @@ function createHttpClient({ db, base, fetchImpl }) {
                 return {
                     user: r.user || null,
                     keep: () => installSession(r),
-                    drop: async () => { try { await call('POST', '/v1/auth/logout', { auth: false, bearer: r.token }); } catch { /* it expires anyway */ } },
+                    drop: () => logout(r.token),
                 };
             }
             return installSession(r);
         },
         // Signing in from a device already signed in (kaona-api src/pairing.js):
         // the new device shows the code and polls, the other one approves it.
+        // `app`: the session opened is Kaona Player's own (kaona-api's list of apps), not the account's whole key.
         async startDeviceSignIn({ device } = {}) {
-            const r = await call('POST', '/v1/auth/device-code', { body: { device }, auth: false });
+            const r = await call('POST', '/v1/auth/device-code', { body: { device, app: 'kaona-player' }, auth: false });
             return { code: r.code, pollToken: r.pollToken, expiresAt: r.expiresAt, interval: r.interval || 2 };
         },
         // null while nobody approved; the user once signed in (410 when expired).
         async pollDeviceSignIn(pollToken) {
             const r = await call('POST', '/v1/auth/device-code/poll', { body: { pollToken }, auth: false });
             if (r.pending) return null;
-            session = { token: r.token, user: r.user, expiresAt: r.expiresAt, signedInAt: Date.now() };
-            await db.settings.set('kaona:session', session);
-            features = null; // a new session: its own features and terms, never the last account's
-            await db.settings.set(FEATURES_KEY, null).catch(() => {});
-            await refreshAccount().catch(() => {});
-            return me();
+            return installSession(r);
         },
         async lookupDeviceCode(code) {
             if (!session) throw new Error(t('kaonaClient.signInFirst'));
@@ -254,16 +322,14 @@ function createHttpClient({ db, base, fetchImpl }) {
         },
         async approveDeviceCode(code) {
             if (!session) throw new Error(t('kaonaClient.signInFirst'));
-            return call('POST', '/v1/auth/device-code/approve', { body: { code } });
+            return withAccess(() => call('POST', '/v1/auth/device-code/approve', { body: { code } }));
         },
         async signOut() {
-            if (session) { try { await call('POST', '/v1/auth/logout'); } catch { /* the session dies here anyway */ } }
-            session = null;
-            scToken = null;
-            spToken = null;
-            features = null;
-            await db.settings.set('kaona:session', null);
-            await db.settings.set(FEATURES_KEY, null).catch(() => {});
+            closing = true;
+            try {
+                if (session) await logout(session.token);
+                await forgetSession();
+            } finally { closing = false; }
         },
         /// The account's signed-in devices (kaona-api): GET /v1/me/sessions
         /// → [{ id, device, createdAt, lastSeenAt, expiresAt, scope, current }], never a token;
@@ -275,26 +341,29 @@ function createHttpClient({ db, base, fetchImpl }) {
         /// One of them signed out (DELETE /v1/me/sessions/<id>); this device's own: signed out here too.
         async closeSession(id) {
             needSession();
-            const r = await call('DELETE', `/v1/me/sessions/${encodeURIComponent(String(id || ''))}`);
-            return r;
+            return withAccess(() => call('DELETE', `/v1/me/sessions/${encodeURIComponent(String(id || ''))}`));
         },
         /// « Déconnecter partout ailleurs » (DELETE /v1/me/sessions): every session but this one → { revoked }.
         async closeOtherSessions() {
             needSession();
-            return call('DELETE', '/v1/me/sessions');
+            return withAccess(() => call('DELETE', '/v1/me/sessions'));
         },
         /// « Supprimer mon compte » (App Store 5.1.1(v)): the account and
         /// everything of it on kaona-api (DELETE /v1/me), then signed out
         /// here. What this device holds (its library, its settings) stays.
         async deleteAccount() {
             needSession();
-            const r = await call('DELETE', '/v1/me');
-            session = null;
-            scToken = null;
-            spToken = null;
-            features = null;
-            await db.settings.set('kaona:session', null);
-            await db.settings.set(FEATURES_KEY, null).catch(() => {});
+            closing = true;
+            let r;
+            try {
+                r = await call('DELETE', '/v1/me');
+                await forgetSession();
+            } catch (e) {
+                closing = false;
+                if (e.status === 401 && session) await sessionEnded();
+                throw e;
+            }
+            closing = false;
             return r;
         },
 
@@ -305,12 +374,12 @@ function createHttpClient({ db, base, fetchImpl }) {
         },
         async soundcloudLink({ returnTo } = {}) {
             needSession();
-            return call('POST', '/v1/soundcloud/link', { body: returnTo ? { returnTo } : {} });
+            return withAccess(() => call('POST', '/v1/soundcloud/link', { body: returnTo ? { returnTo } : {} }));
         },
         async soundcloudUnlink() {
             needSession();
             scToken = null;
-            return call('DELETE', '/v1/soundcloud/link');
+            return withAccess(() => call('DELETE', '/v1/soundcloud/link'));
         },
         async soundcloudToken({ force = false } = {}) {
             needSession();
@@ -330,12 +399,12 @@ function createHttpClient({ db, base, fetchImpl }) {
         },
         async spotifyLink({ returnTo } = {}) {
             needSession();
-            return call('POST', '/v1/spotify/link', { body: returnTo ? { returnTo } : {} });
+            return withAccess(() => call('POST', '/v1/spotify/link', { body: returnTo ? { returnTo } : {} }));
         },
         async spotifyUnlink() {
             needSession();
             spToken = null;
-            return call('DELETE', '/v1/spotify/link');
+            return withAccess(() => call('DELETE', '/v1/spotify/link'));
         },
         async spotifyToken({ force = false } = {}) {
             needSession();
@@ -461,8 +530,8 @@ function createHttpClient({ db, base, fetchImpl }) {
         // Scrobbling through the account (/v1/scrobble, /v1/lastfm, /v1/listenbrainz).
         async scrobbleStatus() { needSession(); return call('GET', '/v1/scrobble/status'); },
         async scrobbleNow(meta) { if (!session) return {}; return call('POST', '/v1/scrobble/now', { body: meta }); },
-        async lastfmLink({ returnTo } = {}) { needSession(); return call('POST', '/v1/lastfm/link', { body: returnTo ? { returnTo } : {} }); },
-        async lastfmUnlink() { needSession(); return call('DELETE', '/v1/lastfm/link'); },
+        async lastfmLink({ returnTo } = {}) { needSession(); return withAccess(() => call('POST', '/v1/lastfm/link', { body: returnTo ? { returnTo } : {} })); },
+        async lastfmUnlink() { needSession(); return withAccess(() => call('DELETE', '/v1/lastfm/link')); },
         // The whole Last.fm history, read by the account (Statistiques).
         async lastfmStats({ period = 'overall' } = {}) { needSession(); return call('GET', `/v1/lastfm/stats?period=${encodeURIComponent(period)}`); },
         // An artist's top songs and similar artists (Last.fm, through the server).
@@ -501,7 +570,7 @@ function createHttpClient({ db, base, fetchImpl }) {
         async profile(handle) { needSession(); return call('GET', `/v1/u/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`); },
         async putProfile(body) {
             needSession();
-            const r = await call('PUT', '/v1/me/profile', { body });
+            const r = await withAccess(() => call('PUT', '/v1/me/profile', { body }));
             // His @ changed (18 Nov.): the session keeps the new one, so #/profile and the links follow.
             if (r && r.self && r.handle && session && session.user && r.handle !== session.user.handle) {
                 session = { ...session, user: { ...session.user, handle: r.handle } };
@@ -520,17 +589,17 @@ function createHttpClient({ db, base, fetchImpl }) {
         async shareLink(card) { needSession(); return call('POST', '/v1/share', { body: { card } }); },
         // A link's card (kaona://k/<code>): as public as its page, read signed in or not.
         async sharedCard(code) { return call('GET', `/v1/share/${encodeURIComponent(code)}`); },
-        async sendMessage(handle, { text = '', card = null } = {}) { needSession(); return withTerms(() => call('POST', `/v1/messages/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`, { body: { ...(text ? { text } : {}), ...(card ? { card } : {}) } })); },
+        async sendMessage(handle, { text = '', card = null } = {}) { needSession(); return withAccess(() => withTerms(() => call('POST', `/v1/messages/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`, { body: { ...(text ? { text } : {}), ...(card ? { card } : {}) } }))); },
         async inbox() { needSession(); return call('GET', '/v1/me/inbox'); },
         async inboxUnread() { needSession(); return call('GET', '/v1/me/inbox/unread'); },
         async conversation(handle, { before = 0 } = {}) { needSession(); return call('GET', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}` + (before ? query({ before }) : '')); },
         async markConversationRead(handle) { needSession(); return call('POST', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}/read`); },
-        async answerConversation(handle, accept) { needSession(); return call('POST', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}/answer`, { body: { accept: !!accept } }); },
-        async block(handle) { needSession(); return call('POST', `/v1/block/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`); },
-        async unblock(handle) { needSession(); return call('DELETE', `/v1/block/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`); },
+        async answerConversation(handle, accept) { needSession(); return withAccess(() => call('POST', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}/answer`, { body: { accept: !!accept } })); },
+        async block(handle) { needSession(); return withAccess(() => call('POST', `/v1/block/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`)); },
+        async unblock(handle) { needSession(); return withAccess(() => call('DELETE', `/v1/block/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`)); },
         async blocks() { needSession(); return call('GET', '/v1/me/blocks'); },
         // A reaction to a message of the other one (an emoji, '' takes it back).
-        async reactToMessage(handle, id, emoji) { needSession(); return call('POST', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}/messages/${encodeURIComponent(id)}/react`, { body: { emoji: emoji || '' } }); },
+        async reactToMessage(handle, id, emoji) { needSession(); return withAccess(() => call('POST', `/v1/me/conversations/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}/messages/${encodeURIComponent(id)}/react`, { body: { emoji: emoji || '' } })); },
         // « À voir » of Kaona Video (kaona-api towatch.js): kind 'film' | 'series'.
         async toWatch() { needSession(); return call('GET', '/v1/video/a-voir'); },
         async putToWatch(kind, tmdbId, body) { needSession(); return call('PUT', `/v1/video/a-voir/${encodeURIComponent(kind)}/${encodeURIComponent(tmdbId)}`, { body }); },
@@ -615,8 +684,8 @@ function createHttpClient({ db, base, fetchImpl }) {
         /// Concerts near him (kaona-api concerts.js): his artists' names and the place go, nothing else.
         /// → { configured, sources, events: [{ id, artist, name, date, time, venue, city, country, lat, lng, distanceKm, url, source }], pending, limited, at }
         async concerts({ lat, lng, radiusKm, artists } = {}) { needSession(); return call('POST', '/v1/me/concerts', { body: { lat, lng, radiusKm, artists } }); },
-        async listenbrainzLink(token) { needSession(); return call('PUT', '/v1/listenbrainz/link', { body: { token } }); },
-        async listenbrainzUnlink() { needSession(); return call('DELETE', '/v1/listenbrainz/link'); },
+        async listenbrainzLink(token) { needSession(); return withAccess(() => call('PUT', '/v1/listenbrainz/link', { body: { token } })); },
+        async listenbrainzUnlink() { needSession(); return withAccess(() => call('DELETE', '/v1/listenbrainz/link')); },
 
         // Settings shared by the devices (/v1/me/settings).
         async getSettings() { return session ? call('GET', '/v1/me/settings') : { values: {} }; },

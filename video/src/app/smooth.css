@@ -212,7 +212,7 @@
 /* Le bouton « 60 » de la barre du lecteur : le même cadre que la qualité (4K), à l'accent quand le mode tourne. */
 .theater .osd-btn.osd-btn--smooth.is-active,
 .theater.osd-minimal .osd-btn.osd-btn--smooth.is-active {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .theater .osd-btn.osd-btn--smooth.is-active .osd-btn__quality {
     box-shadow: 0 0 10px rgba(var(--k-accent-rgb), 0.45);
@@ -240,7 +240,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     background: rgba(var(--k-accent-rgb), 0.12);
     border: 1px solid rgba(var(--k-accent-rgb), 0.45);
 }

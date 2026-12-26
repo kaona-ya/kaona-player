@@ -37,17 +37,17 @@ export function fallbackPlan(reason, caps) {
         return {
             kind: 'video',
             hls: { audioCodecs, videoCodecs: VIDEO_FALLBACK_CODECS, maxBitrate: VIDEO_FALLBACK_BITRATE },
-            message: 'Image du fichier illisible ici : convertie par le NAS',
+            message: 'Image du fichier illisible ici : convertie par le serveur',
         };
     }
     if (r === FALLBACK_AUDIO) {
         return {
             kind: 'audio',
             hls: { audioCodecs },
-            message: 'Son du fichier illisible ici : converti par le NAS, image d’origine',
+            message: 'Son du fichier illisible ici : converti par le serveur, image d’origine',
         };
     }
-    return { kind: 'other', hls: { audioCodecs }, message: 'Lecture relancée par le NAS' };
+    return { kind: 'other', hls: { audioCodecs }, message: 'Lecture relancée par le serveur' };
 }
 
 // La piste son à garder dans le flux du lecteur réseau : celle que le lecteur vient de choisir (detail.aid, numéro de piste

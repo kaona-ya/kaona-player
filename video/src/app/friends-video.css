@@ -46,7 +46,7 @@ html.is-vfp-resizing .vfp, html.is-vfp-resizing .kaona__main { transition: none 
 }
 
 /* Son bouton, allumé quand il est ouvert (plus précis que les couleurs des boutons de la barre dans Kaona Player). */
-html[data-in-player='1'] .kaona[data-nav] .nav-actions .nav-icon.vfp-btn.is-on { color: var(--k-accent); }
+html[data-in-player='1'] .kaona[data-nav] .nav-actions .nav-icon.vfp-btn.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 
 /* Letterboxd (Lucas, 21 nov.) : ses trois points, vert, orange, bleu, avant le « quand ». */
 .vfp__lbx { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 5px; }
@@ -60,7 +60,7 @@ html[data-in-player='1'] .kaona[data-nav] .nav-actions .nav-icon.vfp-btn.is-on {
 
 /* Ce qu'un ami regarde en ce moment (statut) */
 .vfp__when.is-live {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 
 /* Pendant un film (Lucas, 24 nov.) : le panneau s'efface et la page reprend toute sa largeur ; à la fin, il revient

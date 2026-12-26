@@ -23,6 +23,19 @@
         && ((x.matches && x.matches(':active')) || Date.now() - (x.__uwSaisi || 0) < 600);
     const saisi = (x) => { if (x) x.__uwSaisi = Date.now(); };
 
+    /* (1.9.4) The kept state. With storage blocked (a browser setting, a sandboxed frame), naming localStorage is already an
+       error, `typeof` included: every access is inside a try. What could not be written stays in memory for the page. */
+    const memory = new Map();
+    const store = {
+        get(key) {
+            if (memory.has(key)) return memory.get(key);
+            try { return localStorage.getItem(key); } catch (e) { return null; }
+        },
+        set(key, value) {
+            try { localStorage.setItem(key, value); memory.delete(key); } catch (e) { memory.set(key, String(value)); }
+        }
+    };
+
     function formatTime(s) {
         if (!Number.isFinite(s) || s < 0) s = 0;
         s = Math.floor(s);
@@ -117,6 +130,19 @@
         const listeners = new Set();
         const trackCache = new Map();
         const indispo = new Set();
+        // without a network, a failed load says nothing about the title itself
+        // (1.9.9) host.playsOffline(): some of its titles play without a network, a failed one is reported and passed over
+        const horsLigne = () => typeof navigator !== 'undefined' && navigator.onLine === false
+            && !(typeof host.playsOffline === 'function' && host.playsOffline());
+        // titles marked after a playback error: a network that comes back gives them another chance
+        const enPanne = new Set();
+        const auRetour = () => {
+            if (!enPanne.size) return;
+            enPanne.forEach((id) => indispo.delete(id));
+            enPanne.clear();
+            notify();
+        };
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', auRetour);
         const ID_RE = /^[A-Za-z0-9_.:\-[\]() ]{1,160}$/;
 
         const emitHost = (type, data) => {
@@ -139,6 +165,10 @@
         let lancements = 0; // lists started (playTracks): the same key played again is another run
         let cur = null; // { id, from: 'ctx' | 'queue' }
         let shuffle = false;
+        // (1.9.5) titles taken out of the list playing (removeFromNext), in its order: { id, at, n }. `at`: the index in
+        // `items` of the title each came before; `n` counts them, the last one taken out goes back first (insertInNext).
+        let ecartes = [];
+        let nEcartes = 0;
         let repeat = 'off'; // 'off' | 'all' | 'one'
         let vol = 0.8;
         let coupe = false;
@@ -182,9 +212,9 @@
         const volPropre = () => (hasMasterGain() ? 1 : (coupe ? 0 : vol));
 
         function lire() {
-            if (!opts.storageKey || typeof localStorage === 'undefined') return;
+            if (!opts.storageKey) return;
             let p;
-            try { p = JSON.parse(localStorage.getItem(opts.storageKey) || 'null'); } catch (e) { p = null; }
+            try { p = JSON.parse(store.get(opts.storageKey) || 'null'); } catch (e) { p = null; }
             if (!p || typeof p !== 'object') return;
             if (typeof p.vol === 'number' && p.vol >= 0 && p.vol <= 1) vol = p.vol;
             else if (typeof p.volume === 'number' && p.volume >= 0 && p.volume <= 1) vol = p.volume;
@@ -230,7 +260,7 @@
 
         let garderT = 0;
         function garder(vite) {
-            if (!opts.storageKey || typeof localStorage === 'undefined') return;
+            if (!opts.storageKey) return;
             clearTimeout(garderT);
             const f = () => {
                 // (1.1.0) un contexte que l'hote dit ephemere (host.isTransient) : rien de sa file ni de son titre n'est
@@ -240,14 +270,14 @@
                     try { passager = !!host.isTransient(cur ? cur.id : '', ctx.key); } catch (e) { passager = false; }
                 }
                 if (passager) {
-                    try { localStorage.setItem(opts.storageKey, JSON.stringify({ v: 1, items: [], order: [], pos: -1, queue: [], ctx: { key: '', name: '' }, cur: null, time: 0, vol, mute: coupe, shuffle, repeat, source: opts.liveRadio ? 'radio' : 'tracks' })); } catch (e) { /* private browsing or quota */ }
+                    store.set(opts.storageKey, JSON.stringify({ v: 1, items: [], order: [], pos: -1, queue: [], ctx: { key: '', name: '' }, cur: null, time: 0, vol, mute: coupe, shuffle, repeat, source: opts.liveRadio ? 'radio' : 'tracks' }));
                     return;
                 }
                 // (1.3.0) une horloge de l'hote : la position dans le titre, la sienne
                 const T = horloge();
                 const tt = T && typeof T.trackTime === 'function' ? +T.trackTime() || 0 : (audio.currentTime || enAttente || 0);
                 try {
-                    localStorage.setItem(opts.storageKey, JSON.stringify({
+                    store.set(opts.storageKey, JSON.stringify({
                         v: 1,
                         items,
                         order,
@@ -439,6 +469,7 @@
                         attente = false;
                         if (!ok) {
                             veutJouer = false;
+                            if (horsLigne()) { audio.removeAttribute('src'); notify(); return; }
                             indispo.add(t.id);
                             emitHost('error', { trackId: t.id, track: t, reason: 'unavailable' });
                             notify({ error: 'unavailable', failed: t.id });
@@ -542,8 +573,8 @@
         function lesEntendus() {
             if (entendus) return entendus;
             entendus = {};
-            if (cleEntendus && typeof localStorage !== 'undefined') {
-                try { const v = JSON.parse(localStorage.getItem(cleEntendus) || 'null'); if (v && typeof v === 'object') entendus = v; } catch (e) { /* none */ }
+            if (cleEntendus) {
+                try { const v = JSON.parse(store.get(cleEntendus) || 'null'); if (v && typeof v === 'object') entendus = v; } catch (e) { /* none */ }
             }
             return entendus;
         }
@@ -562,8 +593,8 @@
         }
         function garderEntendus() {
             clearTimeout(entendusT);
-            if (!cleEntendus || !entendus || typeof localStorage === 'undefined') return;
-            try { localStorage.setItem(cleEntendus, JSON.stringify(entendus)); } catch (er) { /* quota */ }
+            if (!cleEntendus || !entendus) return;
+            store.set(cleEntendus, JSON.stringify(entendus));
         }
         // The order of a round: `premier` (the title asked for) first, then the
         // titles not heard yet in this context, then the others; `recents` (the
@@ -596,6 +627,7 @@
             let i = Math.max(0, Math.min(l.length - 1, +debut || 0));
             if (o.shuffle != null) shuffle = !!o.shuffle;
             items = l;
+            ecartes = [];
             if (shuffle) {
                 // Started at random: the round's first title, not any title.
                 order = melanger(l.length, o.random ? -1 : i, String(cle || 'track').slice(0, 200));
@@ -742,7 +774,7 @@
             if (source !== 'tracks' || !items.length) return 0;
             const deja = new Set(items);
             const arr = Array.isArray(ids) ? ids : [ids];
-            const l = [...new Set(arr.map(toTrackId))].filter((id) => ID_RE.test(id) && !deja.has(id) && !!resolveTrackSync(id));
+            const l = [...new Set(arr.map(toTrackId))].filter((id) => ID_RE.test(id) && !deja.has(id) && !ecarte(id) && !!resolveTrackSync(id));
             if (!l.length) return 0;
             const base = items.length;
             items = items.concat(l);
@@ -773,7 +805,7 @@
             }
             const deja = new Set(items.filter((_, i) => !partis.has(i)));
             const arr = Array.isArray(ids) ? ids : [ids];
-            const l = [...new Set(arr.map(toTrackId))].filter((id) => ID_RE.test(id) && !deja.has(id) && !!resolveTrackSync(id));
+            const l = [...new Set(arr.map(toTrackId))].filter((id) => ID_RE.test(id) && !deja.has(id) && !ecarte(id) && !!resolveTrackSync(id));
             if (!l.length) return { removed: 0, added: 0, ids: [] };
             if (partis.size) {
                 const nouvel = new Map(); // index before -> index now
@@ -781,6 +813,7 @@
                 items.forEach((id, i) => { if (!partis.has(i)) { nouvel.set(i, gardes.length); gardes.push(id); } });
                 items = gardes;
                 order = order.filter((i) => !partis.has(i)).map((i) => nouvel.get(i));
+                recaler(partis);
             }
             const base = items.length;
             items = items.concat(l);
@@ -806,6 +839,7 @@
             items.forEach((id, i) => { if (!partis.has(i)) { nouvel.set(i, gardes.length); gardes.push(id); } });
             items = gardes;
             order = order.filter((i) => !partis.has(i)).map((i) => nouvel.get(i));
+            recaler(partis);
             garder();
             notify();
             return partis.size;
@@ -814,6 +848,16 @@
         // The titles of the context, in the list's order (played or not).
         function contextIds() {
             return items.slice();
+        }
+
+        // (1.9.5) The titles taken out of it since it started (removeFromNext), in the list's order.
+        function removedIds() {
+            return ecartes.map((x) => x.id);
+        }
+        const ecarte = (id) => ecartes.some((x) => x.id === id);
+        // `partis`: indices that leave `items`; the titles taken out before keep their place among those left.
+        function recaler(partis) {
+            for (const x of ecartes) { let n = 0; for (const i of partis) if (i < x.at) n++; x.at -= n; }
         }
 
         function queue() {
@@ -867,12 +911,23 @@
             return true;
         }
 
-        function removeFromNext(offset) {
+        // (1.9.5) A title taken out leaves the list too, or a new order (shuffle turned on or off, another shuffled round)
+        // and the next start would bring it back. `ecartes` keeps its place in the list, for insertInNext (undo); extend
+        // and replaceUpcoming leave it out until another list plays. `opts.skip`: a title only passed over (a tap further
+        // down the queue) or moved to the user's queue leaves this round and stays in the list.
+        function removeFromNext(offset, o2) {
             const o = +offset;
             if (!Number.isInteger(o) || o < 0 || !order.length) return false;
             const idx = pos + 1 + o;
             if (idx < 0 || idx >= order.length) return false;
-            order.splice(idx, 1);
+            const [k] = order.splice(idx, 1);
+            if (!(o2 && o2.skip) && !order.includes(k)) {
+                const n = ecartes.filter((x) => x.at <= k).length; // those taken out before it, in the list's order
+                recaler([k]);
+                ecartes.splice(n, 0, { id: items[k], at: k, n: ++nEcartes });
+                items.splice(k, 1);
+                order = order.map((i) => (i > k ? i - 1 : i));
+            }
             garder();
             notify();
             return true;
@@ -909,10 +964,24 @@
             const ti = Math.max(pos + 1, Math.min(order.length, pos + 1 + off));
             // (1.2.0) order tient des INDICES de items, pas des identifiants : un titre glisse dans « Next from »
             // y entrait comme identifiant, et items[order[p]] ne rendait plus rien
-            const idx = l.map((id) => {
+            const idx = [];
+            l.forEach((id) => {
+                // (1.9.5) one taken out before goes back to its place in the list, even when the list holds it twice
+                let e = -1;
+                ecartes.forEach((x, i) => { if (x.id === id && (e < 0 || x.n > ecartes[e].n)) e = i; });
+                if (e >= 0) {
+                    const k = ecartes[e].at;
+                    ecartes.splice(e, 1);
+                    for (let i = e; i < ecartes.length; i++) ecartes[i].at += 1;
+                    items.splice(k, 0, id);
+                    order = order.map((i) => (i >= k ? i + 1 : i));
+                    idx.forEach((i, m) => { if (i >= k) idx[m] = i + 1; });
+                    idx.push(k);
+                    return;
+                }
                 let k = items.indexOf(id);
                 if (k < 0) { items.push(id); k = items.length - 1; }
-                return k;
+                idx.push(k);
             });
             order.splice(ti, 0, ...idx);
             garder();
@@ -974,6 +1043,11 @@
             if (attente) { veutJouer = true; notify(); return; }
             if (!audio.getAttribute('src')) {
                 charger(cur.id, enAttente, true);
+                return;
+            }
+            // an element in error does not play again: its source is loaded anew, from where it stopped
+            if (audio.error) {
+                charger(cur.id, enAttente || audio.currentTime || 0, true);
                 return;
             }
             jouer_();
@@ -1188,6 +1262,10 @@
 
         audio.addEventListener('playing', () => {
             erreurs = 0;
+            if (cur) indispo.delete(cur.id);
+            // several titles had failed and one plays: that was the network, not the titles
+            if (enPanne.size >= 3) auRetour();
+            else if (cur) enPanne.delete(cur.id);
             const k = jeton + ':' + (cur ? cur.id : '');
             if (cur && compte !== k) {
                 compte = k;
@@ -1232,6 +1310,13 @@
 
         audio.addEventListener('error', () => {
             if (!cur || !audio.getAttribute('src')) return;
+            // the network is gone: stay on this title, ready to be played again
+            if (horsLigne()) {
+                veutJouer = false;
+                audio.pause();
+                notify();
+                return;
+            }
             const j = jeton;
             const t = resolveTrackSync(cur.id);
             if (!extrait && t && extraitDe(t)) {
@@ -1243,6 +1328,7 @@
                 return;
             }
             indispo.add(cur.id);
+            enPanne.add(cur.id);
             emitHost('error', { trackId: cur.id, track: t, reason: 'unavailable' });
             notify({ error: 'unavailable', failed: cur.id });
             if (veutJouer && erreurs < items.length + fileUser.length) {
@@ -1322,6 +1408,7 @@
 
         function destroy() {
             clearTimeout(garderT);
+            if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('online', auRetour);
             if (typeof unsubVolume === 'function') { try { unsubVolume(); } catch (e) { /* ignore */ } }
             if (typeof unsubRadio === 'function') { try { unsubRadio(); } catch (e) { /* ignore */ } }
             if (typeof unsubExternalSilence === 'function') { try { unsubExternalSilence(); } catch (e) { /* ignore */ } }
@@ -1357,6 +1444,7 @@
             replaceUpcoming,
             dropUpcoming,
             contextIds,
+            removedIds,
             queue,
             removeFromQueue,
             moveInQueue,
@@ -1805,8 +1893,12 @@
                 return;
             }
             const tag = e.target && e.target.tagName;
-            const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-            if ((e.key === ' ' || e.code === 'Space') && !inInput && tag !== 'BUTTON') {
+            // (1.9.3) a slider (seek, volume, settings) left focused by the mouse is not a text field: Space still plays or pauses
+            const inInput = (tag === 'INPUT' && e.target.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT';
+            // (1.9.2) Space on the Close button focused by open() plays or pauses; a button reached by the user keeps Space
+            // (1.9.3) ... reached by the keyboard (:focus-visible): one clicked with the mouse leaves Space to play or pause
+            const btnClavier = tag === 'BUTTON' && e.target !== focusAuto && !!(e.target.matches && e.target.matches(':focus-visible'));
+            if ((e.key === ' ' || e.code === 'Space') && !e.repeat && !inInput && !btnClavier) {
                 e.preventDefault();
                 engine.toggle();
                 sync();
@@ -1832,6 +1924,13 @@
             }
         }
 
+        // (1.9.2) Firefox presses a button on Space keyup: not the Close button focused by open()
+        function onKeyUp(e) {
+            // (1.9.3) ... nor a button clicked with the mouse (Space went to play / pause on keydown)
+            const souris = e.target && e.target.tagName === 'BUTTON' && !(e.target.matches && e.target.matches(':focus-visible'));
+            if (openState && (e.key === ' ' || e.code === 'Space') && ((focusAuto && e.target === focusAuto) || souris)) e.preventDefault();
+        }
+
         function tick(now) {
             if (!openState) return;
             sync();
@@ -1842,6 +1941,7 @@
         // (1.7.0) le plein ecran qui sort de la petite pochette : sa grande pochette grandit depuis l'element donne (la pochette
         // de la barre), et y retourne a la fermeture si cet element est encore a l'ecran
         let depuis = null;
+        let focusAuto = null;   // (1.9.2) the Close button focused by open(), until the focus leaves it
         function voler(el, de, retour) {
             if (!el || !de || !de.isConnected || calmMotion() || typeof el.animate !== 'function') return null;
             const a = de.getBoundingClientRect(), b = el.getBoundingClientRect();
@@ -1866,13 +1966,19 @@
             root.setAttribute('aria-hidden', 'false');
             unsubEngine = engine.on(sync);
             document.addEventListener('keydown', onKey, true);
+            document.addEventListener('keyup', onKeyUp, true);
             wakeIdle();
             sync();
             rafId = requestAnimationFrame(tick);
             depuis = from && from.getBoundingClientRect ? from : null;
             if (depuis && els && els.art) voler(els.art, depuis, false);
             setTimeout(() => {
-                if (els && els.close) els.close.focus({ preventScroll: true });
+                if (!openState || !els || !els.close) return;
+                const b = els.close;
+                b.focus({ preventScroll: true });
+                // (1.9.2) until this focus moves, Space stays play / pause (onKey) instead of pressing Close
+                focusAuto = b;
+                b.addEventListener('blur', () => { if (focusAuto === b) focusAuto = null; }, { once: true });
             }, 40);
             return true;
         }
@@ -1883,6 +1989,7 @@
             }
             if (!openState || !root) return;
             openState = false;
+            focusAuto = null;
             const an = depuis && els && els.art ? voler(els.art, depuis, true) : null;
             depuis = null;
             if (an) an.onfinish = an.oncancel = () => { an.cancel(); };
@@ -1897,6 +2004,7 @@
             rafId = 0;
             if (typeof unsubEngine === 'function') { unsubEngine(); unsubEngine = null; }
             document.removeEventListener('keydown', onKey, true);
+            document.removeEventListener('keyup', onKeyUp, true);
         }
 
         function isOpen() {
@@ -2006,7 +2114,7 @@
            montrer le temps restant (« −2:50 »), et inversement ; le choix est garde (storageKey + ":time") */
         const cleTemps = opts.storageKey ? opts.storageKey + ':time' : '';
         let tempsReste = false, tempsTourne = false;
-        if (cleTemps && typeof localStorage !== 'undefined') { try { tempsReste = localStorage.getItem(cleTemps) === 'left'; } catch (e) { tempsReste = false; } }
+        if (cleTemps) tempsReste = store.get(cleTemps) === 'left';
         const texteTemps = (t, d, live) => (tempsReste && d > 0 && !live ? '−' + formatTime(Math.max(0, d - t)) : formatTime(t));
         const direTemps = () => {
             const l = tempsReste ? 'Show elapsed time' : 'Show remaining time';
@@ -2020,7 +2128,7 @@
             if (tempsTourne) return;
             const changer = () => {
                 tempsReste = !tempsReste;
-                if (cleTemps && typeof localStorage !== 'undefined') { try { localStorage.setItem(cleTemps, tempsReste ? 'left' : 'elapsed'); } catch (e) { /* private browsing or quota */ } }
+                if (cleTemps) store.set(cleTemps, tempsReste ? 'left' : 'elapsed');
                 direTemps();
                 const st = engine.state();
                 ecrire(B.ta, texteTemps(draggingSeek ? +B.seek.value : Math.min(st.duration || Infinity, engine.time()), st.duration || 0, st.source === 'radio'));
@@ -2203,6 +2311,10 @@
                 // (1.4.0) host.setBarTitle(el, text) : l'hote peut poser le titre lui-meme (une transition) ; sinon textContent
                 if (typeof host.setBarTitle === 'function') host.setBarTitle(B.t, n.title || tr('nothingPlaying'));
                 else B.t.textContent = n.title || tr('nothingPlaying');
+                // un titre et un artiste gardent leur nom ; les mots de la barre (« Nothing playing », « Live ») se traduisent
+                B.t.translate = !n.title;
+                B.a.translate = !(n.track && n.artist);
+                if (n.live) B.a.setAttribute('data-i18n-nom', n.artist || ''); else B.a.removeAttribute('data-i18n-nom');
                 B.t.classList.toggle('is-off', !n.title);
                 if (n.live) {
                     B.a.innerHTML = `<span class="mu-live mu-live--inline">${esc(tr('live'))}</span> ${esc(n.artist)} · ${esc(n.room)}`;

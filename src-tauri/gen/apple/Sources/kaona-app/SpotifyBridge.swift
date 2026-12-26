@@ -20,6 +20,7 @@
 // page's Date.now() clock): the page counts the song on from that moment,
 // not from the moment its script ran.
 
+import AVFoundation
 import Foundation
 import UIKit
 import SpotifyiOS
@@ -58,6 +59,7 @@ final class KaonaSpotify: NSObject {
             self.remote = r
             r.authorizeAndPlayURI(uri, asRadio: false, additionalScopes: nil) { installed in
                 if !installed { self.wokenAt = nil }
+                self.push(["event": "wake", "installed": installed])
                 kaonaLog(installed ? "spotify: réveil de l'app sur \(uri)" : "spotify: l'app Spotify n'est pas installée")
             }
         }
@@ -140,6 +142,8 @@ final class KaonaSpotify: NSObject {
             "contextUri": s.contextURI.absoluteString, "contextTitle": s.contextTitle, "saved": t.isSaved,
         ]
         out["at"] = Int((Date().timeIntervalSince1970 * 1000).rounded())
+        // Spotify can say it plays while nothing is heard here: does another app sound on this phone? For the log.
+        out["otherAudio"] = AVAudioSession.sharedInstance().isOtherAudioPlaying
         if let c = cover, c.uri == t.uri { out["cover"] = c.data }
         return out
     }

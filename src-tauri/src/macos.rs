@@ -63,7 +63,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     relogin_after_rename();
     app.set_menu(app_menu(app)?)?;
     dock_menu();
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         hide_buttons(w.ns_window());
     }
     Ok(())

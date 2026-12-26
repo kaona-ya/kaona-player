@@ -90,6 +90,26 @@ export function writeLibmpvNotices(libDir, { release = null, asset = null, url =
     writeFileSync(join(libDir, LIBMPV_SOURCE), lines.join('\n') + '\n');
 }
 
+/**
+ * The Mac: the three licence texts and libmpv-SOURCE.txt next to the dylibs, so that they travel in the
+ * app's Contents/Resources/lib/ (bundle.resources « lib/* »), as the Windows ones do. Returns the names written.
+ */
+export function writeMacLibmpvNotices(libDir) {
+    writeLibmpvLicenceTexts(libDir);
+    const lines = [
+        'libmpv.2.dylib : mpv, version LGPL (-Dgpl=false), GNU Lesser General Public License 2.1 ou ultérieure.',
+        ...FFMPEG_LINES,
+        'Chargée par Kaona Player au lancement d’un film ; vous pouvez la remplacer par une autre libmpv.2.dylib.',
+        '',
+        'Sources de mpv : https://github.com/mpv-player/mpv',
+        'Sources de FFmpeg : https://ffmpeg.org/download.html',
+        'Compilation (scripts, versions de FFmpeg et des bibliothèques incluses) : https://github.com/media-kit/libmpv-darwin-build',
+        'Les autres bibliothèques du dossier lib/ ont leurs textes dans licenses/ et THIRD-PARTY-NOTICES.md.',
+    ];
+    writeFileSync(join(libDir, LIBMPV_SOURCE), lines.join('\n') + '\n');
+    return LIBMPV_NOTICES.slice();
+}
+
 // ---------------------------------------------------------------------------------------------
 // The Mac: libmpv.2.dylib and the libraries copied with it.
 

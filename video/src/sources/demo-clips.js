@@ -3,7 +3,8 @@
 // (GET /public/app-config → demoVideoUrl). The manifest (GET <address>/clips.json) is
 //   { "clips": [ { "id", "title", "artist", "year", "durationSec", "video", "poster", "kind": "clip" | "single",
 //                  "overview", "container", "videoCodec" } ] }
-// and every address in it is https. The clips play in Kaona Player's own player, like any file of the demo catalogue.
+// and every address in it is https; "shuffle": false keeps its order (otherwise a new order at each start).
+// The clips play in Kaona Player's own player, like any file of the demo catalogue.
 
 import { loadAppConfig, httpsUrl } from './app-config.js';
 
@@ -46,8 +47,16 @@ export function clipSpecs(manifest) {
     return out;
 }
 
-/** Reads the manifest ([] on any failure: the demo catalogue is then only the open films). */
-export async function loadDemoClipSpecs({ url, fetchImpl, timeoutMs = 4000 } = {}) {
+/** The clips in a new order (Fisher-Yates); `random` is a test's own. */
+export function shuffledClips(list, random = Math.random) {
+    const out = list.slice();
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+}
+
+/** Reads the manifest ([] on any failure: the demo catalogue is then only the open films). The clips come in a new
+ *  order at each start, unless the manifest says "shuffle": false. */
+export async function loadDemoClipSpecs({ url, fetchImpl, timeoutMs = 4000, random = Math.random } = {}) {
     const base = httpsUrl(url);
     if (!base) return [];
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -55,6 +64,8 @@ export async function loadDemoClipSpecs({ url, fetchImpl, timeoutMs = 4000 } = {
     try {
         const res = await (fetchImpl || fetch)(base + '/clips.json', { headers: { accept: 'application/json' }, signal: ctl ? ctl.signal : undefined });
         if (!res.ok) return [];
-        return clipSpecs(await res.json());
+        const manifest = await res.json();
+        const list = clipSpecs(manifest);
+        return manifest && manifest.shuffle === false ? list : shuffledClips(list, random);
     } catch { return []; } finally { clearTimeout(timer); }
 }

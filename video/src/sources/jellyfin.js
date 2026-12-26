@@ -10,6 +10,9 @@
 // - RemoteTrailers & LocalTrailers playback support
 // - 100% Direct Play stream URLs (`/Videos/{id}/stream.{container}?static=true`)
 
+import { answerWithin, movedError, QUICK_ANSWER_MS } from './answer-within.js';
+import { answeredBy } from '../../../player/own-host.js';
+
 export const JELLYFIN_CLIENT = 'Kaona Video';
 // Posée par Vite depuis tauri.conf.json (vite.config.js) ; absente hors construction (tests).
 // eslint-disable-next-line no-undef
@@ -424,8 +427,8 @@ export const isKaonaClient = (client) => /^Kaona Video( Player)?$/.test(String(c
 // l'identifiant du compte, n'aidait personne) ; les autres gardent le code et ce qui était demandé.
 export const ACCESS_DENIED_MESSAGE = 'Accès refusé par le serveur. Vérifiez votre connexion au serveur et l’accès à distance de votre compte.';
 export function jellyfinError(status, what = '') {
-    if (status === 401 || status === 403) return new Error(ACCESS_DENIED_MESSAGE);
-    return new Error(`Jellyfin HTTP ${status}${what ? ` (${what})` : ''}`);
+    if (status === 401 || status === 403) return Object.assign(new Error(ACCESS_DENIED_MESSAGE), { status });
+    return Object.assign(new Error(`Jellyfin HTTP ${status}${what ? ` (${what})` : ''}`), { status });
 }
 
 export const ticksToSeconds = (ticks) => Math.round((Number(ticks) || 0) / 10000000);
@@ -666,7 +669,7 @@ export function parseIntroSegments({ introTimestamps = null, mediaSegments = nul
 }
 
 export async function probeJellyfin(url, fetchImpl) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     try {
         const res = await doFetch(`${normalizeJellyfinUrl(url)}/System/Info/Public`, {
             headers: { Accept: 'application/json' },
@@ -682,7 +685,7 @@ export async function probeJellyfin(url, fetchImpl) {
 // Les profils montrés aux écrans de connexion de Jellyfin (« Qui regarde ? ») : nom, mot de passe ou non,
 // photo. Sans jeton : Jellyfin les donne à qui ouvre sa page de connexion.
 export async function publicJellyfinUsers({ url, fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const base = normalizeJellyfinUrl(url);
     const res = await doFetch(`${base}/Users/Public`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Erreur Jellyfin HTTP ${res.status}`);
@@ -698,7 +701,7 @@ export async function publicJellyfinUsers({ url, fetchImpl }) {
 }
 
 export async function signInJellyfin({ url, username, password, deviceId = 'kaona-video', fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const base = normalizeJellyfinUrl(url);
     const res = await doFetch(`${base}/Users/AuthenticateByName`, {
         method: 'POST',
@@ -724,7 +727,7 @@ export async function signInJellyfin({ url, username, password, deviceId = 'kaon
 }
 
 export async function startQuickConnect({ url, deviceId = 'kaona-video', fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const base = normalizeJellyfinUrl(url);
     let res = await doFetch(`${base}/QuickConnect/Initiate`, {
         method: 'POST',
@@ -745,7 +748,7 @@ export async function startQuickConnect({ url, deviceId = 'kaona-video', fetchIm
 // Les deux temps de Quick Connect, séparés : le nombre d'essais peut être limité devant Jellyfin. Une fois
 // le code validé, on ne revérifie plus : on retente seulement l'échange.
 export async function quickConnectValidated({ url, secret, deviceId = 'kaona-video', fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const res = await doFetch(`${normalizeJellyfinUrl(url)}/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`, {
         headers: { Accept: 'application/json', Authorization: clientHeader(deviceId) },
     });
@@ -755,7 +758,7 @@ export async function quickConnectValidated({ url, secret, deviceId = 'kaona-vid
 }
 
 export async function quickConnectExchange({ url, secret, deviceId = 'kaona-video', fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const res = await doFetch(`${normalizeJellyfinUrl(url)}/Users/AuthenticateWithQuickConnect`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: clientHeader(deviceId) },
@@ -766,31 +769,37 @@ export async function quickConnectExchange({ url, secret, deviceId = 'kaona-vide
     return { token: auth.AccessToken, userId: auth.User.Id, username: auth.User.Name };
 }
 
-export async function pollQuickConnect({ url, secret, deviceId = 'kaona-video', fetchImpl }) {
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+/**
+ * Attendre qu'un code Quick Connect soit validé, puis l'échanger : une demande après l'autre, une coupure
+ * passagère ne l'arrête pas. Rend l'accès, ou null si `stopped()` ; échoue avec une phrase à montrer quand le code
+ * n'existe plus ou n'a pas été validé en `forMs`.
+ */
+export async function waitQuickConnect({ url, secret, deviceId = 'kaona-video', fetchImpl, everyMs = 2000, forMs = 5 * 60000, stopped = () => false, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    const doFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
     const base = normalizeJellyfinUrl(url);
-    const res = await doFetch(`${base}/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`, {
-        headers: { Accept: 'application/json', Authorization: clientHeader(deviceId) },
-    });
-    if (!res.ok) return null;
-    const r = await res.json();
-    if (!r || !r.Authenticated) return null;
-    const authRes = await doFetch(`${base}/Users/AuthenticateWithQuickConnect`, {
-        method: 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: clientHeader(deviceId),
-        },
-        body: JSON.stringify({ Secret: secret }),
-    });
-    if (!authRes.ok) throw new Error(`Erreur d'échange Quick Connect (${authRes.status})`);
-    const auth = await authRes.json();
-    return {
-        token: auth.AccessToken,
-        userId: auth.User.Id,
-        username: auth.User.Name,
-    };
+    const until = now() + forMs;
+    let validated = false;
+    while (now() < until) {
+        await sleep(everyMs);
+        if (stopped()) return null;
+        try {
+            if (!validated) {
+                const res = await doFetch(`${base}/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`, {
+                    headers: { Accept: 'application/json', Authorization: clientHeader(deviceId) },
+                });
+                // Jellyfin a oublié ce code (dix minutes, ou il a redémarré).
+                if (res.status === 404) break;
+                const r = res.ok ? await res.json() : null;
+                validated = !!(r && r.Authenticated);
+            }
+            const auth = validated ? await quickConnectExchange({ url, secret, deviceId, fetchImpl }) : null;
+            if (auth) return stopped() ? null : auth;
+        } catch (e) {
+            // Une adresse qui renvoie ailleurs le fera encore ; une coupure passagère : on redemande.
+            if (e && e.movedTo) throw e;
+        }
+    }
+    throw new Error('personne n’a validé le code à temps. Demandez-en un nouveau.');
 }
 
 // A commentary, an audio description or an isolated score is never the film's main sound.
@@ -1066,7 +1075,8 @@ export function createJellyfinClient({
     posterWidth = 600,
 }) {
     const base = normalizeJellyfinUrl(url);
-    const doFetch = fetchImpl || ((...a) => fetch(...a));
+    const doFetch = answerWithin(fetchImpl);
+    const quickFetch = answerWithin(fetchImpl, QUICK_ANSWER_MS);
 
     const authHeader = jellyfinAuthHeader(token, deviceId);
 
@@ -1080,15 +1090,17 @@ export function createJellyfinClient({
         else hlsPlaySessions.delete(String(rawId));
     };
 
-    async function apiGet(path) {
-        const res = await doFetch(`${base}${path}`, {
+    async function apiGet(path, send = doFetch) {
+        const res = await send(`${base}${path}`, {
             headers: {
                 Accept: 'application/json',
                 Authorization: authHeader,
             },
         });
-        if (!res.ok) throw jellyfinError(res.status, path.split('?')[0].replace(/[0-9a-f]{32}/gi, '…'));
-        return res.json();
+        // Un autre hôte a répondu à sa place (redirection) : son refus, sa page ne disent rien de ce serveur.
+        const other = answeredBy(base, res.url);
+        if (!res.ok) throw other ? movedError(other) : jellyfinError(res.status, path.split('?')[0].replace(/[0-9a-f]{32}/gi, '…'));
+        return other ? res.json().catch(() => { throw movedError(other); }) : res.json();
     }
 
     async function apiPost(path, body = null) {
@@ -1173,7 +1185,7 @@ export function createJellyfinClient({
                 : '';
 
         const subtitle = isEpisode
-            ? `${item.SeriesName || ''} · S${String(item.ParentIndexNumber || 1).padStart(2, '0')}E${String(item.IndexNumber || 1).padStart(2, '0')}`
+            ? `${item.SeriesName || ''} · S${String(item.ParentIndexNumber ?? 1).padStart(2, '0')}E${String(item.IndexNumber || 1).padStart(2, '0')}`
             : item.ProductionYear
             ? String(item.ProductionYear)
             : '';
@@ -1231,6 +1243,11 @@ export function createJellyfinClient({
             seasonId: item.SeasonId || null,
             seasonNumber: item.ParentIndexNumber || null,
             episodeNumber: item.IndexNumber || null,
+            // L'épisode suivant (episode-nav.js) : le dernier numéro d'un fichier qui en contient plusieurs, la saison
+            // des épisodes spéciaux (0), et une fiche sans fichier (l'épisode n'est pas sur le serveur).
+            episodeNumberEnd: item.IndexNumberEnd || null,
+            special: isEpisode && item.ParentIndexNumber === 0,
+            missing: item.LocationType === 'Virtual',
             year: item.ProductionYear || null,
             overview: item.Overview || '',
             communityRating: item.CommunityRating ? Number(item.CommunityRating).toFixed(1) : null,
@@ -1306,6 +1323,12 @@ export function createJellyfinClient({
         async isAdmin() {
             const me = await apiGet('/Users/Me');
             return !!me?.Policy?.IsAdministrator;
+        },
+
+        /** Le serveur laisse-t-il ce compte télécharger ? (download-right.js) */
+        async canDownload() {
+            const me = await apiGet('/Users/Me');
+            return me?.Policy?.EnableContentDownloading !== false;
         },
 
         /** Video libraries (Views) on this Jellyfin server */
@@ -1592,7 +1615,7 @@ export function createJellyfinClient({
 
         // Les écrans Kaona Video pilotables de ce compte, sauf celui-ci (la box du salon).
         async getRemoteTargets() {
-            const list = await apiGet(`/Sessions?controllableByUserId=${encodeURIComponent(userId)}`);
+            const list = await apiGet(`/Sessions?controllableByUserId=${encodeURIComponent(userId)}`, quickFetch);
             return (Array.isArray(list) ? list : [])
                 // La box seulement : le téléphone et le PC sont pilotables aussi (pour arrêter une lecture
                 // reprise ailleurs), mais « Lire sur la TV » ne doit jamais les viser.
@@ -1604,7 +1627,7 @@ export function createJellyfinClient({
 
         // Les écrans Kaona Video pilotables (sauf celui-ci), avec ce qu'ils lisent et où ils en sont.
         async getRemoteSessions() {
-            const list = await apiGet(`/Sessions?controllableByUserId=${encodeURIComponent(userId)}`);
+            const list = await apiGet(`/Sessions?controllableByUserId=${encodeURIComponent(userId)}`, quickFetch);
             return (Array.isArray(list) ? list : [])
                 .filter((s) => s.DeviceId !== deviceId && s.SupportsRemoteControl && isKaonaClient(s.Client))
                 .map((s) => {
@@ -1637,7 +1660,7 @@ export function createJellyfinClient({
         async getPlayingElsewhere() {
             const norm = (v) => String(v || '').replace(/-/g, '').toLowerCase();
             const me = norm(userId);
-            const list = await apiGet('/Sessions?activeWithinSeconds=300');
+            const list = await apiGet('/Sessions?activeWithinSeconds=300', quickFetch);
             return (Array.isArray(list) ? list : [])
                 .filter((s) => s.DeviceId !== deviceId && s.NowPlayingItem && isKaonaClient(s.Client) && norm(s.UserId) === me)
                 .map((s) => {
@@ -1784,6 +1807,7 @@ export function createJellyfinClient({
                 id: s.Id,
                 name: s.Name || `Saison ${s.IndexNumber || 1}`,
                 seasonNumber: s.IndexNumber || 1,
+                special: s.IndexNumber === 0,
                 episodeCount: s.ChildCount || 0,
                 posterUrl: posterUrl(s.Id, s.ImageTags?.Primary, 360),
             }));
@@ -1977,17 +2001,19 @@ export function createJellyfinClient({
             }).catch(() => {});
         },
 
+        /** Rend `true` si le serveur a reçu l'arrêt (sinon sa position attend : late-stops.js). */
         async reportStop(rawId, mediaSourceId, positionSec = 0, playMethod = 'DirectPlay') {
             // Avec l'identifiant de la lecture HLS, Jellyfin arrête sa conversion et efface ses segments.
             const playSessionId = hlsPlaySessions.get(String(rawId));
             hlsPlaySessions.delete(String(rawId));
-            await apiPost('/Sessions/Playing/Stopped', {
+            const res = await apiPost('/Sessions/Playing/Stopped', {
                 ItemId: rawId,
                 MediaSourceId: mediaSourceId || rawId,
                 PlayMethod: playMethod || 'DirectPlay',
                 PositionTicks: secondsToTicks(positionSec),
                 ...(playSessionId ? { PlaySessionId: playSessionId } : {}),
-            }).catch(() => {});
+            }).catch(() => null);
+            return !!(res && res.ok);
         },
     };
 }

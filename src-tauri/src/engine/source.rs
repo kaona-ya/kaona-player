@@ -208,7 +208,8 @@ fn header_of(resp: &reqwest::Response, name: reqwest::header::HeaderName) -> Opt
 impl HttpSource {
     fn open(url: tauri::Url, headers: Vec<(String, String)>) -> Result<(HttpSource, Option<String>), SourceError> {
         use tauri::async_runtime::block_on;
-        let resp = block_on(request(&url, &headers, 0, CHUNK - 1).send())
+        // The request is made inside the runtime: its timeouts (net_guard.rs) need its timer.
+        let resp = block_on(async { request(&url, &headers, 0, CHUNK - 1).send().await })
             .map_err(|e| SourceError::Network(format!("serveur injoignable : {e}")))?;
         let status = resp.status();
         let mime = header_of(&resp, reqwest::header::CONTENT_TYPE);
@@ -241,11 +242,14 @@ impl HttpSource {
     }
 }
 
-/// One range, tried again twice if the connection drops. Ok(None): the end.
-fn fetch_range(url: &tauri::Url, headers: &[(String, String)], from: u64, to: u64) -> Result<Option<Vec<u8>>, String> {
+/// One range, tried again twice if the connection drops, unless the source is gone. Ok(None): the end.
+fn fetch_range(url: &tauri::Url, headers: &[(String, String)], from: u64, to: u64, gone: &dyn Fn() -> bool) -> Result<Option<Vec<u8>>, String> {
     let mut last = String::new();
     for attempt in 0..3 {
         if attempt > 0 {
+            if gone() {
+                return Err(last);
+            }
             std::thread::sleep(Duration::from_millis(500));
         }
         let res = tauri::async_runtime::block_on(async {
@@ -293,7 +297,7 @@ fn fetch(shared: Arc<Shared>, mut feed: Feed) {
                     Some(l) => (from + CHUNK).min(l).saturating_sub(1),
                     None => from + CHUNK - 1,
                 };
-                fetch_range(url, headers, from, to)
+                fetch_range(url, headers, from, to, &|| shared.lock().closed)
             }
         };
         let mut g = shared.lock();
@@ -519,6 +523,61 @@ pub(crate) mod tests {
         opened.media.read_to_end(&mut all).unwrap();
         assert_eq!(&all[..], &body[5..]);
         assert!(opened.buffer.unwrap().ready(1 << 20));
+    }
+
+    /// A server that gives the first range of a long file, then never answers: the source dropped, its network
+    /// thread lets the connection go after the read timeout (net_guard.rs) and asks nothing more.
+    #[test]
+    fn a_stalled_server_does_not_hold_the_network_thread() {
+        use std::io::Read;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::mpsc;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stalled = Arc::new(AtomicUsize::new(0));
+        let (let_go, released) = mpsc::channel::<()>();
+        let (waiting, asked) = mpsc::channel::<()>();
+        let count = stalled.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut conn) = conn else { continue };
+                let (count, let_go, waiting) = (count.clone(), let_go.clone(), waiting.clone());
+                std::thread::spawn(move || loop {
+                    let mut req = Vec::new();
+                    let mut byte = [0u8; 1];
+                    while !req.ends_with(b"\r\n\r\n") {
+                        match conn.read(&mut byte) {
+                            Ok(1) => req.push(byte[0]),
+                            _ => return,
+                        }
+                    }
+                    let first = String::from_utf8_lossy(&req).to_ascii_lowercase().contains("range: bytes=0-");
+                    if first {
+                        let _ = write!(conn, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-{}/{}\r\nContent-Length: {CHUNK}\r\n\r\n", CHUNK - 1, 16 * CHUNK);
+                        let _ = conn.write_all(&vec![7u8; CHUNK as usize]);
+                        continue;
+                    }
+                    // Silent: waits for the client to give up.
+                    count.fetch_add(1, Ordering::SeqCst);
+                    let _ = waiting.send(());
+                    let mut rest = [0u8; 64];
+                    while matches!(conn.read(&mut rest), Ok(n) if n > 0) {}
+                    let _ = let_go.send(());
+                    return;
+                });
+            }
+        });
+        let opened = open(&format!("http://{addr}/film"), &[]).unwrap();
+        // The second range asked, and left unanswered: then the song is let go.
+        asked.recv_timeout(Duration::from_secs(5)).expect("the second range is asked");
+        drop(opened);
+        assert!(
+            released.recv_timeout(crate::net_guard::READ_TIMEOUT + Duration::from_secs(8)).is_ok(),
+            "the network thread still holds a stalled connection"
+        );
+        // No new attempt once the source is gone.
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!(stalled.load(Ordering::SeqCst), 1);
     }
 
     #[test]

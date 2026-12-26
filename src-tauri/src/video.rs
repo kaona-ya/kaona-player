@@ -20,7 +20,8 @@
 //! under the page, and Kaona Video's own code answers « nothing » for the
 //! screen's frequency and the second screen); on a phone it answers what
 //! Kaona Video answers there.
-//! The updater answers that on Windows too: Kaona Player has its own updates.
+//! The updater is Kaona Player's own on a computer and on Android; an iPhone
+//! has none (the App Store).
 //! The television's watcher (veille.rs, vendored too) is Kaona Player's own
 //! since 13 Nov. (take_over_watcher), with Kaona Video's configuration.
 //!
@@ -97,11 +98,33 @@ fn platform_info() -> serde_json::Value {
     })
 }
 
-/// Writes a text file chosen in the « Enregistrer » dialog (the export of the
-/// films seen, for Letterboxd): a `.csv`, nothing else.
+/// The export of the films seen, for Letterboxd: the « Enregistrer » dialog opens here (files.rs), the page
+/// names no path. Gives where it was written, `None` when the dialog is closed. `path` is the test build's
+/// alone: its trials write their answer through this command (essai.rs).
+#[cfg(desktop)]
+#[tauri::command]
+async fn save_text_file(
+    app: tauri::AppHandle,
+    suggested_name: Option<String>,
+    path: Option<String>,
+    contents: String,
+) -> Result<Option<String>, String> {
+    if let (true, Some(path)) = (cfg!(feature = "kaona-test"), path) {
+        return write_csv(&path, contents).map(|_| Some(path));
+    }
+    crate::files::save_text_file(app, suggested_name.ok_or("nom de fichier manquant")?, contents).await
+}
+
+/// On a phone the page's dialog gives the path.
+#[cfg(mobile)]
 #[tauri::command]
 fn save_text_file(path: String, contents: String) -> Result<(), String> {
-    let target = std::path::Path::new(&path);
+    write_csv(&path, contents)
+}
+
+/// A `.csv`, nothing else.
+fn write_csv(path: &str, contents: String) -> Result<(), String> {
+    let target = std::path::Path::new(path);
     let is_csv = target
         .extension()
         .and_then(|e| e.to_str())
@@ -113,30 +136,29 @@ fn save_text_file(path: String, contents: String) -> Result<(), String> {
     std::fs::write(target, contents).map_err(|e| e.to_string())
 }
 
-/// Kaona Video's `update` on a phone: nothing to find, nothing to install.
-#[cfg(mobile)]
+/// Kaona Video's `update` on an iPhone: nothing to find, nothing to install.
+#[cfg(target_os = "ios")]
 #[tauri::command]
 fn update_check() -> Result<Option<()>, String> {
     Ok(None)
 }
 
-#[cfg(mobile)]
+#[cfg(target_os = "ios")]
 #[tauri::command]
 fn update_install() -> Result<(), String> {
     Err("pas de mise à jour sur mobile".into())
 }
 
-/// On a computer, Réglages › « Rechercher une mise à jour » of the Video mode
-/// asks Kaona Player's own updater (update.rs), the same as the Music mode.
-/// Until 0.2.54-8 it answered « nothing » here, and the Video mode always said
-/// « Kaona Player est à jour » (Lucas, 25 Nov., on 0.2.54-5 with -8 out).
-#[cfg(desktop)]
+/// Réglages › « Rechercher une mise à jour » of the Video mode asks Kaona
+/// Player's own updater, the same as the Music mode: update.rs on a computer,
+/// android.rs on Android.
+#[cfg(any(desktop, target_os = "android"))]
 #[tauri::command]
 async fn update_check(app: tauri::AppHandle) -> Result<Option<crate::update::UpdateInfo>, String> {
     crate::update::update_check(app).await
 }
 
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 #[tauri::command]
 async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
     crate::update::update_install(app).await
@@ -307,14 +329,15 @@ mod watcher_tests {
 // (`nativeMpv` is false) and mpv.rs answers what follows: the state of a
 // player that is not there, an error for what would start it.
 
-/// mpv.rs's `win_hdr::query_or_set_hdr` off Windows, as `DisplayHdrInfo`.
+/// mpv.rs's `win_hdr::query_or_set_hdr` off Windows, as `DisplayHdrInfo`: nothing is known of the
+/// screen here (0: unknown), so nothing is said of it.
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn display_hdr() -> serde_json::Value {
     serde_json::json!({
-        "supported": true,
-        "enabled": true,
-        "bitsPerChannel": 10,
-        "refreshHz": 120.0,
+        "supported": false,
+        "enabled": false,
+        "bitsPerChannel": 0,
+        "refreshHz": 0.0,
     })
 }
 
@@ -597,7 +620,10 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             crate::secret_store::session_secret_available,
             crate::secret_store::session_secret_get,
             crate::secret_store::session_secret_set,
-            crate::secret_store::session_secret_delete
+            crate::secret_store::session_secret_delete,
+            crate::secret_store::video_server_secret_get,
+            crate::secret_store::video_server_secret_set,
+            crate::secret_store::video_server_secret_delete
         ])
         .build()
 }
@@ -682,7 +708,10 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             crate::secret_store::session_secret_available,
             crate::secret_store::session_secret_get,
             crate::secret_store::session_secret_set,
-            crate::secret_store::session_secret_delete
+            crate::secret_store::session_secret_delete,
+            crate::secret_store::video_server_secret_get,
+            crate::secret_store::video_server_secret_set,
+            crate::secret_store::video_server_secret_delete
         ])
         .build()
 }
@@ -692,6 +721,12 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 #[cfg(target_os = "linux")]
 pub fn prepare_films(app: &tauri::AppHandle) {
     linux_render::prepare(app);
+}
+
+/// Films the app may open again (media_scope.rs, at start).
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+pub fn propose_films(films: Vec<std::path::PathBuf>) {
+    mpv::propose(films);
 }
 
 /// The main window leaves the screen for the tray (the menu bar on the Mac): a

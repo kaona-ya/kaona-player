@@ -81,31 +81,72 @@ export function missingTokenMessage(app) {
     return `jeton de publication absent (${own}, ${own}_FILE, KAONA_UPDATES_TOKEN ou KAONA_UPDATES_TOKEN_FILE)`;
 }
 
-/** An admin address as given: https, or http to the machine itself (127.0.0.1, localhost); else an error. */
-export function checkAdminUrl(raw) {
+/**
+ * An address the token or the check goes to, as given: https, or http to the machine itself (127.0.0.1, localhost),
+ * the origin only; else an error naming `name`.
+ */
+export function checkBaseUrl(raw, name) {
     const base = trimBase(raw);
     let u;
-    try { u = new URL(base); } catch { throw new Error(`KAONA_API_ADMIN_URL illisible : « ${base} »`); }
+    try { u = new URL(base); } catch { throw new Error(`${name} illisible : « ${base} »`); }
     const local = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) throw new Error(`KAONA_API_ADMIN_URL doit être en https (ou http vers la machine elle-même) : « ${base} »`);
-    if (u.username || u.password) throw new Error('KAONA_API_ADMIN_URL ne porte pas d’identifiants');
-    if (u.search || u.hash || (u.pathname && u.pathname !== '/')) throw new Error(`KAONA_API_ADMIN_URL : l’adresse seule, sans chemin (« ${base} »)`);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) throw new Error(`${name} doit être en https (ou http vers la machine elle-même) : « ${base} »`);
+    if (u.username || u.password) throw new Error(`${name} ne porte pas d’identifiants`);
+    if (u.search || u.hash || (u.pathname && u.pathname !== '/')) throw new Error(`${name} : l’adresse seule, sans chemin (« ${base} »)`);
     return `${u.protocol}//${u.host}`;
+}
+
+export const checkAdminUrl = (raw) => checkBaseUrl(raw, 'KAONA_API_ADMIN_URL');
+
+/** Everything that gives access to an updater key: the key, its password, or a file that holds them. */
+export const SIGNING_KEY_VARS = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
+    'TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE', 'KAONA_UPDATE_SIGNING_KEY', 'KAONA_VIDEO_UPDATE_SIGNING_KEY'];
+
+// Names are compared in capitals: Windows reads them that way, a copy of the environment does not.
+/** The names (never the values) of the key variables set in `env`. A build refuses to start when there is one. */
+export function signingKeyVarsIn(env) {
+    return Object.keys(env).filter((k) => SIGNING_KEY_VARS.includes(k.toUpperCase()) && String(env[k] || '').trim());
+}
+
+export function buildKeyMessage(names) {
+    return `construction refusée : ${names.join(', ')} dans l’environnement (ou .env.local). Construire sans la clé ni son mot de passe, puis signer le fichier fini avec --artifact=<fichier>.`;
+}
+
+/** A copy of `env` for a child that signs nothing and sends nothing: no key, no publication token, no admin address. */
+export function withoutPublishSecrets(env) {
+    return Object.fromEntries(Object.entries(env).filter(([k]) => {
+        const name = k.toUpperCase();
+        return !SIGNING_KEY_VARS.includes(name) && !name.startsWith('KAONA_UPDATES_TOKEN') && !name.startsWith('KAONA_API_ADMIN_URL');
+    }));
+}
+
+/** One channel's publication token: its own (NAME or NAME_FILE), else the shared one, else ''. */
+export function channelToken({ app = 'root', env = process.env, readFile = readText } = {}) {
+    const key = String(app || 'root').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return envValue(`KAONA_UPDATES_TOKEN_${key}`, { env, readFile }) || envValue('KAONA_UPDATES_TOKEN', { env, readFile });
+}
+
+/** For the scripts: channelToken, or the reason on stderr and exit 1 (missing, or its file unread). */
+export function tokenOrExit(app, env = process.env) {
+    let token = '';
+    try { token = channelToken({ app, env }); } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
+    if (!token) { console.error('✗ ' + missingTokenMessage(app)); process.exit(1); }
+    return token;
 }
 
 /**
  * The target of one channel's publication. `app`: the channel's key (root, player, video).
  * Returns { putBase, readBase, token, via } where via says where the PUTs go: 'admin' (the admin address) or
- * 'public' (KAONA_API).
+ * 'public' (KAONA_API). `withToken: false` reads no token (token ''): the script asks for it when it sends.
  */
-export function publishTarget({ app = 'root', env = process.env, readFile = readText } = {}) {
-    const readBase = trimBase(env.KAONA_API);
-    if (!readBase) throw new Error('KAONA_API absent : l’adresse publique de kaona-api (https://…), à poser dans l’environnement ou dans .env.local');
+export function publishTarget({ app = 'root', env = process.env, readFile = readText, withToken = true } = {}) {
+    const publicRaw = trimBase(env.KAONA_API);
+    if (!publicRaw) throw new Error('KAONA_API absent : l’adresse publique de kaona-api (https://…), à poser dans l’environnement ou dans .env.local');
+    const readBase = checkBaseUrl(publicRaw, 'KAONA_API');
     const adminRaw = envValue('KAONA_API_ADMIN_URL', { env, readFile });
     const adminBase = adminRaw ? checkAdminUrl(adminRaw) : '';
     const key = String(app || 'root').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const token = envValue(`KAONA_UPDATES_TOKEN_${key.toUpperCase()}`, { env, readFile })
-        || envValue('KAONA_UPDATES_TOKEN', { env, readFile });
+    const token = withToken ? channelToken({ app: key, env, readFile }) : '';
     return { app: key, putBase: adminBase || readBase, readBase, token, via: adminBase ? 'admin' : 'public' };
 }
 
@@ -135,8 +176,8 @@ export async function ensureReachable(t, { fetchImpl = fetch, timeoutMs = 8000 }
 }
 
 /** For the scripts: the target, or the reason on stderr and exit 1 (an admin address written wrong, a file unread). */
-export function targetOrExit(app, env = process.env) {
-    try { return publishTarget({ app, env }); } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
+export function targetOrExit(app, env = process.env, { withToken = true } = {}) {
+    try { return publishTarget({ app, env, withToken }); } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
 }
 
 /** For the scripts, before the build: where it will go, and the admin address asked once (not in a dry run). */
@@ -146,9 +187,9 @@ export async function preflight(t, { dry = false } = {}) {
     try { await ensureReachable(t); } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
 }
 
-/** PUT with the token, the error text on failure (as the scripts did each on their own). */
+/** PUT with the token, the error text on failure. A redirect is refused: the upload goes to the address given only. */
 export async function putUpdate(t, pathname, body, type, { fetchImpl = fetch } = {}) {
-    const res = await fetchImpl(t.putBase + pathname, { method: 'PUT', headers: { Authorization: `Bearer ${t.token}`, 'Content-Type': type }, body });
+    const res = await fetchImpl(t.putBase + pathname, { method: 'PUT', redirect: 'error', headers: { Authorization: `Bearer ${t.token}`, 'Content-Type': type }, body });
     const text = await res.text();
     if (!res.ok) throw new Error(`${pathname} : HTTP ${res.status} ${text}`);
     return text;

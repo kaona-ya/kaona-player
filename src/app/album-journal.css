@@ -25,7 +25,7 @@
 .ajournal-sheet__day { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--k-muted); }
 .ajournal__date { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-fg); font: inherit; color-scheme: dark; outline: none; }
 .ajournal-sheet__btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.ajournal__remove { margin-right: auto; color: #ff9b9b; }
+.ajournal__remove { margin-inline-end: auto; color: #ff9b9b; }
 
 /* Under an album's title. */
 .ajournal-strip { margin: -10px 0 18px; }

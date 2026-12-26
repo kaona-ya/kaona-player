@@ -113,7 +113,7 @@ export function peekMetaLine(c) {
 /** La pastille du compte. */
 export function countLabel(remaining) {
     const n = Math.max(0, Number(remaining) || 0);
-    return n ? `${n} à découvrir` : 'Terminé';
+    return n ? L('{n} à découvrir', { n }) : L('Terminé');
 }
 
 // ---- Le geste ----

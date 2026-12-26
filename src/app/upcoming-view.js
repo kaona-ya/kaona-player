@@ -99,7 +99,7 @@ export async function viewUpcoming({ upcoming, go, platform }) {
         count.textContent = String(l.upcoming.length);
         count.hidden = !l.upcoming.length;
         if (!l.upcoming.length) {
-            body.replaceChildren(h('div', { class: 'empty' }, h('strong', null, l.artists ? tr('upcoming.empty', { n: l.artists }) : tr('upcoming.noArtists'))));
+            body.replaceChildren(h('div', { class: 'empty' }, h('strong', null, l.artists ? tr('upcoming.empty') : tr('upcoming.noArtists'))));
         } else {
             const months = new Map();
             for (const it of l.upcoming) { const k = monthOf(it.date); if (!months.has(k)) months.set(k, []); months.get(k).push(it); }

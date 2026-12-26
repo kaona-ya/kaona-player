@@ -316,6 +316,43 @@ import Security
 import UserNotifications
 import WebKit
 
+// own-host:begin (compilé seul par scripts/check-own-host-swift.mjs)
+/// Redirections des demandes natives : ce qui nomme une session ne va qu'au serveur pour lequel il a été fait, la même
+/// règle que player/own-host.js. Sur le même hôte, et jamais de https vers http, la demande garde ses en-têtes
+/// (URLSession lui retire toujours `Authorization`) ; vers un autre hôte elle continue sans eux, et n'en revient pas.
+/// Rien n'est écrit d'ici : ce sont toutes des questions (GET).
+final class OwnHost: NSObject, URLSessionTaskDelegate {
+    static let names = [
+        "Authorization", "Cookie", "Proxy-Authorization",
+        "X-Api-Key", "X-Emby-Authorization", "X-Emby-Token", "X-Jellyfin-Token", "X-MediaBrowser-Token", "X-Plex-Token",
+    ]
+    /// Les demandes parties vers un autre hôte (sur la file du délégué, une à la fois).
+    private var left = Set<Int>()
+
+    static func same(_ from: URL?, _ to: URL?) -> Bool {
+        guard let from = from, let to = to, let host = from.host, host.lowercased() == to.host?.lowercased() else { return false }
+        return from.scheme?.lowercased() != "https" || to.scheme?.lowercased() == "https"
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        guard let first = task.originalRequest else { completionHandler(nil); return }
+        let stays = OwnHost.same(first.url, newRequest.url)
+        if !stays {
+            left.insert(task.taskIdentifier)
+        } else if left.contains(task.taskIdentifier) {
+            completionHandler(nil)
+            return
+        }
+        var next = newRequest
+        for name in OwnHost.names {
+            next.setValue(stays ? first.value(forHTTPHeaderField: name) : nil, forHTTPHeaderField: name)
+        }
+        completionHandler(next)
+    }
+}
+// own-host:end
+
 final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKScriptMessageHandlerWithReply {
     static let shared = KaonaNotifications()
 
@@ -487,6 +524,13 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
                 }
             }
         }
+    }
+
+    /// Un autre compte sur cet appareil : coupées, jusqu'à ce que la page du nouveau les rallume. Celles déjà
+    /// affichées (épisodes, demandes, films téléchargés) quittent l'écran verrouillé et le centre de notifications.
+    func forget() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        work.async { self.configure(["on": false]) }
     }
 
     /// Ce que la page remet (sur `work`). Coupé : tout est effacé, jetons compris.
@@ -667,7 +711,7 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
         c.waitsForConnectivity = false
         c.httpCookieStorage = nil
         c.urlCache = nil
-        let s = URLSession(configuration: c)
+        let s = URLSession(configuration: c, delegate: OwnHost(), delegateQueue: nil)
         session = s
         return s
     }
@@ -685,7 +729,12 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
             }
             group.enter()
             net().dataTask(with: request) { data, response, _ in
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                var code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                // Un autre hôte a répondu (redirection) et veut une session : ce n'est pas un refus de ce serveur.
+                if code == 401, !OwnHost.same(request.url, response?.url) {
+                    code = 0
+                    self.log("\(service) : l’adresse renvoie vers un autre serveur, jeton gardé")
+                }
                 var body: Any = NSNull()
                 if code == 200, let data = data, data.count < 8_000_000, let json = try? JSONSerialization.jsonObject(with: data) { body = json }
                 lock.lock()

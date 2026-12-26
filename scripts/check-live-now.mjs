@@ -2,10 +2,15 @@
 // (nav-sort.js). Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
-import { parseRadioFrance, parseNts, parseNova, parseKexp, parseIcy, nextAskIn, sourceOf, createLiveNow } from '../src/app/live-now.js';
-import { STATIONS, customStation, withEdit, orderStations, stationTrack, stationCover, stationArt, LOGOS, hlsUrl, adFreeUrl, liveWay } from '../src/app/live-radios.js';
+import { registerHooks } from 'node:module';
+import { NOW_SOURCES, parseRadioFrance, parseNts, parseNova, parseKexp, parseIcy, nextAskIn, sourceOf, createLiveNow } from '../src/app/live-now.js';
+import { STATIONS, customStation, withEdit, orderStations, stationTrack, stationCover, stationArt, LOGOS, hlsUrl, adFreeUrl, liveWay, directOnly, retiredStation, groupStations, siteOf } from '../src/app/live-radios.js';
+import { createAudioOutput } from '../src/app/audio-output.js';
 import { safeEdit, readEdits, editFrom, editedAlbum, editedTrack, UNKNOWN_ARTIST } from '../src/app/album-edits.js';
 import { orderFolders, foldTarget } from '../src/app/nav-sort.js';
+
+// The stations played through the app's local relay where it exists.
+const MARKED = ['egofm', 'fluxberlin', 'fluxchill', 'fluxclub', 'fluxelektro', 'fluxfm', 'kexp', 'lautdream', 'lautshoe', 'meuh', 'nova', 'novadanse', 'novahiphop', 'novamonde', 'novasoul', 'tsugi'];
 
 export async function liveNowTests(test) {
     await test('live radio: the song and its artist from what each radio publishes', async () => {
@@ -126,7 +131,7 @@ export async function liveNowTests(test) {
         assert.equal(foldTarget(mids, 30, 3), 1, 'the last one dragged up');
     });
 
-    await test('radios: FIP by HLS, Nova, KEXP and Meuh through the relay, the others as they are', () => {
+    await test('radios: FIP by HLS, the marked stations through the relay, the others from their own address', () => {
         const st = (id) => STATIONS.find((x) => x.id === id);
         assert.equal(hlsUrl(st('fip')), 'https://stream.radiofrance.fr/fip/fip_hifi.m3u8?id=radiofrance');
         assert.equal(hlsUrl(st('fipjazz')), 'https://stream.radiofrance.fr/fipjazz/fipjazz_hifi.m3u8?id=radiofrance');
@@ -135,25 +140,83 @@ export async function liveNowTests(test) {
         assert.equal(stationTrack(st('fip'), { hls: true }).streamUrl, 'kaona-stream:radio:fip');
         assert.equal(stationTrack(st('fip')).streamUrl, st('fip').url, 'not asked: its Icecast stream');
         const relay = 'http://127.0.0.1:5000/tok';
-        assert.equal(stationTrack(st('nova'), { hls: true, relay }).streamUrl, relay + '/a?u=' + encodeURIComponent(st('nova').url));
-        assert.equal(stationTrack(st('kexp'), { relay }).streamUrl, relay + '/a?u=' + encodeURIComponent(st('kexp').url));
-        assert.equal(stationTrack(st('meuh'), { relay }).streamUrl, relay + '/a?u=' + encodeURIComponent(st('meuh').url), 'the relay too');
-        assert.equal(stationTrack(st('nts1'), { relay }).streamUrl, st('nts1').url, 'as it is');
-        assert.equal(stationTrack(st('nova')).streamUrl, st('nova').url, 'no relay (a phone, Linux): as it is');
+        const through = STATIONS.filter((s) => stationTrack(s, { relay }).streamUrl !== s.url);
+        assert.deepEqual(through.map((s) => s.id).sort(), MARKED, 'these stations, no other');
+        for (const s of through) {
+            assert.equal(stationTrack(s, { hls: true, relay }).streamUrl, relay + '/a?u=' + encodeURIComponent(s.url), s.id);
+            assert.equal(stationTrack(s).streamUrl, s.url, s.id + ': no relay (Android, Mac, Linux): as it is');
+            assert.equal(adFreeUrl({ ...s, custom: true }, relay), s.url, s.id + ': an address he added is read as it is');
+        }
+        const mine = customStation({ name: 'La mienne', url: 'https://ice6.somafm.com/lush-128-mp3' });
+        assert.equal(stationTrack(mine, { hls: true, relay }).streamUrl, mine.url);
     });
 
     await test('radios on Windows and the iPhone: FIP by HLS, the relay where there is one', () => {
-        const st = (id) => STATIONS.find((x) => x.id === id);
         const base = 'http://127.0.0.1:5000/tok';
         assert.deepEqual(liveWay({ os: 'windows', mobile: false, liveBase: base }), { hls: true, relay: base });
         assert.deepEqual(liveWay({ os: 'ios', mobile: true, liveBase: base }), { hls: true, relay: base }, 'the iPhone: both');
         assert.deepEqual(liveWay({ os: 'ios', mobile: true, liveBase: '' }), { hls: true, relay: '' }, 'no relay started: FIP by HLS still');
-        assert.deepEqual(liveWay({ os: 'android', mobile: true, liveBase: base }), { hls: false, relay: '' }, 'Android: as before');
+        assert.deepEqual(liveWay({ os: 'android', mobile: true, liveBase: base }), { hls: false, relay: '' }, 'Android: each its own stream');
         assert.deepEqual(liveWay({ os: 'macos', mobile: false }), { hls: false, relay: '' });
         assert.deepEqual(liveWay(null), { hls: false, relay: '' });
-        const way = liveWay({ os: 'ios', mobile: true, liveBase: base });
-        assert.ok(stationTrack(st('fip'), way).streamUrl.startsWith('kaona-stream:'), 'FIP: its HLS, asked when it starts');
-        assert.equal(stationTrack(st('nova'), way).streamUrl, base + '/a?u=' + encodeURIComponent(st('nova').url));
+    });
+
+    await test('radios: the page plays each station by its way, and the equalizer hears both', async () => {
+        // live-view.js carries style sheets and pictures (the bundler's), and mobile.js needs a screen: stand-ins
+        // for them, for this page only (the suites that run after this one import the real mobile.js).
+        registerHooks({
+            resolve: (name, ctx, next) => (name === './mobile.js' && /\/live-(view|touch)\.js$/.test(ctx.parentURL || '')
+                ? { url: 'data:text/javascript,export const openActionSheet = null, haptic = null;', shortCircuit: true } : next(name, ctx)),
+            load: (at, ctx, next) => (/\.(css|png)$/.test(at) ? { format: 'module', source: 'export default "";', shortCircuit: true } : next(at, ctx)),
+        });
+        const { createLiveRadios } = await import('../src/app/live-view.js');
+        const base = 'http://127.0.0.1:5000/tok';
+        const url = (id) => STATIONS.find((x) => x.id === id).url;
+        const db = { settings: { get: async (k, d) => d, set: async () => {} } };
+        const radios = (platform) => createLiveRadios({ db, getPlayer: () => null, platform });
+        const windows = { kind: 'tauri', os: 'windows', mobile: false, liveBase: base };
+        const live = radios(windows);
+        const eq = createAudioOutput({ platform: windows, library: { servers: [] }, AudioCtx: null, isLive: live.isStream });
+        const nova = live.track('radio:nova').streamUrl;
+        assert.equal(nova, base + '/a?u=' + encodeURIComponent(url('nova')));
+        assert.equal(live.isStream(nova), true, 'a radio still: no place to go back to');
+        assert.equal(eq.routeUrl(nova), nova, 'heard as it is, not relayed twice');
+        const nts = live.track('radio:nts1').streamUrl;
+        assert.equal(nts, url('nts1'));
+        assert.equal(live.isStream(nts), true);
+        assert.equal(eq.routeUrl(nts), base + '/r?u=' + encodeURIComponent(nts), 'relayed as it comes, for the equalizer only');
+        assert.equal(live.isStream(base + '/a?u=' + encodeURIComponent(url('nts1'))), false, 'never asked that way');
+        const phone = radios({ kind: 'tauri', os: 'android', mobile: true });
+        assert.equal(phone.track('radio:nova').streamUrl, url('nova'));
+        assert.equal(phone.isStream(url('nova')), true);
+    });
+
+    await test('radios: SomaFM is no longer offered, an address of theirs he added is read from where it is', () => {
+        assert.deepEqual(STATIONS.filter((x) => /soma/i.test(x.id + x.name + x.url)), []);
+        assert.deepEqual(Object.keys(LOGOS).filter((k) => /^soma/.test(k)), []);
+        assert.deepEqual(Object.keys(NOW_SOURCES).filter((k) => /^soma/.test(k)), []);
+        const mine = customStation({ name: 'La mienne', url: 'https://ice6.somafm.com/lush-128-mp3' });
+        assert.equal(stationTrack(mine).streamUrl, 'https://ice6.somafm.com/lush-128-mp3');
+        assert.equal(directOnly(mine.url), true);
+        assert.equal(siteOf(mine), 'https://somafm.com/');
+        for (const url of [STATIONS.find((x) => x.id === 'nts1').url, 'https://somafm.com.example.net/x', '', null]) assert.equal(directOnly(url), false);
+        assert.equal(siteOf({ id: 'custom1', custom: true, url: 'https://radio.example.com/live' }), '', 'unknown: no link');
+    });
+
+    await test('radios: a station no longer in the list keeps its name and says so, and breaks nothing', () => {
+        for (const id of ['somabeat', 'somagroove', 'somafluid', 'somacliq', 'somasynph', 'somadeep', 'soman5md', 'somavapor', 'somalush', 'somaindie', 'somapoptron', 'soma7soul', 'somasonic', 'somadubstep', 'somatrip']) {
+            const st = retiredStation(id);
+            assert.match(st.name, /^SomaFM /, id);
+            const tr = stationTrack(st, { liveWord: 'En direct', goneWord: 'Plus dans la liste', hls: true });
+            assert.deepEqual([tr.id, tr.title, tr.artist, tr.streamUrl], ['radio:' + id, st.name, 'Plus dans la liste', '']);
+            assert.match(tr.cover, /^data:image\/svg/);
+        }
+        assert.equal(retiredStation('fip'), null);
+        assert.equal(retiredStation('toString'), null);
+        assert.equal(retiredStation('somalush', { somalush: { name: 'Ma Lush' } }).name, 'Ma Lush', 'the name he gave it');
+        // In the order he chose: the others keep their places.
+        assert.deepEqual(orderStations(STATIONS, ['kexp', 'somalush', 'fip']).slice(0, 2).map((x) => x.id), ['kexp', 'fip']);
+        for (const g of groupStations(STATIONS)) assert.ok(g.stations.length, g.name);
     });
 
     await test('album corrected: title, artist and cover, its songs with it, a field put back is no correction', () => {

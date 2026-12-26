@@ -119,6 +119,15 @@
           "gstreamer1.0-plugins-bad",
           "libmpv2"
         ]
+      },
+      "appimage": {
+        "bundleMediaFramework": true,
+        "files": {
+          "/usr/share/doc/gstreamer1.0-alsa/copyright": "/usr/share/doc/gstreamer1.0-alsa/copyright",
+          "/usr/share/doc/gstreamer1.0-plugins-base/copyright": "/usr/share/doc/gstreamer1.0-plugins-base/copyright",
+          "/usr/share/doc/gstreamer1.0-plugins-good/copyright": "/usr/share/doc/gstreamer1.0-plugins-good/copyright",
+          "/usr/share/doc/kaona-sound/SOURCE.txt": "/opt/kaona-sound/SOURCE.txt"
+        }
       }
     },
     "icon": [

@@ -7,7 +7,7 @@
 //   - Radio Nova: the « currentTrack » of its own radios list;
 //   - KEXP: its documented plays API (song, artist, album, cover);
 //   - the others, and a station he added: the title the stream sends itself (Icecast's StreamTitle, read by the
-//     app on a computer: live_relay.rs `radio_icy`). Radio Meuh and Rinse FM send none: nothing is shown.
+//     app on a computer: radio_icy.rs). Radio Meuh and Rinse FM send none: nothing is shown.
 // Nothing is read from a web page. Pure but for `createLiveNow` (its fetch and invoke are given).
 
 /** Where each station of the list says what it plays (live-radios.js ids). Anything else: its stream's title. */
@@ -43,9 +43,6 @@ export const NOW_SOURCES = {
     pinata: { kind: 'radioking', url: 'https://api.radioking.io/widget/radio/pinata-radio/track/current' },
     ...Object.fromEntries([['lautshoe', 'shoegaze'], ['lautdream', 'dreampopradio'], ['wiphop', 'wiphopbeatz'], ['flyfm', 'flyfm'], ['dopesoundz', 'radiodopesoundzfm'],
         ['lauthyperpop', 'hyperpop'], ['draingang', 'draingang'], ['bristolsound', 'thebristolsoundwebradio']].map(([id, s]) => [id, { kind: 'lautfm', url: `https://api.laut.fm/station/${s}/current_song` }])),
-    ...Object.fromEntries([['somabeat', 'beatblender'], ['somagroove', 'groovesalad'], ['somafluid', 'fluid'], ['somacliq', 'cliqhop'], ['somasynph', 'synphaera'],
-        ['somadeep', 'deepspaceone'], ['soman5md', 'n5md'], ['somavapor', 'vaporwaves'], ['somalush', 'lush'], ['somaindie', 'indiepop'], ['somapoptron', 'poptron'],
-        ['soma7soul', '7soul'], ['somasonic', 'sonicuniverse'], ['somadubstep', 'dubstep'], ['somatrip', 'thetrip']].map(([id, s]) => [id, { kind: 'somafm', url: `https://somafm.com/songs/${s}.json` }])),
     rpmain: { kind: 'radioparadise', url: 'https://api.radioparadise.com/api/now_playing?chan=0' },
     rpmellow: { kind: 'radioparadise', url: 'https://api.radioparadise.com/api/now_playing?chan=1' },
     plaza: { kind: 'plaza', url: 'https://api.plaza.one/status' },
@@ -179,7 +176,6 @@ export function parseLautfm(j) {
     const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)$/.exec(String(j.ends_at || ''));
     return song({ title: j.title, artist: (j.artist && j.artist.name) || '', album: j.album || '', until: m ? Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`) || 0 : 0 });
 }
-export const parseSomafm = (j) => { const s = j && Array.isArray(j.songs) ? j.songs[0] : null; return s && s.title ? song({ title: s.title, artist: s.artist || '', album: s.album || '', cover: s.albumArt || '' }) : null; };
 export const parseRadioParadise = (j, nowMs = Date.now()) => (j && j.title ? song({ title: j.title, artist: j.artist || '', album: j.album || '', cover: j.cover || j.cover_med || '', until: Number(j.time) > 0 ? nowMs + Number(j.time) * 1000 : 0 }) : null);
 export function parsePlaza(j) {
     const s = j && j.song;
@@ -269,7 +265,7 @@ export function createLiveNow({ fetchJson, icy = null, nowMs = () => Date.now() 
             if (src.kind === 'nts') return parseNts(await once('https://www.nts.live/api/v2/live'), src.channel);
             if (src.kind === 'nova') return parseNova(await once('https://www.nova.fr/radios-data/www.nova.fr/all.json'), src.code);
             if (src.kind === 'kexp') return parseKexp(await once('https://api.kexp.org/v2/plays/?format=json&limit=1&ordering=-airdate'));
-            const P = { meuh: parseMeuh, airtime: parseAirtime, radiocult: parseRadiocult, radioking: parseRadioking, lautfm: parseLautfm, somafm: parseSomafm,
+            const P = { meuh: parseMeuh, airtime: parseAirtime, radiocult: parseRadiocult, radioking: parseRadioking, lautfm: parseLautfm,
                 plaza: parsePlaza, azuracast: parseAzuracast, kcrw: parseKcrw, wfmu: parseWfmu, srg: parseSrg, panik: parsePanik, radiosphere: parseRadiosphere,
                 egofm: parseEgofm, dlfnova: parseDlfNova, mellotron: parseMellotron };
             if (src.kind === 'radioco') return parseRadioco(await once(src.url), src.strip || '', !!src.reverse);

@@ -511,6 +511,10 @@ pub fn run() {
                 } else if window.label() == "main" {
                     // Kaona Player: mpv draws in this window and has to go before it.
                     video::shutdown(window.app_handle());
+                    // The mini-player shows this window's songs: it goes with it.
+                    if let Some(mini) = window.app_handle().get_webview_window("mini") {
+                        let _ = mini.close();
+                    }
                 }
             }
         });
@@ -539,6 +543,9 @@ pub fn run() {
             secret_store::secret_get,
             secret_store::secret_set,
             secret_store::secret_delete,
+            secret_store::server_secret_get,
+            secret_store::server_secret_set,
+            secret_store::server_secret_delete,
             scan::covers_dir,
             scan::read_audio_file,
             scan::import_audio_file,

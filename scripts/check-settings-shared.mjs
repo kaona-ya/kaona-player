@@ -26,7 +26,8 @@ const DEVICE_ONLY = [
     // Under this device's song ids, or with its servers' snapshots: account-prefs.js
     // copies what can travel into fallback:choices and radios:list; its own
     // whole maps, the account's rows and the listens' cursor are this device's.
-    'radios:saved', 'account:full:fallback:choices', 'account:full:radios:list', 'account:rows', 'account:history', 'likes:unliked',
+    'radios:saved', 'account:full:fallback:choices', 'account:full:radios:list', 'account:rows', 'account:history', 'likes:unliked', 'likes:unsent',
+    'account:owner', 'account:ownerEmail', 'account:leaving', 'offline:leftFiles',
     // « Chaînes YouTube » (yt-channels.js): the names this device looked for in vain, when, its clean-up of 0.2.54-14.
     'ytch2:tried', 'ytch2:upgradeAt', 'ytch2:migrated',
 ];

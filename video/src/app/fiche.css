@@ -75,8 +75,13 @@ html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .btn:focus-visible {
     box-shadow: 0 0 0 3px rgba(var(--k-accent-rgb), 0.22);
 }
 /* Les icônes des boutons d'autres modules, cachées sur l'ordinateur depuis le 21 nov. : revenues, au trait. */
-.detail-hero:not(.is-phone) .kv-actions .kv-ph-ic {
+.detail-hero:not(.is-phone) .kv-actions .kv-ph-ic,
+.detail-hero:not(.is-phone) .kv-actions .kp-ost-btn svg {
     display: inline-flex;
+}
+.detail-hero:not(.is-phone) .kv-actions .kp-ost-btn svg {
+    width: 16px;
+    height: 16px;
 }
 .detail-hero:not(.is-phone) .kv-actions .kv-desk-mark {
     display: none;
@@ -114,7 +119,7 @@ html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .btn:focus-visible {
     border-radius: 50%;
     border: 1px solid rgba(var(--k-accent-rgb), 0.55);
     background: rgba(var(--k-accent-rgb), 0.12);
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }
 .kv-play__disc svg {
     margin-left: 2px;
@@ -184,7 +189,7 @@ html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .btn:focus-visible {
 /* Allumé (favori, vu) : l'accent, en verre. */
 .detail-hero:not(.is-phone) .kv-actions .btn.kv-act.is-on,
 .detail-hero:not(.is-phone) .kv-actions .btn.btn--fav.is-on {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(var(--k-accent-rgb), 0.45);
     background: rgba(var(--k-accent-rgb), 0.12);
 }
@@ -238,7 +243,7 @@ html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .vote-btn__label {
     clip: rect(0 0 0 0);
 }
 .detail-hero:not(.is-phone) .kv-actions .vote-btn.is-on {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
     border-color: rgba(var(--k-accent-rgb), 0.45);
     background: rgba(var(--k-accent-rgb), 0.12);
 }
@@ -285,6 +290,9 @@ html:not(.is-tv) .detail-hero:not(.is-phone) .kv-actions .vote-btn__label {
     border-color: rgba(var(--k-accent-rgb), 0.5);
     color: var(--k-fg);
 }
+.btn.kv-chip .kv-ic {
+    margin-top: 1px;
+}
 .btn.kv-chip.btn--primary .kv-ic {
-    color: var(--k-accent);
+    color: var(--k-accent-ink, var(--k-accent));
 }

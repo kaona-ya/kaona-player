@@ -31,6 +31,14 @@ const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(save, 2000); };
     } catch { /* unreadable: started afresh */ }
 })();
 
+/** The lines kept so far, forgotten here and on the device: they were another account's (account-switch.js). */
+export function forgetJournal() {
+    lines.length = 0;
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    try { const ls = store(); if (ls) ls.removeItem(KEY); } catch { /* private */ }
+}
+
 // A token in an address or a header: never in the journal. Query parameters (Subsonic's t and s, Jellyfin's
 // api_key, Plex's X-Plex-Token…), Jellyfin's `Token="…"` header, a JSON `"token": "…"`, a header line
 // `X-Emby-Token: …`, an address's `user:password@`.

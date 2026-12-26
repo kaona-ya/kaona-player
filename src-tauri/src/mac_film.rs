@@ -236,6 +236,8 @@ const IDLE_TICKS: u32 = 180;
 /// The swap interval of the film's context (NSOpenGLContextParameterSwapInterval): 0, a swap does not
 /// wait for the screen (measured on 15 Nov.: at 1 it blocked up to 20 ms).
 static SWAP_INTERVAL: AtomicI32 = AtomicI32::new(0);
+/// The screen's refresh rate in mHz, as mpv was told; 0 until a film has been shown (refresh_hz).
+static SCREEN_MHZ: AtomicU32 = AtomicU32::new(0);
 /// mpv interpolates (or may: until it says, every draw is swapped).
 static INTERPOLATION: AtomicBool = AtomicBool::new(true);
 
@@ -538,6 +540,12 @@ unsafe fn pixel_size(view: *mut AnyObject) -> (c_int, c_int) {
     (px.size.width as c_int, px.size.height as c_int)
 }
 
+/// The refresh rate of the screen showing the film (mpv.rs's display info on the Mac), as mpv was
+/// told; 0 until a film has been shown.
+pub fn refresh_hz() -> f64 {
+    (SCREEN_MHZ.load(Ordering::Relaxed) as f64 / 10.0).round() / 100.0
+}
+
 /// The refresh rate of the screen the display link follows, 0 if unknown.
 unsafe fn refresh_rate(link: DisplayLink) -> f64 {
     let t = CVDisplayLinkGetNominalOutputVideoRefreshPeriod(link);
@@ -590,6 +598,7 @@ fn follow_screen(view_rate: f64) {
             return;
         }
         l.fps = fps;
+        SCREEN_MHZ.store((fps * 1000.0).round() as u32, Ordering::Relaxed);
         (l.mpv, l.set_property, fps)
     };
     tell_mpv(told.0, told.1, told.2);
@@ -680,7 +689,7 @@ fn attach_main(app: &AppHandle, lib_path: &str, mpv: *mut c_void) -> Result<(), 
     }
     OPENGL.get_or_init(|| unsafe { Library::new("/System/Library/Frameworks/OpenGL.framework/OpenGL").ok() });
 
-    let window = app.get_webview_window("main").ok_or_else(|| "Fenêtre principale introuvable".to_string())?;
+    let window = app.get_window("main").ok_or_else(|| "Fenêtre principale introuvable".to_string())?;
     let ns_window = window.ns_window().map_err(|e| e.to_string())? as *mut AnyObject;
 
     // SAFETY: main thread; every AppKit object is checked; mpv's functions come from its library.
@@ -791,6 +800,7 @@ fn attach_main(app: &AppHandle, lib_path: &str, mpv: *mut c_void) -> Result<(), 
             r if r > 1.0 => r,
             _ => screen_rate(view),
         };
+        SCREEN_MHZ.store((fps.max(0.0) * 1000.0).round() as u32, Ordering::Relaxed);
 
         RUNNING.store(false, Ordering::SeqCst);
         START_ASKED.store(false, Ordering::SeqCst);

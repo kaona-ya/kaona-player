@@ -332,7 +332,7 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
         if (!c || typeof c.followedArtists !== 'function') return { names: [], state: '' };
         const f = await Promise.resolve(db.settings.get(FOLLOW, null)).catch(() => null);
         if (f && now() - f.at < (f.refused ? 7 * DAY : STALE_MS)) return { names: f.names || [], state: f.refused ? 'scope' : 'ok' };
-        if (spotifyBlocked()) return { names: (f && f.names) || [], state: f && f.refused ? 'scope' : '' };
+        if (spotifyBlocked('library')) return { names: (f && f.names) || [], state: f && f.refused ? 'scope' : '' };
         try {
             const list = await timed(c.followedArtists({ max: 200 }));
             const names = list.map((a) => a.name);

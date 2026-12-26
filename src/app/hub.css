@@ -23,7 +23,7 @@
 .hub-card__now { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; color: var(--k-muted); min-width: 0; }
 .hub-card__now > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hub-card__now small { flex: none; color: var(--k-dim); }
-.hub-card__now.is-live, .hub-card__now.is-live small { color: var(--k-accent); }
+.hub-card__now.is-live, .hub-card__now.is-live small { color: var(--k-accent-ink, var(--k-accent)); }
 .hub-card__now svg { flex: none; display: block; }
 .hub-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, .07); color: var(--k-muted); }
 /* Follow: a thin glass pill. */

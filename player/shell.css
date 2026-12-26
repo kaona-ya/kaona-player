@@ -121,6 +121,9 @@ html[data-native-film] #frame-video {
         transform: none;
         padding: 3px;
     }
+    /* On Music's bar nothing passes behind the pill: no blur to compute. Asked for there, the browser drew the pill's
+       lower edge again, a line across it, each time a row of the playlists' panel was hovered. */
+    html[data-mode='music'][data-pill-docked] .p-switch { -webkit-backdrop-filter: none; backdrop-filter: none; }
     /* At start, until the bar of the mode on screen is drawn (shell.js, dockPill): not the small pill in
        the middle first, then the one on the bar (Lucas, 17 Nov.). */
     html[data-pill-wait] .p-switch { visibility: hidden; }
@@ -409,6 +412,12 @@ html[data-native-film] #frame-video {
     html[dir="rtl"] .p-switch {
         right: auto;
         left: calc(16px + var(--k-sa-left, env(safe-area-inset-left, 0px)));
+    }
+    /* A tablet lying down, over Kaona Video: on the line of its bar, beside its round buttons (shell.js, dockPill). */
+    html[data-pill-docked] .p-switch {
+        top: var(--p-pill-top, 42px);
+        right: auto;
+        left: var(--p-pill-left, 50%);
     }
 }
 

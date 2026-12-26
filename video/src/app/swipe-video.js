@@ -181,7 +181,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
             bg.append(img);
         }
         const body = el('div', 'kvswipe-detail__body');
-        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', 'Disponible sur Kaona'));
+        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaona')));
         else body.append(el('div', 'kvswipe-detail__kind', c.kind === 'tv' ? L('Série') : L('Film')));
         body.append(el('h3', 'kvswipe-detail__title', c.title));
         const meta = peekMetaLine(c);
@@ -243,23 +243,23 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
             // Le lot de plus arrive : pas encore « Tu as tout vu ».
             if (!moreLoading) more();
             const wait = el('div', 'kvswipe-done');
-            wait.append(el('strong', null, 'Encore quelques titres…'), el('span', null, 'Choisis d’après ce que tu viens de garder ou de passer.'));
+            wait.append(el('strong', null, L('Encore quelques titres…')), el('span', null, L('Choisis d’après ce que tu viens de garder ou de passer.')));
             deck.append(wait);
-            deck.setAttribute('aria-label', 'Lot suivant en chargement');
+            deck.setAttribute('aria-label', L('Lot suivant en chargement'));
             return;
         }
         if (!c0) {
             const done = el('div', 'kvswipe-done');
             const n = keptCount(state);
-            done.append(el('strong', null, 'Tu as tout vu'), el('span', null, `${n ? `${n} ajouté${n > 1 ? 's' : ''} à « À voir » aujourd’hui. ` : ''}Reviens demain pour un nouveau paquet.`));
+            done.append(el('strong', null, L('Tu as tout vu')), el('span', null, (n ? `${L(n > 1 ? '{n} ajoutés à « À voir » aujourd’hui.' : '{n} ajouté à « À voir » aujourd’hui.', { n })} ` : '') + L('Reviens demain pour un nouveau paquet.')));
             if (n) {
-                const see = el('button', 'kvswipe-btn kvswipe-done__see', 'Voir « À voir »');
+                const see = el('button', 'kvswipe-btn kvswipe-done__see', L('Voir « À voir »'));
                 see.type = 'button';
                 see.addEventListener('click', () => go(TOWATCH_HASH));
                 done.append(see);
             }
             deck.append(done);
-            deck.setAttribute('aria-label', 'Pile terminée');
+            deck.setAttribute('aria-label', L('Pile terminée'));
             return;
         }
         const last = Math.min(state.index + 2, state.cards.length - 1);
@@ -280,7 +280,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
                 for (const [card, depth] of els) { card.classList.remove(`is-depth${depth + 1}`, 'is-arriving'); card.classList.add(`is-depth${depth}`); }
             }));
         }
-        deck.setAttribute('aria-label', `${c0.title}, ${cardMetaLine(c0)}. Flèche droite : À voir ; gauche : passer ; haut : aperçu.`);
+        deck.setAttribute('aria-label', `${c0.title}, ${cardMetaLine(c0)}. ${L('Flèche droite : À voir ; gauche : passer ; haut : aperçu.')}`);
         bind(deck.lastElementChild);
     }
 
@@ -304,7 +304,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         }
         try { haptic(action === 'keep' ? 'medium' : 'light'); } catch { /* rien */ }
         // « Voir À voir » dans le message (Lucas, 25 nov. : il ne trouvait pas où allaient les films gardés).
-        if (action === 'keep') say(`« ${c.title} » ajouté à « À voir »`, { action: toWatchToastAction(go) });
+        if (action === 'keep') say(L('« {titre} » ajouté à « À voir »', { titre: c.title }), { action: toWatchToastAction(go) });
         else say('Passé');
         send(c.id, action, () => {
             // Le serveur a refusé : la carte revient, seulement si rien d'autre n'a bougé depuis.
@@ -427,7 +427,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         const pop = el('div', 'kvswipe-peek');
         pop.setAttribute('role', 'dialog');
         pop.setAttribute('aria-modal', 'false');
-        pop.setAttribute('aria-label', `Aperçu : ${c.title}`);
+        pop.setAttribute('aria-label', L('Aperçu : {titre}', { titre: c.title }));
         pop.tabIndex = -1;
         const close = () => {
             if (!pop.isConnected) return;
@@ -462,17 +462,17 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         body.append(el('h2', 'kvswipe-peek__title', c.title));
         const meta = peekMetaLine(c);
         if (meta) body.append(el('div', 'kvswipe-peek__meta', meta));
-        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', 'Disponible sur Kaona'));
+        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaona')));
         if (c.synopsis) body.append(el('p', 'kvswipe-peek__syn', c.synopsis));
         const links = el('div', 'kvswipe-peek__row');
-        if (c.trailer) links.append(button('kvswipe-btn', 'Bande-annonce', () => { try { openTrailer(c.trailer, c.title); } catch { /* rien */ } }));
+        if (c.trailer) links.append(button('kvswipe-btn', L('Bande-annonce'), () => { try { openTrailer(c.trailer, c.title); } catch { /* rien */ } }));
         const route = cardRoute(c, c.onNas ? nasId() : '');
-        if (route) links.append(button('kvswipe-btn', 'Ouvrir la fiche', () => { close(); go(route); }));
+        if (route) links.append(button('kvswipe-btn', L('Ouvrir la fiche'), () => { close(); go(route); }));
         const acts = el('div', 'kvswipe-peek__row kvswipe-peek__acts');
-        acts.append(button('kvswipe-btn', 'Passer', () => decide('skip')), button('kvswipe-btn kvswipe-btn--accent', 'À voir', () => decide('keep')));
+        acts.append(button('kvswipe-btn', L('Passer'), () => decide('skip')), button('kvswipe-btn kvswipe-btn--accent', L('À voir'), () => decide('keep')));
         if (links.childElementCount) body.append(links);
         body.append(acts);
-        const x = button('kvswipe-peek__close', '×', close, 'Fermer l’aperçu');
+        const x = button('kvswipe-peek__close', '×', close, L('Fermer l’aperçu'));
         pop.append(x, art, body);
         document.body.append(catcher, pop);
         document.addEventListener('keydown', onKey, true);
@@ -487,7 +487,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         const head = el('div', 'section__head');
         const pill = el('span', 'kvswipe-pill');
         pill.setAttribute('aria-live', 'polite');
-        head.append(el('h2', 'section__title', 'À découvrir'), pill);
+        head.append(el('h2', 'section__title', L('À découvrir')), pill);
         const deck = el('div', 'kvswipe-deck');
         deck.tabIndex = 0;
         deck.setAttribute('role', 'group');

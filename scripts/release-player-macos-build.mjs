@@ -1,32 +1,27 @@
 #!/usr/bin/env node
-// Kaona Player on the Mac: builds the app, signs it with the Developer ID certificate, has Apple
-// notarize it and publishes its update on kaona-api, in Kaona Player's own channel,
-// /v1/updates/player/ (darwin-aarch64, where tauri.player.macos.conf.json has the installed app
-// ask). Kaona Music's and Kaona Video's channels are not touched. It runs on the Mac, from
+// Kaona Player on the Mac: builds the app, signs it with the Developer ID certificate and has Apple
+// notarize it. It publishes nothing: the update archive and the .zip to download by hand are left in
+// livraison/, with their SHA-256, and scripts/release-player.mjs --artifact signs the update and
+// sends it to Kaona Player's own channel, /v1/updates/player/ (darwin-aarch64, where
+// tauri.player.macos.conf.json has the installed app ask). It runs on the Mac, from
 // scripts/release-player-macos.command in Terminal (codesign and notarytool need the session's
 // keychain); scripts/release-player-macos.mjs, on the PC, sends what it builds from: the commit,
-// checked out here, and dist-player/ with src-tauri/video-src/, assembled there.
+// checked out here, and dist-player/ with src-tauri/video-src/, assembled there; and takes the two
+// files back.
+// It refuses to start with the updater's key in the environment, and its children get no token.
 //
-//   node scripts/release-player-macos-build.mjs             build, sign, notarize, publish
-//   node scripts/release-player-macos-build.mjs --dry-run   build, sign, notarize, check, send nothing
+//   node scripts/release-player-macos-build.mjs             build, sign for Apple, notarize
+//   node scripts/release-player-macos-build.mjs --dry-run   the same, files not committed are accepted
 //   node scripts/release-player-macos-build.mjs --version=0.2.53-1
 //                                                           a number of Kaona Player's own (release-player.mjs)
 //
 // Needs, on the Mac, as release-desktop.mjs (environment only: a NAME_FILE variable names a file to read instead):
-//   KAONA_UPDATE_SIGNING_KEY            the updater's key file (or TAURI_SIGNING_PRIVATE_KEY): Kaona Player
-//                                       keeps Kaona Music's public key (tauri.conf.json)
-//   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (or TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)
-//   KAONA_UPDATES_TOKEN_PLAYER          Kaona Player's channel (or _FILE), else the shared
-//   KAONA_UPDATES_TOKEN                 (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
 //   APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID  the « Developer ID Application » certificate of the keychain
 //   APPLE_CERTIFICATE(_PASSWORD)        the « Developer ID » .p12 for tauri (base64), or
 //   KAONA_DEVELOPER_ID_P12        the Developer ID .p12 file, with KAONA_DEVELOPER_ID_PASSWORD (or _FILE)
 //   KAONA_NOTARY_PROFILE                notarytool's keychain profile (default kaona-notary)
 //   KAONA_VIDEO_MAC_DIR                 a checkout of Kaona Video for Mac (no default; relative: to ~),
 //                                       read only: libmpv and its libraries, src-tauri/lib/*.dylib
-//   KAONA_API (the public address of kaona-api, no default), RELEASE_NOTES (optional),
-//   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
-//     (scripts/publish-target.mjs)
 //   CARGO_TARGET_DIR (optional)
 // The libraries are signed here, one by one, before the build: tauri copies them as resources
 // (Contents/Resources/lib, where mpv.rs looks) and does not sign them, and Apple notarizes an
@@ -36,14 +31,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { localConfigArgs, localEnv } from './local-config.mjs';
+import { localConfigArgs, localEnv, playerUpdateEndpoints } from './local-config.mjs';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { releaseNotes } from './release-notes.mjs';
-import { targetOrExit, preflight, updaterKeyOrExit, missingTokenMessage, envValueOrExit } from './publish-target.mjs';
-import { signArgs, signedVersionProblem } from './signed-version.mjs';
-import { checkMacLibraries, describeMacCheck } from '../video/scripts/libmpv-licence.mjs';
+import { envValueOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
+import { checkMacLibraries, describeMacCheck, writeMacLibmpvNotices, LIBMPV_NOTICES } from '../video/scripts/libmpv-licence.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -61,18 +54,14 @@ if (process.platform !== 'darwin' || process.arch !== 'arm64') fail(`Kaona Playe
 const platformKey = 'darwin-aarch64';
 if (!fs.existsSync(tauri)) fail('CLI de Tauri absente : npm ci d’abord (le .command le fait)');
 
-const env = localEnv(root);
-updaterKeyOrExit(env);
-// Where the uploads go and with which token (scripts/publish-target.mjs): the admin address when
-// KAONA_API_ADMIN_URL (or KAONA_API_ADMIN_URL_FILE) says so, else the public address.
-const target = targetOrExit('player', env);
-const token = target.token;
-// This script's own requests use it; no child needs it.
-delete env.KAONA_UPDATES_TOKEN;
-delete env.KAONA_UPDATES_TOKEN_PLAYER;
-const api = target.readBase; // reads and links: the address the installed apps use
-if (!token && !dry) fail(missingTokenMessage('player'));
-await preflight(target, { dry });
+const local = localEnv(root);
+{
+    const present = signingKeyVarsIn(local);
+    if (present.length) fail(buildKeyMessage(present));
+}
+// This script and its children: no key, no publication token, no admin address.
+const env = withoutPublishSecrets(local);
+for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
 
 // One number everywhere, the music code's (release-player.mjs says why).
 const conf = readJson('src-tauri/tauri.conf.json');
@@ -101,11 +90,7 @@ const version = asked || musicVersion;
 
 // Where the installed app will ask for its updates: Kaona Player's channel, never Kaona Music's
 // (tauri.conf.json), whose archive would put Kaona Music in its place.
-const updater = { ...conf.plugins.updater, ...player.plugins?.updater, ...playerMac.plugins?.updater };
-const endpoints = updater.endpoints || [];
-if (!endpoints.length || !endpoints.every((e) => e.includes('/v1/updates/player/{{target}}/{{arch}}/{{current_version}}'))) {
-    fail(`l’app construite demanderait ses mises à jour ailleurs que sur /v1/updates/player/ : ${endpoints.join(', ') || '(aucune adresse)'}`);
-}
+try { playerUpdateEndpoints(root); } catch (e) { fail(e.message); }
 
 // What is built comes from the commit the PC checked out here, and from what it assembled with it.
 const head = git('rev-parse', 'HEAD');
@@ -211,7 +196,7 @@ if (!dylibs.includes('libmpv.2.dylib')) fail(`libmpv.2.dylib absent de ${libFrom
 }
 fs.mkdirSync(libTo, { recursive: true });
 for (const f of fs.readdirSync(libTo)) {
-    if (dylibs.includes(f)) continue;
+    if (dylibs.includes(f) || LIBMPV_NOTICES.includes(f)) continue;
     fs.rmSync(path.join(libTo, f), { recursive: true, force: true });
     console.log(`  src-tauri/lib/${f} retiré (absent de Kaona Video pour Mac)`);
 }
@@ -230,6 +215,8 @@ for (const f of dylibs) {
     madeFrom[f] = { size, mtimeMs };
     copied += 1;
 }
+// Licence texts and sources of libmpv go in the same folder, hence into the app (bundle.resources « lib/* »).
+writeMacLibmpvNotices(libTo);
 fs.mkdirSync(targetDir, { recursive: true });
 fs.writeFileSync(libRecord, JSON.stringify(Object.fromEntries(dylibs.map((f) => [f, madeFrom[f]])), null, 2) + '\n');
 // Signed before the build, with the keychain as it is: the build empties its list (below). An
@@ -275,23 +262,24 @@ if (env.APPLE_CERTIFICATE) {
     }
 }
 
-// The app only (and its update archive), as Kaona Music on the Mac. Not tauri.release.conf.json:
-// its beforeBuildCommand would build Kaona Music's own page, where Kaona Player takes
-// dist-player/ as it is; its one other setting, the update archive, is given here.
+// The app only, as Kaona Music on the Mac. Not tauri.release.conf.json: its beforeBuildCommand would
+// build Kaona Music's own page, where Kaona Player takes dist-player/ as it is. The update archive is
+// made below, from the notarized app.
 const appPath = path.join(bundleDir, `${product}.app`);
-const tgz = `${appPath}.tar.gz`;
-const sig = `${tgz}.sig`;
-console.log(`→ build de ${product} ${version}, artefact de mise à jour signé`);
+console.log(`→ build de ${product} ${version}, sans signature de mise à jour`);
 const started = Date.now();
 {
     const r = spawnSync(process.execPath, [tauri, 'build', '--bundles', 'app',
         '--config', path.join(root, 'src-tauri/tauri.player.conf.json'),
         '--config', path.join(root, 'src-tauri/tauri.player.macos.conf.json'),
-        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: true } }), ...localConfigArgs(root, 'player')], { cwd: root, env, stdio: 'inherit' });
+        '--config', JSON.stringify({ ...(asked ? { version: asked } : {}), bundle: { createUpdaterArtifacts: false } }), ...localConfigArgs(root, 'player')], { cwd: root, env, stdio: 'inherit' });
     restoreKeychains();
     if (r.status !== 0) fail('le build a échoué');
 }
-for (const f of [path.join(appPath, 'Contents', 'Info.plist'), tgz, sig]) if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < started - 2000) fail(`${path.relative(bundleDir, f)} ne sort pas de ce build`);
+{
+    const plist = path.join(appPath, 'Contents', 'Info.plist');
+    if (!fs.existsSync(plist) || fs.statSync(plist).mtimeMs < started - 2000) fail(`${path.relative(bundleDir, plist)} ne sort pas de ce build`);
+}
 // Tauri may rewrite tracked files (Cargo.toml's features, after the configuration): put back as
 // committed, and said, for the next build starts from a clean folder.
 {
@@ -312,14 +300,24 @@ for (const f of [path.join(appPath, 'Contents', 'Info.plist'), tgz, sig]) if (!f
     const carried = fs.existsSync(libDir) ? fs.readdirSync(libDir).filter((f) => f.endsWith('.dylib')).sort() : [];
     const missing = dylibs.filter((f) => !carried.includes(f));
     if (missing.length) fail(`Contents/Resources/lib : ${missing.length} bibliothèque(s) sur ${dylibs.length} absente(s) (${missing.slice(0, 3).join(', ')}) : bundle.resources « lib/* » ?`);
+    const noNotice = LIBMPV_NOTICES.filter((n) => !fs.existsSync(path.join(libDir, n)));
+    if (noNotice.length) fail(`Contents/Resources/lib : textes de licence de libmpv absents (${noNotice.join(', ')})`);
     const unsigned = carried.filter((f) => !ours(codeSignature(path.join(libDir, f))));
     if (unsigned.length) fail(`Contents/Resources/lib : ${unsigned.length} bibliothèque(s) sans la signature Developer ID durcie (${unsigned.slice(0, 3).join(', ')})`);
     console.log(`→ signatures vérifiées : l’app et ses ${carried.length} bibliothèques (Developer ID, durcissement, horodatage)`);
 }
 
 // Notarized here, the keychains back in place (release-desktop.mjs, notarizeMac). Apple's ticket
-// is stapled on the app (it opens without a network too), then the update archive, made by tauri
-// before, is made again from it and signed again.
+// is stapled on the app (it opens without a network too), then the update archive is made from it.
+// Names without spaces, unique per version and platform: the ones the channel serves.
+const delivery = path.join(root, 'livraison');
+const tgzName = `KaonaPlayer_${version}_${platformKey}.app.tar.gz`;
+const zipName = `KaonaPlayer_${version}_${platformKey}.zip`;
+const tgz = path.join(delivery, tgzName);
+const handZip = path.join(delivery, zipName);
+fs.mkdirSync(delivery, { recursive: true });
+// A .sig of an earlier build of this version would not match the new archive.
+for (const f of [tgz, `${tgz}.sig`, handZip]) fs.rmSync(f, { force: true });
 {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kaona-player-notary-'));
     const zip = path.join(tmp, 'KaonaPlayer.zip');
@@ -338,14 +336,9 @@ for (const f of [path.join(appPath, 'Contents', 'Info.plist'), tgz, sig]) if (!f
     execFileSync('xcrun', ['stapler', 'validate', appPath], { stdio: ['ignore', 'ignore', 'inherit'] });
     const gk = spawnSync('spctl', ['-a', '-vv', appPath], { encoding: 'utf8' });
     if (gk.status !== 0 || !/Notarized Developer ID/.test(gk.stderr)) fail('Gatekeeper refuse l’app : ' + String(gk.stderr).trim());
-    for (const f of [tgz, sig]) fs.rmSync(f, { force: true });
-    execFileSync('tar', ['--no-mac-metadata', '-czf', tgz, '-C', bundleDir, path.basename(appPath)], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-    const sg = spawnSync(process.execPath, [tauri, ...signArgs(tgz, version)], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
-    if (sg.status !== 0 || !fs.existsSync(sig)) fail('signature de l’archive de mise à jour impossible');
-    console.log('→ ticket agrafé, Gatekeeper l’accepte, archive de mise à jour refaite et signée');
+    execFileSync('tar', ['--no-mac-metadata', '-czf', tgz, '-C', bundleDir, path.basename(appPath)], { env: { ...env, COPYFILE_DISABLE: '1' } });
+    console.log('→ ticket agrafé, Gatekeeper l’accepte, archive de mise à jour faite (pas encore signée)');
 }
-const handZip = path.join(bundleDir, `${product}.zip`);
-fs.rmSync(handZip, { force: true });
 execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, handZip]);
 {
     // The app inside is the stapled one: Gatekeeper accepts it once unpacked, offline too.
@@ -355,85 +348,20 @@ execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, h
     fs.rmSync(check, { recursive: true, force: true });
     if (gk.status !== 0 || !/Notarized Developer ID/.test(gk.stderr)) fail('le .zip à télécharger : Gatekeeper refuse l’app qu’il contient : ' + String(gk.stderr).trim());
 }
-const zipData = fs.readFileSync(handZip);
-const zipName = `KaonaPlayer_${version}_${platformKey}.zip`;
-console.log(`→ ${zipName} : l’app notarisée et agrafée, ${(zipData.length / 1e6).toFixed(1)} Mo, SHA-256 ${crypto.createHash('sha256').update(zipData).digest('hex')}`);
-
-// The check the installed app makes before installing (minisign, prehashed): a signature that
-// would be refused is not sent (release-player.mjs).
-const signature = fs.readFileSync(sig, 'utf8').trim();
-{ const p = signedVersionProblem(signature, version); if (p) fail(p); }
-const data = fs.readFileSync(tgz);
-function signatureProblem(bytes, sigB64, pubB64) {
-    try {
-        const text = (b64) => Buffer.from(b64, 'base64').toString('utf8').split(/\r?\n/);
-        const pk = Buffer.from(text(pubB64)[1], 'base64');      // "Ed", key id (8), key (32)
-        const lines = text(sigB64);
-        const s = Buffer.from(lines[1], 'base64');                // algorithm (2), key id (8), signature (64)
-        if (pk.length !== 42 || s.length !== 74) return 'format inattendu';
-        if (!s.subarray(2, 10).equals(pk.subarray(2, 10))) return 'signée par une autre clé que celle de l’app (tauri.conf.json)';
-        const key = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), pk.subarray(10)]), format: 'der', type: 'spki' });
-        const alg = s.subarray(0, 2).toString('latin1');
-        const message = alg === 'ED' ? crypto.createHash('blake2b512').update(bytes).digest() : bytes;
-        if (!crypto.verify(null, message, key, s.subarray(10))) return 'ne correspond pas à l’archive';
-        const trusted = Buffer.from(String(lines[2] || '').replace(/^trusted comment: /, ''), 'utf8');
-        if (!crypto.verify(null, Buffer.concat([s.subarray(10), trusted]), key, Buffer.from(lines[3] || '', 'base64'))) return 'commentaire signé faux';
-        return null;
-    } catch (e) {
-        return `illisible (${e.message})`;
-    }
-}
-const problem = signatureProblem(data, signature, updater.pubkey);
-if (problem) fail(`signature de ${path.basename(tgz)} : ${problem}`);
 
 // A copy to install by hand (dragged into Applications), replaced at each build.
-const delivered = path.join(root, 'livraison', `${product}.app`);
+const delivered = path.join(delivery, `${product}.app`);
 fs.rmSync(delivered, { recursive: true, force: true });
-fs.mkdirSync(path.dirname(delivered), { recursive: true });
 execFileSync('ditto', [appPath, delivered]);
 console.log(`→ copie à installer à la main : ${delivered}`);
 
-// A name without spaces, unique per version and platform.
-const name = `KaonaPlayer_${version}_${platformKey}.app.tar.gz`;
-let notes = env.RELEASE_NOTES || '';
-// The notes the PC sent (release-player-macos.mjs, RELEASE_NOTES there), read once.
-{
-    const sent = path.join(os.homedir(), 'kaona-player-macos-release.notes');
-    if (!notes) { try { notes = fs.readFileSync(sent, 'utf8').trim(); } catch { /* none: the commits' subjects */ } }
-    fs.rmSync(sent, { force: true });
-}
-if (!notes) { try { notes = releaseNotes(git('log', '-12', '--format=%s').split('\n')); } catch { notes = ''; } }
-
-console.log(`→ ${path.basename(tgz)} (${(data.length / 1e6).toFixed(1)} Mo, signature vérifiée) → ${api}/v1/updates/player/files/${name}`);
-console.log(`  notes : ${notes || '(aucune)'}`);
-if (dry) { console.log('(essai : rien n’est envoyé)'); process.exit(0); }
-
-async function put(pathname, body, type) {
-    const res = await fetch(target.putBase + pathname, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
-    const text = await res.text();
-    if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
-    return text;
-}
-await put(`/v1/updates/player/files/${encodeURIComponent(name)}`, data, 'application/octet-stream');
-// The .zip to download by hand, beside it: in the channel's files, not in the manifest (the updater takes the .tar.gz).
-await put(`/v1/updates/player/files/${encodeURIComponent(zipName)}`, zipData, 'application/zip');
-// kaona-api keeps the platforms not sent (windows-x86_64): each has its own version.
-const platforms = { [platformKey]: { file: name, signature } };
-await put('/v1/updates/player/manifest', JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }), 'application/json');
-
-// What an installed Kaona Player for Mac is told now, asking as it does (its endpoint, from an
-// older version), and the file it will fetch.
-const asks = new URL(endpoints[0].replace('{{target}}', 'darwin').replace('{{arch}}', 'aarch64').replace('{{current_version}}', '0.0.0').replace('{{bundle_type}}', 'app'));
-const res = await fetch(api + asks.pathname + asks.search);
-const offer = res.status === 200 ? await res.json() : null;
-if (!offer || offer.version !== version || offer.signature !== signature) fail(`le canal player ne propose pas ${version} pour ${platformKey} (HTTP ${res.status})`);
-const headRes = await fetch(offer.url, { method: 'HEAD' });
-const size = headRes.headers.get('content-length');
-if (!headRes.ok || (size !== null && Number(size) !== data.length)) fail(`${offer.url} : HTTP ${headRes.status}, taille ${size} au lieu de ${data.length}`);
-{
-    const z = await fetch(`${api}/v1/updates/player/files/${encodeURIComponent(zipName)}`, { method: 'HEAD' });
-    const zs = z.headers.get('content-length');
-    if (!z.ok || (zs !== null && Number(zs) !== zipData.length)) fail(`${zipName} : HTTP ${z.status}, taille ${zs} au lieu de ${zipData.length}`);
-    console.log(`✓ ${zipName} en ligne : ${api}/v1/updates/player/files/${zipName}`);
-}
-console.log(`✓ ${product} ${version} publié pour ${platformKey}. Les Kaona Player installés sur Mac le proposeront au prochain lancement.`);
+// What the PC takes back (release-player-macos.mjs) and checks on arrival.
+const files = [tgz, handZip].map((f) => {
+    const data = fs.readFileSync(f);
+    return { name: path.basename(f), size: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex') };
+});
+fs.writeFileSync(path.join(delivery, 'kaona-player-macos.json'), JSON.stringify({ version, commit: head, files }, null, 2) + '\n');
+for (const f of files) console.log(`→ livraison/${f.name} : ${(f.size / 1e6).toFixed(1)} Mo, SHA-256 ${f.sha256}`);
+console.log(`✓ ${product} ${version} construit pour ${platformKey}, pas publié`);
+if (dry) console.log('(essai : construction à ne pas publier)');
+else console.log(`  signer et publier, sur le PC : node scripts/release-player.mjs --artifact="livraison/${tgzName}"${asked ? ` --version=${asked}` : ''}`);

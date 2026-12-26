@@ -1,14 +1,15 @@
 package fr.lucasmoreau.kaona.player
 
 /**
- * Whether a downloaded update may go to Android's installer (KaonaPlugin.installApk),
+ * Whether a downloaded update may go to Android's installer (KaonaPlugin.installApk,
+ * and KaonaVideoPlayer.downloadAndInstallUpdate on a TV),
  * without Android: tested on the JVM (ApkRulesTest.kt).
  *
  * Android only keeps the same signer and refuses a downgrade for the SAME package:
  * an APK under another package name would install as a new app after a single
  * confirmation. So Kaona checks it first: the same package, a newer versionCode,
  * the same set of certificates (SHA-256), and refuses when the certificates cannot
- * be read (never "let Android decide", unlike the TV's KaonaVideoPlayer.checkUpdateApk).
+ * be read (never "let Android decide").
  */
 object ApkRules {
   fun refusal(

@@ -5,6 +5,7 @@
 // Jellyfin de l'admin. Construit à la main (createElement), comme towatch-video.js ;
 // son CSS est dans admin-dash.css (chargé par main.js).
 
+import { L, dateLocale } from './i18n.js';
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -25,8 +26,8 @@ const KIND_NAMES = {
 };
 const DEVICE_NAMES = { tv: 'TV', phone: 'téléphone', pc: 'ordinateur', tablet: 'tablette', web: 'navigateur' };
 
-const dateFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dateFmt = { format: (d) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d) };
+const timeFmt = { format: (d) => new Intl.DateTimeFormat(dateLocale(), { hour: '2-digit', minute: '2-digit' }).format(d) };
 const when = (iso) => (iso ? dateFmt.format(new Date(iso)) : '');
 const hour = (iso) => (iso ? timeFmt.format(new Date(iso)) : '');
 const minutesBetween = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
@@ -49,8 +50,8 @@ const clock = (sec) => {
 /** Le résumé d'une séance, en clair : « 15 lancements, dont 12 en 11 min (15:48 à 15:59) ». */
 export function viewingNote(v) {
     if (!v || !v.starts) return '';
-    if (!v.burst) return v.restarts ? `${v.starts} lancements` : '';
-    return `${v.starts} lancements, dont ${v.burst.starts} en ${minutesBetween(v.burst.from, v.burst.to) || 1} min (${hour(v.burst.from)} à ${hour(v.burst.to)})`;
+    if (!v.burst) return v.restarts ? L('{n} lancements', { n: v.starts }) : '';
+    return L('{n} lancements, dont {m} en {min} min ({de} à {a})', { n: v.starts, m: v.burst.starts, min: minutesBetween(v.burst.from, v.burst.to) || 1, de: hour(v.burst.from), a: hour(v.burst.to) });
 }
 
 /**
@@ -82,8 +83,8 @@ export async function reportIncident(kaona, { session, kind, code = '', http = 0
 /** La carte du tableau de bord (admin seulement). `get(path)` lit une route /admin/v1/suivi/… */
 export function adminDashboard({ get }) {
     const card = el('div', 'card-panel kvdash');
-    card.append(el('h2', 'card-panel__title', 'Tableau de bord'));
-    card.append(el('p', 'card-panel__desc', 'Qui regarde quoi, l’état du serveur et les lectures qui coupent. Réservé à l’administrateur.'));
+    card.append(el('h2', 'card-panel__title', L('Tableau de bord')));
+    card.append(el('p', 'card-panel__desc', L('Qui regarde quoi, l’état du serveur et les lectures qui coupent. Réservé à l’administrateur.')));
 
     const block = (title) => {
         const b = el('section', 'kvdash__block');
@@ -94,7 +95,7 @@ export function adminDashboard({ get }) {
         card.append(b);
         return { head, body };
     };
-    const fail = (body, err) => body.replaceChildren(el('p', 'kvdash__error', `Erreur : ${(err && err.message) || err}`));
+    const fail = (body, err) => body.replaceChildren(el('p', 'kvdash__error', L('Erreur : {e}', { e: (err && err.message) || err })));
     // Une réponse inattendue (un champ absent) : le bloc dit l'erreur au lieu de rester sur « Chargement… ».
     const guarded = (body, fn) => (r) => {
         try {
@@ -106,7 +107,7 @@ export function adminDashboard({ get }) {
     let histTicket = 0;
     const empty = (body, text) => body.replaceChildren(el('p', 'kvdash__dim', text));
     const refreshBtn = (head, fn) => {
-        const b = el('button', 'kvdash__refresh', 'Actualiser');
+        const b = el('button', 'kvdash__refresh', L('Actualiser'));
         b.type = 'button';
         b.addEventListener('click', fn);
         head.append(b);
@@ -127,7 +128,7 @@ export function adminDashboard({ get }) {
                             .filter(Boolean)
                             .join(' · ');
                         row.append(el('span', 'kvdash__dim', how));
-                        if (s.transcode && s.transcode.reasons && s.transcode.reasons.length) row.title = `Raisons : ${s.transcode.reasons.join(', ')}`;
+                        if (s.transcode && s.transcode.reasons && s.transcode.reasons.length) row.title = L('Raisons : {e}', { e: s.transcode.reasons.join(', ') });
                         return row;
                     })
                 );
@@ -148,8 +149,8 @@ export function adminDashboard({ get }) {
                     rows.push(row);
                 };
                 line('Allumé', `depuis ${sinceText(r.nas.bootAt)} (${when(r.nas.bootAt)})`);
-                line('Jellyfin', r.jellyfin.ok ? `répond${r.jellyfin.version ? `, version ${r.jellyfin.version}` : ''}` : 'ne répond pas', !r.jellyfin.ok);
-                line('Demandes Seerr', r.seerr.ok ? `${r.seerr.pending} en attente${r.seerr.processing ? `, ${r.seerr.processing} en cours` : ''}` : r.seerr.configured === false ? 'clé absente de la configuration' : 'Seerr ne répond pas', r.seerr.ok && r.seerr.pending > 0);
+                line('Jellyfin', r.jellyfin.ok ? (r.jellyfin.version ? L('répond, version {v}', { v: r.jellyfin.version }) : L('répond')) : 'ne répond pas', !r.jellyfin.ok);
+                line('Demandes Seerr', r.seerr.ok ? `${L('{n} en attente', { n: r.seerr.pending })}${r.seerr.processing ? `, ${L('{n} en cours', { n: r.seerr.processing })}` : ''}` : r.seerr.configured === false ? 'clé absente de la configuration' : 'Seerr ne répond pas', r.seerr.ok && r.seerr.pending > 0);
                 const ev = (r.evenements || []).slice(0, 12);
                 if (ev.length) {
                     const list = el('ul', 'kvdash__events');
@@ -158,7 +159,7 @@ export function adminDashboard({ get }) {
                         const li = el('li', e.kind === 'down' ? 'is-warn' : '', `${when(e.at)} · ${what}`);
                         list.append(li);
                     }
-                    rows.push(el('p', 'kvdash__subtitle', 'Démarrages et pannes (vus toutes les 5 min par kaona-api)'), list);
+                    rows.push(el('p', 'kvdash__subtitle', L('Démarrages et pannes (vus toutes les 5 min par kaona-api)')), list);
                 }
                 nas.body.replaceChildren(...rows);
             }),
@@ -169,9 +170,9 @@ export function adminDashboard({ get }) {
     // Historique d'une personne
     const hist = block('Historique de visionnage');
     const pick = el('select', 'select kvdash__select');
-    pick.setAttribute('aria-label', 'Personne');
+    pick.setAttribute('aria-label', L('Personne'));
     const span = el('select', 'select kvdash__select');
-    span.setAttribute('aria-label', 'Période');
+    span.setAttribute('aria-label', L('Période'));
     for (const [v, t] of [['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['365', 'Un an']]) {
         const o = el('option', '', t);
         o.value = v;
@@ -181,16 +182,16 @@ export function adminDashboard({ get }) {
     hist.head.append(pick, span);
     const loadHistory = () => {
         if (!pick.value) { histTicket++; return empty(hist.body, 'Choisissez une personne.'); }
-        hist.body.replaceChildren(el('p', 'kvdash__dim', 'Lecture du journal de Jellyfin…'));
+        hist.body.replaceChildren(el('p', 'kvdash__dim', L('Lecture du journal de Jellyfin…')));
         const ticket = ++histTicket;
         return get(`/historique?utilisateur=${encodeURIComponent(pick.value)}&jours=${span.value}`).then(
             guarded(hist.body, (r) => {
                 if (ticket !== histTicket) return;
                 const list = (r && r.viewings) || [];
-                if (!list.length) return empty(hist.body, `Aucune lecture sur ${span.options[span.selectedIndex].textContent}.`);
+                if (!list.length) return empty(hist.body, L('Aucune lecture sur {periode}.', { periode: span.options[span.selectedIndex].textContent }));
                 const seen = list.filter((v) => v.seen).length;
                 const bumpy = list.filter((v) => v.burst).length;
-                const sum = el('p', 'kvdash__dim', `${list.length} séances, ${seen} titres vus en entier${bumpy ? `, ${bumpy} avec des relances en rafale` : ''}.${r.tronque ? ' Seules les plus récentes sont montrées.' : ''}`);
+                const sum = el('p', 'kvdash__dim', (bumpy ? L('{a} séances, {b} titres vus en entier, {c} avec des relances en rafale.', { a: list.length, b: seen, c: bumpy }) : L('{a} séances, {b} titres vus en entier.', { a: list.length, b: seen })) + (r.tronque ? L(' Seules les plus récentes sont montrées.') : ''));
                 const rows = list.map((v) => {
                     const row = el('div', 'kvdash__row kvdash__viewing' + (v.burst ? ' is-warn' : ''));
                     row.append(el('span', 'kvdash__when', when(v.start)));
@@ -212,7 +213,7 @@ export function adminDashboard({ get }) {
         get('/utilisateurs').then(
             (r) => {
                 const users = (r && r.users) || [];
-                pick.replaceChildren(el('option', '', 'Personne…'));
+                pick.replaceChildren(el('option', '', L('Personne…')));
                 pick.firstChild.value = '';
                 for (const u of users) {
                     const o = el('option', '', u.name);
@@ -234,10 +235,10 @@ export function adminDashboard({ get }) {
                 inc.body.replaceChildren(
                     ...list.slice(0, 100).map((i) => {
                         const row = el('div', 'kvdash__row');
-                        row.append(el('span', 'kvdash__when', when(i.at)), el('span', 'kvdash__who', i.user || '?'), el('span', 'kvdash__what', i.title || 'titre inconnu'));
+                        row.append(el('span', 'kvdash__when', when(i.at)), el('span', 'kvdash__who', i.user || '?'), el('span', 'kvdash__what', i.title || L('titre inconnu')));
                         const info = [
                             KIND_NAMES[i.kind] || i.kind,
-                            i.positionSec ? `à ${clock(i.positionSec)}` : '',
+                            i.positionSec ? L('à {time}', { time: clock(i.positionSec) }) : '',
                             [i.client, DEVICE_NAMES[i.device] || '', i.version].filter(Boolean).join(' '),
                             i.code,
                         ]
@@ -252,7 +253,7 @@ export function adminDashboard({ get }) {
         );
     refreshBtn(inc.head, loadIncidents);
 
-    for (const b of [now, nas, inc]) b.body.append(el('p', 'kvdash__dim', 'Chargement…'));
+    for (const b of [now, nas, inc]) b.body.append(el('p', 'kvdash__dim', L('Chargement…')));
     loadSessions();
     loadNas();
     loadUsers();
@@ -266,10 +267,10 @@ export function adminDashboard({ get }) {
 const AGE_CHOICES = [['', 'Aucune limite'], ['6', '6 ans'], ['10', '10 ans'], ['11', '11 ans'], ['12', '12 ans'], ['14', '14 ans'], ['16', '16 ans']];
 export function ageLimitsCard({ list, save, applyJellyfin }) {
     const card = el('div', 'card-panel kvdash kvages');
-    card.append(el('h2', 'card-panel__title', 'Âge des profils'));
-    card.append(el('p', 'card-panel__desc', 'Pour un profil d’enfant : la recherche, Découvrir, « Pour vous », « Prochainement » et les demandes ne gardent que les titres de son âge (classification française, sinon américaine). Le bouton « Jellyfin » règle aussi le contrôle parental de la bibliothèque.'));
+    card.append(el('h2', 'card-panel__title', L('Âge des profils')));
+    card.append(el('p', 'card-panel__desc', L('Pour un profil d’enfant : la recherche, Découvrir, « Pour vous », « Prochainement » et les demandes ne gardent que les titres de son âge (classification française, sinon américaine). Le bouton « Jellyfin » règle aussi le contrôle parental de la bibliothèque.')));
     const body = el('div', 'kvdash__block');
-    body.append(el('p', 'kvdash__dim', 'Lecture des profils…'));
+    body.append(el('p', 'kvdash__dim', L('Lecture des profils…')));
     card.append(body);
 
     const rowOf = (u) => {
@@ -277,7 +278,7 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
         row.append(el('span', 'kvdash__who', u.name));
         const controls = el('span', 'kvages__controls');
         const age = el('select', 'select kvdash__select');
-        age.setAttribute('aria-label', `Âge de ${u.name}`);
+        age.setAttribute('aria-label', L('Âge de {nom}', { nom: u.name }));
         for (const [v, t] of AGE_CHOICES) {
             const o = el('option', '', t);
             o.value = v;
@@ -285,7 +286,7 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
             age.append(o);
         }
         if (u.maxAge != null && !AGE_CHOICES.some(([v]) => v === String(u.maxAge))) {
-            const o = el('option', '', `${u.maxAge} ans`);
+            const o = el('option', '', L('{n} ans', { n: u.maxAge }));
             o.value = String(u.maxAge);
             o.selected = true;
             age.append(o);
@@ -294,22 +295,22 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
         const unrated = el('input');
         unrated.type = 'checkbox';
         unrated.checked = u.hideUnrated !== false;
-        unratedLabel.append(unrated, document.createTextNode(' cacher les titres sans classification'));
+        unratedLabel.append(unrated, document.createTextNode(L(' cacher les titres sans classification')));
         const jf = el('button', 'kvdash__refresh', 'Jellyfin');
         jf.type = 'button';
-        jf.title = 'Régler le contrôle parental de Jellyfin pareil';
+        jf.title = L('Régler le contrôle parental de Jellyfin pareil');
         const status = el('span', 'kvdash__dim');
         const paint = () => {
             unratedLabel.hidden = !age.value;
         };
         const store = async () => {
-            status.textContent = 'Enregistrement…';
+            status.textContent = L('Enregistrement…');
             try {
                 const r = await save(u.userId, { maxAge: age.value === '' ? null : Number(age.value), hideUnrated: unrated.checked });
-                status.textContent = r.maxAge == null ? 'Aucune limite dans Kaona.' : `Limite de ${r.maxAge} ans dans Kaona.`;
+                status.textContent = r.maxAge == null ? L('Aucune limite dans Kaona.') : L('Limite de {n} ans dans Kaona.', { n: r.maxAge });
                 u.maxAge = r.maxAge;
             } catch (e) {
-                status.textContent = `Erreur : ${(e && e.message) || e}`;
+                status.textContent = L('Erreur : {e}', { e: (e && e.message) || e });
             }
             paint();
         };
@@ -319,7 +320,7 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
         jf.addEventListener('click', async () => {
             if (!armed) {
                 armed = true;
-                jf.textContent = u.maxAge == null ? 'Confirmer : retirer la limite dans Jellyfin' : `Confirmer : ${u.maxAge} ans dans Jellyfin`;
+                jf.textContent = u.maxAge == null ? L('Confirmer : retirer la limite dans Jellyfin') : L('Confirmer : {n} ans dans Jellyfin', { n: u.maxAge });
                 setTimeout(() => {
                     armed = false;
                     jf.textContent = 'Jellyfin';
@@ -328,12 +329,12 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
             }
             armed = false;
             jf.disabled = true;
-            status.textContent = 'Réglage de Jellyfin…';
+            status.textContent = L('Réglage de Jellyfin…');
             try {
                 const r = await applyJellyfin(u.userId);
-                status.textContent = r.maxParentalRating == null ? 'Jellyfin : plus de limite.' : `Jellyfin : classification maximale ${r.maxParentalRating}${(r.blockUnrated || []).length ? ', titres sans classification bloqués' : ''}.`;
+                status.textContent = r.maxParentalRating == null ? L('Jellyfin : plus de limite.') : (r.blockUnrated || []).length ? L('Jellyfin : classification maximale {n}, titres sans classification bloqués.', { n: r.maxParentalRating }) : L('Jellyfin : classification maximale {n}.', { n: r.maxParentalRating });
             } catch (e) {
-                status.textContent = `Erreur : ${(e && e.message) || e}`;
+                status.textContent = L('Erreur : {e}', { e: (e && e.message) || e });
             }
             jf.disabled = false;
             jf.textContent = 'Jellyfin';
@@ -347,10 +348,10 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
     list().then(
         (r) => {
             const users = ((r && r.users) || []).filter((u) => !u.admin);
-            if (!users.length) return body.replaceChildren(el('p', 'kvdash__dim', 'Aucun profil hors administrateur.'));
+            if (!users.length) return body.replaceChildren(el('p', 'kvdash__dim', L('Aucun profil hors administrateur.')));
             body.replaceChildren(...users.map(rowOf));
         },
-        (e) => body.replaceChildren(el('p', 'kvdash__error', `Erreur : ${(e && e.message) || e}`))
+        (e) => body.replaceChildren(el('p', 'kvdash__error', L('Erreur : {e}', { e: (e && e.message) || e })))
     );
     return card;
 }
@@ -364,7 +365,7 @@ const gb = (n) => (Number(n) > 0 ? `${(Number(n) / 1073741824).toFixed(1).replac
 const titleKey = (s) => String(s || '').normalize('NFC').replace(/[‘’ʼ]/g, "'").trim().toLowerCase();
 export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => {}, toast = () => {} }) {
     const card = el('div', 'card-panel kvdash kvfile');
-    card.append(el('h2', 'card-panel__title', 'Fichier sur le serveur'));
+    card.append(el('h2', 'card-panel__title', L('Fichier sur le serveur')));
     const body = el('div', 'kvdash__block');
     card.append(body);
     const line = (label, value, warn = false) => {
@@ -373,8 +374,8 @@ export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => 
         return row;
     };
     const refresh = () => {
-        body.replaceChildren(el('p', 'kvdash__dim', 'Lecture du serveur…'));
-        load().then(paint, (e) => body.replaceChildren(el('p', 'kvdash__error', `Erreur : ${(e && e.message) || e}`)));
+        body.replaceChildren(el('p', 'kvdash__dim', L('Lecture du serveur…')));
+        load().then(paint, (e) => body.replaceChildren(el('p', 'kvdash__error', L('Erreur : {e}', { e: (e && e.message) || e }))));
     };
     const paint = (f) => {
         const plan = f.plan || {};
@@ -385,26 +386,26 @@ export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => 
                 f.exists === false
                     ? 'introuvable sur le disque : déjà supprimé, Jellyfin ne le sait pas encore'
                     : f.exists
-                    ? `présent${f.size ? ` (${gb(f.size)})` : ''}`
+                    ? f.size ? L('présent ({taille})', { taille: gb(f.size) }) : L('présent')
                     : 'non vérifiable d’ici',
                 f.exists === false
             ),
-            f.disk ? line('Disque', `${f.disk.name} · ${f.disk.freeGb} Go libres sur ${f.disk.totalGb} Go`) : null,
+            f.disk ? line('Disque', `${f.disk.name} · ${L('{libre} Go libres sur {total} Go', { libre: f.disk.freeGb, total: f.disk.totalGb })}`) : null,
             // `radarr` : le nom du champ de kaona-api (le service qui suit les films).
             line('Suivi', f.radarr ? (f.radarr.hasFile ? 'suivi, fichier présent' : 'suivi, sans fichier') : 'pas suivi'),
             line('Seerr', f.seerr && f.seerr.mediaId ? 'le connaît (disponible ou demandé)' : 'ne le connaît pas : il peut être demandé'),
-            plan.refused ? line('Suppression', `impossible d’ici : ${plan.refused}`, true) : null,
+            plan.refused ? line('Suppression', L('impossible d’ici : {e}', { e: plan.refused }), true) : null,
         ].filter(Boolean);
         const actions = el('div', 'kvfile__actions');
         if (onQuality && f.radarr && f.exists !== false) {
-            const q = el('button', 'btn', 'Meilleure version…');
+            const q = el('button', 'btn', L('Meilleure version…'));
             q.type = 'button';
-            q.title = 'Chercher une autre version et remplacer celle-ci';
+            q.title = L('Chercher une autre version et remplacer celle-ci');
             q.addEventListener('click', () => onQuality());
             actions.append(q);
         }
         if (!plan.refused) {
-            const del = el('button', 'btn kvfile__danger', f.exists === false ? 'Retirer de Jellyfin…' : 'Supprimer du serveur…');
+            const del = el('button', 'btn kvfile__danger', f.exists === false ? L('Retirer de Jellyfin…') : L('Supprimer du serveur…'));
             del.type = 'button';
             del.addEventListener('click', () => confirmBox(f));
             actions.append(del);
@@ -419,7 +420,7 @@ export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => 
         if (p.jellyfin === 'effacer le dossier') parts.push('Jellyfin efface le dossier du film, sans corbeille');
         else parts.push('Jellyfin le retire de la bibliothèque');
         if (p.seerr) parts.push('Seerr l’oublie');
-        return `« ${f.title} » : ${parts.join(', ')}. Il pourra ensuite être redemandé.`;
+        return L('« {titre} » : {etapes}. Il pourra ensuite être redemandé.', { titre: f.title, etapes: parts.map((x) => L(x)).join(', ') });
     };
     // La confirmation, sur place : taper le titre exact ; rien ne part avant ; une seule demande à la fois.
     const confirmBox = (f) => {
@@ -427,12 +428,12 @@ export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => 
         const box = el('div', 'kvfile__confirm');
         box.append(el('p', null, planText(f)));
         const input = el('input', 'search-input');
-        input.placeholder = `Tape « ${f.title} » pour confirmer`;
-        input.setAttribute('aria-label', 'Titre du film, pour confirmer');
-        const go = el('button', 'btn kvfile__danger', f.exists === false ? 'Retirer' : 'Supprimer');
+        input.placeholder = L('Tape « {titre} » pour confirmer', { titre: f.title });
+        input.setAttribute('aria-label', L('Titre du film, pour confirmer'));
+        const go = el('button', 'btn kvfile__danger', f.exists === false ? L('Retirer') : L('Supprimer'));
         go.type = 'button';
         go.disabled = true;
-        const cancel = el('button', 'btn', 'Annuler');
+        const cancel = el('button', 'btn', L('Annuler'));
         cancel.type = 'button';
         let busy = false;
         input.addEventListener('input', () => {
@@ -443,21 +444,21 @@ export function nasFileCard({ load, remove, onQuality = null, onDeleted = () => 
             if (busy || titleKey(input.value) !== titleKey(f.title)) return;
             busy = true;
             go.disabled = input.disabled = cancel.disabled = true;
-            go.textContent = 'Suppression… (jusqu’à 2 minutes)';
+            go.textContent = L('Suppression… (jusqu’à 2 minutes)');
             try {
                 const r = await remove(input.value.trim());
-                box.replaceChildren(...(r.steps || []).map((s) => el('p', 'kvdash__dim', `${s.ok ? '✓' : '✗'} ${s.step} : ${s.detail}`)));
-                toast(r.ok ? `« ${f.title} » supprimé : il peut être redemandé` : `Suppression incomplète de « ${f.title} » (voir le détail)`);
+                box.replaceChildren(...(r.steps || []).map((s) => el('p', 'kvdash__dim', `${s.ok ? L('Fait') : L('Échec')} · ${s.step} : ${s.detail}`)));
+                toast(r.ok ? L('« {titre} » supprimé : il peut être redemandé', { titre: f.title }) : L('Suppression incomplète de « {titre} » (voir le détail)', { titre: f.title }));
                 if (r.ok) onDeleted(r);
                 else {
-                    const again = el('button', 'btn', 'Relire l’état');
+                    const again = el('button', 'btn', L('Relire l’état'));
                     again.type = 'button';
                     again.addEventListener('click', refresh);
                     box.append(again);
                 }
             } catch (e) {
                 // L'état a pu changer côté serveur (une demande arrivée au bout du délai) : on le relit.
-                toast(`Suppression impossible : ${(e && e.message) || e}`);
+                toast(L('Suppression impossible : {e}', { e: (e && e.message) || e }));
                 refresh();
             }
         });

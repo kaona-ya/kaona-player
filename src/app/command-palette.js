@@ -101,7 +101,7 @@ export function buildPaletteItems({ query = '', library, actions = [], limit = 2
     return out.slice(0, limit);
 }
 
-export function defaultPaletteActions({ getPlayer, go, radio, sleep, library, toast }) {
+export function defaultPaletteActions({ getPlayer, go, openSettings = null, radio, sleep, library, toast }) {
     // The song playing, for « Radio de ce titre » (its page, radio-view.js, as the track menu does).
     const p = getPlayer && getPlayer();
     const nowId = p && typeof p.state === 'function' ? p.state().track : '';
@@ -160,12 +160,12 @@ export function defaultPaletteActions({ getPlayer, go, radio, sleep, library, to
         },
         {
             id: 'act:settings', title: tr('commandPalette.settings'), sub: tr('commandPalette.settingsSub'), icon: '⚙', keywords: 'reglages parametres settings',
-            run: () => go && go('/settings'),
+            run: () => (openSettings ? openSettings() : go && go('/settings')),
         },
     ].filter(Boolean);
 }
 
-export function setupCommandPalette({ library, getPlayer, go, radio, sleep, toast }) {
+export function setupCommandPalette({ library, getPlayer, go, openSettings = null, radio, sleep, toast }) {
     let veil = null;
     let prevFocus = null;
     let activeIdx = 0;
@@ -201,7 +201,7 @@ export function setupCommandPalette({ library, getPlayer, go, radio, sleep, toas
     function open() {
         if (veil) { close(); return; }
         prevFocus = document.activeElement;
-        const actions = defaultPaletteActions({ getPlayer, go, radio, sleep, library, toast });
+        const actions = defaultPaletteActions({ getPlayer, go, openSettings, radio, sleep, library, toast });
         const input = h('input', {
             type: 'search',
             class: 'cmd-palette__input',

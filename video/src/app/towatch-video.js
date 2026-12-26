@@ -75,10 +75,10 @@ export function toWatchButton({ kaona, kind = 'film', tmdbId, title, year = null
                 kg.flyToList((hero && hero.querySelector('.detail-hero__poster img, .detail-hero__poster, .item-hero__poster')) || b);
             }
             try {
-                if (on && go) toast(`« ${title} » ajouté à « À voir »`, { action: toWatchToastAction(go) });
-                else toast(on ? `« ${title} » ajouté à « À voir »` : `« ${title} » retiré de « À voir »`);
+                if (on && go) toast(L('« {title} » ajouté à « À voir »', { title }), { action: toWatchToastAction(go) });
+                else toast(on ? L('« {title} » ajouté à « À voir »', { title }) : L('« {title} » retiré de « À voir »', { title }));
             } catch { /* rien */ }
-        } catch (e) { try { toast('Impossible : ' + ((e && e.message) || e)); } catch { /* rien */ } }
+        } catch (e) { try { toast(L('Impossible : {e}', { e: (e && e.message) || e })); } catch { /* rien */ } }
         b.disabled = false;
     });
     return b;
@@ -140,7 +140,7 @@ function toWatchCard(it, { kaona, go, onRemoved }) {
     art.append(x);
     const meta = el('div', 'poster-card__meta');
     if (it.year) meta.append(el('span', null, String(it.year)));
-    if (it.from) meta.append(el('span', null, `de @${it.from}`));
+    if (it.from) meta.append(el('span', null, L('de @{nom}', { nom: it.from })));
     card.append(art, el('div', 'poster-card__title', it.title), meta);
     return card;
 }
@@ -172,7 +172,7 @@ export function toWatchSection({ kaona, go, page = false }) {
         sec.replaceChildren();
         if (!shown.length) {
             sec.hidden = !page;
-            if (page) sec.append(el('p', 'lib-dim', items === null ? 'Lecture de la liste impossible pour l’instant.' : 'Rien pour l’instant. Gardez des films dans « À découvrir » sur l’accueil (glisser à droite), ou touchez « + À voir » sur une fiche : ils arrivent ici.'));
+            if (page) sec.append(el('p', 'lib-dim', items === null ? L('Lecture de la liste impossible pour l’instant.') : L('Rien pour l’instant. Gardez des films dans « À découvrir » sur l’accueil (glisser à droite), ou touchez « + À voir » sur une fiche : ils arrivent ici.')));
             return;
         }
         sec.hidden = false;
@@ -210,11 +210,11 @@ export function toWatchRow({ kaona, go, phone = false }) {
         sec.hidden = !shown.length;
         if (!shown.length) return;
         const head = el('div', 'section__head');
-        const more = el('button', 'section__more', phone ? '›' : `Tout voir (${shown.length}) →`);
+        const more = el('button', 'section__more', phone ? '›' : `${L('Tout voir ({n})', { n: shown.length })} →`);
         more.type = 'button';
-        more.setAttribute('aria-label', `Tout voir (${shown.length})`);
+        more.setAttribute('aria-label', L('Tout voir ({n})', { n: shown.length }));
         more.addEventListener('click', () => go(TOWATCH_HASH));
-        head.append(el('h2', 'section__title', 'À voir'), more);
+        head.append(el('h2', 'section__title', L('À voir')), more);
         const row = el('div', 'poster-row');
         for (const it of shown.slice(0, 20)) row.append(toWatchCard(it, { kaona, go, onRemoved: (gone) => paint(shown.filter((y) => y !== gone)) }));
         sec.append(head, row);

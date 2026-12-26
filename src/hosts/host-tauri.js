@@ -14,6 +14,11 @@ import { t } from '../app/i18n.js';
 import { iosAppSwitch } from './ios-app-switch.js';
 import { createSpotifyRemote, spotifyRemoteWanted } from './spotify-remote.js';
 import { secureSessionStore, SESSION_SECRET } from '../../player/shell-lib.js';
+import { withServerSecrets, serverSecretOf, readAgainOnScreen } from '../../player/server-secrets.js';
+import { releasingFetch } from '../../player/native-fetch.js';
+import { ownHostFetch } from '../../player/own-host.js';
+import { addressMoved } from '../sources/answering.js';
+import { MINI_STATE, MINI_CMD } from '../mini-events.js';
 
 // Where the built app sits: at the root (Kaona Music), or under /music/ in
 // Kaona Player's shell. A window opened by name (the mini-player) is asked
@@ -21,14 +26,14 @@ import { secureSessionStore, SESSION_SECRET } from '../../player/shell-lib.js';
 const APP_BASE = ((import.meta.env && import.meta.env.BASE_URL) || '/').replace(/^\/+/, '');
 
 // The Kaona ID token in the system's keychain (secret_store.rs): one entry, the
-// session's. `available` false (Android, Linux, an older Rust side): the token
-// stays in the database as before.
-export async function keychainSecret(name = SESSION_SECRET) {
+// session's. `available`: what the Rust side answers.
+// `call`: how it is reached (openDb).
+export async function keychainSecret(name = SESSION_SECRET, call = invoke) {
     let available = false;
     try { available = (await invoke('secret_available')) === true; } catch { available = false; }
     return {
         available,
-        get: () => invoke('secret_get', { name }),
+        get: () => call('secret_get', { name }),
         set: (value) => invoke('secret_set', { name, value }),
         del: () => invoke('secret_delete', { name }),
     };
@@ -252,17 +257,26 @@ export async function createTauriPlatform() {
         rescanAtStart: !!info.mobile,
         // Music servers are reached from Rust, so they need no CORS headers
         // and the webview's origin never shows up in their logs.
-        fetchImpl: tauriFetch,
+        // An answer nobody reads is given back, with its connection (player/native-fetch.js); redirections keep to
+        // the host asked for (player/own-host.js).
+        fetchImpl: releasingFetch(ownHostFetch(tauriFetch, { say: addressMoved })),
         // A live radio's own title, read from its stream (radio_icy.rs, live-now.js): '' when it sends none.
         radioIcy: (url) => invoke('radio_icy', { url }).then((s) => String(s || '')).catch(() => ''),
 
         async openDb() {
             const raw = await Database.load('sqlite:kaona.db');
-            const db = createSqlDb({
+            const conn = {
                 execute: (sql, params = []) => raw.execute(sql, params),
                 select: (sql, params = []) => raw.select(sql, params),
-            });
-            return withSecureSession(db, await keychainSecret());
+            };
+            const call = info.os === 'ios' ? readAgainOnScreen(invoke, {
+                again: () => location.reload(),
+                busy: () => { const p = window.kaona && window.kaona.player; return !!(p && p._audio && p._audio.paused === false); },
+            }) : invoke;
+            const session = await keychainSecret(SESSION_SECRET, call);
+            const secret = serverSecretOf({ call, side: 'music', available: () => session.available });
+            const db = withServerSecrets(createSqlDb(conn), { ...conn, secret, warn: (m) => console.warn(m) });
+            return withSecureSession(db, session);
         },
 
         async pickFolders() {
@@ -419,7 +433,7 @@ export async function createTauriPlatform() {
             const existing = await WebviewWindow.getByLabel('mini');
             if (existing) { await existing.show(); await existing.setFocus(); return true; }
             const w = new WebviewWindow('mini', {
-                url: `${APP_BASE}mini.html`, title: 'Kaona · mini', width: 420, height: 92, minWidth: 320, minHeight: 92, maxHeight: 92,
+                url: `${APP_BASE}mini.html`, title: 'Kaona · mini', width: 420, height: 92,
                 resizable: true, decorations: false, alwaysOnTop: true, skipTaskbar: false, transparent: false, theme: 'Dark', backgroundColor: '#0c0b12',
             });
             await new Promise((res, rej) => { w.once('tauri://created', res); w.once('tauri://error', (e) => rej(new Error(String(e.payload || 'mini')))); });
@@ -430,7 +444,7 @@ export async function createTauriPlatform() {
         async sendMini(state) {
             if (info.mobile) return;
             const { emitTo } = await import('@tauri-apps/api/event');
-            return emitTo('mini', 'mini:state', state).catch(() => {});
+            return emitTo('mini', MINI_STATE, state).catch(() => {});
         },
         // A kaona:// link that opened Kaona or reached it (open_url.rs,
         // desktop): each handed over once, those from before the page included.
@@ -449,7 +463,7 @@ export async function createTauriPlatform() {
         },
         async onMiniCommand(cb) {
             if (info.mobile) return () => {};
-            return listen('mini:cmd', (e) => cb(e.payload || {}));
+            return listen(MINI_CMD, (e) => cb(e.payload || {}));
         },
         // MyDiscover laid over the content area (embed.rs): Windows, macOS, Linux.
         // embedShow says whether it made the page; embedSelect opens a pick

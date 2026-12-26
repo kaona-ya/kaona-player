@@ -11,6 +11,7 @@ import {
     freqAt, idxOfFreq, clampGain, drawSegment, flatCurve, defaultNodes,
 } from './eq-core.js';
 import { t } from './i18n.js';
+import { strictPlayingNow, onStrictPlaying } from './spotify-strict.js';
 
 const bandLabel = (f) => (f >= 1000 ? `${f / 1000}k` : String(f));
 
@@ -530,6 +531,18 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             slidersWrap);
     }
 
+    // Strict Spotify: the equalizer stays in sight, greyed, while a Spotify song plays.
+    const spotifyNote = h('p', { class: 'muted', role: 'status' }, t('spotifyStrict.effectsOff'));
+    const eqHolder = eqBox && !locked ? h('div', null, eqBox) : null;
+    if (eqHolder) {
+        const follow = (on) => {
+            spotifyNote.hidden = !on;
+            eqHolder.classList.toggle('is-disabled', on);
+            if (on) { eqHolder.setAttribute('aria-disabled', 'true'); eqHolder.setAttribute('inert', ''); } else { eqHolder.removeAttribute('aria-disabled'); eqHolder.removeAttribute('inert'); }
+        };
+        follow(strictPlayingNow());
+        const stop = onStrictPlaying((on) => { if (!eqHolder.isConnected) { stop(); return; } follow(on); });
+    }
     return h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, phone ? t('audioOutputView.titlePhone') : t('audioOutputView.titleComputer', { here: where })),
         h('p', { class: 'muted' }, phone
@@ -537,7 +550,8 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             : t('audioOutputView.introComputer', { here: where })),
         sup.output ? outBox : null,
         locked && eqBox ? h('p', { class: 'muted' }, t('bitPerfect.disabled')) : null,
-        locked && eqBox ? h('div', { class: 'is-disabled', 'aria-disabled': 'true', inert: true }, eqBox) : eqBox);
+        eqHolder ? spotifyNote : null,
+        locked && eqBox ? h('div', { class: 'is-disabled', 'aria-disabled': 'true', inert: true }, eqBox) : (eqHolder || eqBox));
 }
 
 function fmtDb(g) { return (g > 0 ? '+' : '') + g; }

@@ -48,6 +48,8 @@ function fakePlex() {
             return json(200, [
                 { name: 'Salon', provides: 'server', clientIdentifier: 'm1', owned: true, accessToken: 'srv-token', connections: [{ uri: 'https://relay.example:443', local: false, relay: true }, { uri: 'http://192.0.2.10:32400', local: true, relay: false }, { uri: 'https://nas.example:32400', local: false, relay: false }] },
                 { name: 'Chromecast', provides: 'player', clientIdentifier: 'p1', connections: [{ uri: 'http://1.2.3.4' }] },
+                { name: 'Bureau', provides: 'server', clientIdentifier: 'm2', owned: true, connections: [{ uri: 'https://desk.example:32400' }] },
+                { name: 'Chez un ami', provides: 'server', clientIdentifier: 'm3', owned: false, connections: [{ uri: 'https://friend.example:32400' }] },
             ]);
         }
         return json(404);
@@ -123,8 +125,7 @@ export async function embyPlexTests(test) {
         const r = await Promise.race([run.done, new Promise((_, no) => setTimeout(() => no(new Error('plex.tv sign-in too slow')), 8000))]);
         assert.equal(r.token, 'plex-account-token');
         assert.equal(r.user, 'lucas-plex');
-        assert.equal(r.servers.length, 1, 'only servers, not players');
-        assert.equal(r.servers[0].token, 'srv-token');
+        assert.deepEqual(r.servers.map((x) => x.token), ['srv-token', 'plex-account-token', ''], 'only servers, not players; the account token only for a server of his own');
         assert.deepEqual(r.servers[0].connections.map((c) => c.relay), [false, false, true], 'relay last');
         assert.equal(r.servers[0].connections[0].url, 'https://nas.example:32400', 'https first');
         // The first connections do not answer here: the one that does is kept (as the screen does).

@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { spotifyAdminDecision, createSpotifyAdmin, SPOTIFY_ADMIN_KEY } from '../src/app/spotify-admin.js';
+import { spotifyAdminDecision, createSpotifyAdmin, SPOTIFY_ADMIN_KEY, spotifyStrictDecision, createSpotifyStrict, PREVIEW_NON_ADMIN_KEY } from '../src/app/spotify-admin.js';
 import { createSpotifyEngine } from '../src/app/spotify-engine.js';
 import { createSpotifyApp } from '../src/app/spotify-app.js';
 
@@ -104,7 +104,32 @@ export async function spotifyAdminTests(test) {
     await test('spotify admin: app.js gives the rule to the engine and to the iPhone’s Spotify app', () => {
         const src = fs.readFileSync(new URL('../src/app/app.js', import.meta.url), 'utf8');
         assert.match(src, /const spotifyForAdmin = createSpotifyAdmin\(\{ kaona \}\);/);
-        assert.equal((src.match(/allowed: spotifyForAdmin,/g) || []).length, 2, 'engine and Spotify app');
+        // The administrator, or an account where Spotify is strict (it plays by Spotify or not at all).
+        assert.match(src, /const spotifyStrict = createSpotifyStrict\(\{ kaona \}\);/);
+        assert.match(src, /const spotifyPlays = \(\) => spotifyForAdmin\(\) \|\| spotifyStrict\(\);/);
+        assert.match(src, /library\.setSpotifyStrict\(spotifyStrict\)/, 'the library knows the strict rule');
+        assert.equal((src.match(/allowed: spotifyPlays,/g) || []).length, 2, 'engine and Spotify app');
         assert.match(src, /refreshAccount\(\)\.then\(\(\) => \{[^\n]*spotify\.start\(\)[^\n]*spotifyApp\.refresh\(\)/, 'both look again once the account is read');
+    });
+
+    await test('spotify strict: a known non-administrator; never while the account is unknown, never by the preview', () => {
+        assert.equal(spotifyStrictDecision({ isAdmin: true, account: 'a' }), false, 'the administrator');
+        assert.equal(spotifyStrictDecision({ isAdmin: false, account: 'a' }), true, 'another account');
+        assert.equal(spotifyStrictDecision({ isAdmin: null, kept: 'a:1', account: 'a' }), false, 'the administrator offline');
+        assert.equal(spotifyStrictDecision({ isAdmin: null, kept: null, account: 'a' }), false, 'never said: as before, not strict');
+        assert.equal(spotifyStrictDecision({ isAdmin: null, kept: 'a:0', account: 'a' }), true, 'said no last time');
+        assert.equal(spotifyStrictDecision({ isAdmin: null, kept: 'b:0', account: 'a' }), false, 'another account’s answer is not this one’s');
+        assert.equal(spotifyStrictDecision({ isAdmin: false, account: '' }), false, 'signed out');
+        const store = memStore();
+        const kaona = fakeKaona({ admin: true });
+        const strict = createSpotifyStrict({ kaona, store });
+        assert.equal(strict(), false);
+        assert.equal(store.getItem(SPOTIFY_ADMIN_KEY), null, 'reads only, keeps nothing');
+        kaona.admin = false;
+        assert.equal(strict(), true);
+        kaona.admin = true;
+        store.setItem(PREVIEW_NON_ADMIN_KEY, '1');
+        assert.equal(strict(), false, 'the preview leaves the administrator’s library as it is');
+        assert.equal(createSpotifyAdmin({ kaona, store })(), true, 'the preview leaves Spotify playing for the administrator');
     });
 }

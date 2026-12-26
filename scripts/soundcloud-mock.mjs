@@ -327,7 +327,7 @@ export function createSoundCloudMock({
             if (req.method === 'GET' && !c) return send(res, 200, trackJson(x));
             if (req.method === 'GET' && c === 'streams') {
                 if (x.access === 'blocked') return send(res, 404, { code: 404, message: 'track not streamable here' });
-                if (++counters.streams > streamQuota) return send(res, 429, { code: 429, message: 'rate limit: 15000 stream requests per 24 h' });
+                if (++counters.streams > streamQuota) return send(res, 429, { code: 429, message: 'rate limit: 1500 stream requests per 24 h' });
                 const out = { preview_mp3_128_url: base + sign(`/media/${x.id}/preview.mp3`) };
                 // No AAC encoder here: the mock offers the MP3 HLS rendition only.
                 if (x.access === 'playable') out.hls_mp3_128_url = base + sign(`/media/${x.id}/playlist.m3u8`);

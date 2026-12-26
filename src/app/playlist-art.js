@@ -1,3 +1,5 @@
+import { strictNow } from './spotify-brand.js';
+
 // A Kaona playlist's picture (Lucas, 17 Nov.: « les playlists Kaona synchronisées avec Spotify […] aient
 // l'artwork de mes playlists Spotify », and « la possibilité de modifier les artworks de playlist Kaona »).
 //
@@ -40,8 +42,10 @@ function spotifySource(library, id) {
 
 /** The picture of a Kaona playlist, or '' (none: its songs' covers). */
 export function playlistArt(library, id) {
-    if (chosen[id]) return chosen[id];
     const sp = spotifySource(library, id);
+    // A strict account sees a Spotify playlist's own picture, never one chosen over it.
+    if (sp && strictNow()) return sp.cover || '';
+    if (chosen[id]) return chosen[id];
     return (sp && sp.cover) || '';
 }
 

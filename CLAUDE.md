@@ -30,8 +30,11 @@ vit dans `video/` (son propre `package.json`, ses tests et ses dépendances).
   vers l'API Kaona : une source synchronisée ne porte que son adresse, son nom
   et son utilisateur. Seule exception : quand l'hôte ouvre une écoute à
   plusieurs (Jam, « Écouter ensemble »), le jeton de son serveur Jellyfin part
-  vers l'API Kaona, avec son accord, et seulement pour le serveur que l'API
-  reconnaît (`src/app/jam.js`, `src/app/together.js`).
+  vers l'API Kaona, avec son accord, et seulement pour le serveur nommé à la
+  construction (`VITE_KAONA_JELLYFIN_ID`, `src/app/nas-probe.js`).
+- **Une adresse de serveur venue du compte n'est jamais suivie seule** : elle est
+  proposée dans Sources, et la session du serveur n'y part qu'après un oui
+  (`askAddress`, `acceptAddress` dans `src/app/library.js`).
 - **La règle d'écoute** (moitié du morceau ou 4 minutes, morceau d'au moins 30 s)
   vit dans `src/listens/listen-rule.js` et nulle part ailleurs.
 - **Migrations SQLite** : `schema.sql` est la version 1, figée. Tout changement
@@ -44,6 +47,10 @@ vit dans `video/` (son propre `package.json`, ses tests et ses dépendances).
   `kaona-video://`), les clés de réglages et les noms de bases existants.
 - Pas de secret dans le dépôt : les clés de signature et jetons de publication
   passent par l'environnement ou par les secrets du workflow CI.
+- **Licence GPL 3** : `LICENSE`, `NOTICE` et les textes de `licenses/` partent avec
+  chaque appli. Le code exact d'une version va dans le dépôt public avant l'appli
+  elle-même. Un nouveau module non libre demande une ligne dans la permission de
+  `NOTICE`.
 - Commits petits ; pas de `--force` sur `main`.
 
 ## Vérifier avant de proposer un changement

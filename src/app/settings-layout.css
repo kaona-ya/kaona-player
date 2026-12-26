@@ -1,13 +1,16 @@
 /* The settings without the side panels, on a computer (settings-layout.js). Each panel slides out the way it
-   came (its own transition), the edge that would show the playlists' bar is gone, the page takes the room. */
+   came (its own transition), the edge that would show the playlists' bar and the small rail that opens it are
+   gone, the page takes the room: the same margin on both sides, whatever was open before. */
 @media (min-width: 861px) {
     html.is-settings-route .plpanel,
-    html.is-settings-route .plpanel.is-open { transform: translateX(calc(-100% - 24px)); pointer-events: none; }
+    html.is-settings-route .plpanel.is-open { transform: translateX(calc(var(--k-side, 1) * (-100% - 24px))); pointer-events: none; }
     html.is-settings-route .fpanel,
-    html.is-settings-route .fpanel.is-open { transform: translateX(calc(100% + 24px)); pointer-events: none; }
+    html.is-settings-route .fpanel.is-open { transform: translateX(calc(var(--k-side, 1) * (100% + 24px))); pointer-events: none; }
     html.is-settings-route .plpanel-edge,
     html.is-settings-route .plpanel-tab,
     html.is-settings-route .fpanel-tip { display: none; }
-    html.is-settings-route.has-plpanel .kaona__main { margin-left: 0; }
-    html.is-settings-route.has-fpanel .kaona__main { margin-right: 0; }
+    html.is-settings-route.has-plpanel .kaona__main { margin-inline-start: 0; }
+    html.is-settings-route.has-fpanel .kaona__main { margin-inline-end: 0; }
+    /* The scroll bar's place kept on both sides: the page stays in the middle of the window. */
+    html.is-settings-route .kaona__main { scrollbar-gutter: stable both-edges; }
 }

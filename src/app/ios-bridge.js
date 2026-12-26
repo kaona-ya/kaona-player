@@ -17,6 +17,7 @@
 import { thumb } from './dom.js';
 import { note } from './journal.js';
 import { t as tr, onLangChange } from './i18n.js';
+import { strictTrack } from './spotify-strict.js';
 
 const RECENT_MAX = 12;
 const HISTORY_KEY = 'kaona:recent-contexts';
@@ -64,6 +65,8 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const st = p.state();
         const td = st.trackData || {};
         if (!td.title) return; // nothing loaded yet: the widget keeps the last track
+        // Strict Spotify: its songs are not handed to the widgets, the notification, the car nor the lock screen's cover.
+        if (strictTrack(td)) return;
         const msg = { type: 'now', title: td.title, artist: td.artist || '', cover: thumb(td.cover || '', 300), playing: !!st.playing, liked: !!(st.track && library.isLiked(st.track)) };
         const sig = JSON.stringify(msg);
         if (sig !== lastNow) { lastNow = sig; send(msg); }
@@ -102,6 +105,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         return { kind: 'track', id: st.track, title: t.title, sub: t.artist || '', cover: thumb(t.cover || '', 300) };
     }
     function noteContext(p, st) {
+        if (strictTrack(st.trackData)) return;
         const key = (p.queue().ctx || {}).key || '';
         // A list of tracks counts per track; an album or a playlist once.
         const perTrack = !/^(album:|mix:|playlist:|artist|liked)/.test(key);
@@ -204,9 +208,10 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const add = (it) => { if (items.length < max && !seen.has(it.kind + it.id)) { seen.add(it.kind + it.id); items.push(it); } };
         // What was started, latest first; then the albums of counted listens
         // (older history). Never anything picked at random.
-        for (const it of history) add(it);
+        for (const it of history) if (!(it.kind === 'track' && strictTrack(library.getTrackSync(it.id)))) add(it);
         for (const pl of await library.recentPlays(200)) {
             const t = pl.track;
+            if (strictTrack(t)) continue;
             const album = t.albumKey ? library.albumById(t.albumKey) : null;
             if (album) add({ kind: 'album', id: album.id, title: album.title, sub: album.artist || '', cover: thumb(album.cover || t.cover || '', 300) });
             else add({ kind: 'track', id: t.id, title: t.title, sub: t.artist || '', cover: thumb(t.cover || '', 300) });
@@ -243,7 +248,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
             ...library.playlists.map((p) => ({ kind: 'playlist', id: p.id, title: p.title })),
             ...(typeof library.serverPlaylists === 'function' ? library.serverPlaylists() : []).map((p) => ({ kind: 'server-playlist', id: p.id, title: p.title })),
         ];
-        const recentTracks = (await library.recentPlays(400)).map((pl) => pl.track);
+        const recentTracks = (await library.recentPlays(400)).map((pl) => pl.track).filter((t) => !strictTrack(t));
         const recentAlbums = [];
         const seenAlbum = new Set();
         for (const t of recentTracks) {
@@ -320,7 +325,9 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const p = getPlayer();
         if (!p) return false;
         log(`lecture demandée : ${kind} ${id}`);
-        const start = (ids, key, title, o) => {
+        // Strict Spotify: a command from Siri, a shortcut or a widget never starts a Spotify song, alone or in a list.
+        const start = (ids0, key, title, o) => {
+            const ids = ids0.filter((x) => !strictTrack(library.getTrackSync(x)));
             if (!ids.length) { log(`rien à lire : ${key}`); toast(tr('iosBridge.nothing')); return false; }
             log(`lecture : ${ids.length} titres (${key})`);
             p.playTracks(ids, 0, key, title, o);
@@ -333,7 +340,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
             // screen, the notification or the car.
             if (kind === 'radio' && radio) {
                 const t = library.getTrackSync(id) || await library.playerTrack(id).catch(() => null);
-                if (!t) return false;
+                if (!t || strictTrack(t)) return false;
                 await radio.track(t);
                 return true;
             }
@@ -374,10 +381,11 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
                 // album, not the whole library.
                 await ready(() => library.getTrackSync(id));
                 const t = library.getTrackSync(id);
+                if (strictTrack(t)) { log(`lecture refusée : ${id}`); return false; }
                 if (t && t.albumKey) {
                     await ready(() => library.albumById(t.albumKey));
                     const ts = await library.albumTracks(t.albumKey).catch(() => []);
-                    const ids = ts.filter((x) => !x.unavailable).map((x) => x.id);
+                    const ids = ts.filter((x) => !x.unavailable && !strictTrack(x)).map((x) => x.id);
                     const at = ids.indexOf(id);
                     if (at >= 0) {
                         const a = library.albumById(t.albumKey);
@@ -401,7 +409,8 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const q = fold(text);
         if (!q) return false;
         if (q === 'mes favoris' || q === 'favoris' || q === 'my liked songs' || q === 'liked songs') return playItem('liked', '');
-        const r = await library.search(text).catch(() => ({ artists: [], albums: [], tracks: [] }));
+        const found = await library.search(text).catch(() => ({ artists: [], albums: [], tracks: [] }));
+        const r = { ...found, tracks: (found.tracks || []).filter((t) => !strictTrack(t)) };
         const artist = r.artists.find((a) => fold(a.name) === q);
         if (artist) return playItem('artist', artist.id);
         const album = r.albums.find((a) => fold(a.title) === q);

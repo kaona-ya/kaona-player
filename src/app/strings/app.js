@@ -3,6 +3,8 @@
 
 export default {
     // app.js: the playback engines' errors, handed to the fallback
+    'live.unplayable': ['« {name} » ne se lit pas ici : la radio refuse la lecture ou ne répond pas.', '“{name}” can’t be played here: the station refuses or doesn’t answer.'],
+    'live.openSite': ['Ouvrir son site', 'Open its website'],
     'app.engine.youtube': ['YouTube : {msg}', 'YouTube: {msg}'],
     'app.engine.spotify': ['Spotify : {msg}', 'Spotify: {msg}'],
 
@@ -12,8 +14,7 @@ export default {
     'scArtist.loading': ['Chargement du profil SoundCloud…', 'Loading the SoundCloud profile…'],
     'scArtist.failed': ['Profil SoundCloud indisponible : {msg}', 'SoundCloud profile unavailable: {msg}'],
     'scArtist.noSource': ['Relie SoundCloud dans Sources pour voir ce profil', 'Link SoundCloud in Sources to see this profile'],
-    'scArtist.followers': ['{n} abonnés', '{n} followers'],
-    'scArtist.tracks': ['{n} titres', '{n} tracks'],
+    'scArtist.followers': ['{n} {n?abonné|abonnés}', '{n} {n?follower|followers}'],
     'scArtist.open': ['Ouvrir sur SoundCloud', 'Open on SoundCloud'],
     'scArtist.top': ['Populaires', 'Popular'],
     'scArtist.recent': ['Récents', 'Recent'],
@@ -29,12 +30,12 @@ export default {
     'radioView.forget': ['Retirer', 'Remove'],
     'radioView.forgotten': ['Radio retirée de la bibliothèque', 'Radio removed from your library'],
     'radioView.gone': ['Cette radio n’existe plus', 'This radio is gone'],
-    'radioView.none': ['Aucune radio pour l’instant : « … » › « Lancer la radio » sur un titre en crée une.', 'No radio yet: « … » › “Start radio” on a song makes one.'],
+    'radioView.none': ['Aucune radio pour l’instant : « … » › « Lancer la radio » sur un titre en crée une.', 'No radio yet: “…” › “Start radio” on a song makes one.'],
     'radioView.count': [({ n }) => `${n} radio${n > 1 ? 's' : ''}`, ({ n }) => `${n} radio${n === 1 ? '' : 's'}`],
     'app.radio.preparing': ['Préparation…', 'Getting ready…'],
     'app.radio.offline': ['Hors ligne : la radio et les mix demandent le réseau', 'Offline: radio and mixes need a connection'],
     'app.radio.nothing': ['Rien à proposer pour l’instant (Last.fm, ton serveur et SoundCloud n’ont rien donné)', 'Nothing to suggest yet (Last.fm, your server and SoundCloud came up empty)'],
-    'app.radio.playing': [({ title, n }) => `${title} : ${n} titres`, ({ title, n }) => `${title}: ${n} song${n === 1 ? '' : 's'}`],
+    'app.radio.playing': [({ title, n }) => `${title} : ${n} titre${n > 1 ? 's' : ''}`, ({ title, n }) => `${title}: ${n} song${n === 1 ? '' : 's'}`],
     'app.radio.failed': ['Impossible : {msg}', 'Couldn’t start it: {msg}'],
     'app.radio.waitTrack': ['Radio de « {title} »…', 'Radio for “{title}”…'],
     'app.radio.waitPlaylist': ['Radio de la playlist…', 'Playlist radio…'],
@@ -62,6 +63,23 @@ export default {
     'app.login.isYouOk': ['C’est mon compte', 'It’s my account'],
     'app.login.notYou': ['Me déconnecter', 'Sign me out'],
     'app.login.signedOut': ['Lien refusé : rien n’a été envoyé', 'Link refused: nothing was sent'],
+    // account-switch.js: another account on this device, signing out
+    'accountSwitch.other': ['Cet appareil servait à un autre compte Kaona ID. Continuer avec celui-ci ?', 'This device was used with another Kaona ID account. Continue with this one?'],
+    'accountSwitch.otherOk': ['Continuer', 'Continue'],
+    'accountSwitch.cleared': ['Seront effacés de cet appareil : les sources, les playlists, les titres likés, les écoutes, les réglages et les titres téléchargés. Les dossiers de musique restent.', 'Removed from this device: sources, playlists, liked songs, listens, settings and downloaded songs. Music folders stay.'],
+    'accountSwitch.leave': ['Se déconnecter de cet appareil ? Tu retrouveras tes playlists et tes réglages en te reconnectant. Tes serveurs te redemanderont leur mot de passe. Emby et Plex seront à ajouter de nouveau, et les téléchargements à refaire.', 'Sign out of this device? Your playlists and settings come back when you sign in again. Your servers will ask for their password. You’ll have to add Emby and Plex again, and redo your downloads.'],
+    'accountSwitch.sending': ['Envoi de tes derniers changements…', 'Sending your latest changes…'],
+    'accountSwitch.unsent': ['Tes derniers changements n’ont pas pu être envoyés à ton compte. Si tu te déconnectes maintenant, ils seront perdus.', 'Your latest changes couldn’t be sent to your account. If you sign out now, they will be lost.'],
+    'accountSwitch.unsure': ['Cet appareil garde les données d’un compte Kaona ID. Est-ce le tien ?', 'This device still holds a Kaona ID account’s data. Is it yours?'],
+    'accountSwitch.unsureOf': ['Cet appareil garde les données du compte {email}. Pour les retrouver, connecte-toi avec ce compte. Pour continuer avec celui-ci, il faut repartir à neuf.', 'This device still holds the data of the account {email}. To get it back, sign in with that account. To continue with this one, you need to start fresh.'],
+    'accountSwitch.mine': ['C’est mon compte, tout garder', 'It’s my account, keep everything'],
+    'accountSwitch.fresh': ['Repartir à neuf', 'Start fresh'],
+    'accountSwitch.freshAsk': ['Repartir à neuf sur cet appareil ?', 'Start fresh on this device?'],
+    'accountSwitch.clearedVideo': ['Dans Vidéo : les serveurs, les vidéos téléchargées, les reprises de lecture et les réglages. Les dossiers de vidéos restent.', 'In Video: servers, downloaded videos, resume points and settings. Video folders stay.'],
+    'accountSwitch.failed': ['Tout n’a pas pu être effacé de cet appareil. Kaona réessaiera au prochain démarrage.', 'Not everything could be removed from this device. Kaona will try again the next time it starts.'],
+    'accountLock.title': ['Reconnecte-toi', 'Sign in again'],
+    'accountLock.help': ['Ta session est terminée sur cet appareil. Rien n’a été effacé : tout revient dès que tu te reconnectes au compte de cet appareil.', 'Your session has ended on this device. Nothing was deleted: everything comes back once you sign in to this device’s account.'],
+    'accountLock.unsent': ['Ce qui n’a pas encore été envoyé au compte sera perdu.', 'Anything not yet sent to the account will be lost.'],
     'app.pageCrashed': ['Cette page a planté', 'This page crashed'],
 
     // app.js: the sidebar's playlists
@@ -85,7 +103,7 @@ export default {
     // Digging (Lucas's MyDiscover): the albums he saved on Spotify
     'app.sidebar.likedAlbums': ['Albums likés', 'Liked albums'],
     // Digging's Kaona playlists (digging-kaona.js): the songs of the one open that the page shows
-    'digging.kaona.found': ['{found} titres sur {total} sur Spotify', '{found} of {total} songs on Spotify'],
+    'digging.kaona.found': ['{found} {found?titre|titres} sur {total} sur Spotify', '{found} of {total} songs on Spotify'],
 
     // app.js: the account panel (phone) and the sidebar's foot
     'app.account.noId': ['Sans Kaona ID', 'No Kaona ID'],
@@ -112,7 +130,7 @@ export default {
     'app.chooser.empty': ['Aucune playlist encore : crée la première ci-dessous.', 'No playlists yet: create your first one below.'],
 
     // app.js: library changes, pull to refresh, the mini-player, the tray
-    'app.watch.updated': [({ names, n }) => `${names} · ${n} titres, dossier mis à jour`, ({ names, n }) => `${names} · ${n} song${n === 1 ? '' : 's'}, folder updated`],
+    'app.watch.updated': [({ names, n }) => `${names} · ${n} titre${n > 1 ? 's' : ''}, dossier mis à jour`, ({ names, n }) => `${names} · ${n} song${n === 1 ? '' : 's'}, folder updated`],
     'app.accountAdded': ['{names} : ajouté depuis ton compte', '{names}: added from your account'],
     'app.jellyfinAutoAdded': ['{name} ajouté automatiquement', '{name} added automatically'],
     'app.jellyfinCodeWaiting': ['Code Quick Connect : {code} — à confirmer sur ton autre appareil', 'Quick Connect code: {code} — confirm it on your other device'],
@@ -124,6 +142,10 @@ export default {
     'main.preview': ['Aperçu 30 s : SoundCloud ne donne pas ce titre en entier', '30-second preview: SoundCloud doesn’t offer the full song'],
     'main.playFailed': ['Lecture impossible : {msg}', 'Can’t play this: {msg}'],
     'main.bootFailed': ["Kaona n'a pas pu démarrer", 'Kaona couldn’t start'],
+    'main.bootHelp': ['Rien n’a été effacé. Réessaie ; si cela recommence, redémarre l’appareil.', 'Nothing was deleted. Try again; if it happens again, restart the device.'],
+    'main.bootRetry': ['Réessayer', 'Try again'],
+    'main.bootDetails': ['Détails techniques', 'Technical details'],
+    'main.storageFull': ['Le stockage du navigateur est plein : ce que tu ajoutes maintenant ne sera pas gardé.', 'The browser’s storage is full: what you add now won’t be kept.'],
 
     // dialog.js: the confirmation's default button
     'dialog.confirm': ['Confirmer', 'Confirm'],
@@ -206,6 +228,7 @@ export default {
     'connect.notHereLower': ['ces titres ne sont pas sur cet appareil', 'these songs aren’t on this device'],
     'connect.alreadyOn': ['ça joue déjà sur {name}', 'already playing on {name}'],
     'connect.cantTravel': ['ces titres ne voyagent pas (fichiers de cet appareil)', 'these songs can’t travel (files on this device)'],
+    'connect.spotifyStays': ['ce que Spotify joue reste sur cet appareil', 'what Spotify plays stays on this device'],
 
     // together.js: « Écouter ensemble » (SharePlay)
     'together.needsIphone': ['« Écouter ensemble » demande Kaona ID et l’iPhone', '“Listen Together” needs Kaona ID and an iPhone'],
@@ -266,7 +289,6 @@ export default {
 
     // side-resize.js: the sidebar's edge
     'sideResize.label': ['Largeur de la barre latérale', 'Sidebar width'],
-    'sideResize.title': ['Glisser pour élargir la barre latérale (double-clic : taille d’origine)', 'Drag to widen the sidebar (double-click: original size)'],
 
     // updates.js: the update banner and its messages
     'updates.available': ['{app} {version} est disponible.', '{app} {version} is available.'],
@@ -278,6 +300,8 @@ export default {
     'updates.downloading': ['Téléchargement de la mise à jour…', 'Downloading the update…'],
     'updates.progress': ['Mise à jour : {pct} %', 'Updating: {pct}%'],
     'updates.failed': ['Mise à jour impossible : {msg}', 'Couldn’t update: {msg}'],
+    'updates.stalled': ['rien reçu depuis 60 secondes, la connexion semble coupée. Réessaie.', 'nothing received for 60 seconds, the connection seems to be down. Try again.'],
+    'updates.notAllowed': ['autorise Kaona Player à installer des applis, puis relance la mise à jour.', 'allow Kaona Player to install apps, then start the update again.'],
 
     // drop.js: files and folders dropped on the window
     'drop.title': ['Dépose ici', 'Drop here'],
@@ -487,7 +511,7 @@ export default {
     'quality.spotifyTitle': ['Spotify ne dit pas la qualité exacte : c’est l’application Spotify qui joue, en Ogg Vorbis à 320 kbps avec la qualité « Très élevée » (ou sans perte si tu l’as activé dans ses réglages).', 'Spotify doesn’t tell the exact quality: the Spotify app plays it, Ogg Vorbis at 320 kbps with « Very high » quality (or lossless if you turned it on in its settings).'],
     'quality.youtubeTitle': ['YouTube ne dit pas la qualité exacte : son lecteur intégré joue en général de l’AAC à 128 kbps (parfois de l’Opus vers 160 kbps).', 'YouTube doesn’t tell the exact quality: its embedded player usually plays AAC at 128 kbps (sometimes Opus around 160 kbps).'],
     'trackInfo.notSet': ['Non renseigné', 'Not set'],
-    'trackInfo.offline': ['Hors-ligne', 'Offline'],
+    'trackInfo.offline': ['Hors ligne', 'Offline'],
     'trackInfo.onDevice': ['Sur cet appareil', 'On this device'],
     'trackInfo.notDownloaded': ['Non téléchargé', 'Not downloaded'],
     'trackInfo.fallback': ['Repli actif', 'Active fallback'],
@@ -546,9 +570,9 @@ export default {
     'commandPalette.queueSub': ['Titres à suivre', 'Songs up next'],
     'commandPalette.sleep30': ['Minuteur de veille : 30 minutes', 'Sleep timer: 30 minutes'],
     'commandPalette.sleep30Sub': ['Arrêt en douceur', 'Gentle stop'],
-    'commandPalette.offline': ['Basculer le mode hors-ligne', 'Toggle offline mode'],
+    'commandPalette.offline': ['Basculer le mode hors ligne', 'Toggle offline mode'],
     'commandPalette.offlineSub': ['Seulement ce qui est sur cet appareil', 'Only what’s on this device'],
-    'commandPalette.offlineOn': ['Mode hors-ligne activé', 'Offline mode on'],
+    'commandPalette.offlineOn': ['Mode hors ligne activé', 'Offline mode on'],
     'commandPalette.offlineAuto': ['Retour au mode automatique', 'Back to automatic mode'],
     'commandPalette.settings': ['Aller aux Réglages', 'Go to Settings'],
     'commandPalette.settingsSub': ['Sources, audio, compte et langue', 'Sources, audio, account and language'],
@@ -671,7 +695,8 @@ export default {
     'discover2.finds': ["Trouvailles", "Finds"],
     'discover2.liked': ["Ajouté à « Trouvailles »", "Added to “Finds”"],
     'discover2.disliked': ["Écarté", "Set aside"],
-    'discover2.spent': ["Aujourd'hui : SoundCloud {sc}/{scMax} · YouTube {yt}/{ytMax} · {shown} titres déjà montrés", "Today: SoundCloud {sc}/{scMax} · YouTube {yt}/{ytMax} · {shown} songs shown so far"],
+    'discover2.spent': ["Titres déjà montrés : {shown}", "Songs shown so far: {shown}"],
+    'discover2.paused': ["La recherche {service} est en pause jusqu’à {time}.", "{service} search is paused until {time}."],
     'discover2.noNeighbours': ["Pas encore de voisins : relie ListenBrainz ou Last.fm pour voir ce qu'écoutent les gens qui ont tes goûts.", "No neighbours yet: link ListenBrainz or Last.fm to see what people with your taste play."],
     'discover2.neighboursSetup': ["Relier ListenBrainz", "Link ListenBrainz"],
     'discover2.fromHere': ["Découvrir à partir de ce titre", "Discover from this song"],
@@ -798,4 +823,24 @@ export default {
     'mirror.push.failed': ['Fait dans Kaona, mais Spotify a refusé de modifier « {title} » : {msg}', 'Done in Kaona, but Spotify refused to edit “{title}”: {msg}'],
     'mirror.push.done': ['Ajouté aussi à « {title} » sur Spotify', 'Also added to “{title}” on Spotify'],
     'windowControls.update': ['Mise à jour disponible : {version}', 'Update available: {version}'],
+    'jellyfin.session.expired': ["Jellyfin : la session a expiré, reconnecte-toi", "Jellyfin: the session has expired, sign in again"],
+    'sources.expired': ["Session expirée", "Session expired"],
+    'sources.reconnect': ["Se reconnecter", "Sign in again"],
+    'sources.expiredToast': ["La connexion à {name} a expiré", "Your sign-in to {name} has expired"],
+    'sources.passwordFor': ["Mot de passe de {user} sur {name}", "Password of {user} on {name}"],
+    'sources.reconnected': ["Reconnecté à {name}", "Signed in to {name} again"],
+    'offline.refused': ["Ce serveur ne permet pas le téléchargement", "This server doesn’t allow downloads"],
+    'sources.denied': ["Accès refusé par le serveur", "Access refused by the server"],
+    'sources.moved': ["Adresse à vérifier", "Check the address"],
+    'sources.deniedToast': ["{name} : accès refusé par le serveur. Kaona Player réessaie tout seul.", "{name}: access refused by the server. Kaona Player keeps trying on its own."],
+    'offline.partDone': ["Téléchargés : {n}", "Downloaded: {n}"],
+    'offline.partRefused': ["Refusés par le serveur : {n}", "Refused by the server: {n}"],
+    'offline.partFailed': ["En échec : {n}", "Failed: {n}"],
+    'sources.asked': ["{name} a une nouvelle adresse sur ton compte : {to}. L’utiliser ici ?", "{name} has a new address on your account: {to}. Use it here?"],
+    'sources.askedSpare': ["Ton compte propose une adresse de secours pour {name} : {to}. L’utiliser ici ?", "Your account offers a spare address for {name}: {to}. Use it here?"],
+    'sources.askedSub': ["Ta connexion à ce serveur y sera envoyée. Accepte seulement si tu reconnais cette adresse.", "Your sign-in to this server will be sent there. Accept only if you recognize this address."],
+    'sources.follow': ["Utiliser cette adresse", "Use this address"],
+    'sources.keep': ["Garder l’actuelle", "Keep the current one"],
+    'sources.followed': ["{name} : adresse mise à jour", "{name}: address updated"],
+    'sources.askedToast': ["{name} : une nouvelle adresse attend ta réponse", "{name}: a new address is waiting for your answer"],
 };

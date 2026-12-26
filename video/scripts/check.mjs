@@ -58,10 +58,16 @@ import './check-series-title.mjs';
 import './check-atelier.mjs';
 // La recherche (Kaona d'abord, TMDB dessous) et le son principal de la fiche, ses logos.
 import './check-search.mjs';
+// Les pastilles des formats (4K UHD, Dolby Atmos…) : jamais coupées.
+import './check-badges.mjs';
+// L'avance calculée du mode fluide local (le script du filtre).
+import './check-smooth-lead.mjs';
 // Les sources de démonstration et le relais de la base de films.
 import './check-relay.mjs';
 // Les 15 langues de l'interface (app/i18n.js, app/strings/).
 import './check-i18n.mjs';
+// Aucune phrase en dur à l'écran sans traduction.
+import './check-i18n-slots.mjs';
 // Le catalogue (Films, Séries, Animés) : lu en entier par pages, jaquettes à la taille, grille par morceaux.
 import './check-catalog.mjs';
 import './check-passerelle.mjs';
@@ -71,6 +77,7 @@ import './check-codec-fallback.mjs';
 import './check-terms.mjs';
 // Le rôle d'administrateur de GET /v1/auth/me (8 déc.).
 import './check-admin-role.mjs';
+import './check-session-access.mjs';
 // Les télés de chaque profil (/v1/me/tv, 8 déc.) : rien d'écrit sans geste, tv:* jamais touchés.
 import './check-tv-profiles.mjs';
 import { forYouLists, posterOf, letterboxdCsv, readAgoLabel, readLetterboxdExport, letterboxdImportLabel, seenMark, seenTitle, seenDateLabel } from '../src/app/recos.js';
@@ -280,6 +287,22 @@ const nasDownloading = resolveNasStatus(
 );
 assert.equal(nasDownloading.status, 'downloading');
 assert.equal(nasDownloading.downloadPercent, 75);
+// Une taille inconnue : pas de pourcentage. Et la page Prochainement ne dit que ce que Seerr dit : la date, le
+// genre, « Film » ou « Série », jamais un format d'image ni un résumé qu'il n'a pas donnés ; injoignable, elle le dit.
+{
+    const unknown = resolveNasStatus({ tmdbId: 1, title: 'Essai', mediaInfo: { status: 3, downloadStatus: [{ title: 'x' }] } }, []);
+    assert.deepEqual([unknown.status, unknown.downloadPercent, unknown.statusLabel], ['downloading', null, 'Téléchargement en cours']);
+    const answers = { '/discover/movies': { results: [{ id: 7, title: 'Essai', releaseDate: '2027-02-03', genreIds: [18] }] }, '/discover/tv': { results: [] }, '/request?': { results: [{ id: 3, type: 'movie', media: { tmdbId: 7, downloadStatus: [{ title: 'Essai' }] } }] } };
+    const fetchImpl = async (url) => ({ ok: true, status: 200, json: async () => answers[Object.keys(answers).find((k) => String(url).includes(k))] });
+    const digest = await createSeerrClient({ url: 'https://seerr.example.com', apiKey: 'k', fetchImpl }).getWeeklyDigest();
+    assert.equal(digest.source, 'seerr');
+    assert.deepEqual([digest.movies.length, digest.series.length, digest.activeDownloads[0].percent], [1, 0, null]);
+    const film = digest.movies[0];
+    assert.deepEqual([film.date, film.dvBadge, film.overview], ['2027-02-03', 'Film', '']);
+    assert.ok(!/4K|Dolby|HDR/.test(JSON.stringify(film)), 'aucun format inventé');
+    const down = await createSeerrClient({ url: 'https://seerr.example.com', apiKey: 'k', fetchImpl: async () => { throw new Error('hors ligne'); } }).getWeeklyDigest();
+    assert.deepEqual([down.source, down.unreachable], ['curated', true]);
+}
 
 // 10b. Les adresses par défaut viennent de la construction (VITE_KAONA_JELLYFIN_URL, VITE_KAONA_SEERR_URL) :
 // hors construction, vides ; un Seerr sans adresse ne demande rien à l'origine de l'appli.
@@ -301,7 +324,7 @@ assert.equal(normalizeSeerrUrl('seerr.example/'), 'https://seerr.example');
     assert.deepEqual(se.serverProblems({}).map((p) => p.key), se.SERVER_VARS, 'Absentes : les deux');
     const ex = se.parseEnv(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env.example'), 'utf8'));
     assert.ok(se.SERVER_VARS.every((k) => k in ex), 'Le modèle .env.example porte les deux variables des serveurs');
-    assert.deepEqual(Object.keys(ex).filter((k) => !se.SERVER_VARS.includes(k)).sort(), ['VITE_DEMO_URL', 'VITE_KAONA_API', 'VITE_LEGAL_BASE_URL', 'VITE_PLAYER_PAGE_URL'], 'et celles des autres services');
+    assert.deepEqual(Object.keys(ex).filter((k) => !se.SERVER_VARS.includes(k)).sort(), ['VITE_DEMO_URL', 'VITE_DEMO_VIDEO_URL', 'VITE_KAONA_API', 'VITE_LEGAL_BASE_URL', 'VITE_MOVIE_RELAY_URL', 'VITE_PLAYER_PAGE_URL'], 'et celles des autres services');
     assert.equal(se.serverProblems(ex).length, 2, 'Les valeurs du modèle (.example) ne partent jamais dans une version');
     assert.equal(se.serverProblems({ VITE_KAONA_JELLYFIN_URL: 'jf.test', VITE_KAONA_SEERR_URL: 'ftp://seerr.test' }).length, 2, 'Une adresse incomplète : refusée');
 }
@@ -544,10 +567,79 @@ assert.ok(indexHtml.includes('id="tabbar"'), 'index.html doit inclure la Bottom 
 assert.ok(themeCss.includes('env(safe-area-inset-top'), 'theme.css doit gérer safe-area-inset-top');
 assert.ok(themeCss.includes('env(safe-area-inset-bottom'), 'theme.css doit gérer safe-area-inset-bottom');
 assert.ok(themeCss.includes('.ios-tabbar'), 'theme.css doit styler la Bottom Tab Bar iOS');
+// Sans la place de la barre latérale, une page peu remplie ne prenait pas toute la largeur.
+assert.match(themeCss, /@media \(max-width: 900px\) \{(?:\s+\/\*[^*]*\*\/)?\s+\.kaona \{\s+grid-template-columns: minmax\(0, 1fr\);\s+grid-template-areas:\s+'main'\s+'bar';/, 'au plus 900 px : une seule colonne');
+// Téléphone Android : la bulle de la barre du bas est sous l'onglet ouvert, à chaque onglet, de gauche à droite comme en
+// arabe. Les places se calculent d'après theme.css, pour une barre de 372 px.
+{
+    const css = themeCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const phone = css.slice(css.indexOf('html.os-android:not(.is-tv) .ios-tabbar {'));
+    const props = (sel) => {
+        const at = phone.indexOf(`${sel} {`);
+        const body = at < 0 ? '' : phone.slice(phone.indexOf('{', at) + 1, phone.indexOf('}', at));
+        return Object.fromEntries(body.split(';').filter((d) => d.includes(':')).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
+    };
+    const base = props('html.os-android:not(.is-tv) .ios-tabbar__bubble');
+    const places = { ltr: base, rtl: { ...base, ...props("html[dir='rtl'].os-android:not(.is-tv) .ios-tabbar__bubble") } };
+    const edge = Number(/^\d+px (\d+)px$/.exec(props('html.os-android:not(.is-tv) .ios-tabbar').padding)[1]);
+    const WIDTH = 372;
+    for (const [dir, place] of Object.entries(places)) {
+        for (const count of [5, 6]) {
+            for (let index = 0; index < count; index++) {
+                // Une longueur de theme.css en px : `whole` vaut 100 %.
+                const px = (value, whole) => {
+                    const sum = value.replace(/^translateX\((.*)\)$/, '$1').replace(/calc/g, '').replace(/var\(--tab-count, 5\)/g, count).replace(/var\(--tab-index, 0\)/g, index).replace(/100%/g, whole).replace(/px/g, '');
+                    assert.match(sum, /^[\d\s.()+*/-]+$/, value);
+                    return Function(`return ${sum}`)();
+                };
+                const width = px(place.width, WIDTH);
+                const left = place.left === 'auto' ? WIDTH - px(place.right, WIDTH) - width : px(place.left, WIDTH);
+                const bubble = left + px(place.transform, width) + width / 2;
+                const fromStart = edge + ((index + 0.5) * (WIDTH - 2 * edge)) / count;
+                const tab = dir === 'rtl' ? WIDTH - fromStart : fromStart;
+                assert.ok(Math.abs(bubble - tab) < 0.01, `la bulle est sous l'onglet ouvert (${dir}, onglet ${index + 1} sur ${count}) : ${bubble} au lieu de ${tab}`);
+            }
+        }
+    }
+}
+// Téléphone : un message long reste dans sa bulle. Le texte commence au bord de la marge ; la rondeur d'un coin, à la
+// hauteur des premières lettres, ne doit pas aller plus loin. Les places se calculent d'après theme.css.
+{
+    const css = themeCss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n');
+    const toast = /\n\.toast \{([^}]*)\}/.exec(css)[1] + ((/\n@media \(max-width: 900px\) \{\n {4}\.toast \{([^}]*)\}/.exec(css) || [])[1] || '');
+    const last = (name) => [...toast.matchAll(new RegExp(`(?:^|[\\s;])${name}: ([^;]+);`, 'g'))].pop()?.[1];
+    const [padTop, padSide] = last('padding').split(' ').map(parseFloat);
+    for (const lines of [1, 3, 6]) {
+        const height = 2 * padTop + lines * 19.5;
+        const round = Math.min(parseFloat(last('border-radius')), height / 2);
+        const down = Math.max(0, round - padTop - 3);
+        const corner = round - Math.sqrt(round * round - down * down);
+        assert.ok(corner <= padSide - 8, `un message de ${lines} ligne(s) : le coin avance de ${Math.round(corner)} px, le texte commence à ${padSide} px`);
+    }
+    assert.equal(last('width'), 'max-content', 'la bulle calée au milieu ne s’arrête pas à la moitié de l’écran');
+    assert.equal(last('max-width'), 'calc(100vw - 28px)');
+}
+// Tablette couchée : la barre du haut commence sous celle du système ; sur l'ordinateur, sous les boutons de la fenêtre.
+{
+    const css = themeCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const tops = [...css.matchAll(/([^{}]+)\{\s*--winbar-h: ([^;]+);\s*\}/g)].map((m) => [m[1].trim(), m[2]]);
+    assert.deepEqual(tops, [['.kaona', 'var(--k-sa-top, env(safe-area-inset-top, 0px))'], ['.kaona.has-winbar', '30px']]);
+}
+// Téléphone, dans Kaona Player : sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo ».
+assert.ok(appJs.includes("main.classList.toggle('is-home', route.name === 'home')"), 'app.js doit marquer la page d’accueil');
+const homePad = themeCss.match(/\.kaona__main\.is-home:not\(\.has-hero-top\) \{\s*padding-top: calc\(var\(--k-sa-top, env\(safe-area-inset-top, 0px\)\) \+ (\d+)px\);/);
+assert.ok(homePad && Number(homePad[1]) >= 50, 'l’Accueil doit laisser la place de la pilule (6 px + 40 px)');
+assert.match(themeCss, /\.demo-films > \.section__head > \.section__sub \{\s*grid-row: 2;/, 'la phrase des films à découvrir passe sous le titre');
 assert.ok(themeCss.includes('@media (max-height: 500px)'), 'theme.css doit optimiser le mode Paysage iPhone (852×393)');
+// Un bouton en colonne : son contenu prend toute sa largeur, aussi sur les moteurs web anciens.
+for (const cls of ['disc-card', 'home-req', 'rq-q', 'video-card', 'p60-bellpop__open']) {
+    const rules = [...themeCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].trim() === `.${cls}`);
+    const column = rules.find((m) => /flex-direction:\s*column;/.test(m[2]));
+    assert.ok(column && /align-items:\s*stretch;/.test(column[2]), `.${cls} doit étirer son contenu (align-items: stretch)`);
+}
 
 // Verify the 5 iOS Bottom Tab Bar items in app.js
-for (const tabLabel of ['Accueil', "L'Hebdo", 'Films & Séries', 'Hors-ligne', 'Réglages']) {
+for (const tabLabel of ['Accueil', "L'Hebdo", 'Films & Séries', 'Hors ligne', 'Réglages']) {
     assert.ok(appJs.includes(tabLabel), `La Bottom Tab Bar iOS doit contenir l'onglet "${tabLabel}"`);
 }
 // Verify PiP & AirPlay 2 buttons in OSD
@@ -865,7 +957,24 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
         const css = fs.readFileSync(path.join(__dirname, '../src/theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         assert.ok(!/\.theater__credit[^{]*\{[^}]*(?:display:\s*none|opacity:\s*0[;\s])/.test(css), 'Démo : le crédit n’est jamais masqué par le thème');
         assert.ok(!/is-idle[^{]*theater__credit/.test(css), 'Démo : aucune règle de repos ne vise le crédit');
+        // tout ce qui s'affiche en haut du lecteur se place sous le crédit, à sa hauteur mesurée (une à plusieurs lignes)
+        for (const cls of ['theater__top', 'theater__format', 'theater__corner-badges', 'theater__speed-pill', 'theater__stats']) {
+            const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((m) => m[1].split(',').some((s) => s.trim() === `.theater.has-credit .${cls}`));
+            assert.ok(rule && /--credit-(?:h|end)/.test(rule[2]), `Démo : .${cls} passe sous le crédit`);
+        }
         theaterEl.classList.remove('is-idle');
+        // une vidéo de démo que son site refuse : ni session expirée, ni serveur, ni conversion, et « Réessayer » reste
+        const proto = Object.getPrototypeOf(theaterEl);
+        proto.querySelector = function (sel) { return /^\.[\w-]+$/.test(sel) ? this.querySelectorAllByClass(sel.slice(1))[0] || null : null; };
+        for (const [category, http] of [['auth', 403], ['missing', 404], ['server', 503], ['format', 0]]) {
+            app.showPlaybackError({ category, code: 'ERREUR', http });
+            const cards = theaterEl.querySelectorAllByClass('playback-error');
+            assert.equal(cards.length, 1, `Démo : une seule carte d’erreur (${category})`);
+            assert.match(cards[0].textContent, /La vidéo de démonstration ne peut pas être lue/);
+            assert.ok(!/session|Jellyfin|NAS|convertie|720p/.test(cards[0].textContent), `Démo : l’explication d’un serveur ne sert pas ici (${category})`);
+            assert.match(cards[0].textContent, /Réessayer/);
+        }
+        delete proto.querySelector;
         await app.closePlayback();
         assert.equal(theaterEl.querySelectorAllByClass('theater__credit').length, 0, 'Démo : le crédit part avec le lecteur');
         // un titre qui n'est pas de la démo n'a pas de ligne de crédit
@@ -1159,8 +1268,8 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     assert.equal(rows['Fréquence'], '119.88 Hz');
     assert.equal(rows['Mode nuit'], 'disponible : le son est alors décodé ici');
     const tv = Object.fromEntries(deviceSections({ androidCaps: { dolbyVision: true, hevcMain10: true, eac3: false } }).flatMap((s) => s.rows));
-    assert.deepEqual([tv.Moteur, tv['Dolby Vision'], tv['E-AC3 (Dolby Digital+)']], ['lecteur natif Android (Media3)', 'oui', 'non : converti par le NAS']);
-    assert.match(tv['DTS, TrueHD'], /^non : convertis par le NAS/);
+    assert.deepEqual([tv.Moteur, tv['Dolby Vision'], tv['E-AC3 (Dolby Digital+)']], ['lecteur natif Android (Media3)', 'oui', 'non : converti par le serveur']);
+    assert.match(tv['DTS, TrueHD'], /^non : convertis par le serveur/);
     // Les vraies capacités (getCapabilitiesJson) : le décodeur de l'appareil, sinon l'extension FFmpeg.
     const phone = Object.fromEntries(deviceSections({ androidCaps: { eac3: true, eac3Hardware: false, ffmpegExt: true } }).flatMap((s) => s.rows));
     assert.equal(phone['E-AC3 (Dolby Digital+)'], 'oui, par FFmpeg');
@@ -1576,6 +1685,41 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     assert.equal(updates.installing, false);
     assert.ok(changes > 0, 'la carte des Réglages est redessinée');
 
+    // Ce que répond l'appli native se dit dans la langue de l'appli. Android sans l'accord d'installer des applis : la
+    // phrase du téléphone vient de KaonaPlugin.kt (par Tauri, « [code] - message », le code ne se voit pas), celle de la
+    // TV d'android-video.js. Un téléchargement où plus rien n'arrive : update.rs. Un processus à part : changer de
+    // langue touche tout le module.
+    {
+        const fs = await import('node:fs');
+        const { execFileSync } = await import('node:child_process');
+        const { fileURLToPath } = await import('node:url');
+        const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+        const kt = read('../../src-tauri/gen/android/app/src/main/java/fr/lucasmoreau/kaona/player/KaonaPlugin.kt').match(/canRequestPackageInstalls\(\)\) \{\s*invoke\.reject\("([^"]+)", "([^"]+)"\)/);
+        const tv = read('../src/hosts/android-video.js').match(/err === 'permission'\) reject\(new Error\('([^']+)'\)\)/);
+        const stalled = read('../../src-tauri/src/update.rs').match(/const STALLED: &str = "([^"]+)";/);
+        assert.ok(kt && tv && stalled, 'les trois phrases sont lues');
+        const child = `
+import assert from 'node:assert/strict';
+import { LANGS, TABLES, loadAllLangs, setLang, L } from './src/app/i18n.js';
+import { createUpdates } from './src/app/updates.js';
+await loadAllLangs();
+for (const [error, phrase] of JSON.parse(process.argv[1])) {
+    for (const code of LANGS) {
+        await setLang(code);
+        const said = [];
+        const platform = { canUpdate: true, android: true, onUpdateProgress: async () => () => {}, installUpdate: async () => { throw error; } };
+        await createUpdates({ platform, db: {}, toast: (m) => said.push(m) }).install();
+        const words = code === 'fr' ? phrase : TABLES[code][phrase];
+        assert.ok(words, code + ' : phrase absente');
+        assert.equal(said.at(-1), L('Mise à jour impossible : {e}', { e: words }), code);
+        assert.ok(code === 'fr' || words !== phrase, code + ' : ' + said.at(-1));
+    }
+}
+`;
+        const cases = JSON.stringify([[`[${kt[2]}] - ${kt[1]}`, kt[1][0].toLowerCase() + kt[1].slice(1)], [tv[1], tv[1]], [stalled[1], stalled[1]]]);
+        execFileSync(process.execPath, ['--input-type=module', '-e', child, cases], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'inherit' });
+    }
+
     // Le site et les téléphones : ni recherche, ni minuterie, ni message.
     const none = createUpdates({
         platform: { canUpdate: false },
@@ -1586,6 +1730,104 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     });
     none.startup();
     assert.equal(await none.check(), null);
+
+    // Kaona Player sur un téléphone Android : le bouton cherche et installe, rien ne part seul, pas de bandeau.
+    const said = [];
+    let found = { version: '0.5.0', current: '0.4.0', notes: '' };
+    let asked = 0;
+    let put = 0;
+    const phone = createUpdates({
+        platform: { canUpdate: true, updatesOnDemand: true, android: true, checkUpdate: async () => (asked++, found), installUpdate: async () => { put++; }, onUpdateProgress: async () => () => {} },
+        db: { settings: { get: async (k, d) => d, set: async () => {} } },
+        toast: (msg) => said.push(msg),
+        isAuto: () => true,
+        every: () => assert.fail('aucune minuterie'),
+        later: () => assert.fail('aucune installation toute seule'),
+    });
+    phone.startup();
+    assert.equal(await phone.due(), false);
+    assert.equal(asked, 0);
+    const before = document.body.querySelectorAllByClass('update-banner').length;
+    await phone.check();
+    assert.equal(phone.available.version, '0.5.0');
+    assert.equal(document.body.querySelectorAllByClass('update-banner').length, before);
+    assert.deepEqual(said, []);
+    assert.equal(await phone.due(), false);
+    assert.equal(put, 0);
+    await phone.install();
+    assert.equal(put, 1);
+    found = null;
+    await phone.check();
+    assert.equal(said.at(-1), 'Kaona Player est à jour');
+
+    // L'hôte Android : ce téléphone garde les commandes de l'hôte Tauri ; la TV et Kaona Video seule, les leurs.
+    const { androidHost } = await import('../src/hosts/android-video.js');
+    const names = ['checkUpdate', 'installUpdate', 'onUpdateProgress'];
+    const rootEl = document.documentElement;
+    const hadAttr = rootEl.getAttribute;
+    const hadTv = window.KaonaTv;
+    const build = ({ tv, inPlayer, store = '' }) => {
+        rootEl.getAttribute = (k) => (k === 'data-in-player' ? (inPlayer ? '1' : null) : null);
+        window.KaonaTv = { store: () => store };
+        return androidHost({ isTv: () => tv }, async () => null);
+    };
+    try {
+        const own = build({ tv: false, inPlayer: true });
+        assert.ok(names.every((n) => !(n in own)), 'le téléphone demande à Kaona Player');
+        assert.ok(own.canUpdate && own.updatesOnDemand);
+        assert.equal(build({ tv: false, inPlayer: true, store: 'play' }).canUpdate, false, 'Google Play met à jour la sienne');
+        for (const other of [build({ tv: true, inPlayer: true }), build({ tv: false, inPlayer: false })]) {
+            assert.ok(names.every((n) => typeof other[n] === 'function') && other.canUpdate && !other.updatesOnDemand);
+        }
+        // La mise à jour part par le canal réservé aux pages de l'appli (AppOrders.kt), jamais sans lui.
+        const { androidOrder, hasAndroidOrders } = await import('../src/hosts/android-video.js');
+        assert.equal(hasAndroidOrders(), false);
+        assert.equal(androidOrder('tapAt', 1, 2), false, 'pas de canal, pas d’ordre');
+        const sent = [];
+        window.KaonaAndroidOrders = { postMessage: (text) => sent.push(JSON.parse(text)) };
+        assert.ok(hasAndroidOrders() && androidOrder('tapAt', 1.5, 2) && androidOrder('forgetRemote'));
+        assert.deepEqual(sent, [{ name: 'tapAt', args: [1.5, 2] }, { name: 'forgetRemote', args: [] }]);
+        // Un oui ou non part comme tel, un nombre aussi : AppOrders les lit par leur type.
+        sent.length = 0;
+        assert.ok(androidOrder('setPcTile', false) && androidOrder('setHomeMode', 'video') && androidOrder('setPictureOverlay', 35, 0));
+        assert.deepEqual(sent, [{ name: 'setPcTile', args: [false] }, { name: 'setHomeMode', args: ['video'] }, { name: 'setPictureOverlay', args: [35, 0] }]);
+        // Une longue liste (les rangées de l'Accueil Kaona) part entière, en un seul message.
+        sent.length = 0;
+        const longList = JSON.stringify({ items: Array.from({ length: 4000 }, (_, i) => ({ route: `#/item/s/${i}`, title: `Titre « ${i} » \\ "é"`, image: 'https://media.example.com/Items/' + i })) });
+        assert.ok(longList.length > 300000 && androidOrder('setHomeItems', longList));
+        assert.ok(sent.length === 1 && sent[0].name === 'setHomeItems' && sent[0].args.length === 1 && sent[0].args[0] === longList);
+        delete window.KaonaAndroidOrders;
+        const page = ['../src/hosts/android-video.js', '../src/app/app.js', '../src/app/tv.js'].map((p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n');
+        const boxSettings = ['setHomeMode', 'setHomeReplace', 'setPcTile', 'openAccessibilitySettings', 'setUiRefresh', 'setPictureOverlay', 'setTvPicture', 'openKaonaHome', 'setHomeItems', 'setScreensaverItems'];
+        for (const name of ['setRemoteConfig', 'forgetRemote', 'tapAt', 'downloadAndInstallUpdate', ...boxSettings]) {
+            assert.match(page, new RegExp(`androidOrder\\(\\s*'${name}'`), name);
+            assert.ok(!new RegExp(`(?:Video|native|bridge)\\??\\.${name}\\b`).test(page), `${name} : jamais par window.KaonaAndroidVideo`);
+        }
+        assert.ok(!/\bsetHomeLauncher\b/.test(page), 'setHomeLauncher : la page ne l’appelle pas');
+        // Sans le canal, le réglage est désactivé dans l'écran des Réglages : la liste, le bouton ou le curseur.
+        const flat = page.replace(/\s+/g, ' ');
+        for (const [name, off] of [
+            ['setHomeMode', "class: 'select', disabled: !hasAndroidOrders(), onChange: (e) => { if (!androidOrder('setHomeMode', e.target.value)) return;"],
+            ['setHomeReplace', "disabled: !canOrder, onClick: () => { if (!androidOrder('setHomeReplace', !on)) return;"],
+            ['openAccessibilitySettings', "disabled: !canOrder, onClick: () => androidOrder('openAccessibilitySettings') }"],
+            ['setUiRefresh', "class: 'select', disabled: !hasAndroidOrders(), onChange: (e) => { if (!androidOrder('setUiRefresh', e.target.value)) return;"],
+            ['setPictureOverlay', "value: String(cur[key]), disabled: !hasAndroidOrders(),"],
+            ['setTvPicture', "if (!platform.tv || !hasAndroidOrders() || typeof native?.getTvInfo !== 'function') return false;"],
+            ['openKaonaHome', "{ class: 'btn', type: 'button', disabled: !hasAndroidOrders(), onClick: () => androidOrder('openKaonaHome') }"],
+            ['openKaonaHome', "{ class: 'btn btn--ghost', type: 'button', disabled: !canOrder, onClick: () => androidOrder('openKaonaHome') }"],
+            ['setHomeItems', 'function syncHomeItems() { if (!platform.tv || !hasAndroidOrders()) return;'],
+            ['setScreensaverItems', "if (!platform.tv || !hasAndroidOrders()) return '';"],
+            ['setScreensaverItems', 'if (route) location.hash = route; } catch {} // La liste part par le canal de l\'appli (androidOrder) ; sans lui, l\'écran de veille garde la sienne. if (!hasAndroidOrders()) return;'],
+        ]) {
+            assert.ok(flat.includes(off), `${name} : désactivé sans le canal`);
+        }
+        assert.ok(flat.includes('const canOrder = hasAndroidOrders();'));
+        assert.equal((page.match(/androidOrder\('openKaonaHome'\)/g) || []).length, 2, 'les deux boutons de l’Accueil Kaona');
+    } finally {
+        rootEl.getAttribute = hadAttr;
+        if (hadTv === undefined) delete window.KaonaTv;
+        else window.KaonaTv = hadTv;
+    }
 }
 
 // Barres noires (étape 6) : ce que mpv recadre selon le mode et l'instant.
@@ -1692,10 +1934,10 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
 
     // Letterboxd : la marque des affiches et sa bulle.
     const now = Date.parse('2026-11-03T20:00:00Z');
-    assert.equal(seenMark({ rating: 4.5, liked: true }), '✓ 4,5★ ♥');
-    assert.equal(seenMark({ rating: 2 }), '✓ 2★');
-    assert.equal(seenMark({ rating: null, liked: false }), '✓');
-    assert.equal(seenMark(null), '');
+    assert.deepEqual(seenMark({ rating: 4.5, liked: true }), { rating: '4,5', liked: true });
+    assert.deepEqual(seenMark({ rating: 2 }), { rating: '2', liked: false });
+    assert.deepEqual(seenMark({ rating: null, liked: false }), { rating: '', liked: false });
+    assert.equal(seenMark(null), null);
     assert.equal(seenDateLabel('2026-10-30', now), '30 oct.');
     assert.equal(seenDateLabel('2019-05-02', now), '2 mai 2019');
     assert.equal(seenDateLabel('', now), '');
@@ -1780,7 +2022,7 @@ console.log(
     assert.ok(appJs.includes('function openRequestSheet(r, {') && appJs.includes('kaona.grabVersion(r.tmdbId') && appJs.includes('kaona.grabSerieVersion(r.tmdbId'), 'La fenêtre « Demander » et ses versions');
     assert.ok(appJs.includes('function openVersionsPanel(f, { preview = false, found: given = null } = {})') && appJs.includes('return openRequestSheet('), 'L’ancienne fenêtre des versions mène à « Demander »');
     assert.ok(appJs.includes("text: 'Indisponible'") && appJs.includes('function qualityState(found, q)'), 'Une qualité indisponible le dit');
-    assert.ok(appJs.includes('const staff = isRealAdmin() && !previewNonAdmin();'), 'Choisir une version précise : l’administrateur seul (rôle du compte), sans les VIP');
+    assert.ok(appJs.includes('const staff = hasAdminAccess() && !previewNonAdmin();'), 'Choisir une version précise : l’administrateur dont la session ouvre l’administration, sans les VIP');
     // Les textes de la fenêtre restent génériques : ni mots techniques de source, ni noms de services.
     const sheet = appJs.slice(appJs.indexOf('function openRequestSheet('), appJs.indexOf('function paintFoot('))
         .replace(/\.seeders\b|maxSeeders|seedClass|seedText|rq-seed|'seeds'|\bseeds:|\.indexer\b|v\.team\b|rq-v__team/g, '');
@@ -2569,6 +2811,26 @@ console.log(
     console.log('✓ Avancement des demandes : 42 % · 48,9 Go restants · encore 1 h 12 · 23 Mo/s, rangement, problème, disponible');
 }
 
+// Le droit de téléchargement du serveur (scripts/check-download-right.mjs).
+await (await import('./check-download-right.mjs')).downloadRightTests();
+
+// Un accès expiré n'est pas une panne (scripts/check-server-access.mjs).
+await (await import('./check-server-access.mjs')).serverAccessTests();
+await (await import('./check-sessions-watch.mjs')).sessionsWatchTests();
+await (await import('./check-answer-within.mjs')).answerWithinTests();
+await (await import('./check-late-stops.mjs')).lateStopsTests();
+(await import('./check-open-failure.mjs')).openFailureTests();
+// L'épisode précédent et le suivant, d'une saison à l'autre.
+await (await import('./check-episode-nav.mjs')).episodeNavTests();
+await (await import('./check-nas-profile.mjs')).nasProfileTests();
+await (await import('./check-zip.mjs')).zipTests();
+(await import('./check-mpv-names.mjs')).mpvNamesTests();
+
+// Rien d'affiché qui n'ait été mesuré (scripts/check-signal-facts.mjs).
+await (await import('./check-signal-facts.mjs')).signalFactsTests();
+await (await import('./check-film-sheet.mjs')).filmSheetTests();
+await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
+
 // Notifications de l'appli iPhone : nouvel épisode, demande prête (scripts/check-notif.mjs).
 {
     const { notifTests, notifLinkTests } = await import('./check-notif.mjs');
@@ -2682,6 +2944,32 @@ console.log(
     assert.equal(sm.mvAllowed(1920), true);
     assert.equal(sm.mvAllowed(0), true, 'Largeur inconnue : comme avant');
     assert.equal(sm.localPlan({ state: 'ready', width: 3840 }), 'rife');
+    // La cadence obtenue : les images demandées moins les perdues ; vide après un saut, jamais sur moins de 2 s.
+    {
+        const at = (ms, asked, drops = 0, generation = 1) => ({ at: ms, asked, drops, generation });
+        const feed = (list) => list.reduce((acc, x) => sm.rateSamples(acc, x), []);
+        assert.equal(sm.obtainedRate(feed([at(0, 0), at(1500, 90)])), null, 'trop court');
+        assert.equal(sm.obtainedRate(feed([at(0, 0), at(1000, 60), at(2000, 120)])), 60);
+        assert.equal(sm.obtainedRate(feed([at(0, 0), at(2000, 80, 20)])), 30);
+        assert.equal(sm.obtainedRate(feed([at(0, 0), at(3000, 180), at(3500, 9, 0, 2)])), null, 'un saut : on recommence');
+        assert.equal(feed(Array.from({ length: 40 }, (_, i) => at(i * 500, i * 30))).length <= 12, true, 'cinq secondes gardées');
+        assert.equal(sm.shownRate(null, T60), 0);
+        assert.equal(sm.shownRate(59.2, T60), T60, 'à 2 % près : tenue');
+        assert.equal(sm.shownRate(41.4, T60), 41);
+        assert.equal(sm.shownRate(29.9, T60, 0.5), T60 / 2, 'à demi-vitesse, moitié moins d’images');
+        assert.equal(sm.leadOf(null), null);
+        assert.equal(sm.leadOf({ engine: 'mv', fps: 60, lead: 0, limit: 0 }).state, 'none');
+        assert.equal(sm.leadOf({ engine: 'mv', fps: 60, lead: 10, limit: 600, held: 1 }, { paused: true }).state, 'memory');
+        assert.equal(sm.leadOf({ engine: '', fps: 24, lead: 0, limit: 0 }), null, 'l’image telle quelle : pas d’avance');
+        assert.equal(sm.leadOf({ engine: 'rife', fps: 60, lead: 0, limit: 600, held: 4 }, { paused: true }), null, 'un film dont les images ne se gardent pas : aucune avance annoncée');
+        assert.equal(sm.leadOf({ engine: 'rife', fps: 60, lead: 0, limit: 600, held: 8 }, { paused: true, emptied: true }).state, 'rest');
+        assert.equal(sm.leadText({ seconds: 6.65, images: 399, state: '' }), '6,7 s · 399 images');
+        const fr = await import('../src/app/frame-rate.js');
+        assert.equal(fr.rateChange(23.976, T60), '23,976 → 59,94 FPS');
+        assert.equal(fr.rateChange(23.976, 41), '23,976 → 41 FPS');
+        assert.equal(fr.rateChange(23.976, 0), '23,976 FPS', 'pas encore mesurée');
+        assert.equal(fr.rateChange(0, 0), '');
+    }
     assert.equal(sm.localPlan({ state: 'ready', width: 3840, preparing: true }), 'rife', 'Un moteur déjà là sert pendant une nouvelle préparation');
     assert.equal(sm.localPlan({ state: 'prepare', width: 1920, preparing: true }), 'wait', 'Pendant la préparation : lecture normale');
     assert.equal(sm.localPlan({ state: 'prepare', width: 3840 }), 'need-rife');
@@ -2899,7 +3187,7 @@ console.log(
 
 // Le mode fluide dans le lecteur (avec le petit DOM des tests) : le menu, l'entrée, la position, le saut, la fin.
 {
-    const { createSmooth } = await import('../src/app/smooth.js');
+    const { createSmooth, SMOOTH_ERROR_TEXT } = await import('../src/app/smooth.js');
     const textOf = (n) => (n && typeof n.textContent === 'string' ? n.textContent : '');
     const log = [];
     const mem = new Map();
@@ -3002,7 +3290,7 @@ console.log(
         assert.equal(sl.keepLocal(film), true, 'Gardé si le même film se recharge');
         assert.equal(sl.seek(film, 100), false, 'Un saut en local : le lecteur normal');
         assert.equal(sl.mapTime(film, 42), 42, 'Le temps reste celui du film');
-        assert.ok(sl.section().map(textOf).join(' ').includes('RIFE · 59,94 i/s'));
+        assert.ok(sl.section().map(textOf).join(' ').includes('RIFE'));
         // Un Dolby Vision 5 : refusé, rien n'est posé.
         sl.sessionStarting();
         assert.equal(sl.keepLocal(film), false);
@@ -3109,7 +3397,7 @@ console.log(
         const top = pop.scrollTop;
         assert.equal(s3.syncPopover(pop), true);
         assert.equal(pop.scrollTop, top, 'Nouvelle forme (RIFE en marche) : contenu refait, défilement gardé');
-        assert.ok(textOf(pop).includes('RIFE · 59,94 i/s · 1080p'), textOf(pop));
+        assert.ok(textOf(pop).includes('RIFE · 1080p'), textOf(pop));
         // RIFE en marche : moteur, image (source → sortie), cadence réelle, verdict, mis à jour sur place.
         assert.ok(textOf(pop).includes('RIFE · carte graphique') && textOf(pop).includes('4K → 1080p, 23,976 → 59,94 i/s'), textOf(pop));
         const kids2 = [...pop.children];
@@ -3127,8 +3415,118 @@ console.log(
         assert.equal(byId('smooth-live-verdict').textContent, 'Saccadé', 'Sous 90 % de la cadence : saccadé');
         const diag = s3.diagRows(film4k);
         assert.deepEqual(diag.map((r) => r[0]), ['Smooth 60 i/s', 'Smooth · cadence', 'Smooth · perdues', 'Smooth · réserve']);
-        assert.ok(diag[0][1].startsWith('RIFE · carte graphique · 4K → 1080p') && diag[1][1].includes('50,00 / 59,94 i/s'), JSON.stringify(diag));
+        assert.ok(diag[0][1].startsWith('RIFE · carte graphique · 4K → 1080p') && diag[1][1].includes('50 / 59,94 i/s'), JSON.stringify(diag));
+        // La même fenêtre et les mêmes lignes en anglais : tout y est traduit, avec le point décimal.
+        const { setLang, L } = await import('../src/app/i18n.js');
+        await setLang('en');
+        try {
+            const said = [textOf(s3.popover()), ...s3.diagRows(film4k).flat().map((x) => L(x))].join(' | ');
+            for (const part of ['Smooth mode 60 fps', 'Smooth mode (60 fps)', 'RIFE · graphics card', '4K → 1080p, 23.976 → 59.94 fps', '50 / 59.94 fps', '0 frames', 'Smooth · frame rate', 'Smooth · lost']) assert.ok(said.includes(part), `${part} : ${said}`);
+            assert.doesNotMatch(said, /i\/s|\d,\d|carte|lecture|avance|fluide|Serveur|réserve/, said);
+            assert.match(s3.diagRows(film4k)[2][1], /^0 frames in \d+ s$/, 'la durée de la mesure, dite une fois');
+        } finally { await setLang('fr'); }
         s3.closed(film4k);
+
+        // En local avec une jauge orange ou rouge (la carte graphique est chargée), la source passée au serveur, ou l'état
+        // du local perdu un instant : la fenêtre « 60 » et le menu « Vidéo » se dessinent toujours, et le serveur prend le relais.
+        for (const [how, rendered] of [['serveur choisi', 55], ['serveur choisi', 30], ['état perdu', 30]]) {
+            mem.clear();
+            mem.set('kv:smooth', JSON.stringify({ on: true, source: 'auto' }));
+            status = { ...status, available: 'rife', engineReady: true };
+            const film = { ...session, itemId: `jf_nas:charge-${how}-${rendered}`, telemetry: { width: 1920, height: 800, fps: 23.976, renderedFps: rendered, droppedFrames: 0, tracks: [] } };
+            active = film;
+            const button = (n, text) => (n.tagName === 'BUTTON' && textOf(n).startsWith(text) ? n : [...(n.children || [])].map((c) => button(c, text)).find(Boolean));
+            let asked = 0;
+            const s8 = makeSmooth({ ...pcLocal, smoothLocalStatus: async () => (how === 'état perdu' && asked++ ? null : status) }, { serverId: 'f00dcafe', localServerId: 'jf_nas' }, { render: () => s8.section() });
+            s8.sessionStarted(film);
+            assert.ok(await until(() => s8.localOn(film)), how);
+            if (how === 'serveur choisi') {
+                const nas = s8.section().map((n) => button(n, 'Serveur Kaona')).find(Boolean);
+                assert.doesNotThrow(() => nas.click(), `${how}, ${rendered} i/s`);
+            } else await until(() => asked > 1);
+            assert.doesNotThrow(() => { s8.section(); s8.popover(); }, `${how}, ${rendered} i/s : la fenêtre se dessine`);
+            if (how === 'serveur choisi') assert.ok(await until(() => !s8.localOn(film) && s8.isOn(film)), 'le serveur prend le relais');
+            s8.closed(film);
+        }
+
+        // Le relevé du filtre (mpv.rs, SmoothLead) : la cadence écrite est mesurée sur les images montrées, l'avance est
+        // celle que le script compte, et un filtre qui ne calcule rien éteint le mode. L'horloge du relevé est celle du lecteur.
+        {
+            const T60 = 60000 / 1001;
+            const drive = (more = {}) => {
+                mem.clear();
+                mem.set('kv:smooth', JSON.stringify({ on: true, source: 'local' }));
+                const film = { itemId: `local:mesure-${Math.random()}`, sourceKind: 'local', localPath: 'D:/films/z.mkv', paused: false, timePos: 100, duration: 7200, telemetry: { width: 1920, height: 800, fps: 23.976, renderedFps: 59.94, droppedFrames: 0, speed: 1, smooth: null } };
+                active = film;
+                const said = [];
+                const s9 = makeSmooth(pcLocal, { serverId: '', localServerId: '' }, { toast: (m) => said.push(m), ...more });
+                const at = { ms: 1000, asked: 0, drops: 0 };
+                // `ms` de film à `fps` images par seconde demandées, `lost` perdues.
+                const run = (ms, fps, lost = 0, sm = {}) => {
+                    at.ms += ms;
+                    at.asked += Math.round((fps * ms) / 1000);
+                    at.drops += lost;
+                    film.telemetry = { ...film.telemetry, droppedFrames: at.drops, smooth: { readMs: at.ms, generation: 1, engine: 'rife', fps: T60, asked: at.asked, lead: 0, limit: 600, frameBytes: 3110400, made: 0, held: 0, ...sm } };
+                };
+                return { film, s9, run, said, at };
+            };
+            const tick = () => new Promise((r) => setTimeout(r, 1050));
+            const { film, s9, run, said } = drive();
+            s9.sessionStarted(film);
+            assert.ok(await until(() => s9.localOn(film)));
+            assert.deepEqual(s9.rateNow(film), { source: 23.976, shown: 0 }, 'pas encore mesurée : rien n’est annoncé');
+            assert.equal(s9.leadLine(film), '');
+            run(1000, T60);
+            await tick();
+            run(2500, T60);
+            await tick();
+            assert.ok(Math.abs(s9.rateNow(film).shown - T60) < 1e-9, 'la cadence visée, tenue');
+            run(5000, 45, 20);
+            await tick();
+            assert.equal(s9.rateNow(film).shown, 41, 'mpv annonce toujours 59,94 : la mesure dit 41');
+            assert.ok(s9.liveInfo(film).fps.startsWith('41 / 59,94'), s9.liveInfo(film).fps);
+            // En pause : la dernière mesure reste, l'avance grandit, puis elle est pleine.
+            film.paused = true;
+            run(1000, 0, 0, { lead: 300 });
+            assert.equal(s9.leadLine(film), '5,0 s · 300 images · calcul en cours');
+            await tick();
+            assert.equal(s9.rateNow(film).shown, 41);
+            run(1000, 0, 0, { lead: 600 });
+            assert.equal(s9.leadLine(film), '10,0 s · 600 images · au maximum');
+            assert.ok(textOf(s9.popover()).includes('jusqu’à 10 s d’avance, 1,7 Go de mémoire au plus'));
+            // Un saut : le script repart, l'avance est vide et l'affichage le dit.
+            run(500, 0, 0, { lead: 12, generation: 2 });
+            await tick();
+            assert.equal(s9.leadLine(film), '0,2 s · 12 images · vidée par le saut');
+            run(100, 0, 0, { lead: 90, generation: 2, held: 2 });
+            assert.equal(s9.leadLine(film), '1,5 s · 90 images · batterie faible');
+            // Rendue pendant une longue pause ; puis un film qui n'en a pas : l'écran n'en dit rien.
+            run(100, 0, 0, { lead: 0, generation: 2, held: 8 });
+            assert.equal(s9.leadLine(film), 'mémoire rendue : le calcul reprend à la lecture');
+            run(100, 0, 0, { lead: 0, generation: 2, held: 4 });
+            assert.equal(s9.leadLine(film), '');
+            assert.equal(s9.liveInfo(film).buf, 'aucune : temps réel');
+            assert.ok(!textOf(s9.popover()).includes('d’avance'), textOf(s9.popover()));
+            run(100, 0, 0, { lead: 0, limit: 0, generation: 2 });
+            assert.equal(s9.leadLine(film), '', 'pas assez de mémoire : seule la fenêtre « 60 » le dit');
+            assert.equal(s9.liveInfo(film).buf, 'aucune : pas assez de mémoire libre');
+            assert.deepEqual(said.filter((m) => m === SMOOTH_ERROR_TEXT['local-filtre']), []);
+            s9.closed(film);
+
+            // Le script laisse passer l'image telle quelle : après cinq secondes de film, le mode s'éteint et le dit.
+            const dead = drive();
+            dead.s9.sessionStarted(dead.film);
+            assert.ok(await until(() => dead.s9.localOn(dead.film)));
+            for (let i = 0; i < 8 && dead.s9.localOn(dead.film); i++) {
+                dead.film.timePos += 1.05;
+                dead.run(1050, 24, 0, { engine: '' });
+                await tick();
+            }
+            assert.equal(dead.s9.localOn(dead.film), false);
+            assert.ok(dead.said.includes(SMOOTH_ERROR_TEXT['local-filtre']), JSON.stringify(dead.said));
+            assert.equal(dead.s9.rateNow(dead.film), null);
+            dead.s9.closed(dead.film);
+        }
         active = null;
     }
     console.log('✓ Mode fluide dans le lecteur : menu, entrée, position (startPosition + lecteur), saut par le NAS, fermeture ; local : Auto, filtre, DV5 refusé, Préparer');
@@ -3306,7 +3704,7 @@ console.log(
         assert.ok(!text.includes('✓') && !text.includes('✔') && !text.includes('✅'), f + ' : aucune coche écrite (U+2713)');
     }
     const en = (await import('../src/app/strings/en.js')).default;
-    for (const k of ['Sons', 'Sons de l’interface', 'Son coupé', 'Volume {n} %', 'Envoi au NAS…', 'Envoi à Seerr…', 'Demandé', 'Retirer de « À voir »', '« {title} » retiré de « À voir »', 'Rétablir', '{n} titre']) assert.ok(en[k], 'en : « ' + k + ' »');
+    for (const k of ['Sons', 'Sons de l’interface', 'Son coupé', 'Volume {n} %', 'Envoi au serveur…', 'Envoi à Seerr…', 'Demandé', 'Retirer de « À voir »', '« {title} » retiré de « À voir »', 'Rétablir', '{n} titre']) assert.ok(en[k], 'en : « ' + k + ' »');
     console.log('✓ Kaona Kit 1.2.0, vague 2 : sons discrets (drop, 0,5, muets pendant une vidéo, Réglages › Sons), cœur, À voir (vol, compteur, Rétablir), lecture / pause, volume, recherche, pastille, saisons, interrupteurs, Demander');
 }
 
@@ -3348,7 +3746,7 @@ console.log(
 // quand un onglet principal n'y tient pas ; la place de la pilule « Musique | Vidéo » ; le menu sans En cours,
 // Télécommande, Vidéos en ligne, Prochainement ni Pour vous ; « Pour vous » en rangée sur l'accueil ; « Fichiers locaux ».
 {
-    const { pickFolds, fitNavTabs, PILL_RESERVE } = await import('../src/app/nav-fit.js');
+    const { pickFolds, fitNavTabs, tabletFolds, PILL_RESERVE } = await import('../src/app/nav-fit.js');
     assert.equal(PILL_RESERVE, 206, 'La même réserve que Musique');
     // pickFolds : du dernier vers le premier, jamais ceux de keep.
     assert.deepEqual(pickFolds({ widths: [80, 60, 70, 80], gap: 2, room: 1000, plus: 50 }), []);
@@ -3365,14 +3763,35 @@ console.log(
     assert.deepEqual(fitNavTabs({ widths, core, keep: [0, 5], gap: 2, room: 400, plus: 55 }), { hidden: [3, 4], plus: true }, 'La page à l’écran reste un onglet');
     assert.deepEqual(fitNavTabs({ widths, core, keep: [0], gap: 2, room: 10, plus: 55 }), { hidden: [1, 2, 3, 4, 5], plus: true }, 'Accueil reste toujours');
 
+    // tabletFolds : une tablette couchée dans Kaona Player, en français, un serveur relié (places mesurées dans l'appli
+    // Android). Il reste au moins la place de la pilule entre « Plus » et les boutons ronds, et l'onglet ouvert reste.
+    const tabletTabs = [78, 62, 70, 79, 96, 109];
+    const tablet = (width, keep, rtl = false) => {
+        const box = (left, right) => (rtl ? { left: width - right, right: width - left } : { left, right });
+        const hidden = tabletFolds({ widths: tabletTabs, keep, gap: 6, plus: 74, tabs: box(213, width - 330), actions: box(width - 308, width - 30) });
+        const shown = tabletTabs.filter((_, i) => !hidden.includes(i));
+        const end = 213 + shown.reduce((sum, w) => sum + w + 6, 0) + 74;
+        assert.ok(width - 308 - end >= PILL_RESERVE, `${width} px : la pilule a sa place (${width - 308 - end} px)`);
+        return hidden;
+    };
+    for (const rtl of [false, true]) {
+        assert.deepEqual(tablet(1366, [0], rtl), [], 'Une grande tablette : tous les onglets');
+        assert.deepEqual(tablet(1280, [0], rtl), [5], '1280 px : « Mes favoris » dans « Plus »');
+        assert.deepEqual(tablet(1280, [0, 5], rtl), [4], 'sauf quand il est ouvert');
+        assert.deepEqual(tablet(1180, [0], rtl), [4, 5]);
+    }
+
     const appJs = fs.readFileSync(new URL('../src/app/app.js', import.meta.url), 'utf8');
     const between = (a, b) => appJs.slice(appJs.indexOf(a), appJs.indexOf(b, appJs.indexOf(a)));
+    const fitTablet = between('function fitTabletNav()', 'function openNavMore(btn');
+    assert.ok(fitTablet.includes('tabletFolds({') && fitTablet.includes('kaonaPlayer.placePill()'), 'La tablette plie ses onglets, puis la pilule prend sa place');
+    assert.ok(appJs.includes('for (const it of folded) add(it.hash, it.icon, it.label);'), 'Les onglets pliés sont en tête de « Plus »');
     const entries = between('function deskNavEntries()', 'function openDeskNavMore(');
     for (const gone of ["'#/resume'", "'#/remote'", "'#/en-ligne'", "'#/hebdo'", "'#/pour-vous'", "'#/atelier'"]) assert.ok(!entries.includes(gone), 'Ordinateur : plus de ' + gone + ' dans la barre ni « Plus »');
     for (const kept of ["'#/a-voir'", "'#/hub'", "'#/demandes'", "'#/offline'", "'#/admin'", "'Fichiers locaux'", '#/library/']) assert.ok(entries.includes(kept), 'Ordinateur : ' + kept);
     assert.ok(appJs.includes("const deskNav = () => !platform.tv && !platform.android && platform.os !== 'ios';"), 'L’ordinateur seulement');
     // La box et le téléphone gardent leur menu (la télécommande sur le téléphone, pas sur la box).
-    const oldMenu = between('function openNavMore(btn)', 'function renderCompactNav(');
+    const oldMenu = between('function openNavMore(btn', 'function renderCompactNav(');
     assert.ok(oldMenu.includes("if (!platform.tv && clients.size) add('#/remote', 'tv', 'Télécommande');"));
     // La place de la pilule : mesurée depuis les boutons ronds (.nav-actions, la cloche ou la recherche en tête), dans Kaona Player.
     const fit = between('function fitDeskNav(', '// Le menu « Plus » des navigations N1 à N3');
@@ -3394,7 +3813,7 @@ console.log(
     assert.equal(p60.unseenNotes(notes, ['req:1:Disponible sur Kaona']), 1);
     assert.deepEqual(p60.keepKeys(['a', 'b'], ['b', 'c'], 2), ['b', 'c'], 'Sans double, les plus récentes');
     assert.ok(appJs.includes("{ label: 'Toutes mes demandes', open: () => go('#/demandes') }"), 'La page des demandes en bas de la liste');
-    // « Pour vous » en rangée sur l'accueil, gardée (pas une requête à chaque dessin), et « Tout voir → ».
+    // « Pour vous » en rangée sur l'accueil, gardée (pas une requête à chaque dessin), et « Tout voir ».
     const home = between('function renderHome()', 'function crossCard(');
     assert.ok(home.includes('homeForYou()'), 'La rangée « Pour vous » sur l’accueil');
     assert.ok(home.includes("go('#/hebdo')"), 'Le bouton « Voir ce qui sort prochainement » de la carte de bienvenue (sans serveur) reste');
@@ -3415,7 +3834,7 @@ console.log(
     assert.ok(appJs.includes("else if (route.name === 'atelier' && deskNav() && !/^#\\/atelier\\/./.test(route.raw)) renderLocalView();"));
     for (const lang of ['en', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh']) {
         const s = (await import('../src/app/strings/' + lang + '.js')).default;
-        for (const k of ['Fichiers locaux', 'Pour vous', 'Prochainement', 'Tout voir →']) assert.ok(s[k], lang + ' : « ' + k + ' »');
+        for (const k of ['Fichiers locaux', 'Pour vous', 'Prochainement', 'Tout voir']) assert.ok(s[k], lang + ' : « ' + k + ' »');
     }
     console.log('✓ Barre de l’ordinateur : onglets selon la largeur, « Plus » seulement quand il faut, place de la pilule, menu allégé, « Pour vous » et « Prochainement » sur l’accueil, « Fichiers locaux » avec l’Atelier');
 }
@@ -3521,3 +3940,7 @@ console.log(
     assert.equal(withoutUserinfo('pas une adresse'), 'pas une adresse');
     console.log('✓ Source synchronisée : adresse sans identifiants');
 }
+
+// L'attente d'un code Quick Connect a une fin, et un serveur muet aussi (scripts/check-answer-within.mjs).
+await (await import('./check-answer-within.mjs')).answerWithinTests();
+console.log('✓ Quick Connect : un code expiré arrête l’attente et le dit, un nouveau code remplace l’ancien');

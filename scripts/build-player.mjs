@@ -67,7 +67,7 @@ const argv = process.argv.slice(2);
 const option = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const flag = (name) => argv.includes(name);
 
-const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'shell-config.js', 'round-window.js', 'shell.css', 'frame-boot.js'];
+const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'server-secrets.js', 'shell-config.js', 'round-window.js', 'shell.css', 'frame-boot.js'];
 const SHELL_FONTS = ['inter-latin.woff2', 'inter-latin-ext.woff2', 'OFL.txt'];
 const MODULE_TAG = /<script\b[^>]*\btype\s*=\s*"module"/;
 const APPS = [

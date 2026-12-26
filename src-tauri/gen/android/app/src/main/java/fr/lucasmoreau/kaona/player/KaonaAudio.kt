@@ -421,6 +421,12 @@ object KaonaAudio {
         // Downloads the phone makes by itself, Kaona closed (KaonaDownloads.kt).
         "downloads" -> KaonaDownloads.schedule(context, args.optJSONArray("items") ?: JSONArray(), args.optBoolean("wifiOnly", true))
         "downloads-collect" -> KaonaDownloads.collect(context)
+        // Another account on this device (account-switch.js): what is kept of the last one outside the page.
+        "account-clear" -> {
+          KaonaDownloads.clear(context)
+          KaonaMedia.setAutoTree(context, "{}")
+          fr.lucasmoreau.kaona.video.android.KaonaRemoteService.forget(context)
+        }
         // Text to send, through Android's share sheet (« Écouter ensemble »'s link).
         "share-text" -> {
           val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")

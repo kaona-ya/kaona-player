@@ -275,8 +275,8 @@ export function createLyricsPrefs(storage = typeof localStorage !== 'undefined' 
         } catch { return {}; }
     };
     const writeMap = (key, obj) => {
-        if (!storage) return;
-        try { storage.setItem(key, JSON.stringify(obj)); } catch { /* quota */ }
+        if (!storage) return false;
+        try { storage.setItem(key, JSON.stringify(obj)); return true; } catch { return false; } // no room left
     };
 
     function getOffset(trackId) {
@@ -314,8 +314,8 @@ export function createLyricsPrefs(storage = typeof localStorage !== 'undefined' 
         const trimmed = String(text || '').trim();
         if (!trimmed) delete map[trackId];
         else map[trackId] = trimmed;
-        writeMap(CUSTOM_KEY, map);
-        return trimmed ? fromText(trimmed, 'Personnalisées') : null;
+        const saved = writeMap(CUSTOM_KEY, map);
+        return trimmed ? { ...fromText(trimmed, 'Personnalisées'), saved } : null;
     }
 
     function getRomanize() {

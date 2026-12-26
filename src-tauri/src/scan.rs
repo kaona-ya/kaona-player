@@ -85,9 +85,13 @@ pub struct ScanResult {
     /// Audio files of an iCloud Drive folder that are not on the device yet:
     /// counted, not read (reading one would download it).
     pub not_downloaded: usize,
-    /// Folders that could not be listed at all (one iOS no longer gives, a
-    /// disk unplugged): the iPhone's library keeps their songs (library.js).
+    /// Folders that could not be listed (one iOS no longer gives, a disk unplugged,
+    /// an access refused), given ones and those inside them: the library keeps
+    /// their songs (library.js).
     pub unreadable: Vec<String>,
+    /// Audio files that are there but could not be read this time: a song the
+    /// library already has keeps what it knew of it.
+    pub kept: Vec<String>,
 }
 
 /// Scans the folders. With `known`, files whose size and date are unchanged
@@ -127,6 +131,67 @@ fn covers_dir_path(app: &AppHandle) -> Result<PathBuf, String> {
         .join("covers"))
 }
 
+/// What a folder holds: its audio files, those iCloud has not brought yet, and
+/// the folders in it that would not open.
+#[derive(Default)]
+struct Listing {
+    files: Vec<PathBuf>,
+    not_downloaded: usize,
+    unreadable: Vec<String>,
+}
+
+fn list_folder(folder: &str) -> Listing {
+    if std::fs::read_dir(folder).is_err() {
+        return Listing { unreadable: vec![folder.to_string()], ..Listing::default() };
+    }
+    let entries = WalkDir::new(folder)
+        .follow_links(true)
+        .into_iter()
+        // Hidden folders (.thumbnails, .Trash…), and on a phone's storage
+        // its Android/ (other apps' data: unreadable, and huge).
+        .filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            !(e.depth() > 0 && e.file_type().is_dir() && (name.starts_with('.') || (e.depth() == 1 && name == "Android")))
+        });
+    list_entries(folder, entries)
+}
+
+fn list_entries(folder: &str, entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>>) -> Listing {
+    let mut found = Listing::default();
+    for entry in entries {
+        match entry {
+            Ok(e) if e.file_type().is_file() => {
+                let path = e.into_path();
+                if is_audio(&path) {
+                    found.files.push(path);
+                } else if cloud_stub(&path) {
+                    found.not_downloaded += 1;
+                }
+            }
+            Ok(_) => {}
+            // Gone, or a link that leads nowhere: nothing to keep. Anything else is there and unread.
+            Err(e) => {
+                let gone = e.io_error().map_or(true, |io| io.kind() == std::io::ErrorKind::NotFound);
+                if let (false, Some(path)) = (gone, e.path()) {
+                    found.unreadable.push(path.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    // A disk that left on the way: the end of the list is not known.
+    if std::fs::read_dir(folder).is_err() {
+        found.unreadable.push(folder.to_string());
+    }
+    found
+}
+
+/// A file that could not be read, told apart from one that is gone.
+fn still_there(path: &Path) -> bool {
+    !matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+        // A whole disk that left during the scan: its files are not deleted.
+        || path.parent().is_some_and(|dir| std::fs::read_dir(dir).is_err())
+}
+
 fn scan_blocking(
     app: &AppHandle,
     folders: Vec<String>,
@@ -138,31 +203,13 @@ fn scan_blocking(
     let mut errors = Vec::new();
     let mut not_downloaded = 0usize;
     let mut unreadable = Vec::new();
+    let mut kept = Vec::new();
     let mut guard = app.path().app_data_dir().ok().and_then(|d| CrashGuard::open(&d));
     for folder in folders {
-        if std::fs::read_dir(&folder).is_err() {
-            unreadable.push(folder.clone());
-        }
-        let mut files: Vec<PathBuf> = Vec::new();
-        for path in WalkDir::new(&folder)
-            .follow_links(true)
-            .into_iter()
-            // Hidden folders (.thumbnails, .Trash…), and on a phone's storage
-            // its Android/ (other apps' data: unreadable, and huge).
-            .filter_entry(|e| {
-                let name = e.file_name().to_string_lossy();
-                !(e.depth() > 0 && e.file_type().is_dir() && (name.starts_with('.') || (e.depth() == 1 && name == "Android")))
-            })
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_file())
-            .map(|e| e.into_path())
-        {
-            if is_audio(&path) {
-                files.push(path);
-            } else if cloud_stub(&path) {
-                not_downloaded += 1;
-            }
-        }
+        let listing = list_folder(&folder);
+        unreadable.extend(listing.unreadable);
+        not_downloaded += listing.not_downloaded;
+        let files = listing.files;
         let total = files.len();
         let _ = app.emit(
             "scan:progress",
@@ -203,11 +250,21 @@ fn scan_blocking(
                         }
                         match read {
                             Ok(t) => tracks.push(t),
-                            Err(e) => errors.push(format!("{}: {}", path.display(), e)),
+                            Err(e) => {
+                                errors.push(format!("{}: {}", path.display(), e));
+                                if still_there(path) {
+                                    kept.push(key);
+                                }
+                            }
                         }
                     }
                 }
-                Err(e) => errors.push(format!("{}: {}", path.display(), e)),
+                Err(e) => {
+                    errors.push(format!("{}: {}", path.display(), e));
+                    if still_there(path) {
+                        kept.push(key);
+                    }
+                }
             }
             if (i + 1) % 25 == 0 || i + 1 == total {
                 let _ = app.emit(
@@ -230,6 +287,7 @@ fn scan_blocking(
         errors,
         not_downloaded,
         unreadable,
+        kept,
     }
 }
 
@@ -754,6 +812,34 @@ mod tests {
         assert!(t.duration_ms >= 990 && t.duration_ms <= 1010, "duration {}", t.duration_ms);
         assert_eq!(t.title, "silence");
         assert_eq!(t.modified_ms, 1234);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_that_will_not_open_is_said_unreadable() {
+        let dir = temp_dir("listing");
+        std::fs::create_dir_all(dir.join("Album")).unwrap();
+        std::fs::create_dir_all(dir.join(".cache")).unwrap();
+        std::fs::write(dir.join("Album").join("a.flac"), b"x").unwrap();
+        std::fs::write(dir.join("Album").join("notes.txt"), b"x").unwrap();
+        std::fs::write(dir.join(".cache").join("b.flac"), b"x").unwrap();
+        let there = list_folder(&dir.to_string_lossy());
+        assert_eq!(there.files, vec![dir.join("Album").join("a.flac")]);
+        assert!(there.unreadable.is_empty());
+        // A file of a folder that is still there: deleted. The folder gone with it (a disk that left): kept.
+        let gone = dir.join("Album").join("gone.flac");
+        assert!(!still_there(&gone));
+        assert!(still_there(&dir.join("Album").join("a.flac")));
+        assert!(still_there(&dir.join("Absent").join("c.flac")));
+        let missing = dir.join("Absent").to_string_lossy().into_owned();
+        let none = list_folder(&missing);
+        assert!(none.files.is_empty());
+        assert_eq!(none.unreadable, vec![missing]);
+        // The disk leaves while its list is read: what was read is there, and the folder is said unread.
+        let entries: Vec<_> = WalkDir::new(&dir).into_iter().collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let cut = list_entries(&dir.to_string_lossy(), entries.into_iter());
+        assert!(cut.unreadable.contains(&dir.to_string_lossy().into_owned()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

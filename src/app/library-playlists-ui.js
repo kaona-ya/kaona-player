@@ -491,7 +491,8 @@ export async function openPlaylistMenu(id, at, ctx = shell, { moves = null } = {
                     cover, title: p.title, sub: t(word), className: 'asheet--plmenu', at,
                     items: ways.filter(([k]) => moves[k]).map(([k, i, w]) => ({ iconHtml: lineSvg(i), label: t(w), onclick: () => Promise.resolve(moves[k]()).catch((e) => toast(e.message || String(e))) })),
                 }), 0) }),
-            { iconHtml: lineSvg('radio'), label: t('views.playlist.radioBtn'), sub: t('views.plRadio.sub'), onclick: () => radioPlaylist(id, ctx) },
+            // Strict Spotify: its playlist is no radio's seed.
+            !(p.service === 'spotify' && library.spotifyStrictOn && library.spotifyStrictOn()) && { iconHtml: lineSvg('radio'), label: t('views.playlist.radioBtn'), sub: t('views.plRadio.sub'), onclick: () => radioPlaylist(id, ctx) },
             // A radio playlist: made living, or fixed again (living-radio.js).
             livingRadios() && livingRadios().menuItem(id),
             kaona && { iconHtml: lineSvg('trash'), label: t('common.delete'), danger: true, onclick: () => deletePlaylist({ id, library, toast, go }) },

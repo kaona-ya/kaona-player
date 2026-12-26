@@ -6,6 +6,8 @@
 // Réservé à l'administrateur (app.js le décide) : c'est la télé de Lucas, pas celle des autres profils.
 // Construit à la main (createElement), comme towatch-video.js ; son CSS est dans theme.css (.tvs-*).
 
+import { L } from './i18n.js';
+
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -44,7 +46,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
     if (!kaona || typeof kaona.tvState !== 'function' || (kaona.isSignedIn && !kaona.isSignedIn())) return null;
     const section = el('section', 'tvs');
     const head = el('div', 'tvs__head');
-    const title = el('h2', 'tvs__title', 'TV du salon');
+    const title = el('h2', 'tvs__title', L('TV du salon'));
     const status = el('span', 'tvs__status', '');
     head.append(title, status);
     const body = el('div', 'tvs__body');
@@ -72,7 +74,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
     };
     const act = (name, extra) => () => {
         haptic(name === 'box' || name === 'alimentation' ? 'medium' : 'light');
-        if (name === 'box') status.textContent = 'Allumage de la télé…';
+        if (name === 'box') status.textContent = L('Allumage de la télé…');
         call(() => kaona.tvAct(name, extra || {}, getToken()));
     };
     const refresh = () => call(() => kaona.tvState(getToken()), { quiet: true });
@@ -94,7 +96,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         const ip = field('Adresse de la télé', c.ip, '192.0.2.10');
         const mac = field('Adresse MAC (pour l’allumer)', c.mac, '64:e4:a5:…');
         const box = field('Entrée de la box', c.boxInput, 'HDMI_2');
-        const save = el('button', 'btn', 'Enregistrer');
+        const save = el('button', 'btn', L('Enregistrer'));
         save.type = 'submit';
         form.append(save);
         form.addEventListener('submit', (e) => {
@@ -110,7 +112,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         status.textContent = st.configured && st.paired ? POWER_WORDS[st.power] || '' : '';
         section.dataset.power = st.power || '';
         if (!st.configured) {
-            body.append(el('p', 'tvs__hint', 'Réglez la télé LG du salon une fois : son adresse, son adresse MAC et l’entrée HDMI de la box.'));
+            body.append(el('p', 'tvs__hint', L('Réglez la télé LG du salon une fois : son adresse, son adresse MAC et l’entrée HDMI de la box.')));
             const form = settingsForm(st);
             body.append(form);
             defaults().then((d) => {
@@ -122,24 +124,24 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         }
         if (!st.paired) {
             body.append(
-                el('p', 'tvs__hint', 'La télé allumée, touchez « Appairer » puis acceptez la demande qui s’affiche sur la télé (une seule fois).'),
-                button('tvs-btn--wide', 'power', 'Appairer la télé', act('appairer'))
+                el('p', 'tvs__hint', L('La télé allumée, touchez « Appairer » puis acceptez la demande qui s’affiche sur la télé (une seule fois).')),
+                button('tvs-btn--wide', 'power', L('Appairer la télé'), act('appairer'))
             );
             return;
         }
         const on = st.power === 'on';
         const main = el('div', 'tvs__main');
         main.append(
-            button('tvs-btn--primary', 'box', 'Allumer la box', act('box')),
-            button(on ? 'is-on' : '', 'power', on ? 'Éteindre la TV' : 'Allumer la TV', act('alimentation'))
+            button('tvs-btn--primary', 'box', L('Allumer la box'), act('box')),
+            button(on ? 'is-on' : '', 'power', on ? L('Éteindre la TV') : L('Allumer la TV'), act('alimentation'))
         );
         const vol = el('div', 'tvs__volume');
         const level = el('span', 'tvs__level', st.volume == null ? '–' : String(st.volume));
         vol.append(
-            button('tvs-btn--round', 'minus', 'Volume moins', act('volume-moins')),
+            button('tvs-btn--round', 'minus', L('Volume moins'), act('volume-moins')),
             level,
-            button('tvs-btn--round', 'plus', 'Volume plus', act('volume-plus')),
-            button('tvs-btn--round' + (st.muted ? ' is-on' : ''), st.muted ? 'mute' : 'sound', st.muted ? 'Remettre le son' : 'Couper le son', act('muet'))
+            button('tvs-btn--round', 'plus', L('Volume plus'), act('volume-plus')),
+            button('tvs-btn--round' + (st.muted ? ' is-on' : ''), st.muted ? 'mute' : 'sound', st.muted ? L('Remettre le son') : L('Couper le son'), act('muet'))
         );
         vol.classList.toggle('is-off', !on);
         const inputs = el('div', 'tvs__inputs');
@@ -152,8 +154,8 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         }
         inputs.classList.toggle('is-off', !on);
         body.append(main, vol);
-        if ((st.inputs || []).length) body.append(el('div', 'tvs__label', 'Entrée'), inputs);
-        const tune = el('button', 'tvs__tune', 'Régler');
+        if ((st.inputs || []).length) body.append(el('div', 'tvs__label', L('Entrée')), inputs);
+        const tune = el('button', 'tvs__tune', L('Régler'));
         tune.type = 'button';
         tune.addEventListener('click', () => { body.replaceChildren(settingsForm(st)); });
         body.append(tune);

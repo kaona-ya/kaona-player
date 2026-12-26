@@ -126,6 +126,8 @@ export function setupQualityBadge({ bar = null, getPlayer, getAudioOut = () => n
             : kind === 'youtube' ? { text: '≈ AAC 128 kbps', short: '≈ 128 kbps', lossless: false, converted: false, bitPerfect: false, title: tr('quality.youtubeTitle') }
             // Spotify (its own engine, or a song of another platform played there): the Spotify app plays it,
             // « Très élevée » is Ogg Vorbis at 320 kbps (18 Nov.: the bar showed Spotify's mark alone).
+            // Not a Premium account: Spotify plays nothing here, so no quality is announced.
+            : kind === 'spotify' && !via && library && library.spotifyNeedsPremium ? null
             : kind === 'spotify' || (via && via.kind === 'spotify') ? { text: '≈ OGG 320 kbps', short: '≈ 320 kbps', lossless: false, converted: false, bitPerfect: false, title: tr('quality.spotifyTitle') }
             : null;
         // A song known by a snapshot only (sent by Kaona Connect, a Kaona playlist's

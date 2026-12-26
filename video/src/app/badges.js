@@ -3,6 +3,7 @@
 // l'utilisateur donne l'adresse (un manifeste JSON de pastilles). Aucun pack n'est proposé par défaut ; un pack
 // est lu depuis son lien et jamais copié dans l'appli.
 
+import { L } from './i18n.js';
 import { formatLogos } from './logos.js';
 import { langName, langShort } from './profile.js';
 
@@ -69,7 +70,7 @@ export function formatChips(fmt = {}, extra = {}) {
         chips.push({ family: 'lang', text: ch, short: ch, icon: 'audio', pack: [CHAN_IDS[ch] || ''], probe: ch, title: 'Canaux' });
     }
     if (extra.subLang) {
-        chips.push({ family: 'subs', text: `Sous-titres ${langName(extra.subLang).toLowerCase()}`, short: 'ST', icon: 'subs', pack: [], probe: '', title: 'Sous-titres' });
+        chips.push({ family: 'subs', text: `${L('Sous-titres')} ${langName(extra.subLang).toLowerCase()}`, short: 'ST', icon: 'subs', pack: [], probe: '', title: 'Sous-titres' });
     }
     return chips;
 }

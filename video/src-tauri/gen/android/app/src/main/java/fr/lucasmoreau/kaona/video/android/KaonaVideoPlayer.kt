@@ -254,7 +254,26 @@ object KaonaVideoPlayer {
         activityRef = activity
         webViewRef = webView
 
-        webView.addJavascriptInterface(KaonaVideoBridge(), "KaonaAndroidVideo")
+        val bridge = KaonaVideoBridge()
+        webView.addJavascriptInterface(bridge, "KaonaAndroidVideo")
+        AppOrders.attach(webView) { name, args ->
+            when (name) {
+                "setRemoteConfig" -> bridge.setRemoteConfig(args.getString(0))
+                "forgetRemote" -> bridge.forgetRemote()
+                "tapAt" -> bridge.tapAt(args.getDouble(0).toFloat(), args.getDouble(1).toFloat())
+                "downloadAndInstallUpdate" -> bridge.downloadAndInstallUpdate(args.getString(0), args.getString(1))
+                "setHomeMode" -> bridge.setHomeMode(args.getString(0))
+                "setHomeReplace" -> bridge.setHomeReplace(args.getBoolean(0))
+                "setPcTile" -> bridge.setPcTile(args.getBoolean(0))
+                "openAccessibilitySettings" -> bridge.openAccessibilitySettings()
+                "setUiRefresh" -> bridge.setUiRefresh(args.getString(0))
+                "setPictureOverlay" -> bridge.setPictureOverlay(args.getInt(0), args.getInt(1))
+                "setTvPicture" -> bridge.setTvPicture(args.getString(0))
+                "openKaonaHome" -> bridge.openKaonaHome()
+                "setHomeItems" -> bridge.setHomeItems(args.getString(0))
+                "setScreensaverItems" -> bridge.setScreensaverItems(args.getString(0))
+            }
+        }
 
         // Posté, pas immédiat : Tauri (wry) appelle onWebViewCreate PUIS setContentView(webView),
         // qui vide le contenu de l'écran et en retirerait le lecteur ajouté entre-temps.
@@ -388,7 +407,7 @@ object KaonaVideoPlayer {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !act.packageManager.canRequestPackageInstalls()) return
         pendingInstallApk = null
         prefs.edit().remove("pending").apply()
-        if (!apk.isFile || checkUpdateApk(act, apk) != null) return
+        if (!apk.isFile || ApkCheck.refusal(act, apk) != null) return
         try {
             launchInstaller(act, apk)
             webViewRef?.let { web -> web.post { try { web.evaluateJavascript("window.__kaonaUpdateResumed && window.__kaonaUpdateResumed()", null) } catch (_: Exception) {} } }
@@ -1324,41 +1343,6 @@ object KaonaVideoPlayer {
     // The update server's address, from the build (empty: no update address is accepted).
     private val UPDATE_PREFIX: String get() = BuildConfig.KAONA_UPDATE_PREFIX
 
-    // Contrôle d'un APK de mise à jour : null s'il est bon, sinon la raison (en clair, pour l'écran).
-    private fun checkUpdateApk(ctx: android.content.Context, apk: File): String? {
-        return try {
-            val pm = ctx.packageManager
-            val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
-            val incoming = pm.getPackageArchiveInfo(apk.path, flags) ?: return "fichier illisible, rien n'est installé"
-            if (incoming.packageName != ctx.packageName) return "ce n'est pas Kaona Video, rien n'est installé"
-            val installed = pm.getPackageInfo(ctx.packageName, flags)
-            val vIn = if (Build.VERSION.SDK_INT >= 28) incoming.longVersionCode else @Suppress("DEPRECATION") incoming.versionCode.toLong()
-            val vNow = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else @Suppress("DEPRECATION") installed.versionCode.toLong()
-            if (vIn <= vNow) return "cette version n'est pas plus récente que celle installée"
-            fun certs(p: android.content.pm.PackageInfo): Set<String> {
-                @Suppress("DEPRECATION")
-                val sigs = (if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners else null) ?: p.signatures
-                return sigs.orEmpty().map { s -> java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
-            }
-            // Certaines versions d'Android ne lisent pas les certificats d'un APK pas encore installé : dans
-            // ce cas on laisse faire Android, qui refuse lui-même un APK signé par une autre clé.
-            var a = certs(incoming)
-            if (a.isEmpty() && Build.VERSION.SDK_INT >= 28) {
-                @Suppress("DEPRECATION")
-                a = pm.getPackageArchiveInfo(apk.path, android.content.pm.PackageManager.GET_SIGNATURES)?.let { certs(it) }.orEmpty()
-            }
-            val b = certs(installed)
-            if (a.isEmpty() || b.isEmpty()) {
-                android.util.Log.w("KaonaVideo", "Mise à jour : certificats illisibles, contrôle laissé à Android")
-                return null
-            }
-            if (a != b) return "signé par une autre clé que Kaona Video, rien n'est installé"
-            null
-        } catch (t: Throwable) {
-            "contrôle impossible (${t.message ?: "erreur"}), rien n'est installé"
-        }
-    }
-
     // Une adresse pour le journal, sans clé ni jeton (le lecteur réseau lit le journal de la box par adb).
     fun redactUrl(url: String): String =
         url.replace(Regex("(?i)([?&](api_?key|x-emby-token|token|access_token|PlaySessionId|DeviceId)=)[^&#]*"), "$1…")
@@ -1774,6 +1758,31 @@ object KaonaVideoPlayer {
             .toString()
     }
 
+    // Les listes de l'Accueil Kaona et de l'écran de veille : écrites hors du fil principal, l'une après
+    // l'autre, dans l'ordre où elles sont données (la page, HomeResume.kt).
+    private val boxFiles = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Une tâche sur les fichiers de ces listes, après celles déjà en attente. */
+    internal fun onBoxFiles(task: () -> Unit) {
+        boxFiles.execute {
+            try {
+                task()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun writeBoxFile(name: String, json: String) {
+        val dir = activityRef?.filesDir ?: return
+        onBoxFiles { java.io.File(dir, name).writeText(json) }
+    }
+
+    /** Après les listes déjà en attente : aucune ne revient une fois la box vidée (KaonaRemoteService.forget). */
+    internal fun dropBoxFiles(dir: java.io.File) {
+        onBoxFiles {
+            for (name in listOf(KaonaHome.HOME_FILE, KaonaDream.SCREENSAVER_FILE)) java.io.File(dir, name).delete()
+        }
+    }
+
     class KaonaVideoBridge {
         @JavascriptInterface
         fun isTv(): Boolean {
@@ -1812,11 +1821,18 @@ object KaonaVideoPlayer {
         }
 
         // La box confie sa connexion Jellyfin au service natif (toujours prêt, même appli fermée).
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setRemoteConfig(json: String) {
             val ctx = activityRef ?: return
             KaonaRemoteService.saveConfig(ctx.applicationContext, json)
             KaonaRemoteService.start(ctx.applicationContext)
+        }
+
+        // Plus de serveur, ou compte déconnecté : le service s'arrête et rend ce qu'il gardait.
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
+        fun forgetRemote() {
+            val ctx = activityRef ?: return
+            KaonaRemoteService.forget(ctx.applicationContext)
         }
 
         @JavascriptInterface
@@ -1839,22 +1855,9 @@ object KaonaVideoPlayer {
         }
 
         // La liste de l'écran de veille (KaonaDream.kt), écrite dans les fichiers de l'appli.
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setScreensaverItems(json: String) {
-            val ctx = activityRef ?: return
-            try {
-                java.io.File(ctx.filesDir, KaonaDream.SCREENSAVER_FILE).writeText(json)
-            } catch (_: Exception) {}
-        }
-
-        // L'Accueil Kaona déclaré comme écran d'accueil (Réglages de la box). L'accueil de Google reste à
-        // désactiver une fois par adb pour que le bouton Accueil y mène.
-        @JavascriptInterface
-        fun setHomeLauncher(on: Boolean) {
-            val ctx = activityRef ?: return
-            try {
-                KaonaHome.setAsHome(ctx, on)
-            } catch (_: Exception) {}
+            writeBoxFile(KaonaDream.SCREENSAVER_FILE, json)
         }
 
         @JavascriptInterface
@@ -1864,12 +1867,9 @@ object KaonaVideoPlayer {
         }
 
         // L'Accueil Kaona (KaonaHome.kt) : « Reprendre » et « À suivre », relus à chaque retour à l'accueil.
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setHomeItems(json: String) {
-            val ctx = activityRef ?: return
-            try {
-                java.io.File(ctx.filesDir, KaonaHome.HOME_FILE).writeText(json)
-            } catch (_: Exception) {}
+            writeBoxFile(KaonaHome.HOME_FILE, json)
         }
 
         @JavascriptInterface
@@ -1879,7 +1879,7 @@ object KaonaVideoPlayer {
 
         // Un toucher d'écran simulé en (x, y), en pixels CSS de la page : Android n'ouvre le clavier
         // d'un champ (et la liste d'un <select>) que sur un vrai toucher, pas sur un focus posé par la page.
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun tapAt(x: Float, y: Float) {
             mainHandler.post {
                 val web = webViewRef ?: return@post
@@ -1963,7 +1963,7 @@ object KaonaVideoPlayer {
         // « updates »), vérifie son empreinte SHA-256, puis ouvre l'installeur d'Android. La même clé
         // signe toutes les APK : Android met l'appli à jour en gardant ses données (comptes, sources).
         // Suivi : window.__kaonaUpdateProgress(pourcent), puis window.__kaonaUpdateDone(erreur ou "").
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun downloadAndInstallUpdate(url: String, sha256: String) {
             val act = activityRef ?: return
             fun report(js: String) {
@@ -1981,6 +1981,8 @@ object KaonaVideoPlayer {
                     // APK incomplet qui ressemble à un vrai.
                     val part = File(dir, "kaona-video.apk.part")
                     val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    // Le fichier vient de l'adresse vérifiée ci-dessus, pas d'une autre vers laquelle elle renverrait.
+                    conn.instanceFollowRedirects = false
                     conn.connectTimeout = 15000
                     conn.readTimeout = 30000
                     conn.setRequestProperty("User-Agent", "KaonaVideoPlayer/${BuildConfig.VERSION_NAME} (Android)")
@@ -2015,9 +2017,9 @@ object KaonaVideoPlayer {
                         throw Exception("fichier abîmé (empreinte différente), rien n'est installé")
                     }
                     if (!part.renameTo(apk)) throw Exception("enregistrement impossible")
-                    // L'APK lui-même : bien Kaona Video, plus récent, et signé par la même clé que l'appli
-                    // installée (sinon Android refuserait, ou pire, ce ne serait pas notre appli).
-                    checkUpdateApk(act, apk)?.let { reason ->
+                    // L'APK lui-même : la même appli, plus récente, et signée par la même clé que celle
+                    // installée ; des certificats illisibles sont un refus (ApkRules).
+                    ApkCheck.refusal(act, apk)?.let { reason ->
                         apk.delete()
                         throw Exception(reason)
                     }
@@ -2245,7 +2247,7 @@ object KaonaVideoPlayer {
         fun getAudioShareOutputs(): String = AudioShare.peerOutputs
 
         // La tuile « Mon ordinateur » (PcInputActivity) : seulement pour l’administrateur (rôle du compte, donné par la page).
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setPcTile(on: Boolean) {
             val ctx = activityRef ?: return
             // L'Accueil Kaona prend une taille plus petite par défaut chez l'administrateur (près de l'écran).
@@ -2270,7 +2272,7 @@ object KaonaVideoPlayer {
                 .toString()
         }
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setHomeReplace(on: Boolean) {
             val ctx = activityRef ?: return
             // Seulement le choix : l'alias « accueil » (KaonaHomeLauncher) reste tel quel, sinon Android
@@ -2278,7 +2280,7 @@ object KaonaVideoPlayer {
             KaonaAccessibilityService.setReplaceGoogleHome(ctx, on)
         }
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun openAccessibilitySettings() {
             val ctx = activityRef ?: return
             try {
@@ -2286,7 +2288,7 @@ object KaonaVideoPlayer {
             } catch (_: Exception) {}
         }
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun openKaonaHome() {
             val ctx = activityRef ?: return
             try {
@@ -2302,8 +2304,9 @@ object KaonaVideoPlayer {
             return if (ctx.getSharedPreferences("kaona_home", android.content.Context.MODE_PRIVATE).getBoolean("open_video", false)) "video" else "kaona"
         }
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setHomeMode(mode: String) {
+            if (mode != "kaona" && mode != "video") return
             val ctx = activityRef ?: return
             ctx.getSharedPreferences("kaona_home", android.content.Context.MODE_PRIVATE).edit().putBoolean("open_video", mode == "video").apply()
         }
@@ -2345,7 +2348,7 @@ object KaonaVideoPlayer {
             return org.json.JSONObject().put("grain", p.getInt("grain", 0)).put("dim", p.getInt("dim", 0)).toString()
         }
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setPictureOverlay(grain: Int, dim: Int) {
             val ctx = activityRef ?: return
             PictureOverlay.prefs(ctx).edit().putInt("grain", grain.coerceIn(0, 100)).putInt("dim", dim.coerceIn(0, 60)).apply()
@@ -2356,7 +2359,7 @@ object KaonaVideoPlayer {
         @JavascriptInterface
         fun getUiRefresh(): String = UiRefresh.describe(activityRef).toString()
 
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setUiRefresh(mode: String) {
             val act = activityRef ?: return
             UiRefresh.setMode(act, mode)
@@ -2367,7 +2370,7 @@ object KaonaVideoPlayer {
         // exact d'une LG reliée, lu une fois en arrière-plan.
         // L'image de la télé réglée par Kaona pendant un film (le TruMotion d'une LG reliée, LgTv.setPicture).
         // La réponse revient par window.__kaonaTvPicture(ok, message, réglages).
-        @JavascriptInterface
+        // Par AppOrders, pas par window.KaonaAndroidVideo.
         fun setTvPicture(json: String) {
             val ctx = activityRef ?: return
             val settings = try { JSONObject(json) } catch (_: Exception) { return }

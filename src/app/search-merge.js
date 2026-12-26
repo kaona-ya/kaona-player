@@ -25,6 +25,9 @@ export function workKey(t) {
     return firstArtist(t.artist) + '|' + fold(title).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+/// A song found on Spotify.
+export const isSpotifyResult = (t) => !!t && t.service === 'spotify';
+
 const SOURCE_RANK = { local: 40, jellyfin: 30, subsonic: 30, navidrome: 30, server: 25, uppwind: 20, spotify: 12, soundcloud: 6, youtube: 0 };
 
 /// How good a version is to play: one that cannot play last; lossless, then its resolution, then a
@@ -53,11 +56,18 @@ const closeLength = (a, b) => {
 /// The songs found, one per song, in the order the first of each came: each the best version, a copy
 /// with `alsoOn` (the other sources' kinds, without its own) and `versions` (how many were found).
 /// `kindOf(track)`: the source's kind ('local', 'jellyfin', 'spotify'…).
-export function mergeVersions(tracks, kindOf = (t) => t.source || '') {
+/// `strict`: strict Spotify (spotify-admin.js): a Spotify song is its own row, never joined with a song of
+/// another source nor with another Spotify one; the others merge as always.
+export function mergeVersions(tracks, kindOf = (t) => t.source || '', { strict = false } = {}) {
     const groups = [];
     const byKey = new Map();
+    const aloneIds = new Set();
     for (const t of tracks || []) {
         if (!t) continue;
+        if (strict && isSpotifyResult(t)) {
+            if (!aloneIds.has(t.id)) { aloneIds.add(t.id); groups.push({ items: [{ t, kind: kindOf(t) || '', score: 0 }] }); }
+            continue;
+        }
         const key = workKey(t);
         const kind = kindOf(t) || '';
         const candidates = key ? byKey.get(key) || [] : [];

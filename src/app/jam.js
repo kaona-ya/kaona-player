@@ -15,7 +15,7 @@
 // on); the app closed, the Jam ends on kaona-api after ten minutes without news.
 
 import { t as tr } from './i18n.js';
-import { isNasServer, keepNas, keptNas, notNas, PROBE_TOKEN } from './nas-probe.js';
+import { isBuildNas, BUILD_NAS_ID } from './nas-probe.js';
 
 const SYNC_MS = 3000;
 const SOON_MS = 400;
@@ -33,15 +33,10 @@ const idOf = (x) => (x && typeof x === 'object' ? x.id : x);
 const pageStore = () => {
     try { return typeof sessionStorage !== 'undefined' ? sessionStorage : null; } catch { return null; }
 };
-const deviceStore = () => {
-    try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
-};
 
-// Only the token of kaona-api's own Jellyfin goes to kaona-api, never a friend's (no Jellyfin's
-// token is tried in turn until one is accepted): nas-probe.js says which server it is first.
-export const JAM_PROBE_TOKEN = PROBE_TOKEN;
-
-export function createJam({ library, kaona, getPlayer, toast = () => {}, log = () => {}, setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (h) => clearTimeout(h), store = pageStore(), device = deviceStore() }) {
+// Only the token of kaona-api's own Jellyfin goes to kaona-api, never a friend's: `nasId`, the server the build names
+// (nas-probe.js). Without it there is no Jam.
+export function createJam({ library, kaona, getPlayer, toast = () => {}, log = () => {}, setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (h) => clearTimeout(h), store = pageStore(), nasId = BUILD_NAS_ID }) {
     let room = null; // { roomId, hostToken, key, link, expiresAt, serverId, after, open, guests, by, fails }
     let starting = null;
     let error = '';
@@ -53,7 +48,7 @@ export function createJam({ library, kaona, getPlayer, toast = () => {}, log = (
     let lastSig = '';
     const listeners = new Set();
 
-    const supported = () => !!(kaona && kaona.baseUrl && typeof kaona.jamOpen === 'function');
+    const supported = () => !!(nasId && kaona && kaona.baseUrl && typeof kaona.jamOpen === 'function');
     const jellyfins = () => (library.servers || []).filter((s) => s && s.kind === 'jellyfin');
 
     function status() {
@@ -120,33 +115,19 @@ export function createJam({ library, kaona, getPlayer, toast = () => {}, log = (
             const list = jellyfins();
             if (!list.length) throw new Error(tr('jam.needsJellyfin'));
             let last = null;
-            const candidates = [];
+            let nas = null;
             for (const s of list) {
                 const c = library.clientOf(s.id);
                 if (!c || !c.token || typeof c.serverId !== 'function') continue;
                 let sid = '';
                 try { sid = String(await c.serverId() || '').toLowerCase(); } catch { sid = ''; }
-                if (sid) candidates.push({ s, c, sid });
-            }
-            // The one kept on this device: asked first, without a question. Each other one asked about without its token.
-            const kept = keptNas(device);
-            candidates.sort((a, b) => (b.sid === kept) - (a.sid === kept));
-            let nas = null;
-            for (const x of candidates) {
-                try {
-                    if (await isNasServer(x.sid, (token) => kaona.jamOpen({ serverId: x.sid, token }), device)) { nas = x; last = null; break; }
-                } catch (e) { last = e; break; }
+                if (isBuildNas(sid, nasId)) { nas = { s, c, sid }; break; }
             }
             if (nas) {
                 try {
                     const r = await kaona.jamOpen({ serverId: nas.sid, token: nas.c.token });
                     room = { roomId: r.roomId, hostToken: r.hostToken, key: r.key, link: r.link, expiresAt: r.expiresAt || 0, serverId: nas.s.id, after: 0, open: true, guests: [], by: new Map(), fails: 0 };
-                    keepNas(device, nas.sid);
-                } catch (e) {
-                    last = e;
-                    // No longer kaona-api's (a Jellyfin set up again): forgotten, asked about next time.
-                    if (notNas(e)) keepNas(device, '');
-                }
+                } catch (e) { last = e; }
             }
             // A kaona-api that does not know the Jam yet (its route unknown): it must be updated.
             if (!room && last && last.status === 404) throw new Error(tr('jam.notDeployed'));

@@ -12,6 +12,7 @@
 import { t, getLang } from './i18n.js';
 import { SECRET_PARAMS } from './share-card.js';
 import { services } from '../config/services.js';
+import { strictTrack } from './spotify-strict.js';
 
 // Discord shows the cover by fetching it from its own servers: only covers of
 // public catalogues go (SoundCloud, Spotify, Deezer, Apple, Last.fm, YouTube,
@@ -85,7 +86,8 @@ export function createDiscordPresence({ platform, db, findCover = null }) {
 
     function presenceOf(st) {
         const td = st && st.trackData;
-        if (!td || !st.playing || spotifyShownBySpotify(td, spotifyToo)) return null;
+        // Strict Spotify: what Spotify plays is shown by Spotify alone.
+        if (!td || !st.playing || strictTrack(td) || spotifyShownBySpotify(td, spotifyToo)) return null;
         const now = Date.now();
         const start = now - Math.round((st.time || 0) * 1000);
         const end = st.duration > 0 ? start + Math.round(st.duration * 1000) : null;

@@ -77,7 +77,7 @@ export function parseGainDb(v) {
 
 /// `engineFade(seconds)`: the engine fades a song's start and end itself (the
 /// iPhone's); the bus hands it the setting and does none of it.
-export function createAudioBus({ trackGain = () => null, storage, fixedVolume = false, engineFade = null } = {}) {
+export function createAudioBus({ trackGain = () => null, storage, fixedVolume = false, engineFade = null, exempt = () => false } = {}) {
     const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
     let audio = null;
     let player = null;
@@ -147,7 +147,7 @@ export function createAudioBus({ trackGain = () => null, storage, fixedVolume = 
                 fadeIn = null;
             }
         }
-        factor = gainFactor(id ? trackGain(id) : null, { enabled: normalize });
+        factor = gainFactor(id ? trackGain(id) : null, { enabled: normalize && !(id && exempt(id)) });
         apply();
     }
     // A fade needs more than timeupdate's four beats a second: a short timer

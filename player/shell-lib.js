@@ -5,6 +5,8 @@
 // Here too, for the same reason: what the two databases share (planSharedSync,
 // runSharedSync) and who holds the lock screen (createYieldMachine).
 
+import { PLAIN_KEY, LEFT_KEY } from './server-secrets.js';
+
 export const MODES = ['music', 'video'];
 export const MODE_KEY = 'kaona:player:mode';
 export const SELFTEST_KEY = 'kaona:player:selftest';
@@ -41,7 +43,7 @@ const SHELL_STRINGS = {
         settings: 'Settings',
         settingsGroup: 'Settings sections',
         sharedSourcesNote: 'Kaona ID and Jellyfin servers are shared automatically between Music and Video.',
-        jellyfinMusicNote: 'A newly added server’s music stays off until you turn on « Music from this server » in Sources.',
+        jellyfinMusicNote: 'A server that comes from Video or another device keeps its music off until you turn on « Music from this server » in Sources.',
         openGeneralSources: 'Manage Kaona ID & Jellyfin in General',
         reportBug: 'Report a Bug',
         soundtrack: 'Soundtrack',
@@ -73,8 +75,8 @@ const SHELL_STRINGS = {
         general: 'Général',
         settings: 'Réglages',
         settingsGroup: 'Rubriques des réglages',
-        sharedSourcesNote: 'Ton Kaona ID et tes serveurs Jellyfin sont partagés automatiquement entre Musique et Vidéo.',
-        jellyfinMusicNote: 'La musique d’un nouveau serveur reste désactivée tant que tu n’actives pas « Musique de ce serveur » dans Sources.',
+        sharedSourcesNote: 'Le Kaona ID et les serveurs Jellyfin sont les mêmes dans Musique et Vidéo.',
+        jellyfinMusicNote: 'La musique d’un serveur venu de Vidéo ou d’un autre appareil reste désactivée tant que tu n’actives pas « Musique de ce serveur » dans Sources.',
         openGeneralSources: 'Gérer Kaona ID et Jellyfin dans Général',
         reportBug: 'Signaler un bug',
         soundtrack: 'Bande originale',
@@ -107,7 +109,7 @@ const SHELL_STRINGS = {
         settings: 'Ajustes',
         settingsGroup: 'Secciones de ajustes',
         sharedSourcesNote: 'Kaona ID y los servidores Jellyfin se comparten automáticamente entre Música y Vídeo.',
-        jellyfinMusicNote: 'La música de un servidor nuevo queda desactivada hasta que actives « Música de este servidor » en Fuentes.',
+        jellyfinMusicNote: 'La música de un servidor que llega de Vídeo o de otro dispositivo queda desactivada hasta que actives « Música de este servidor » en Fuentes.',
         openGeneralSources: 'Gestionar Kaona ID y Jellyfin en General',
         reportBug: 'Informar de un error',
         soundtrack: 'Banda sonora',
@@ -140,7 +142,7 @@ const SHELL_STRINGS = {
         settings: 'Einstellungen',
         settingsGroup: 'Einstellungsbereiche',
         sharedSourcesNote: 'Kaona ID und Jellyfin-Server werden automatisch zwischen Musik und Video geteilt.',
-        jellyfinMusicNote: 'Die Musik eines neuen Servers bleibt aus, bis du in Quellen « Musik dieses Servers » einschaltest.',
+        jellyfinMusicNote: 'Die Musik eines Servers, der aus Video oder von einem anderen Gerät kommt, bleibt aus, bis du in Quellen « Musik dieses Servers » einschaltest.',
         openGeneralSources: 'Kaona ID & Jellyfin unter Allgemein verwalten',
         reportBug: 'Fehler melden',
         soundtrack: 'Soundtrack',
@@ -173,7 +175,7 @@ const SHELL_STRINGS = {
         settings: 'Impostazioni',
         settingsGroup: 'Sezioni impostazioni',
         sharedSourcesNote: 'Kaona ID e i server Jellyfin sono condivisi automaticamente tra Musica e Video.',
-        jellyfinMusicNote: 'La musica di un nuovo server resta disattivata finché non attivi « Musica di questo server » in Sorgenti.',
+        jellyfinMusicNote: 'La musica di un server che arriva da Video o da un altro dispositivo resta disattivata finché non attivi « Musica di questo server » in Sorgenti.',
         openGeneralSources: 'Gestisci Kaona ID e Jellyfin in Generali',
         reportBug: 'Segnala un bug',
         soundtrack: 'Colonna sonora',
@@ -206,7 +208,7 @@ const SHELL_STRINGS = {
         settings: 'Configurações',
         settingsGroup: 'Secções das definições',
         sharedSourcesNote: 'O Kaona ID e os servidores Jellyfin são partilhados automaticamente entre Música e Vídeo.',
-        jellyfinMusicNote: 'A música de um servidor novo fica desativada até ativares « Música deste servidor » em Fontes.',
+        jellyfinMusicNote: 'A música de um servidor que vem do Vídeo ou de outro dispositivo fica desativada até ativares « Música deste servidor » em Fontes.',
         openGeneralSources: 'Gerir Kaona ID e Jellyfin em Geral',
         reportBug: ' Comunicar erro'.trim(),
         soundtrack: 'Banda sonora',
@@ -239,7 +241,7 @@ const SHELL_STRINGS = {
         settings: 'Instellingen',
         settingsGroup: 'Instellingensecties',
         sharedSourcesNote: 'Kaona ID en Jellyfin-servers worden automatisch gedeeld tussen Muziek en Video.',
-        jellyfinMusicNote: 'De muziek van een nieuwe server blijft uit tot je « Muziek van deze server » aanzet in Bronnen.',
+        jellyfinMusicNote: 'De muziek van een server uit Video of van een ander apparaat blijft uit tot je « Muziek van deze server » aanzet in Bronnen.',
         openGeneralSources: 'Kaona ID en Jellyfin beheren in Algemeen',
         reportBug: 'Bug melden',
         soundtrack: 'Soundtrack',
@@ -272,7 +274,7 @@ const SHELL_STRINGS = {
         settings: 'Ustawienia',
         settingsGroup: 'Sekcje ustawień',
         sharedSourcesNote: 'Kaona ID i serwery Jellyfin są automatycznie współdzielone między Muzyką a Wideo.',
-        jellyfinMusicNote: 'Muzyka nowego serwera pozostaje wyłączona, dopóki nie włączysz « Muzyka z tego serwera » w Źródłach.',
+        jellyfinMusicNote: 'Muzyka serwera dodanego z Wideo lub z innego urządzenia pozostaje wyłączona, dopóki nie włączysz « Muzyka z tego serwera » w Źródłach.',
         openGeneralSources: 'Zarządzaj Kaona ID i Jellyfin w Ogólnych',
         reportBug: 'Zgłoś błąd',
         soundtrack: 'Ścieżka dźwiękowa',
@@ -305,7 +307,7 @@ const SHELL_STRINGS = {
         settings: 'Ayarlar',
         settingsGroup: 'Ayar bölümleri',
         sharedSourcesNote: 'Kaona ID ve Jellyfin sunucuları Müzik ve Video arasında otomatik paylaşılır.',
-        jellyfinMusicNote: 'Yeni bir sunucunun müziği, Kaynaklar’da « Bu sunucunun müziği »ni açana kadar kapalı kalır.',
+        jellyfinMusicNote: 'Video’dan veya başka bir cihazdan gelen sunucunun müziği, Kaynaklar’da « Bu sunucunun müziği »ni açana kadar kapalı kalır.',
         openGeneralSources: 'Kaona ID ve Jellyfin’i Genel’de yönet',
         reportBug: 'Hata bildir',
         soundtrack: 'Film müziği',
@@ -339,7 +341,7 @@ const SHELL_STRINGS = {
         settingsGroup: 'Разделы настроек',
         sharedSourcesNote: 'Kaona ID и серверы Jellyfin автоматически общие для Музыки и Видео.',
         openGeneralSources: 'Управлять Kaona ID и Jellyfin в разделе «Общие»',
-        jellyfinMusicNote: 'Музыка нового сервера остаётся выключенной, пока ты не включишь «Музыка с этого сервера» в разделе «Источники».',
+        jellyfinMusicNote: 'Музыка сервера, пришедшего из Видео или с другого устройства, остаётся выключенной, пока ты не включишь «Музыка с этого сервера» в разделе «Источники».',
         reportBug: 'Сообщить об ошибке',
         soundtrack: 'Саундтрек',
         bugTitle: 'Сообщить об ошибке',
@@ -372,7 +374,7 @@ const SHELL_STRINGS = {
         settingsGroup: 'أقسام الإعدادات',
         sharedSourcesNote: 'تتم مشاركة Kaona ID وخوادم Jellyfin تلقائيًا بين الموسيقى والفيديو.',
         openGeneralSources: 'إدارة Kaona ID وJellyfin في «عام»',
-        jellyfinMusicNote: 'تبقى موسيقى الخادم الجديد معطّلة حتى تفعّل «الموسيقى من هذا الخادم» في المصادر.',
+        jellyfinMusicNote: 'تبقى موسيقى الخادم القادم من الفيديو أو من جهاز آخر معطّلة حتى تفعّل «الموسيقى من هذا الخادم» في المصادر.',
         reportBug: 'الإبلاغ عن خطأ',
         soundtrack: 'الموسيقى التصويرية',
         bugTitle: 'الإبلاغ عن خطأ',
@@ -405,7 +407,7 @@ const SHELL_STRINGS = {
         settingsGroup: 'Avsnitt i inställningarna',
         sharedSourcesNote: 'Kaona ID och Jellyfin-servrar delas automatiskt mellan Musik och Video.',
         openGeneralSources: 'Hantera Kaona ID och Jellyfin under Allmänt',
-        jellyfinMusicNote: 'Musiken från en ny server är avstängd tills du slår på « Musik från den här servern » under Källor.',
+        jellyfinMusicNote: 'Musiken från en server som kommer från Video eller en annan enhet är avstängd tills du slår på « Musik från den här servern » under Källor.',
         reportBug: 'Rapportera ett fel',
         soundtrack: 'Soundtrack',
         bugTitle: 'Rapportera ett fel',
@@ -437,7 +439,7 @@ const SHELL_STRINGS = {
         settings: '設定',
         settingsGroup: '設定の項目',
         sharedSourcesNote: 'Kaona ID と Jellyfin サーバーは音楽とビデオの間で自動的に共有されます。',
-        jellyfinMusicNote: '新しく追加したサーバーの音楽は、ソースで「このサーバーの音楽」をオンにするまでオフのままです。',
+        jellyfinMusicNote: 'ビデオや別のデバイスから追加されたサーバーの音楽は、ソースで「このサーバーの音楽」をオンにするまでオフのままです。',
         openGeneralSources: '「一般」で Kaona ID と Jellyfin を管理',
         reportBug: 'バグを報告',
         soundtrack: 'サウンドトラック',
@@ -471,7 +473,7 @@ const SHELL_STRINGS = {
         settingsGroup: '설정 항목',
         sharedSourcesNote: 'Kaona ID와 Jellyfin 서버는 음악과 동영상에서 자동으로 공유돼요.',
         openGeneralSources: '일반에서 Kaona ID와 Jellyfin 관리',
-        jellyfinMusicNote: '새로 추가한 서버의 음악은 소스에서 « 이 서버의 음악 »을 켜기 전까지 꺼져 있어요.',
+        jellyfinMusicNote: '비디오나 다른 기기에서 온 서버의 음악은 소스에서 « 이 서버의 음악 »을 켜기 전까지 꺼져 있어요.',
         reportBug: '버그 신고',
         soundtrack: '사운드트랙',
         bugTitle: '버그 신고',
@@ -503,7 +505,7 @@ const SHELL_STRINGS = {
         settings: '设置',
         settingsGroup: '设置分类',
         sharedSourcesNote: 'Kaona ID 与 Jellyfin 服务器会在音乐和视频之间自动共享。',
-        jellyfinMusicNote: '新添加服务器的音乐默认关闭，在“来源”中打开“此服务器的音乐”即可。',
+        jellyfinMusicNote: '来自视频或其他设备的服务器，其音乐默认关闭，在“来源”中打开“此服务器的音乐”即可。',
         openGeneralSources: '在“通用”中管理 Kaona ID 与 Jellyfin',
         reportBug: '报告问题',
         soundtrack: '原声带',
@@ -655,6 +657,17 @@ export function isVideoSettings(hash) {
     const path = cut < 0 ? raw : raw.slice(0, cut);
     const parts = path.split('/').filter(Boolean);
     return parts[0] === 'settings' || parts[0] === 'reglages';
+}
+
+// Réglages always opens on « Général », which is Kaona Music's page: opened from Kaona Video, it is left for Kaona
+// Video. The screen of Video each tab of Music's phone bar stands for, while that page is shown.
+export const VIDEO_TAB_ROUTES = { home: '#/', search: '#/search', library: '#/movies', discover: '#/decouvrir' };
+// Music's frame has just gone from Réglages to `hash`: back to Video? Yes for Home and for the screen Music was on
+// before (`before`: a back); a page chosen there (an album, the profile) stays in Music.
+export function leavesForVideo({ origin, hash, before = null } = {}) {
+    if (origin !== 'video' || before === null) return false;
+    const h = String(hash || '');
+    return h === before || isMusicHome(h);
 }
 
 // A screen of Kaona Video a notification asks for (iOS: KaonaNotifications gives it when one is
@@ -884,11 +897,13 @@ export function musicThemeToVideo({ mode = 'dark', accent = 'kaona', livingCover
 //      in Music stays one: nothing signs Music in again but the user.
 //   2. A Video session with a `jellyfin` field is Video's own: it made it from
 //      its Jellyfin token (the profile of the network drive: admin, VIP, « Mon profil »).
-//      It is never replaced, never removed, never copied into Music.
+//      It is never replaced, never removed, never copied into Music
+//      (but with its person, when the device changes hands: clearVideoPerson).
 //   3. A Video session without that field is a copy of Music's (or an e-mail
 //      sign-in made in Video). It follows Music: replaced when Music's
 //      differs, removed when Music signed out of it. One made in Video while
-//      Music has none (and is not the one Music signed out of) goes to Music.
+//      Music has none (and is not the one Music signed out of) goes to Music,
+//      unless the device is another account's.
 //   4. Video signed out, Music signed in: Video first gets the chance to open
 //      its own profile at its start (it only tries while signed out). Music's
 //      session is handed to it when it has no Jellyfin server to try with, or
@@ -951,6 +966,54 @@ export function tokenMark(token) {
 const hasSession = (s) => !!(s && typeof s === 'object' && s.token);
 // Kaona Video's own session: the one it made from its Jellyfin token (rule 2).
 export const isOwnVideoSession = (s) => hasSession(s) && !!s.jellyfin && typeof s.jellyfin === 'object';
+
+// Whether Kaona Music's device may take this account without a question (account-switch.js whose(), isOwner(),
+// leftByAnAccount()): its owner (account:owner, account:ownerEmail); nobody noted, the account whose sources or listens
+// it last read; none of these, only a device that holds nothing an account left (a linked service, known:account).
+export const deviceIsOf = (user, snap) => {
+    const mail = (x) => String(x || '').trim().toLowerCase();
+    const is = (id, email) => !!user && ((!!user.id && String(user.id) === String(id))
+        || (!!mail(user.email) && [mail(email), mail(id)].includes(mail(user.email))));
+    if (snap.mOwner) return is(snap.mOwner, snap.mOwnerEmail);
+    const email = mail(snap.mSources && snap.mSources.seen && snap.mSources.seen.email);
+    if (email) return is('', email);
+    if (snap.mHistory && snap.mHistory.who) return is(snap.mHistory.who, '');
+    return !snap.mKnown && !(snap.mServers || []).some((s) => s && (s.kind === 'spotify' || s.kind === 'soundcloud'));
+};
+
+// Whether the device waits for its owner (account-switch.js accountLock): one noted by Music, no session of theirs.
+// `music`: its store. A session that cannot be read is none; an owner that cannot be read says nothing.
+export async function ownerAway(music) {
+    let owner;
+    try { owner = await music.getSetting('account:owner'); } catch { return false; }
+    if (!owner) return false;
+    try { return !hasSession(await music.getSetting(SESSION_KEY)); } catch { return true; }
+}
+
+// Kaona Video behind the account of Music: its frame neither starts nor shows while the device waits for its owner.
+// `away()`: asked only until Music has said, at each start of its page, whose the device is (settle, lock).
+export function createAccountHold({ away }) {
+    let settled = false;
+    let opened = false; // Music's word, since its page started or last locked
+    let locked = false;
+    let wanted = false; // Video asked for meanwhile: shown once the device opens
+    return {
+        get settled() { return settled; },
+        get locked() { return locked; },
+        /** Whether Video must wait; what was asked is kept. */
+        refuses() { if (locked) wanted = true; return locked; },
+        /** The same, Music not heard yet: from its database. */
+        async check() {
+            if (!opened && !locked && await away() && !opened) locked = true;
+            return this.refuses();
+        },
+        /** Music clears: nothing is copied until it has settled again. */
+        clearing() { settled = false; },
+        lock({ shown = false } = {}) { settled = false; opened = false; locked = true; if (shown) wanted = true; },
+        /** The device is open: whether Video was waiting to be shown. `copies` false: nothing passes between the two. */
+        settle({ copies = true } = {}) { const was = locked && wanted; settled = copies; opened = true; locked = false; wanted = false; return was; },
+    };
+}
 
 const cleanId = (v) => String(v || '').trim().toLowerCase().replace(/-/g, '');
 const cleanName = (v) => String(v || '').trim().toLowerCase();
@@ -1043,8 +1106,9 @@ export function planSharedSync(snap = {}, memoIn = null, ctx = {}) {
         const was = memo.servers[id];
         const mark = tokenMark(ms.token);
         const fields = {};
-        // Rule 2: the address is Music's, in place.
-        if (url && normalizeServerUrl(vs.url) !== url) fields.url = url;
+        // Rule 2: the address is Music's, in place. Signed out in Music, it waits for the sign-in there: Video's own
+        // session goes to that address.
+        if (url && ms.token && normalizeServerUrl(vs.url) !== url) fields.url = url;
         const spare = normalizeServerUrl(spares[id] || '');
         if (spare && normalizeServerUrl(vs.fallback_url) !== spare) fields.fallback_url = spare;
         // Rule 3: the user is Video's; Music's new token only for the same user.
@@ -1099,7 +1163,9 @@ export function planSharedSync(snap = {}, memoIn = null, ctx = {}) {
     } else if (v && !isOwnVideoSession(v)) {
         // Rule 3. (Rule 2: a session of Video's own is neither removed nor copied.)
         if (memo.fp && tokenMark(v.token) === memo.fp) video({ op: 'delSetting', key: SESSION_KEY });
-        else { music({ op: 'setSetting', key: SESSION_KEY, value: v }); memo.fp = tokenMark(v.token); memo.retryAt = 0; }
+        // Another account than the device's (Kaona Music notes whose it is, account-switch.js): it stays Video's, and
+        // Music's own sign-in asks before anything here changes hands.
+        else if (deviceIsOf(v.user, snap)) { music({ op: 'setSetting', key: SESSION_KEY, value: v }); memo.fp = tokenMark(v.token); memo.retryAt = 0; }
     }
 
     // ---- Appearance. Not a reason to reload Video: it reads its theme at its next start.
@@ -1128,16 +1194,18 @@ export async function runSharedSync({ music, video, readMemo = () => null, write
     const done = { ok: false, wrote: 0, musicChanged: false, videoChanged: false, waitingForVideo: false };
     let snap = null;
     try {
-        const [mSess, vSess, mServers, vServers, mSpares, mMusicOff, mode, accent, livingCover, livingOpacity, cardTint, id, vAccent, vLivingCover, livingIntensity, vCardTint] = await Promise.all([
+        const [mSess, vSess, mServers, vServers, mSpares, mMusicOff, mode, accent, livingCover, livingOpacity, cardTint, id, vAccent, vLivingCover, livingIntensity, vCardTint, mOwner, mOwnerEmail, mSources, mHistory, mKnown] = await Promise.all([
             music.getSetting(SESSION_KEY), video.getSetting(SESSION_KEY),
             music.listServers(), video.listServers(),
             music.getSetting(SPARE_KEY), music.getSetting(MUSIC_OFF_KEY),
             music.getSetting('theme:mode'), music.getSetting('theme:accent'), music.getSetting('theme:livingCover'), music.getSetting('theme:livingOpacity'), music.getSetting('theme:cardTint'),
             video.getSetting('theme:id'), video.getSetting('theme:accent'), video.getSetting('theme:livingCover'), video.getSetting('theme:livingIntensity'), video.getSetting('theme:cardTint'),
+            music.getSetting('account:owner'), music.getSetting('account:ownerEmail'),
+            music.getSetting('sources:state'), music.getSetting('account:history'), music.getSetting('known:account'),
         ]);
         if (!Array.isArray(mServers) || !Array.isArray(vServers)) throw new Error('servers: not a list');
         snap = {
-            mSess, vSess, mServers, vServers, mSpares, mMusicOff,
+            mSess, vSess, mServers, vServers, mSpares, mMusicOff, mOwner, mOwnerEmail, mSources, mHistory, mKnown,
             theme: { mode, accent, livingCover, livingOpacity, cardTint },
             vTheme: { id, accent: vAccent, livingCover: vLivingCover, livingIntensity, cardTint: vCardTint },
         };
@@ -1164,6 +1232,90 @@ export async function runSharedSync({ music, video, readMemo = () => null, write
     }
     writeMemo(plan.memo);
     return { ...done, ok: true, waitingForVideo: plan.waitingForVideo };
+}
+
+// ---------------------------------------------------------------- another account on this device
+//
+// Kaona Music decides (src/app/account-switch.js): when its account leaves the device, what that person left in
+// Kaona Video leaves with it, the session Video made by itself (rule 2 above) included. Kept: the folders and their
+// videos, without their places, and the settings below, the device's own (its screen, its sound, its look).
+/** Video's settings: the files a clearing could not delete (paths), tried again by clearLeftVideoFiles. */
+export const VIDEO_LEFT_FILES_KEY = 'offline:leftFiles';
+export const VIDEO_KEPT_SETTINGS = new Set(['kaona:deviceId', VIDEO_LEFT_FILES_KEY, PLAIN_KEY, LEFT_KEY,
+    'theme:id', 'theme:accent', 'theme:cardTint', 'theme:livingCover', 'theme:livingFlow', 'theme:livingIntensity',
+    'audio:device', 'audio:shareDelay',
+    'video:ampFormats', 'video:audioExclusive', 'video:autoOsHdrWindowed', 'video:autoPip', 'video:autoUpdate', 'video:cinemaCadence',
+    'video:clock12h', 'video:hdrDimSubtitles', 'video:hdrPassthrough', 'video:lastSpeedTest', 'video:matchFrameRate',
+    'video:navStyle', 'video:nightMode', 'video:osdBadges', 'video:osdBadgesMode', 'video:osdInfo', 'video:osdSkin',
+    'video:soundPassthrough', 'video:soundbarArc', 'video:streamQuality', 'video:targetPeak', 'video:theme', 'video:toneMapping',
+    'video:tvMotion', 'video:tvMotionTouched', 'video:updateCheckedAt']);
+// This side's localStorage about a person (the rest is the window's).
+export const VIDEO_PERSON_LOCAL = ['kaona:video-admin', 'kaona:videoFriendsPanel', 'kaona:prepare60:seen', 'video:noDownload'];
+
+async function leftVideoFiles(select) {
+    const [row] = await select(`SELECT value FROM settings WHERE key = '${VIDEO_LEFT_FILES_KEY}'`);
+    try { const v = JSON.parse(row.value); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+const keepVideoFiles = (exec, paths) => (paths.length
+    ? exec(`INSERT INTO settings (key, value) VALUES ('${VIDEO_LEFT_FILES_KEY}', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [JSON.stringify(paths)])
+    : exec('DELETE FROM settings WHERE key = $1', [VIDEO_LEFT_FILES_KEY]));
+
+/** At a start: the files a clearing could not delete, once more. A film downloaded again since is somebody's. */
+export async function clearLeftVideoFiles({ select, exec, files }) {
+    const paths = await leftVideoFiles(select);
+    if (!paths.length) return;
+    const used = new Set((await select('SELECT path FROM offline_videos')).map((r) => r.path));
+    for (const p of (await files.pending()) || []) {
+        if (!p.result) return; // on its way, its path not known yet: at the next start
+        if (p.result.path) used.add(p.result.path);
+    }
+    const left = [];
+    for (const path of paths) if (!used.has(path)) { try { await files.remove(path); } catch { left.push(path); } }
+    if (left.length !== paths.length) await keepVideoFiles(exec, left);
+}
+
+/**
+ * « Préparer en 60 i/s » (prepare60.rs): its jobs stopped, then off the list. `prepared`: { list(), control(id, action) }.
+ * The one under way stops a moment after « cancel », and « remove » is refused until then: asked again for `waitMs`.
+ * The films already prepared stay in their folder. It never rejects: an app without these commands has no queue.
+ */
+export async function clearPreparedQueue(prepared, { waitMs = 15000, everyMs = 250 } = {}) {
+    if (!prepared) return;
+    try {
+        const jobs = (await prepared.list()) || [];
+        for (const j of jobs) if (!['fini', 'erreur', 'annule'].includes(j.status)) await Promise.resolve(prepared.control(j.id, 'cancel')).catch(() => {});
+        let left = jobs.map((j) => j.id);
+        for (let t = 0; left.length; t += everyMs) {
+            const still = [];
+            for (const id of left) { try { await prepared.control(id, 'remove'); } catch { still.push(id); } }
+            left = still;
+            if (!left.length || t >= waitMs) break;
+            await new Promise((resolve) => setTimeout(resolve, everyMs));
+        }
+        if (left.length) console.warn('[compte] file 60 i/s :', left.length);
+    } catch (e) { console.warn('[compte] file 60 i/s :', (e && e.message) || e); }
+}
+
+/** `select` / `exec`: Video's database; `clearSession()`: its session, keychain included; `files`: { pending(), ack(id), cancel(id), remove(path) }; `prepared`: clearPreparedQueue's. */
+export async function clearVideoPerson({ select, exec, clearSession, files, prepared = null, storage = null }) {
+    await clearSession();
+    await clearPreparedQueue(prepared);
+    // The films kept offline, those the device is still bringing among them. A file that resists stops nothing.
+    const quiet = (p) => Promise.resolve(p).catch((e) => console.warn('[compte] film hors ligne :', (e && e.message) || e));
+    const kept = await leftVideoFiles(select);
+    const left = new Set(kept);
+    const remove = (path) => quiet(Promise.resolve(files.remove(path)).catch((e) => { left.add(path); throw e; }));
+    for (const p of (await quiet(files.pending())) || []) {
+        await quiet(files.cancel(p.itemId));
+        await quiet(files.ack(p.itemId));
+        if (p.result && p.result.path) await remove(p.result.path);
+    }
+    for (const row of await select('SELECT path FROM offline_videos')) if (row.path) await remove(row.path);
+    if (left.size > kept.length) await keepVideoFiles(exec, [...left]); // before their rows go
+    for (const table of ['offline_videos', 'watch_history', 'servers']) await exec('DELETE FROM ' + table);
+    await exec('UPDATE local_videos SET position_sec = 0, watched = 0, play_count = 0, last_played_at = NULL');
+    for (const { key } of await select('SELECT key FROM settings')) if (!VIDEO_KEPT_SETTINGS.has(key)) await exec('DELETE FROM settings WHERE key = $1', [key]);
+    if (storage) for (const k of VIDEO_PERSON_LOCAL) { try { storage.removeItem(k); } catch { /* private mode */ } }
 }
 
 // ---------------------------------------------------------------- the Kaona ID token in the keychain
@@ -1640,8 +1792,52 @@ export function createStallWatch({ now = () => Date.now(), tickMs = STALL_TICK_M
     };
 }
 
+/**
+ * A media key, or the tray's and the taskbar's buttons, for what is on screen in Video. True: it had it.
+ *   step(side)      Kaona Video changes episode; false when it is not a series, whose « next » and « previous » are 10 s.
+ *   mpv(cmd, args)  the native player's commands, null when the page plays the film itself, in video().
+ * « back » and « forward » are 10 s in a series too.
+ */
+export function mediaToFilm(action, { step = () => false, mpv = null, video = () => null } = {}) {
+    const jump = { next: 10, prev: -10, forward: 10, back: -10 }[action] || 0;
+    if (!jump && !['toggle', 'play', 'pause', 'stop'].includes(action)) return false;
+    if ((action === 'next' || action === 'prev') && step(action)) return true;
+    if (mpv) {
+        if (jump) mpv('mpv_command', { args: ['seek', String(jump), 'relative'] });
+        else if (action === 'toggle') mpv('mpv_command', { args: ['cycle', 'pause'] });
+        else mpv('mpv_set_property', { name: 'pause', value: action === 'play' ? 'no' : 'yes' });
+        return true;
+    }
+    const v = video();
+    if (!v) return false;
+    if (jump) v.currentTime = Math.max(0, v.currentTime + jump);
+    else if (action === 'play' || (action === 'toggle' && v.paused)) Promise.resolve(v.play()).catch(() => { /* the page may not start it */ });
+    else v.pause();
+    return true;
+}
+
 /** The journal's line for a frozen page: « coquille : page bloquée 2,4 s (mode video, écran #/movies) ». */
 export function stallLine(lateMs, mode, hash) {
     const s = (Math.round(Number(lateMs) / 100) / 10).toFixed(1).replace('.', ',');
     return `coquille : page bloquée ${s} s (mode ${mode || '?'}, écran ${hash || '#/'})`;
+}
+
+/**
+ * What the native side says while a frame's app is still starting: the last word of each type is kept, and given
+ * once the app is up. A frame hears in the order it was said: what is kept goes before a newer word, never after
+ * it (a kept tab bar height of 0, given late, put the player bar behind the tab bar).
+ */
+export function createHeldNative({ up, dispatch, modes = MODES }) {
+    const held = Object.fromEntries(modes.map((m) => [m, new Map()]));
+    const flush = (m) => {
+        const words = [...held[m].values()];
+        held[m].clear();
+        for (const detail of words) dispatch(m, detail);
+    };
+    const send = (m, detail) => {
+        if (!up(m)) { held[m].set(detail && detail.type != null ? String(detail.type) : '', detail); return; }
+        flush(m);
+        dispatch(m, detail);
+    };
+    return { send, flush };
 }

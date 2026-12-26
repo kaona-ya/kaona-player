@@ -18,6 +18,8 @@
 //   - mkv2mp4.rs, as it is: offline.rs's other module, which makes a regular
 //     MP4 of a film's original file (an MKV) on the iPhone; it uses fmp4.rs
 //     (`super::fmp4`) and nothing else;
+//   - net_guard.rs, as it is: offline.rs's guard on the addresses it fetches (a copy of Kaona
+//     Music's src-tauri/src/net_guard.rs);
 //   - migrations.rs, written from the `let migrations = vec![…];` of Kaona
 //     Video's lib.rs, with the files it includes (src/db/schema.sql) copied
 //     beside it, in LF as Kaona Video's .gitattributes has them: a
@@ -76,6 +78,7 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
     // Its modules, looked for beside it: in Kaona Video before the copy was made here.
     if (/#\[path = "fmp4\.rs"\]/.test(text)) files.set('fmp4.rs', standalone('fmp4.rs', read(join(srcDir, 'fmp4.rs'))));
     if (/#\[path = "mkv2mp4\.rs"\]/.test(text)) files.set('mkv2mp4.rs', standalone('mkv2mp4.rs', read(join(srcDir, 'mkv2mp4.rs'))));
+    if (/#\[path = "net_guard\.rs"\]/.test(text)) files.set('net_guard.rs', standalone('net_guard.rs', read(join(srcDir, 'net_guard.rs'))));
 }
 
 // What a computer has, compiled on Windows and on the Mac (video.rs): libmpv, the screen's
@@ -88,17 +91,6 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
     if (/\bcrate::(?!video::)/.test(mpv)) fail('mpv.rs dépend d’un autre module de Kaona Video (crate::) : à reprendre dans src-tauri/src/video.rs');
     const folder = '"fr.lucasmoreau.kaona.video"';
     if (mpv.split(folder).length !== 2) fail(`mpv.rs : ${folder} attendu une fois (le dossier du journal de fluidité)`);
-    // A release takes the libmpv it carries (beside the exe on Windows, Contents/Resources/lib on the
-    // Mac), never the one of the folder it was built in: on the Mac that folder is on the same machine,
-    // and mpv.rs looks there before Contents/Resources/lib.
-    const manifest = /^( *)let manifest_dir = PathBuf::from\(env!\("CARGO_MANIFEST_DIR"\)\);\r?\n\1for n in names \{\r?\n\1 {4}paths\.push\(manifest_dir\.join\("lib"\)\.join\(n\)\);\r?\n\1\}/m;
-    if ((mpv.match(new RegExp(manifest.source, 'gm')) || []).length !== 1) fail('mpv.rs : la recherche de libmpv dans CARGO_MANIFEST_DIR attendue une fois');
-    mpv = mpv.replace(manifest, (block, pad) => [
-        `${pad}// Kaona Player (vendor-video.mjs): the folder of the build, in a debug build only.`,
-        `${pad}if cfg!(debug_assertions) {`,
-        ...block.split(/\r?\n/).map((line) => '    ' + line),
-        `${pad}}`,
-    ].join('\n'));
     // No Lua script of mpv's on the Mac (osc, stats, auto_profiles, ytdl_hook…: Kaona Video uses none).
     // IINA's LuaJIT writes the code it compiles in memory it then makes executable, which the hardened
     // runtime Kaona Player is signed with kills at once (« Code Signature Invalid », tried on 14 Nov.).
@@ -115,6 +107,10 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
         `${pad}    let _ = api.set_option(ctx, name, "no");`,
         `${pad}}`,
     ].join('\n'));
+    // Kaona Player has a second webview in its main window (embed.rs): the window itself, never the « webview window ».
+    const mainWindow = '.get_webview_window("main")';
+    if (mpv.split(mainWindow).length !== 2) fail('mpv.rs : la fenêtre principale attendue une fois (extract_wid)');
+    mpv = mpv.replace(mainWindow, '.get_window("main")');
     // Linux's own changes last (linuxMpv, below), each a `target_os = "linux"` block.
     files.set('mpv.rs', linuxMpv(mpv.replace(folder, '"fr.lucasmoreau.kaonaplayer"')));
     // The « Mode Smooth » local's VapourSynth script, mpv.rs's include_str! beside it (since 24 Nov.).
@@ -178,11 +174,17 @@ function linuxMpv(original) {
         '#[cfg(target_os = "linux")]\nmod win_hdr {\n' +
             '    use super::DisplayHdrInfo;\n' +
             '    pub fn query_or_set_hdr(_set_enable: Option<bool>) -> DisplayHdrInfo {\n' +
-            '        DisplayHdrInfo { supported: false, enabled: false, bits_per_channel: 8, refresh_hz: crate::video::linux_render::refresh_hz() }\n' +
+            '        DisplayHdrInfo { supported: false, enabled: false, bits_per_channel: 0, refresh_hz: crate::video::linux_render::refresh_hz() }\n' +
             '    }\n' +
             '}\n\n' +
             '#[cfg(not(any(target_os = "windows", target_os = "linux")))]\nmod win_hdr {',
         'l’écran sans HDR hors Windows'
+    );
+    // What is left of that module is the Mac's: the frequency is the one mac_film.rs follows.
+    swap(
+        '            refresh_hz: 0.0,\n',
+        '            refresh_hz: crate::video::mac_render::refresh_hz(),\n',
+        'la fréquence de l’écran du Mac'
     );
     // The film log (perf_log, every 10 s) does not ask for the screens' names on Linux: with vo=libmpv
     // mpv's video output answers that between two frames, and there it waits for the main thread's

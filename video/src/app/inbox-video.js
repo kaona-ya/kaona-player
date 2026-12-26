@@ -7,6 +7,8 @@
 // couleurs de Vidéo). Le Hub de Musique aussi, sur #/hub (`hubPage`).
 // Hors de Kaona Player, ou sans la boîte de Musique : pas de bouton, pas de Hub.
 
+import { L } from './i18n.js';
+
 // Son CSS (inbox-video.css) est chargé par main.js : les tests de Node lisent ce module.
 
 const MESSAGE_D = '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A2.5 2.5 0 0 1 4 14.5z"/>';
@@ -33,7 +35,7 @@ export function setupVideoInbox({ toast = null } = {}) {
             const dot = b.querySelector('.vinbox__dot');
             dot.textContent = count > 99 ? '99+' : String(count);
             dot.hidden = !count;
-            b.setAttribute('aria-label', count ? `Messages (${count} non lus)` : 'Messages');
+            b.setAttribute('aria-label', count ? L('Messages ({n} non lus)', { n: count }) : L('Messages'));
         }
     }
     // Le compte de Musique, suivi une seule fois (la barre de Vidéo est redessinée à chaque écran).
@@ -77,8 +79,8 @@ export function setupVideoInbox({ toast = null } = {}) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'nav-icon vinbox-btn';
-        b.title = 'Messages';
-        b.setAttribute('aria-label', 'Messages');
+        b.title = L('Messages');
+        b.setAttribute('aria-label', L('Messages'));
         b.setAttribute('aria-haspopup', 'dialog');
         b.innerHTML = `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${MESSAGE_D}</svg></span><span class="vinbox__dot" hidden></span>`;
         b.addEventListener('click', () => open(b));

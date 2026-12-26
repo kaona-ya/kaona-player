@@ -68,7 +68,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 14px rgba(0, 0, 0, .25); text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
 }
 .sw-tag .sw-ico { width: 14px; height: 14px; }
-.sw-tag--keep { top: 12px; left: 12px; color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .3)); }
+.sw-tag--keep { top: 12px; left: 12px; color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 55%, rgba(255, 255, 255, .3)); }
 .sw-tag--skip { top: 12px; right: 12px; }
 .sw-tag--see { bottom: 14px; left: 50%; transform: translateX(-50%); }
 
@@ -141,7 +141,7 @@
 .sw-acts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 12px; }
 .sw-mini { width: 40px; height: 40px; }
 .sw-mini .sw-ico { width: 16px; height: 16px; }
-.sw-mini--keep { color: var(--k-accent); border-color: color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .28)); }
+.sw-mini--keep { color: var(--k-accent-ink, var(--k-accent)); border-color: color-mix(in srgb, var(--k-accent) 45%, rgba(255, 255, 255, .28)); }
 .sw-mini--keep:hover:not(:disabled) { background: color-mix(in srgb, var(--k-accent) 16%, rgba(255, 255, 255, .14)); }
 
 .sw-done {

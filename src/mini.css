@@ -1,4 +1,4 @@
-/* The mini-player window: horizontal bar (340×92) or 1:1 cover square (160×160..420×420), dark glass, draggable anywhere. */
+/* The mini-player window: horizontal bar (92 px high) or 1:1 cover square (160×160..420×420), dark glass, draggable anywhere. */
 :root {
     --k-bg: #0c0b12;
     --k-fg: #f3f4f8;
@@ -26,6 +26,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mini__btn { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: var(--k-muted); }
 .mini__btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--k-fg); }
 .mini__btn.is-liked { color: var(--k-accent); }
+.mini__btn.is-liked svg { fill: currentColor; }
 .mini__btn--play { width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #0b0c10; font-size: 15px; }
 .mini__btn--play:hover { background: #e8e8ee; color: #0b0c10; }
 .mini__win { display: flex; flex-direction: column; gap: 1px; align-self: center; }

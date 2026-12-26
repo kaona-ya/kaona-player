@@ -29,6 +29,7 @@ import { breathe, pacer } from './breathe.js';
 import { t as tr } from './i18n.js';
 import { albumInFamily, familyOf } from './genre-mixes.js';
 import { localChanged } from './prefs-bus.js';
+import { strictTrack } from './spotify-strict.js';
 
 const day = () => Math.floor(Date.now() / 86400000);
 
@@ -250,6 +251,8 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
     }
 
     async function radio(track) {
+        // Strict Spotify: a Spotify song has no radio (nothing about it is asked of any service).
+        if (strictTrack(track)) return { ids: [], key: 'radio:' + (track && track.id), title: '' };
         const name = String(track.artist || '').split(/,|&| feat\.? | ft\.? /i)[0].trim();
         const similar = (await similarOf(name)).slice(0, 16);
         const seed = `${track.id}:${day()}`;
@@ -651,11 +654,13 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
         let songs = [];
         try { songs = (own ? await library.playlistTracks(id) : await library.serverPlaylistTracks(id)).filter((t) => t && !t.unavailable); } catch { songs = []; }
         if (!songs.length) return { ids: [], key, title: tr('radio.title', { title }) };
+        // Strict Spotify: its songs name no artist, genre nor seed of the radio (they only count among what is known).
+        const seedSongs = songs.filter((t) => !strictTrack(t));
         const seed = id + ':' + (seedKey || day());
         // The profile: the artists by their songs, the genres, the songs to start from.
         const byArtist = new Map();
         const byGenre = new Map();
-        for (const t of songs) {
+        for (const t of seedSongs) {
             const a = firstArtist(t);
             if (a) { const e = byArtist.get(fold(a)) || { name: a, n: 0 }; e.n++; byArtist.set(fold(a), e); }
             const g = String(t.genre || '').trim().toLowerCase();
@@ -663,7 +668,7 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
         }
         const top = [...byArtist.values()].sort((x, y) => y.n - x.n).slice(0, 8);
         const genres = [...byGenre.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([g]) => g);
-        const seeds = seeded(songs.filter((t) => top.some((a) => fold(a.name) === fold(firstArtist(t)))), seed).slice(0, 10);
+        const seeds = seeded(seedSongs.filter((t) => top.some((a) => fold(a.name) === fold(firstArtist(t)))), seed).slice(0, 10);
         // Nothing the playlist has, nor his likes: by id, and by name (the same song from another source).
         const out = new Set([...songs.map((t) => t.id), ...library.likedTracks().map((t) => t.id)]);
         const known = new Set(songs.map((t) => nameKey(t.artist, t.title)));
