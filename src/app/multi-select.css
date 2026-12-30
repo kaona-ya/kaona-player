@@ -1,0 +1,11 @@
+/* Albums, playlists and songs picked together (multi-select.js). */
+html.is-picking, html.is-picking * { cursor: default !important; user-select: none !important; -webkit-user-select: none !important; }
+.is-picked { position: relative; }
+.is-picked :is(.card__art, .plp-art, .shelf__art) { filter: brightness(.72); }
+.plp-line.is-picked { background: rgba(var(--ks-ink), .1); }
+.pick-mark {
+    position: absolute; z-index: 2; top: 8px; inset-inline-end: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; pointer-events: none;
+    background: rgba(20, 20, 32, .34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); color: #fff; line-height: 0; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.pick-mark svg { display: block; }
+.plp-line > .pick-mark { top: calc(50% - 12px); }

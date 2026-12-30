@@ -21,7 +21,7 @@ export function spotifyExtra(gaps) {
 
 function listOf(report, extra) {
     const rows = report.duplicates.slice(0, SHOWN).map((d) => h('div', { class: 'ask__row' },
-        h('span', { class: 'ask__row-main' }, d.track.title || '—', d.track.artist ? h('span', { class: 'ask__row-sub' }, ' — ' + d.track.artist) : null),
+        h('span', { class: 'ask__row-main' }, d.track.title || '—', d.track.artist ? h('span', { class: 'ask__row-sub' }, ' - ' + d.track.artist) : null),
         h('span', { class: 'ask__row-sub' }, d.kind === 'exact' ? t('views.dedupe.same') : t('views.dedupe.keeps', { title: d.firstTrack.title || '—' }))));
     const more = report.duplicates.length > SHOWN ? h('div', { class: 'ask__row ask__row-sub' }, t('views.dedupe.more', { n: report.duplicates.length - SHOWN })) : null;
     const sp = extra ? h('div', { class: 'ask__row ask__row--note' }, t('views.dedupe.spotify', { n: extra })) : null;

@@ -2,7 +2,7 @@
 // single songs, the latest first, the same on every device. Each time the
 // player starts something new, the device notes it (its kind, a reference
 // the other devices understand, its title and cover) in `home:recent`, a
-// setting that follows the Kaona ID (settings-sync.js). Another device turns
+// setting that follows the Kaolu Account (settings-sync.js). Another device turns
 // the reference back into its own album, playlist or song; what it does not
 // have (a file of this computer) is left out there.
 //

@@ -1,4 +1,4 @@
-//! Kaona Player: Kaona Video's page lives in this app too, in a frame of the
+//! Kaolu Player: Kaona Video's page lives in this app too, in a frame of the
 //! main webview, and asks its Rust side for the commands it has in Kaona
 //! Video. They are served here, as the plugin `video`: the page's
 //! `invoke('x')` arrives as `plugin:video|x` (the web side renames it), so
@@ -14,15 +14,15 @@
 //! are written again below, the same. What only a computer has (libmpv, the
 //! LG television, the windows of a second screen) is Kaona Video's own code on
 //! a computer (Windows, the Mac, Linux), vendored the same way (mpv.rs,
-//! screen_sync.rs, winmove.rs, lgtv.rs; on the Mac Kaona Player's own
+//! screen_sync.rs, winmove.rs, lgtv.rs; on the Mac Kaolu Player's own
 //! mac_film.rs, where mpv draws in a view under the page at the screen's
 //! pace; under Linux linux_render.rs, a GL area
 //! under the page, and Kaona Video's own code answers « nothing » for the
 //! screen's frequency and the second screen); on a phone it answers what
 //! Kaona Video answers there.
-//! The updater is Kaona Player's own on a computer and on Android; an iPhone
+//! The updater is Kaolu Player's own on a computer and on Android; an iPhone
 //! has none (the App Store).
-//! The television's watcher (veille.rs, vendored too) is Kaona Player's own
+//! The television's watcher (veille.rs, vendored too) is Kaolu Player's own
 //! since 13 Nov. (take_over_watcher), with Kaona Video's configuration.
 //!
 //! The names are listed three times: the functions, the handler at the end of
@@ -63,12 +63,12 @@ mod prepare60;
 #[path = "../video-src/winmove.rs"]
 mod winmove;
 // The Mac: mpv's render API into a view under the page, drawn at the
-// screen's pace (Kaona Player's own code since 15 Nov., in place of Kaona
+// screen's pace (Kaolu Player's own code since 15 Nov., in place of Kaona
 // Video's mac_render.rs; mpv.rs calls it by that name).
 #[cfg(target_os = "macos")]
 #[path = "mac_film.rs"]
 mod mac_render;
-// Linux: mpv's render API into a GL area under the page (Kaona Player's own code).
+// Linux: mpv's render API into a GL area under the page (Kaolu Player's own code).
 #[cfg(target_os = "linux")]
 #[path = "linux_render.rs"]
 pub(crate) mod linux_render;
@@ -83,7 +83,7 @@ pub use migrations_src::migrations;
 
 /// The answer of the commands Kaona Video itself cannot serve on a phone and
 /// for which it has no answer of its own to copy.
-const UNAVAILABLE: &str = "non disponible dans Kaona Player";
+const UNAVAILABLE: &str = "non disponible dans Kaolu Player";
 
 // Kaona Video's lib.rs.
 
@@ -201,7 +201,7 @@ fn lg_watch_configure(ip: String, key: String, input: String, enabled: bool) -> 
 
 // ---------------------------------------------------------------- the television's watcher (Windows)
 
-/// The installed Kaona Player: the only one that writes the watcher's
+/// The installed Kaolu Player: the only one that writes the watcher's
 /// configuration (Kaona Video's) and a « Run » value. A build of another
 /// identifier (a test build) does nothing there.
 #[cfg(windows)]
@@ -214,7 +214,7 @@ const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// Kaona Video's page sets the watcher (Réglages › the television): Kaona
 /// Video's own code, which writes the configuration, the « Run » value
-/// (Kaona Player's) and starts it.
+/// (Kaolu Player's) and starts it.
 #[cfg(windows)]
 #[tauri::command]
 fn lg_watch_configure(app: tauri::AppHandle, ip: String, key: String, input: String, enabled: bool) -> Result<(), String> {
@@ -228,7 +228,7 @@ fn lg_watch_configure(app: tauri::AppHandle, ip: String, key: String, input: Str
     veille::configure(&ip, &key, &input, enabled)
 }
 
-/// `kaona-player.exe --veille-lg`: the watcher alone, without a window (lib.rs, first of all).
+/// `kaolu-player.exe --veille-lg`: the watcher alone, without a window (lib.rs, first of all).
 #[cfg(windows)]
 pub fn watcher_asked() -> bool {
     std::env::args().any(|a| a == veille::ARG)
@@ -238,13 +238,13 @@ pub fn run_watcher() {
     veille::run();
 }
 
-/// Kaona Player takes the watcher over (Lucas, 13 Nov.: « on essaie d'oublier
+/// Kaolu Player takes the watcher over (Lucas, 13 Nov.: « on essaie d'oublier
 /// Kaona Video »). Kaona Video's, set in Kaona Video, starts with Windows
-/// under its « Run » value. Kaona Player adds its own for the same
+/// under its « Run » value. Kaolu Player adds its own for the same
 /// configuration and the same lock: whichever starts first watches, the other
 /// stops at once, so Kaona Video can go. Its value pointing to an exe that is
 /// gone (Kaona Video uninstalled) is taken away. In a thread, at each start of
-/// the installed Kaona Player; nothing when the watcher is off or not set.
+/// the installed Kaolu Player; nothing when the watcher is off or not set.
 #[cfg(windows)]
 pub fn take_over_watcher(app: &tauri::AppHandle) {
     // Nor in the Microsoft Store package: it would point the « Run » value under WindowsApps.
@@ -293,7 +293,7 @@ fn take_over_watcher_now() -> Result<(), String> {
     if ours {
         return Ok(());
     }
-    // The same configuration written again, Kaona Player's « Run » value, the watcher started now
+    // The same configuration written again, Kaolu Player's « Run » value, the watcher started now
     // (it stops at once while Kaona Video's holds the lock).
     veille::configure(&ip, &key, &input, true)
 }
@@ -716,7 +716,7 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
-/// Linux, Kaona Player at its start (lib.rs): the window's layers, so that a
+/// Linux, Kaolu Player at its start (lib.rs): the window's layers, so that a
 /// film's first play only adds its GL area under the page (linux_render.rs).
 #[cfg(target_os = "linux")]
 pub fn prepare_films(app: &tauri::AppHandle) {
@@ -759,13 +759,13 @@ pub fn shutdown(app: &tauri::AppHandle) {
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn shutdown(_app: &tauri::AppHandle) {}
 
-/// Kaona Player is the main player (Lucas, 13 Nov.): on the Mac the installed
+/// Kaolu Player is the main player (Lucas, 13 Nov.): on the Mac the installed
 /// app takes the `kaona://` links (« Écouter ensemble ») from Kaona Music, as
 /// its installer does on Windows. Both apps claim the scheme in their
 /// Info.plist, so macOS is told which one answers: at each start of the
-/// installed Kaona Player (its own identifier, in an Applications folder),
+/// installed Kaolu Player (its own identifier, in an Applications folder),
 /// when another app answers. Never a test build. The audio files stay as the
-/// user chose them (Kaona Player only offers itself, rank « Alternate »).
+/// user chose them (Kaolu Player only offers itself, rank « Alternate »).
 #[cfg(target_os = "macos")]
 pub fn take_links(app: &tauri::AppHandle) {
     use objc2::runtime::AnyObject;

@@ -7,6 +7,7 @@
 import { h } from './dom.js';
 import { t, onLangChange } from './i18n.js';
 import { afterStartup, UPDATE_CHECK_AFTER_MS } from './after-startup.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
 const DAY = 86400000;
 
@@ -71,11 +72,11 @@ const STALLED = /^rien reçu depuis 60 secondes/;
 // What Android answers when the user did not let the app install apps (KaonaPlugin.kt, code « permission »).
 const NOT_ALLOWED = /^\[permission\]/;
 
-// `appName`: the name the banner gives (Kaona Player in its Music mode, app.js's APP_NAME).
+// `appName`: the name the banner gives (Kaolu Player in its Music mode, app.js's APP_NAME).
 // The first quiet check starts UPDATE_CHECK_AFTER_MS after the launch (after-startup.js). The user's own « Rechercher » is at once.
 
 // `onAvailable(found | null)`: after each check that answered (the window bar's icon, 8 Dec.).
-export function createUpdates({ platform, db, toast, appName = 'Kaona Player', every = (f, ms) => setInterval(f, ms), onAvailable = null }) {
+export function createUpdates({ platform, db, toast, appName = PLAYER_NAME, every = (f, ms) => setInterval(f, ms), onAvailable = null }) {
     let available = null; // { version, current, notes }
     // The last check that answered: { at, version } when nothing newer (« À jour · vX.Y.Z »), else null.
     let upToDate = null;

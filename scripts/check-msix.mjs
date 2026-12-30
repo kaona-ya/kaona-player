@@ -1,4 +1,4 @@
-// The Microsoft Store package (MSIX) of Kaona Player: scripts/build-msix.mjs, src-tauri/msix/,
+// The Microsoft Store package (MSIX) of Kaolu Player: scripts/build-msix.mjs, src-tauri/msix/,
 // src-tauri/src/packaging.rs and what it switches off (a-lire/store-msix-kaona-player.md).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ export async function msixTests(test) {
     });
 
     await test('msix: identity, 15 languages with English first, protocol and file types', () => {
-        assert.ok(msix.validIdentityName('Kaonaya.KaonaPlayer') && !msix.validIdentityName('Kaona Player'));
+        assert.ok(msix.validIdentityName('Kaonaya.KaonaPlayer') && !msix.validIdentityName('Kaolu Player'));
         const langs = msix.manifestLanguages(read('src', 'app', 'i18n.js'));
         assert.equal(langs.length, LANGS.length);
         assert.equal(langs.length, 15);
@@ -33,16 +33,16 @@ export async function msixTests(test) {
         const fta = msix.fileTypeAssociations(win.bundle.fileAssociations);
         for (const ext of ['mp3', 'flac', 'm4a', 'opus', 'wma']) assert.ok(fta.includes(`<uap:FileType>.${ext}</uap:FileType>`), `.${ext}`);
         const proto = msix.protocols(win.plugins['deep-link'].desktop.schemes);
-        assert.ok(proto.includes('<uap:Protocol Name="kaona">'));
+        for (const s of ['kaoluplayer', 'kaoplayer', 'kaona']) assert.ok(proto.includes(`<uap:Protocol Name="${s}">`), s);
         const template = read('src-tauri', 'msix', 'AppxManifest.xml');
         assert.throws(() => msix.renderManifest(template, {}));
         const rendered = msix.renderManifest(template, {
             IDENTITY_NAME: 'Kaonaya.KaonaPlayer', PUBLISHER: 'CN=Kaonaya', PUBLISHER_DISPLAY_NAME: 'Kaonaya', VERSION: '0.2.54025.0',
-            EXECUTABLE: 'kaona-player.exe', DESCRIPTION: 'x', RESOURCES: '', PROTOCOLS: proto, FILE_TYPE_ASSOCIATIONS: fta,
+            EXECUTABLE: 'kaolu-player.exe', DESCRIPTION: 'x', RESOURCES: '', PROTOCOLS: proto, FILE_TYPE_ASSOCIATIONS: fta,
         });
         assert.ok(!rendered.includes('{{'));
         assert.ok(rendered.includes('EntryPoint="Windows.FullTrustApplication"') && rendered.includes('<rescap:Capability Name="runFullTrust" />'));
-        assert.ok(rendered.includes('<PublisherDisplayName>Kaonaya</PublisherDisplayName>') && rendered.includes('<DisplayName>Kaona Player</DisplayName>'));
+        assert.ok(rendered.includes('<PublisherDisplayName>Kaonaya</PublisherDisplayName>') && rendered.includes('<DisplayName>Kaolu Player</DisplayName>'));
         for (const logo of rendered.matchAll(/="Assets\\([A-Za-z0-9]+)\.png"/g)) {
             assert.ok(fs.existsSync(path.join('src-tauri', 'msix', 'Assets', `${logo[1]}.scale-100.png`)), `asset MSIX ${logo[1]}`);
         }

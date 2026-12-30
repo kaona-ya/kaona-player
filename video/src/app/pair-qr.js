@@ -1,4 +1,4 @@
-// Kaona ID : le QR code d'appairage (affiché par l'appareil à connecter) et sa lecture par la caméra
+// Kaolu Account : le QR code d'appairage (affiché par l'appareil à connecter) et sa lecture par la caméra
 // d'un appareil déjà connecté. Le QR contient seulement le code court (ABCD-EFGH), valable 5 minutes ;
 // c'est l'appareil connecté qui le valide auprès de kaona-api (src/pairing.js du serveur).
 

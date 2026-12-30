@@ -1,4 +1,4 @@
-// The settings that follow the Kaona ID (src/app/settings-sync.js): every key
+// The settings that follow the Kaolu Account (src/app/settings-sync.js): every key
 // of the list is one kaona-api accepts (its src/settings.js: the same rules,
 // copied here), none names a secret nor a thing of one device, and the plain
 // choices added on 13 Nov. 2026 travel from one install to the next.
@@ -11,7 +11,7 @@ import { createSettingsSync, SHARED_SETTINGS } from '../src/app/settings-sync.js
 const KEY = /^[a-z][a-zA-Z0-9:_.-]{0,63}$/;
 const SECRET = /key|token|secret|password|passwd|session|salt|cookie/i;
 // The one secret the account keeps (kaona-api settings.js, KEPT_SECRETS; Lucas, 13 Nov.: his own YouTube
-// Data key, « souvenue avec mon Kaona ID »). Discord's application follows the account since then too.
+// Data key, « souvenue avec mon Kaolu Account »). Discord's application follows the account since then too.
 const KEPT_SECRETS = ['youtube:key'];
 const MAX_KEYS = 100;
 

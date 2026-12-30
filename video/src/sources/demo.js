@@ -1,10 +1,10 @@
-// Catalogue de démonstration de Kaona Video (version web, Kaona Studio et page produit de Kaona Player).
+// Catalogue de démonstration de Kaona Video (version web, Kaolu Suite et page produit de Kaolu Player).
 // Un client compatible Jellyfin (films, une série en saisons, reprise, favoris, sous-titres, Pour vous et Mon journal)
 // pour essayer le lecteur dans le navigateur sans serveur.
 //
 // (12 déc. 2026, retour de Lucas : « lancer une vidéo ouvre simplement une vidéo YouTube ») Le catalogue ne montre plus
 // des films du commerce qui ouvraient leur bande-annonce YouTube : ce sont les films ouverts de la Blender Foundation
-// (licences Creative Commons, crédit dans chaque fiche), lus en entier dans le lecteur de Kaona Player. Les fichiers
+// (licences Creative Commons, crédit dans chaque fiche), lus en entier dans le lecteur de Kaolu Player. Les fichiers
 // sont les WebM 1080p de Wikimedia Commons (upload.wikimedia.org : hôte stable, CORS ouvert, requêtes Range), rien
 // n'est copié dans le dépôt. Les fiches disent ce que sont vraiment ces fichiers (VP9 1080p, Opus, SDR), sans faux
 // Dolby Vision ni Atmos.
@@ -15,13 +15,13 @@ export const DEMO_SERVER_ID = 'demo-showcase';
 
 export const DEMO_SERVER = {
     id: DEMO_SERVER_ID,
-    name: 'Open Movies · Kaona Player demo',
+    name: 'Open Movies · Kaolu Player demo',
     kind: 'jellyfin',
     // The demo catalogue's Jellyfin, from the build (VITE_DEMO_URL); none configured: the demo server has no address.
     url: String((import.meta.env && import.meta.env.VITE_DEMO_URL) || ''),
     user_id: 'demo-user',
     userId: 'demo-user',
-    username: 'Kaona visitor',
+    username: 'Kaolu visitor',
     token: 'demo-token',
     isDemo: true,
 };

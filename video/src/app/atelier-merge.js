@@ -176,7 +176,7 @@ function view(ctx) {
             : 'Choisissez le film de base, puis les fichiers d’où prendre d’autres pistes (une piste Atmos, des sous-titres…). Rien n’est ré-encodé : un nouveau fichier .mkv est écrit, les fichiers d’origine ne bougent pas.'
     );
     if (typeof ctx.platform.atelierIdentify !== 'function') {
-        return [head, intro, h('p', { class: 'atelier__dim' }, 'Disponible dans l’application Kaona Player, sur ordinateur.')];
+        return [head, intro, h('p', { class: 'atelier__dim' }, 'Disponible dans l’application Kaolu Player, sur ordinateur.')];
     }
 
     const addBtn = h(

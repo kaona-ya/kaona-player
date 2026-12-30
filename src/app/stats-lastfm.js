@@ -6,6 +6,7 @@
 // The pictures come from the library when it has the album or the artist,
 // else from Last.fm (it has none for artists any more; Kaona has none at all).
 
+import { LASTFM_LINK } from './lastfm-link.js';
 import { h, thumb } from './dom.js';
 import { t, dateLocale } from './i18n.js';
 import { listenSourceOf } from './listen-source.js';
@@ -32,7 +33,8 @@ function bars(items, { label, title }) {
             h('span', { class: 'bar__label' }, label(it)))));
 }
 
-export function lastfmStats({ kaona, library, go }) {
+/** `fallback()`: this device's own statistics, shown when the account's do not come. */
+export function lastfmStats({ kaona, library, go, fallback = null }) {
     const box = h('div', { class: 'lfstats' }, h('p', { class: 'muted' }, t('statsLastfm.loadingHistory')));
     let period = 'overall';
     try { period = localStorage.getItem(PERIOD_KEY) || 'overall'; } catch { /* private mode */ }
@@ -51,17 +53,21 @@ export function lastfmStats({ kaona, library, go }) {
         } catch (e) {
             if (mine !== job) return;
             // His Historique Kaona is empty and Last.fm does not stand in: importing his history is the way.
-            if (e && e.historyEmpty) {
-                box.replaceChildren(h('div', { class: 'empty' },
+            const here = typeof fallback === 'function' ? await Promise.resolve(fallback()).catch(() => null) : null;
+            if (mine !== job) return;
+            if ((e && e.historyEmpty) || (!LASTFM_LINK && !here && /Relie Last\.fm/.test(String((e && e.message) || e)))) {
+                box.replaceChildren(...[h('div', { class: 'empty' },
                     h('strong', null, t('statsLastfm.emptyTitle')),
                     h('p', { class: 'muted' }, t('statsLastfm.emptyText')),
-                    go ? h('button', { class: 'btn btn--primary', onclick: () => go('/settings') }, t('statsLastfm.import')) : null));
+                    go ? h('button', { class: 'btn btn--primary', onclick: () => go('/settings') }, t('statsLastfm.import')) : null), here].filter(Boolean));
                 return;
             }
-            const unlinked = /Relie Last\.fm/.test(String(e.message || e));
+            const unlinked = LASTFM_LINK && /Relie Last\.fm/.test(String(e.message || e));
+            // No answer: this device's listens in its place, without a word of the failure.
+            if (!unlinked && here) { box.replaceChildren(here); return; }
             box.replaceChildren(h('div', { class: 'empty' },
                 h('strong', null, unlinked ? t('statsLastfm.unlinkedTitle') : t('statsLastfm.noAnswer')),
-                h('p', { class: 'muted' }, unlinked ? t('statsLastfm.unlinkedText') : String(e.message || e)),
+                unlinked ? h('p', { class: 'muted' }, t('statsLastfm.unlinkedText')) : null,
                 unlinked && go ? h('button', { class: 'btn btn--primary', onclick: () => go('/settings') }, t('statsLastfm.link')) : null));
             return;
         }

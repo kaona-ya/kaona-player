@@ -347,36 +347,39 @@ pub fn taskbar_set_progress(_done: f64, _playing: bool) {}
 
 // ----- The bundle's name -------------------------------------------------------
 
-/// The app's file name since 0.2.38. The updater swaps the contents of the
-/// bundle in place, so a copy installed as « Kaona Player.app » (or older)
-/// keeps its old name in Finder, Spotlight and Launchpad.
-const BUNDLE_NAME: &str = "Kaona Music.app";
+/// The app's file name, by its identifier. The updater swaps the contents of
+/// the bundle in place, so a copy installed under a former name keeps it in
+/// Finder, Spotlight and Launchpad.
+fn bundle_name(id: &str) -> Option<&'static str> {
+    match id {
+        "fr.lucasmoreau.kaona.player" => Some("Kaona Music.app"),
+        "fr.lucasmoreau.kaonaplayer" => Some("Kaolu Player.app"), // brand::PLAYER
+        _ => None,
+    }
+}
 /// Asks the copy started after a rename to sign up again for « Ouvrir à la
 /// connexion », from its new place.
 const RELOGIN_ARG: &str = "--kaona-relogin";
 
 /// Run first thing, before Tauri: an installed copy under an older name is
-/// renamed « Kaona Music.app » and started again from there; true when this
-/// process should then quit at once. Only a bundle with Kaona's id, in an
+/// renamed (bundle_name) and started again from there; true when this
+/// process should then quit at once. Only a bundle with one of these ids, in an
 /// Applications folder, when nothing already has the new name; any failure
 /// leaves everything as it was.
 pub fn take_new_name() -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
-    // …/Name.app/Contents/MacOS/kaona-app
+    // …/Name.app/Contents/MacOS/<program>
     let Some(bundle) = exe.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) else { return false };
     let Some(dir) = bundle.parent() else { return false };
     let name = bundle.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if !name.ends_with(".app") || name == BUNDLE_NAME {
+    let Some(wanted) = NSBundle::mainBundle().bundleIdentifier().and_then(|id| bundle_name(&id.to_string())) else { return false };
+    if !name.ends_with(".app") || name == wanted {
         return false;
     }
     if dir.file_name().and_then(|n| n.to_str()) != Some("Applications") {
         return false;
     }
-    let id = NSBundle::mainBundle().bundleIdentifier().map(|s| s.to_string());
-    if id.as_deref() != Some("fr.lucasmoreau.kaona.player") {
-        return false;
-    }
-    let target = dir.join(BUNDLE_NAME);
+    let target = dir.join(wanted);
     if target.exists() {
         return false;
     }

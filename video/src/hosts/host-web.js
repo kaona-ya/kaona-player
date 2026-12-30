@@ -4,6 +4,7 @@
 
 import { pageFetch } from '../sources/answer-within.js';
 import { withoutKey } from '../../../player/server-secrets.js';
+import { PLAYER_NAME } from '../app/brand.js';
 
 const STORAGE_KEY = 'kaona:video:db:v1';
 
@@ -342,7 +343,7 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
         },
         async isFullscreen() { return !!document.fullscreenElement; },
         async setWindowTitle(title) {
-            if (typeof document !== 'undefined') document.title = title || 'Kaona Player';
+            if (typeof document !== 'undefined') document.title = title || PLAYER_NAME;
         },
         async setAlwaysOnTop() { return false; },
         async setOrientation(mode = 'portrait') {

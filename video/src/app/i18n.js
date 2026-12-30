@@ -1,7 +1,7 @@
 // La langue de l'interface de Kaona Video, l'une des 15 langues officielles de la suite Kaona
 // (kaona-os docs/kaona-studio/SUITE.md §4) : anglais (repli), français, espagnol, allemand, italien,
 // portugais, néerlandais, polonais, turc, russe, arabe (de droite à gauche), suédois, japonais,
-// coréen et chinois simplifié. Mêmes codes, mêmes noms et même clé `kaona:locale` que Kaona Player
+// coréen et chinois simplifié. Mêmes codes, mêmes noms et même clé `kaona:locale` que Kaolu Player
 // (kaona-player src/app/i18n.js).
 //
 // Kaona Video est écrit en français : la clé d'une phrase est la phrase française elle-même,
@@ -11,7 +11,7 @@
 // dans une phrase est remplacé par `vars.nom`.
 //
 // La langue choisie :
-//   1. dans Kaona Player, celle de l'app (window.parent.kaonaPlayer.language, et l'événement
+//   1. dans Kaolu Player, celle de l'app (window.parent.kaonaPlayer.language, et l'événement
 //      `kaona:shell-lang` quand Réglages › Langue change) ;
 //   2. sinon `kaona:locale` (localStorage, la clé de la suite) quand c'est un code de LANGS ;
 //   3. sinon la langue du système (navigator.language) ;
@@ -74,14 +74,14 @@ const codeOf = (tag) => {
     return LANGS.includes(code) ? code : null;
 };
 
-/** La langue que Kaona Player montre, quand Kaona Video tourne dans son cadre (même origine). */
+/** La langue que Kaolu Player montre, quand Kaona Video tourne dans son cadre (même origine). */
 function playerLang() {
     try {
         if (typeof window === 'undefined' || window.parent === window) return null;
         const p = window.parent.kaonaPlayer;
         return codeOf(p && p.language);
     } catch {
-        return null; // une autre origine : pas Kaona Player
+        return null; // une autre origine : pas Kaolu Player
     }
 }
 
@@ -131,7 +131,7 @@ export async function setLang(code) {
     return true;
 }
 
-/** Au démarrage (main.js), avant le premier écran ; suit ensuite Kaona Player. */
+/** Au démarrage (main.js), avant le premier écran ; suit ensuite Kaolu Player. */
 export async function startLang() {
     await setLang(pickLang());
     if (typeof window !== 'undefined' && window.addEventListener) {
@@ -150,10 +150,10 @@ export function onLangChange(fn) {
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
 
-// Dans Kaona Player, son cadre (kaona-player player/frame-boot.js) reconnaît encore quelques éléments de
+// Dans Kaolu Player, son cadre (kaona-player player/frame-boot.js) reconnaît encore quelques éléments de
 // Kaona Video à leur texte français : il masque dans Réglages ce que « Général » montre déjà (L’interface,
 // Thème, Couleur d’accent, Couleurs vivantes, Intensité de l’Affiche vivante). Ces phrases-là restent en
-// français dans Kaona Player (elles y sont masquées) tant que frame-boot.js ne les reconnaît pas autrement.
+// français dans Kaolu Player (elles y sont masquées) tant que frame-boot.js ne les reconnaît pas autrement.
 // Rien de visible ici : « Recherche » et « Découvrir », onglets de la barre, se traduisent.
 const PLAYER_KEEPS_FRENCH = new Set([
     'L’interface',

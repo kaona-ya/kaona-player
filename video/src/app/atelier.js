@@ -1,5 +1,5 @@
 // L'Atelier (Lucas, 24 nov.) : des outils pour ses propres fichiers, sur son ordinateur, ouverts à tout
-// utilisateur de Kaona Player. Rien n'y touche le lecteur réseau ni le compte des autres (cela reste dans
+// utilisateur de Kaolu Player. Rien n'y touche le lecteur réseau ni le compte des autres (cela reste dans
 // l'Administration et l'Espace VIP) ; un fichier d'origine n'est jamais modifié.
 //   - Infos techniques : MediaInfo (livré avec l'app dans lib/, scripts/setup-tools.mjs ; scan.rs) ;
 //   - Assembler un film (mkvmerge, atelier.rs) : sa page est atelier-merge.js (#/atelier/assembler) ;
@@ -14,9 +14,9 @@ import { icon } from './icons.js';
 /** Ce que dit l'Atelier du MediaInfo de l'appareil (scan.rs, local_tools_status). */
 export function mediaInfoStatusLabel(status) {
     const mi = status && status.mediainfo;
-    if (!mi) return L('Pas de MediaInfo sur cet ordinateur : Kaona lit le fichier lui-même, avec moins de détails.');
+    if (!mi) return L('Pas de MediaInfo sur cet ordinateur : Kaolu lit le fichier lui-même, avec moins de détails.');
     const v = mi.version ? ` ${mi.version}` : '';
-    return L(mi.bundled ? '{outil}, livré avec Kaona Player.' : '{outil}, installé sur cet ordinateur.', { outil: `MediaInfo${v}` });
+    return L(mi.bundled ? '{outil}, livré avec Kaolu Player.' : '{outil}, installé sur cet ordinateur.', { outil: `MediaInfo${v}` });
 }
 
 /** La carte du lecteur réseau ne se montre que si kaona-api est prêt (`nas` : true, ou une fonction qui le vérifie). */
@@ -46,7 +46,7 @@ export function mkvmergeStatusLabel(status) {
     const m = status && status.mkvmerge;
     if (!m) return L('mkvmerge introuvable sur cet ordinateur : l’assemblage n’est pas possible.');
     const v = m.version ? ` ${m.version}` : '';
-    return L(m.bundled ? '{outil}, livré avec Kaona Player.' : '{outil}, installé sur cet ordinateur.', { outil: `mkvmerge${v} (MKVToolNix)` });
+    return L(m.bundled ? '{outil}, livré avec Kaolu Player.' : '{outil}, installé sur cet ordinateur.', { outil: `mkvmerge${v} (MKVToolNix)` });
 }
 
 /** Les fichiers vidéo qu'on peut ouvrir ici (le reste, un .srt, un .jpg, n'a rien à y faire). */
@@ -86,7 +86,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                 status.textContent = mediaInfoStatusLabel(null);
             });
     } else {
-        status.textContent = L('Les outils de l’Atelier ne sont disponibles que dans l’application Kaona Player, sur ordinateur.');
+        status.textContent = L('Les outils de l’Atelier ne sont disponibles que dans l’application Kaolu Player, sur ordinateur.');
     }
 
     const choose = async () => {
@@ -171,6 +171,6 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                       )
                   )
               )
-            : h('p', { class: 'atelier__dim' }, 'Aucun dossier vidéo de cet ordinateur dans Kaona. Ajoutez-en un dans Réglages › Sources, ou choisissez un fichier ci-dessus.')
+            : h('p', { class: 'atelier__dim' }, 'Aucun dossier vidéo de cet ordinateur dans Kaolu. Ajoutez-en un dans Réglages › Sources, ou choisissez un fichier ci-dessus.')
     );
 }

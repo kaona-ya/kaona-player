@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rounded-corner desktop and Windows icons for Kaona Music, from
 src-tauri/icons/app-icon.png, using the same squircle/rounded-square geometry
-as Kaona Speech (4 px margin, 214 px corner radius on a 1024×1024 canvas,
+as Kaolu Voice (4 px margin, 214 px corner radius on a 1024×1024 canvas,
 4× supersampled for smooth anti-aliased edges).
 
 Leaves app-icon.png (the uncropped master used by make-android-icons.py),

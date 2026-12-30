@@ -1,5 +1,5 @@
 #!/bin/zsh -l
-# Builds Kaona Player for this Mac, signs it with the Developer ID certificate and has Apple
+# Builds Kaolu Player for this Mac, signs it with the Developer ID certificate and has Apple
 # notarize it (scripts/release-player-macos-build.mjs). The update is then signed and published as a
 # separate step, on the PC, by the --artifact command it prints. Run from Terminal, not over ssh:
 # codesign and the notarization password need the unlocked login keychain. On the PC,
@@ -40,7 +40,7 @@ if [[ -f $OPTS ]]; then
 fi
 
 {
-  echo "== $(date) Kaona Player macOS, $(git rev-parse --short HEAD) ${opts[*]} $*"
+  echo "== $(date) Kaolu Player macOS, $(git rev-parse --short HEAD) ${opts[*]} $*"
   # Another build on this Mac (the iPhone's): wait for it, never two at once.
   for i in $(seq 1 60); do pgrep -q xcodebuild || break; echo "! un build iPhone tourne, j'attends…"; sleep 30; done
   # release-player-macos-build.mjs empties the keychain list while tauri signs, and puts it
@@ -48,10 +48,11 @@ fi
   keychains=(${(f)"$(security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')"})
   # Before npm ci, which runs the dependencies' install scripts.
   present=()
-  for v in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE KAONA_UPDATE_SIGNING_KEY KAONA_VIDEO_UPDATE_SIGNING_KEY; do
+  for v in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE KAONA_UPDATE_SIGNING_KEY KAONA_VIDEO_UPDATE_SIGNING_KEY \
+    TAURI_PRIVATE_KEY TAURI_KEY_PASSWORD KAONA_ANDROID_KEYSTORE_PASSWORD KAONA_ANDROID_KEYSTORE_PASSWORD_FILE; do
     [[ -n "${(P)v}" ]] && present+=$v
   done
-  unset -m 'KAONA_UPDATES_TOKEN*' 'KAONA_API_ADMIN_URL*'
+  unset -m 'KAONA_UPDATES_TOKEN*' 'KAONA_API_ADMIN_URL*' 'KAONA_ANDROID_KEY*'
   if (( ${#present} )); then
     echo "✗ construction refusée : ${present} dans l’environnement. Les retirer, puis relancer."
     ok=1

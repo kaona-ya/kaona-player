@@ -1,12 +1,12 @@
 /* Réglages, remis en forme : rien de collé à droite d'une page de 1100 px (les interrupteurs,
-   « Gérer », le type des sources), un bloc Profil · Kaona ID sur deux colonnes au lieu d'une colonne de 2000 px.
+   « Gérer », le type des sources), un bloc Profil · Kaolu Account sur deux colonnes au lieu d'une colonne de 2000 px.
    Seule la page des réglages est visée (`.page--settings`, posée par views.js), au milieu de la fenêtre. */
 .page--settings { max-width: 1040px; margin-inline: auto; }
 .page--settings .lf-head { justify-content: flex-start; gap: 14px; }
 .page--settings .src-row { grid-template-columns: 24px minmax(0, 190px) auto auto; justify-content: start; }
 .page--settings .src-row.src-row--demo { grid-template-columns: 24px minmax(0, 190px) auto auto auto; }
 
-/* Profil · Kaona ID : le compte, ses chiffres et ses boutons à gauche ; les personnes bloquées et les appareils connectés
+/* Profil · Kaolu Account : le compte, ses chiffres et ses boutons à gauche ; les personnes bloquées et les appareils connectés
    à droite (la liste des appareils est la partie haute du bloc). Sous 1000 px, tout tient sur une colonne. À toutes les
    largeurs, le bloc garde la largeur de son cadre et les boutons passent à la ligne. */
 .section--profile > .form { grid-template-columns: minmax(0, 1fr); }

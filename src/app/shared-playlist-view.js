@@ -17,6 +17,7 @@ import { withoutStrict } from './spotify-strict.js';
 import { makeNavSortable } from './nav-sort.js';
 import { lineSvg, personPicture } from './social-a-ui.js';
 import { sharedView, sharedList, madeByMe, addedBy, itemsToAdd, moveOf, moved } from './duo-core.js';
+import { rowCover } from './sidebar-style.js';
 import './social-b.css';
 
 const REFRESH_MS = 30 * 1000;
@@ -114,7 +115,7 @@ const twoMark = () => h('span', { class: 'nav__mark sb-navmark', 'aria-hidden': 
 export function sharedNavItems(navItem) {
     if (!real() || typeof navItem !== 'function') return [];
     return list.map((p) => {
-        const el = navItem(p.title, '/shared/' + encodeURIComponent(p.id), null, { mark: twoMark, sub: true, title: p.with ? t('sharedPl.with', { name: nameOf(p.with) }) : t('sharedPl.kicker') });
+        const el = navItem(p.title, '/shared/' + encodeURIComponent(p.id), null, { mark: twoMark, sub: true, cover: rowCover(p.cover, 'together'), title: p.with ? t('sharedPl.with', { name: nameOf(p.with) }) : t('sharedPl.kicker') });
         el.dataset.dropShared = p.id;
         return el;
     });

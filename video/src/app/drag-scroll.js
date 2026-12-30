@@ -1,5 +1,5 @@
 // Les rangées horizontales (rubriques de l'accueil, distribution, vidéos, Découvrir…) défilent aussi à la souris
-// en cliquant-glissant, avec un peu d'élan au lâcher (Lucas, 20 nov., dans Kaona Player). Un glissé de plus de
+// en cliquant-glissant, avec un peu d'élan au lâcher (Lucas, 20 nov., dans Kaolu Player). Un glissé de plus de
 // quelques pixels n'ouvre pas la jaquette sous la souris. Le doigt et le pavé tactile gardent leur défilement
 // natif ; la télécommande n'est pas concernée.
 

@@ -121,7 +121,7 @@ export async function runFallbackTests(run) {
         assert.deepEqual(rankAlternatives(altitude, [disk, server], { refused: ['local:a'] }).map((r) => r.track.id), ['sub:nas:9'], 'a refused copy is not offered');
     });
 
-    await test('fallback: YouTube through the Kaona ID, no key on the device', async () => {
+    await test('fallback: YouTube through the Kaolu Account, no key on the device', async () => {
         const yt = fakeYouTube();
         const store = { c: {} };
         let available = true;

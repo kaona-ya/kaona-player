@@ -1,7 +1,7 @@
 // Notifications « nouvel épisode » et « ce que j'ai demandé est prêt », côté page : les réglages, et ce
 // que la page remet au natif pour qu'il fasse les relevés sans elle (appli fermée, arrière-plan).
 //
-// Sur iPhone (Kaona Player), le natif s'appelle KaonaNotifications et se joint par
+// Sur iPhone (Kaolu Player), le natif s'appelle KaonaNotifications et se joint par
 // window.webkit.messageHandlers.kaonaNotif (ios-native.js, nativeNotif) : chaque message a une réponse.
 //   hello                          → son état : { supported, version, auth, on, core, background, lastCheck }
 //   core { version, source }       → le texte de notif-core.js, que le natif exécute tel quel
@@ -13,7 +13,7 @@
 // et la carte des réglages n'existe pas.
 //
 // Ce qui part vers le natif reste dans l'appli : l'adresse du Jellyfin, l'identifiant du profil, et deux
-// secrets (l'en-tête d'autorisation Jellyfin, le jeton Kaona ID) que le natif range dans le trousseau de
+// secrets (l'en-tête d'autorisation Jellyfin, le jeton Kaolu Account) que le natif range dans le trousseau de
 // l'iPhone. Rien de cela ne va dans une notification, dans le journal ni dans le groupe d'apps.
 
 import { notifCore, notifCoreSource } from './notif-core.js';
@@ -29,7 +29,7 @@ export function normalizeNotifSettings(raw) {
 
 /**
  * Ce que la page remet au natif. `server` : le Jellyfin du profil ({ id, url, user_id, token }), `authHeader` :
- * l'en-tête que la page envoie elle-même à ce serveur, `session` : la session Kaona ID ({ token, user }).
+ * l'en-tête que la page envoie elle-même à ce serveur, `session` : la session Kaolu Account ({ token, user }).
  * Un réglage activé sans ce qu'il lui faut (pas de serveur, pas de profil) est remis comme coupé.
  */
 export function notifConfig({ settings, server = null, authHeader = '', kaonaBase = '', session = null, canRequests = false } = {}) {
@@ -53,10 +53,10 @@ export function notifConfig({ settings, server = null, authHeader = '', kaonaBas
 export function notifStatusText(status, settings) {
     const s = normalizeNotifSettings(settings);
     if (!status) return '';
-    if (status.auth === 'denied') return 'Les notifications de Kaona Player sont coupées dans les Réglages de l’iPhone.';
+    if (status.auth === 'denied') return 'Les notifications de Kaolu Player sont coupées dans les Réglages de l’iPhone.';
     if (!(s.episodes || s.requests)) return '';
     if (status.auth === 'notDetermined') return 'L’iPhone n’a pas encore donné son accord : décoche puis recoche une case pour qu’il te le demande.';
-    if (status.background === 'denied') return 'L’actualisation en arrière-plan est coupée pour Kaona Player dans les Réglages de l’iPhone : tu ne seras prévenu qu’en ouvrant l’appli.';
+    if (status.background === 'denied') return 'L’actualisation en arrière-plan est coupée pour Kaolu Player dans les Réglages de l’iPhone : tu ne seras prévenu qu’en ouvrant l’appli.';
     if (status.background === 'restricted') return 'L’actualisation en arrière-plan est bloquée sur cet iPhone : tu ne seras prévenu qu’en ouvrant l’appli.';
     return '';
 }

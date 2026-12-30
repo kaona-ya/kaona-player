@@ -5,8 +5,8 @@
 // « Proche de … » on one line. It is swiped right there on Home, with the mouse or a finger:
 //   left  skip: it won't come back for months (kaona-api);
 //   right keep: the song is liked (« Titres likés », by the ♥'s own path: songId, his copy when his sources have it,
-//         else the song by its name; library.toggleLike sends it to its platform and to his Kaona ID);
-//   up    see: the song's release page in Kaona Player (#/release/dz:<album>, Deezer's album of the song); the card
+//         else the song by its name; library.toggleLike sends it to its platform and to his Kaolu Account);
+//   up    see: the song's release page in Kaolu Player (#/release/dz:<album>, Deezer's album of the song); the card
 //         stays on top (29 Nov., Lucas: up no longer queues), kaona-api is told a « peek »;
 //   + (button) the song to one of his playlists: the shell’s chooser, handed over by views.js, the card stays.
 // The card follows the pointer, turns a little and says where it goes (Passer, Garder, Release); let go past its
@@ -25,7 +25,7 @@
 // changes, the Music frame is hidden, the main player plays. Never a silent failure: an address past its time is
 // read again from Deezer, a card without a preview says so.
 // The deck comes from kaona-api (GET /v1/swipe/paquet, swipeDeck): without the route (404, the demo) or without a
-// Kaona ID the section stays hidden, quietly. Almost endless (26 Nov.): a few cards left, the next batch is asked
+// Kaolu Account the section stays hidden, quietly. Almost endless (26 Nov.): a few cards left, the next batch is asked
 // (more=1) and added; « Tu as tout vu » only once a batch brought nothing. What he has already (liked, in his
 // library) is left out (hasAlready). The pure part (deck, thresholds, preview, listening) is swipe-core.js.
 
@@ -39,6 +39,7 @@ import {
     songOfCard, metaOf, isMissingRoute, createListening, likeKept, unlikeKept,
     createRefill, deckPhase, unseenCards, MAX_REFILL_CARDS, sideMode, barOf, seekWhenReady, songLength, clockOf,
 } from './swipe-core.js';
+import { strictCover } from './spotify-brand.js';
 import './swipe.css';
 
 const MODE = 'music';
@@ -111,6 +112,33 @@ function coverImg(card, cls) {
             img.classList.add('sw-art--empty');
         },
     });
+}
+
+const onSheet = () => document.documentElement.classList.contains('k-sheet');
+
+/**
+ * The buttons laid on the cover, frosted by it (sheet.css .sw-frost): the cover drawn 18 px wide, then stretched to its
+ * own place under each button, with no filter to run while the card moves. A strict account's Spotify cover is shown as
+ * it is given: plain dark glass there.
+ */
+const FROST = 18;
+function frost(img, url) {
+    const draw = () => {
+        const card = img.closest('.sw-card');
+        if (!card) return;
+        const box = card.getBoundingClientRect();
+        const undo = card.closest('.sw--side')?.querySelector('.sw-undo:not([hidden])');
+        for (const b of [...card.querySelectorAll('.sw-mini, .sw-play'), ...(undo ? [undo] : [])]) {
+            b.querySelector('.sw-frost')?.remove();
+            if (strictCover(url) || !img.naturalWidth || !box.width) continue;
+            const c = h('canvas', { class: 'sw-frost', width: FROST, height: FROST, 'aria-hidden': 'true' });
+            c.getContext('2d').drawImage(img, 0, 0, FROST, FROST);
+            const r = b.getBoundingClientRect();
+            Object.assign(c.style, { width: box.width + 'px', height: box.height + 'px', left: box.left - r.left + 'px', top: box.top - r.top + 'px' });
+            b.prepend(c);
+        }
+    };
+    if (img.complete && img.naturalWidth) requestAnimationFrame(draw); else img.addEventListener('load', draw, { once: true });
 }
 
 /**
@@ -232,7 +260,7 @@ function listening(player, platform) {
     const quiet = () => { if (ctl.cardId) { ctl.off(); repaint(); } };
     window.addEventListener('hashchange', quiet);
     document.addEventListener('visibilitychange', () => { if (document.hidden) quiet(); });
-    // Kaona Player hides the Music frame without a visibilitychange (frame-boot.js: data-frame-hidden).
+    // Kaolu Player hides the Music frame without a visibilitychange (frame-boot.js: data-frame-hidden).
     try {
         const html = document.documentElement;
         new MutationObserver(() => { if (html.dataset.frameHidden === '1') quiet(); }).observe(html, { attributes: true, attributeFilter: ['data-frame-hidden'] });
@@ -251,7 +279,7 @@ function wholeOf(card) {
     let st = null;
     try { st = swipePlayer.state(); } catch { return null; }
     if (!st || !st.ctx || st.ctx.key !== ('swipe:' + card.id).slice(0, 200) || !st.track) return null;
-    return { playing: !!st.playing, t: Number(st.time) || 0, d: Number(st.duration) || 0 };
+    return { id: st.track, playing: !!st.playing, t: Number(st.time) || 0, d: Number(st.duration) || 0 };
 }
 let ticking = 0;
 function tickLater() { if (!ticking) ticking = setTimeout(() => { ticking = 0; repaint(); }, 500); }
@@ -349,7 +377,7 @@ function deckOf(held, deps) {
             return step;
         },
         /**
-         * A swipe up or the ↗ (29 Nov.): the song's release page in Kaona Player. The card stays on top; kaona-api is told
+         * A swipe up or the ↗ (29 Nov.): the song's release page in Kaolu Player. The card stays on top; kaona-api is told
          * a peek. True when the page was opened.
          */
         async see(card = null) {
@@ -470,10 +498,8 @@ function mount(sec, held, deps) {
     const knob = h('div', { class: 'sw-seek__knob' });
     const seekBar = h('div', { class: 'sw-seek__bar', role: 'slider', tabindex: '-1', 'aria-label': t('swipe.seek'), 'aria-valuemin': '0', 'aria-valuemax': '30', 'aria-valuenow': '0' },
         h('div', { class: 'sw-seek__track' }, fill), knob);
-    // The whole song (30 Nov.): its length on the right, the preview's time (or the point dragged to) on the left.
-    const seekLeft = h('span', { class: 'sw-seek__t' });
-    const seekRight = h('span', { class: 'sw-seek__t' });
-    const seek = h('div', { class: 'sw-seek' }, h('div', { class: 'sw-seek__times', 'aria-hidden': 'true' }, seekLeft, seekRight), seekBar);
+    // The bar alone: its times are said to a screen reader (aria-valuetext), never written on the cover.
+    const seek = h('div', { class: 'sw-seek' }, seekBar);
 
     const title = h('div', { class: 'sw-card__title', id: 'sw-card-title' });
     const artist = h('div', { class: 'sw-card__artist' });
@@ -505,6 +531,7 @@ function mount(sec, held, deps) {
         if (sec.isConnected) seen = true;
         else if (seen) { stop(); return; }
         undoB.hidden = !state.canUndo;
+        one.classList.toggle('has-undo', !undoB.hidden);
         const cur = state.current();
         one.hidden = !cur;
         done.hidden = !!cur;
@@ -527,7 +554,9 @@ function mount(sec, held, deps) {
         });
         if (!shown || shown.id !== cur.id) {
             shown = cur;
-            art.replaceChildren(coverImg(cur, 'sw-card__img'));
+            const cover = coverImg(cur, 'sw-card__img');
+            art.replaceChildren(cover);
+            if (onSheet()) frost(cover, cur.cover);
             title.textContent = cur.title;
             title.title = cur.title;
             const meta = cur.artist || metaOf(cur);
@@ -567,29 +596,30 @@ function mount(sec, held, deps) {
         // The whole song handed to the main player from this card (4 Dec., Lucas: the knob went back to the start, and
         // ▶ could not stop it): the bar shows where the main player is, and ▶ pauses it.
         const whole = songLength(shown.duration) ? wholeOf(shown) : null;
-        if (whole && whole.playing) tickLater();
+        // A point asked for and not reached yet (the song is looked for, or loading): the bar stays there.
+        const going = pending && pending.card === shown.id ? pending : null;
+        if ((whole && whole.playing) || going) tickLater();
         const sounding = on || !!(whole && whole.playing);
         play.classList.toggle('is-playing', sounding);
-        play.classList.toggle('is-loading', mine && ctl.status === 'loading');
+        play.classList.toggle('is-loading', (mine && ctl.status === 'loading') || !!going);
         play.setAttribute('aria-label', sounding ? t('swipe.pause') : t('swipe.play'));
-        const b = barOf({ duration: shown.duration, mine, t: pr.t, d: pr.d, seekP: seeking ? seekP : null });
+        const b = barOf({ duration: shown._noWhole ? 0 : shown.duration, mine, t: pr.t, d: pr.d, seekP: seeking ? seekP : null });
         full = b.full;
         // The ▶'s ring is the preview's progress; the bar is the preview's own (length unknown) or the whole song's.
         play.style.setProperty('--p', mine ? String(Math.round(pr.p * 1000) / 1000) : '0');
-        const p = seeking ? seekP : full ? (whole && whole.d > 0 ? Math.min(1, whole.t / whole.d) : 0) : pr.p;
+        const p = seeking ? seekP : going && full ? going.p : full ? (whole && whole.d > 0 ? Math.min(1, whole.t / whole.d) : 0) : pr.p;
         const pStr = String(Math.round(p * 1000) / 1000);
         // The preview's bar while it plays (and paused in its middle): never a bar for a card not heard. The whole
         // song's: also as soon as the pointer is on the card (« quand on hover un artwork »).
         const bar = full
-            ? (mine && ctl.status !== 'none') || pointerIn || seeking || (mine && pr.t > 0) || !!whole
+            ? (mine && ctl.status !== 'none') || pointerIn || seeking || (mine && pr.t > 0) || !!whole || !!going
             : mine && (on || seeking || (pr.t > 0 && ctl.status !== 'none'));
         seek.classList.toggle('is-on', !!bar);
         seek.classList.toggle('is-full', full);
         seekBar.tabIndex = bar ? 0 : -1;
         seek.style.setProperty('--p', pStr);
-        // The figures only (4 Dec., Lucas: « Extrait 0:12 / 0:30 » ran under the buttons on the cover).
-        seekLeft.textContent = full ? (whole && !seeking ? clockOf(whole.t) : b.left) : '';
-        seekRight.textContent = full ? (whole && whole.d > 0 ? clockOf(whole.d) : b.right) : '';
+        const times = full ? [going && !seeking ? clockOf(going.p * b.length) : whole && !seeking ? clockOf(whole.t) : b.left, whole && whole.d > 0 ? clockOf(whole.d) : b.right].filter(Boolean).join(' · ') : '';
+        if (times) seekBar.setAttribute('aria-valuetext', times); else seekBar.removeAttribute('aria-valuetext');
         seekBar.setAttribute('aria-label', full ? t('swipe.full') : t('swipe.seek'));
         seekBar.title = full ? t('swipe.full') : '';
         seekBar.setAttribute('aria-valuemax', String(Math.round(full ? b.length : pr.d)));
@@ -740,28 +770,51 @@ function mount(sec, held, deps) {
     /** A point of the whole song's bar: moved there when the main player plays it already, else started from there. */
     function wholeAt(c, p) {
         const w = wholeOf(c);
-        if (w && w.d > 0) {
-            handing++; // a start still waiting gives way
-            try { player.seek(Math.max(0, Math.min(0.995, p)) * w.d); } catch { /* gone */ }
+        // In the main player, loaded or not yet: moved, never started again (a second click while it loaded sent it back
+        // to its start).
+        if (w) {
+            const mine = ++handing; // a start still waiting gives way
+            if (w.d > 0) { try { player.seek(Math.max(0, Math.min(0.995, p)) * w.d); } catch { /* gone */ } }
             if (!w.playing) { try { player.play(); } catch { /* gone */ } }
-            repaint();
+            settle(c, w.id, p, mine);
             return;
         }
+        // Still looked for (the click before): the same search, the new point.
+        if (pending && pending.card === c.id && pending.looking) { pending.p = p; repaint(); return; }
         playWhole(c, p);
+    }
+    let pending = null; // { card, p, looking }: the point asked for, until the song is there
+    /** The bar kept at the point asked for until the player plays from there. */
+    function settle(c, id, p, mine) {
+        pending = { card: c.id, p, looking: false };
+        repaint();
+        const key = ('swipe:' + c.id).slice(0, 200);
+        seekWhenReady({ player, id, p, alive: () => mine === handing, same: (st) => !!st.ctx && st.ctx.key === key })
+            .then(() => { if (mine === handing) { pending = null; repaint(); } });
     }
     async function playWhole(c, p) {
         const mine = ++handing;
         let id = '';
+        const want = pending = { card: c.id, p, looking: true };
+        repaint();
         try { id = await songId(deps.library, c); } catch { id = ''; }
         if (mine !== handing) return;
+        p = want.p;
         const ok = !!(id && player && typeof player.playTracks === 'function') && (() => {
             ctl.handOver();
             try { return player.playTracks([id], 0, ('swipe:' + c.id).slice(0, 200), t('swipe.title')) !== false; } catch { return false; }
         })();
-        if (!ok) { deps.toast(t('swipe.fullNone')); repaint(); return; }
+        if (!ok) {
+            // Not on any of his sources: the bar becomes the preview's own, played from the point asked for.
+            pending = null;
+            c._noWhole = true;
+            deps.toast(t('swipe.fullNone'));
+            if (shown === c) heard(Promise.resolve(ctl.play(c)).then((r) => { if (p > 0.005) ctl.seek(p); return r; }));
+            repaint();
+            return;
+        }
         byHover = false;
-        repaint();
-        seekWhenReady({ player, id, p, alive: () => mine === handing });
+        settle(c, id, p, mine);
     }
     seekBar.addEventListener('pointerup', () => seekEnd(false));
     seekBar.addEventListener('pointercancel', () => seekEnd(true));
@@ -861,6 +914,7 @@ function mount(sec, held, deps) {
             pageWidth: page && page.isConnected ? page.getBoundingClientRect().width : 0,
             hasHero: !!(page && page.querySelector(':scope > .desk-hero')),
             hasTiles: !!(page && page.querySelector(':scope > .tiles')),
+            sheet: onSheet(),
         });
         if (page && !sideWatch && typeof MutationObserver === 'function') {
             sideWatch = new MutationObserver(() => syncSide());
@@ -874,6 +928,8 @@ function mount(sec, held, deps) {
         sec.classList.toggle('sw--side', on);
         if (on) card.append(words, acts);
         else one.append(words, acts);
+        const cover = on && onSheet() && shown && art.querySelector('.sw-card__img');
+        if (cover) requestAnimationFrame(() => frost(cover, shown.cover));
     }
     window.addEventListener('resize', syncSide);
     function stop() {

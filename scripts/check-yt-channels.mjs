@@ -218,6 +218,9 @@ export async function ytChannelsTests(test) {
         assert.deepEqual(parseChannelInput('https://www.youtube.com/@brume../videos'), { handle: '@brume..' });
         assert.deepEqual(parseChannelInput('@brumaire'), { handle: '@brumaire' });
         assert.deepEqual(parseChannelInput('youtube.com/channel/UCzyxwvutsrqponmlkjihgfe'), { id: 'UCzyxwvutsrqponmlkjihgfe' });
+        assert.deepEqual(parseChannelInput(' brumaire '), { handle: '@brumaire' }, 'the name alone');
+        assert.equal(parseChannelInput('youtube.com'), null);
+        assert.equal(parseChannelInput('https://example.com/brumaire'), null);
         assert.equal(parseChannelInput('hello world'), null);
         // A channel is found through the account or by its id's public feed: never by reading a page of YouTube.
         const appSrc = fs.readFileSync(new URL('../src/app/yt-channels.js', import.meta.url), 'utf8');

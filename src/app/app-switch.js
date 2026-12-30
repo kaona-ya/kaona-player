@@ -4,7 +4,7 @@
 // « Vidéo » opens Kaona Video where this window is, and this window goes to
 // the tray once Kaona Video is there (app_switch.rs), the music going on.
 // Shown only where Kaona Video answers its link: never a dead button.
-// Both apps are called « Kaona Player » in their top left corner (Lucas,
+// Both apps are called « Kaolu Player » in their top left corner (Lucas,
 // 12 nov.), with or without the button: one app to the eye, the segments say
 // which of its two modes this is.
 // One sound at a time: the music starting says so, Kaona Video pauses its film.
@@ -13,7 +13,7 @@ import { h } from './dom.js';
 import { t } from './i18n.js';
 
 // The name Kaona Music and Kaona Video both wear beside the orb.
-export const PLAYER_NAME = 'Kaona Player';
+export { PLAYER_NAME } from '../config/brand.js';
 
 export function createAppSwitch({ platform, toast = () => {}, onChange = () => {} }) {
     const host = platform && platform.appSwitch ? platform.appSwitch : null;

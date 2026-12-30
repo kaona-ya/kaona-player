@@ -1,4 +1,4 @@
-// Kaona Player: what Musique and Vidéo tell each other, Kaona Music's side.
+// Kaolu Player: what Musique and Vidéo tell each other, Kaona Music's side.
 // The two apps are frames of one page; they ask each other through the shell
 // (window.parent.kaonaPlayer.cross: player/shell-lib.js, createCrossDesk), and
 // nothing of it leaves the device.

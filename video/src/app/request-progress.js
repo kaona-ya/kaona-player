@@ -93,7 +93,7 @@ export function progressView(p) {
         return { stage, tone: 'accent', pct, bar: pct !== null ? 'fill' : 'busy', text: parts.length ? parts.join(' · ') : L('Téléchargement…'), episodes };
     }
     if (stage === 'attente') return { stage, tone: 'dim', pct, bar: pct ? 'fill' : 'none', text: L('En attente…'), episodes };
-    if (stage === 'rangement') return { stage, tone: 'accent', pct: 100, bar: 'busy', text: L('Arrivée sur Kaona…'), episodes };
+    if (stage === 'rangement') return { stage, tone: 'accent', pct: 100, bar: 'busy', text: L('Arrivée sur Kaolu…'), episodes };
     if (stage === 'probleme') {
         const why = String((p && p.problem) || '').trim();
         return { stage, tone: 'red', pct, bar: pct !== null ? 'fill' : 'none', text: why ? L('Problème : {e}', { e: why }) : L('Problème : le téléchargement est bloqué'), episodes };

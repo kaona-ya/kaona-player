@@ -36,7 +36,7 @@ export async function serverAccessTests() {
     assert.equal(movedRow(rows, new Map([['a', 'x'], ['b', 'x']]), { userId: 'u2' }), rows[1]);
     assert.equal(movedRow(rows, new Map([['a', 'x']]), { userId: 'u2' }), null);
     assert.equal(movedRow(rows, new Map([['a', 'x']]), {}), null);
-    assert.equal(movedRow(rows, new Map([['a', 'x'], ['b', 'x']]), { userId: 'u2' }, { inPlayer: true }), null, 'dans Kaona Player, une ligne de plus');
+    assert.equal(movedRow(rows, new Map([['a', 'x'], ['b', 'x']]), { userId: 'u2' }, { inPlayer: true }), null, 'dans Kaolu Player, une ligne de plus');
     // Panne : personne ne répond, et pas seulement parce que les accès ont expiré.
     assert.equal(noServerAnswers({ servers: 1, answered: 0, lost: 0 }), true);
     assert.equal(noServerAnswers({ servers: 1, answered: 0, lost: 1 }), false);

@@ -100,7 +100,7 @@ func kaonaRun(_ command: KaonaCommand) {
 @available(iOS 17.0, *)
 struct KaonaTogglePlaybackIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Lecture ou pause"
-    static var description = IntentDescription("Met Kaona en lecture ou en pause.")
+    static var description = IntentDescription("Met Kaolu en lecture ou en pause.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -112,7 +112,7 @@ struct KaonaTogglePlaybackIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaNextTrackIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Titre suivant"
-    static var description = IntentDescription("Passe au titre suivant dans Kaona.")
+    static var description = IntentDescription("Passe au titre suivant dans Kaolu.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -124,7 +124,7 @@ struct KaonaNextTrackIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaPreviousTrackIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Titre précédent"
-    static var description = IntentDescription("Revient au titre précédent dans Kaona.")
+    static var description = IntentDescription("Revient au titre précédent dans Kaolu.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -136,7 +136,7 @@ struct KaonaPreviousTrackIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaPauseIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Pause"
-    static var description = IntentDescription("Met Kaona en pause.")
+    static var description = IntentDescription("Met Kaolu en pause.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -148,7 +148,7 @@ struct KaonaPauseIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaTrackRadioIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Radio de ce titre"
-    static var description = IntentDescription("Lance une radio dans l'esprit du titre en cours dans Kaona.")
+    static var description = IntentDescription("Lance une radio dans l'esprit du titre en cours dans Kaolu.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -162,7 +162,7 @@ struct KaonaTrackRadioIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaPlayFavoritesIntent: AppIntent {
     static var title: LocalizedStringResource = "Lire mes favoris"
-    static var description = IntentDescription("Lance tes favoris en aléatoire dans Kaona.")
+    static var description = IntentDescription("Lance tes favoris en aléatoire dans Kaolu.")
     static var openAppWhenRun = true
     init() {}
     @MainActor
@@ -172,12 +172,12 @@ struct KaonaPlayFavoritesIntent: AppIntent {
     }
 }
 
-/// « Mets mon mix du jour dans Kaona Player » (Lucas, 17 nov.): the day's mixes (radio.js), as the
+/// « Mets mon mix du jour dans Kaolu Player » (Lucas, 17 nov.): the day's mixes (radio.js), as the
 /// car's first screen has them (ios-bridge.js playItem, kind « mix »).
 @available(iOS 17.0, *)
 struct KaonaPlayDailyMixIntent: AppIntent {
     static var title: LocalizedStringResource = "Lire mon mix du jour"
-    static var description = IntentDescription("Lance le mix du jour de Kaona.")
+    static var description = IntentDescription("Lance le mix du jour de Kaolu.")
     static var openAppWhenRun = true
     init() {}
     @MainActor
@@ -190,7 +190,7 @@ struct KaonaPlayDailyMixIntent: AppIntent {
 @available(iOS 17.0, *)
 struct KaonaPlayDiscoveriesIntent: AppIntent {
     static var title: LocalizedStringResource = "Lire mes découvertes du jour"
-    static var description = IntentDescription("Lance les découvertes du jour de Kaona.")
+    static var description = IntentDescription("Lance les découvertes du jour de Kaolu.")
     static var openAppWhenRun = true
     init() {}
     @MainActor
@@ -204,7 +204,7 @@ struct KaonaPlayDiscoveriesIntent: AppIntent {
 @available(iOS 17.0, *)
 struct KaonaPlayItemIntent: AppIntent {
     static var title: LocalizedStringResource = "Lire un élément"
-    static var description = IntentDescription("Lance un album, un titre ou une playlist dans Kaona.")
+    static var description = IntentDescription("Lance un album, un titre ou une playlist dans Kaolu.")
     static var openAppWhenRun = true
     static var isDiscoverable = false
 
@@ -281,7 +281,7 @@ struct KaonaMusicQuery: EntityStringQuery {
 /// « Joue Uppermost dans Kaona Music »
 @available(iOS 17.0, *)
 struct KaonaPlayEntityIntent: AppIntent {
-    static var title: LocalizedStringResource = "Jouer dans Kaona"
+    static var title: LocalizedStringResource = "Jouer dans Kaolu"
     static var description = IntentDescription("Lance un artiste, un album, une playlist ou un titre de ta bibliothèque.")
     static var openAppWhenRun = true
 
@@ -300,7 +300,7 @@ struct KaonaPlayEntityIntent: AppIntent {
 /// « Joue de la musique dans Kaona Music » → « Quel titre, album ou artiste ? »
 @available(iOS 17.0, *)
 struct KaonaPlayQueryIntent: AppIntent {
-    static var title: LocalizedStringResource = "Chercher et jouer dans Kaona"
+    static var title: LocalizedStringResource = "Chercher et jouer dans Kaolu"
     static var description = IntentDescription("Cherche un titre, un album ou un artiste dans ta bibliothèque et le lance.")
     static var openAppWhenRun = true
 

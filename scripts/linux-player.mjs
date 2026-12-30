@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kaona Player for Linux, built and tried on a Linux host with Docker (an ssh
+// Kaolu Player for Linux, built and tried on a Linux host with Docker (an ssh
 // name given by KAONA_LINUX_HOST; Ubuntu 24.04 is what it is tried on),
 // in a folder and Docker images of its own: ~/kaona-player-linux, images
 // kaona-player-linux-builder (Kaona Music's scripts/linux/Dockerfile, Ubuntu
@@ -117,7 +117,7 @@ if (kind) {
     // The addresses the Rust side is built with (.env.local, see .env.example), as the Windows build gets them.
     const localVars = localEnv(root, {});
     const buildEnv = ['KAONA_EMBED_HOSTS', 'KAONA_APK_HOSTS'].filter((k) => localVars[k]).map((k) => `-e ${k}=${quote(localVars[k])}`).join(' ');
-    // --version x.y.z-n: a number of Kaona Player's own (release-player-linux.mjs).
+    // --version x.y.z-n: a number of Kaolu Player's own (release-player-linux.mjs).
     const asked = option('--version');
     if (asked && !/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(asked)) fail(`--version ${asked} : x.y.z ou x.y.z-n`);
     const versioned = asked ? { version: asked } : {};
@@ -178,7 +178,7 @@ if (trial) {
     let r = ssh(`rm -rf ~/${DIR}/trial && mkdir -p ~/${DIR}/trial/out && tar -x -C ~/${DIR}/trial && ls ~/${DIR}/trial/js | wc -l`, { input: packed.stdout });
     if (r.status !== 0) fail('envoi de l’essai : ' + text(r.stderr));
     if (Number(text(r.stdout).trim()) !== js.length) fail(`envoi de l’essai : ${text(r.stdout).trim()} script(s) arrivé(s) sur ${js.length}`);
-    const app = option('--app') || '/t/debug/kaona-player';
+    const app = option('--app') || '/t/debug/kaolu-player';
     // A diagnosis of a film's layers (linux_render.rs, test builds): page-hidden, page-half.
     const filmDebug = option('--film-debug') || '';
     // Variables for the app, for a trial (--env A=1,B=2), WebKit's own for instance.
@@ -189,7 +189,7 @@ if (trial) {
     // window shows on that desktop. GPU through the render node; the trial keeps its own session bus and no sound server.
     const hostX = '--device /dev/dri/renderD128 --device /dev/dri/card1 --group-add $(getent group render | cut -d: -f3) --group-add $(getent group video | cut -d: -f3) -v /run/udev:/run/udev:ro --hostname $(hostname) -v /tmp/.X11-unix:/tmp/.X11-unix:ro -v /run/user/1000/gdm/Xauthority:/xauth:ro -e XAUTHORITY=/xauth -e DISPLAY=:0 -e TRIAL_DISPLAY=host';
     const gpu = flag('--host-x11') ? hostX : flag('--gpu') ?'--device /dev/dri/renderD128 --group-add $(getent group render | cut -d: -f3) -e TRIAL_DISPLAY=wayland' : '';
-    // --deb: Kaona Player as an installed app. The last build's .deb and Kaona Music's published one, installed as
+    // --deb: Kaolu Player as an installed app. The last build's .deb and Kaona Music's published one, installed as
     // root in this throwaway container (with xdg-utils and gio, to ask the desktop what opens what); then the
     // trial runs as the host's user, as before, nothing written as root in the trial's folder.
     let who = `--user 1000:1000 -e APP=${quote(app)}`;
@@ -198,9 +198,9 @@ if (trial) {
         const music = await musicDeb();
         r = ssh(`set -e; cd ~/${DIR} && rm -rf debtrial && mkdir debtrial && cp "$(ls target/release/bundle/deb/*.deb | head -1)" debtrial/kaona-player.deb && curl -fsSL -o debtrial/kaona-music.deb ${quote(music.url)} && ls debtrial | wc -l`);
         if (r.status !== 0 || text(r.stdout).trim() !== '2') fail('les deux .deb de l’essai : ' + text(r.stderr).trim());
-        console.log(`  .deb installés d’abord : Kaona Player (dernier build) et Kaona Music ${music.version}`);
+        console.log(`  .deb installés d’abord : Kaolu Player (dernier build) et Kaona Music ${music.version}`);
         const install = 'export DEBIAN_FRONTEND=noninteractive; { apt-get update -qq && apt-get install -y -qq /debs/kaona-music.deb /debs/kaona-player.deb xdg-utils libglib2.0-bin desktop-file-utils; } >/tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }; exec setpriv --reuid=1000 --regid=1000 --clear-groups sh /w/run.sh';
-        who = '--user 0 -v $PWD/debtrial:/debs:ro -e APP=/usr/bin/kaona-player';
+        who = '--user 0 -v $PWD/debtrial:/debs:ro -e APP=/usr/bin/kaolu-player';
         command = `sh -c ${quote(install)}`;
     }
     r = ssh(`cd ~/${DIR} && docker run --rm --cpus ${CPUS} ${who} --shm-size=1g -e KAONA_FILM_DEBUG=${quote(filmDebug)} ${extraEnv} ${gpu} -v $PWD/trial:/w -v $PWD/target:/t:ro -v $PWD/src:/src:ro ${TESTER} ${command} > trial.log 2>&1; s=$?; cat trial.log; exit $s`, { timeout: 30 * 60 * 1000 });
@@ -215,13 +215,13 @@ if (trial) {
 
 // ---------------------------------------------------------------- the .deb beside Kaona Music's
 
-// Kaona Player's .deb and Kaona Music's published one (kaona-api), installed together in a throwaway
+// Kaolu Player's .deb and Kaona Music's published one (kaona-api), installed together in a throwaway
 // container of the test image, as root there only: no file in common, the right names (trials/deb/install.sh).
 if (flag('--deb-check')) {
     const script = lf(fs.readFileSync(path.join(root, 'scripts', 'linux', 'trials', 'deb', 'install.sh'), 'utf8'));
     const offer = await musicDeb();
     const music = offer.url;
-    console.log(`→ .deb de Kaona Player à côté de celui de Kaona Music ${offer.version} (conteneur jetable)`);
+    console.log(`→ .deb de Kaolu Player à côté de celui de Kaona Music ${offer.version} (conteneur jetable)`);
     const r = ssh(`set -e; cd ~/${DIR} && rm -rf debcheck && mkdir debcheck && cat > debcheck/install.sh && cp "$(ls target/release/bundle/deb/*.deb | head -1)" debcheck/kaona-player.deb && curl -fsSL -o debcheck/kaona-music.deb ${quote(music)} && docker run --rm --user 0 -v $PWD/debcheck:/w ${TESTER} sh /w/install.sh`, { input: script, timeout: 20 * 60 * 1000 });
     process.stdout.write(text(r.stdout));
     if (r.status !== 0) fail('installation des deux .deb : ' + text(r.stderr).trim());

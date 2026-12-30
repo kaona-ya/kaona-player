@@ -9,9 +9,12 @@
 import { shareCodeOf } from './app/share-card.js';
 import 'uppwind-music-player/music-player.css';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.css';
+import '../vendor/kaona-kit/1.3.0/kaona-sons-reglages.css';
 import '../vendor/kaona-kit/1.3.0/kaona-sons.js';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
-// Kaona Kit 1.3.0: the « Interface sounds » block (one switch per sound type), after the two others.
+// Kaona Kit 1.3.0: the sound collections and their texts, then the « Interface sounds » block, after the two others.
+import '../vendor/kaona-kit/1.3.0/kaona-sons-collections.js';
+import '../vendor/kaona-kit/1.3.0/kaona-sons-textes.js';
 import '../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js';
 import './theme.css';
 import { bootErrorView } from './app/boot-error.js';
@@ -32,6 +35,10 @@ import './app/aura-g.js';
 import './app/aura-app.css';
 // The light theme's panels, and its words of state (error, warning, done): after every other sheet.
 import './app/light-panels.css';
+// Kaolu Player on a computer: the sheet (desk-layout.js, html.k-sheet), its bar shared with Video, over everything.
+import '../player/sheet-bar.css';
+import './app/sheet.css';
+import './app/settings-sheet.css';
 import { setupAura } from './app/aura-bind.js';
 // Scroll bars seen only while a box scrolls (theme.css draws them).
 import './app/scroll-reveal.js';
@@ -79,6 +86,7 @@ import { followPlayerLang, playerStrings } from './app/player-lang.js';
 import { initKaonaKit, attachPlayerMotion } from './app/kaona-kit.js';
 import { installSelects } from './app/kaona-select.js';
 import { services } from './config/services.js';
+import { LINK_SCHEMES } from './config/brand.js';
 
 // Warnings, errors and Kaona's own lines kept for « Copier le journal » (journal.js).
 installJournal();
@@ -186,7 +194,7 @@ async function boot() {
     await loadLang(db);
     // Kaona Kit 1.1.0: sounds (capped at 0.5, muted during playback, no TV hover) & motion guardrails,
     // then the lists dressed as the kit's glass menu (kaona-select.js; not on Google TV).
-    initKaonaKit();
+    initKaonaKit({ mobile: !!platform.mobile });
     installSelects();
     // The same language in Android's settings (Android 13+).
     createAndroidLocale({ platform, db }).start();
@@ -316,7 +324,8 @@ async function boot() {
         resolve: (placeholder) => (String(placeholder).startsWith('kaona-stream:radio:') && app.liveRadios ? app.liveRadios.resolveStream(placeholder)
             : streamsAhead ? streamsAhead.take(placeholder, (ph) => library.resolveStream(ph)) : library.resolveStream(placeholder)),
         onResolved: (stream) => { if (stream.preview) app.toast(t('main.preview'), 4000); },
-        onError: (e) => app.toast(t('main.playFailed', { msg: e.message || e }), 5000),
+        // A radio says it in its own words (fallback.js).
+        onError: (e, placeholder) => { if (!String(placeholder).startsWith('kaona-stream:radio:')) app.toast(t('main.playFailed', { msg: e.message || e }), 5000); },
         // The phone plays HLS itself (ExoPlayer): no hls.js, no probe. Windows'
         // engine does not (nativeHls false): hls.js in the page's element.
         ...(player._audio.__native ? { nativeHls: () => player._audio.nativeHls !== false, probeNative: async () => true } : {}),
@@ -395,6 +404,8 @@ async function boot() {
         if (keys.includes('fallback:sources') || keys.includes('fallback:format') || keys.includes('youtube:enabled') || keys.includes('youtube:key')) await library.reloadFallbackSettings();
         // The sources' playlists ordered on another device (the sidebar).
         if (keys.includes('library:serverOrder')) await library.reloadServerOrders().catch(() => {});
+        // The playlists placed in « Radios » on another device (radio-shelf.js).
+        if (keys.includes('radios:playlists') && app.radioShelf) await app.radioShelf.load().catch(() => {});
         // Home's « récents » of another device: without Spotify's songs where Spotify is strict (recent-contexts.js).
         if (keys.includes('home:recent') && app.recent) await app.recent.leaveSpotify().catch(() => {});
         // An album corrected on another device (album-edits.js).
@@ -586,16 +597,16 @@ async function boot() {
     if (typeof platform.onOpenUrl === 'function') {
         let songs = [];
         platform.onOpenUrl((url) => {
-            // Kaona Player: what was opened with it is the music's, and what it asks (« ajouter le dossier ? »)
+            // Kaolu Player: what was opened with it is the music's, and what it asks (« ajouter le dossier ? »)
             // must be seen: its Music mode comes on screen, from Vidéo too.
             try {
                 const kp = window.parent !== window ? window.parent.kaonaPlayer : null;
                 if (kp && kp.mode !== 'music' && typeof kp.setMode === 'function') kp.setMode('music');
-            } catch { /* not inside Kaona Player */ }
+            } catch { /* not inside Kaolu Player */ }
             // A shared card (kaona://k/<code>, inbox.js), else « Écouter ensemble ».
             const shared = shareCodeOf(url);
             if (shared && window.__kaonaInbox) { window.__kaonaInbox.openShared(shared); return; }
-            if (/^kaona:/i.test(url)) { app.together.join(url); return; }
+            if (LINK_SCHEMES.some((s) => url.toLowerCase().startsWith(s + ':'))) { app.together.join(url); return; }
             songs.push(url);
             if (songs.length === 1) setTimeout(() => { const s = songs; songs = []; app.openFiles(s); }, 400);
         }).catch(() => {});

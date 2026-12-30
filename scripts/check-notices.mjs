@@ -1,5 +1,5 @@
 // Contrôle des notices jointes aux applis : THIRD-PARTY-NOTICES.md, NOTICE et licenses/ doivent partir avec
-//   - les builds d'ordinateur de Kaona Player (tauri.player.windows/macos/linux.conf.json) ;
+//   - les builds d'ordinateur de Kaolu Player (tauri.player.windows/macos/linux.conf.json) ;
 //   - ceux de Kaona Music (tauri.windows/macos/linux.conf.json, fusionnés aussi sous ceux de Player) ;
 //   - le build seul de Kaona Video (video/src-tauri/tauri.conf.json) ;
 //   - les deux APK Android (src-tauri/gen/android et video/src-tauri/gen/android : tâche kaonaNotices) ;
@@ -121,7 +121,7 @@ export function checkLicence(read = defaultRead) {
     if (!text('LICENSE') || text('LICENSE') !== text('licenses/GPL-3.0.txt')) errors.push('LICENSE : doit être le texte de licenses/GPL-3.0.txt');
     const parts = {
         'le titulaire': /^Copyright \(C\) 2026 Lucas Moreau \(Kaonaya\)$/m,
-        "l'adresse du code": /^Source code: https:\/\/github\.com\/kaonaya-studio\/kaona-player$/m,
+        "l'adresse du code": /^Source code: https:\/\/github\.com\/kaona-ya\/kaona-player$/m,
         'la permission supplémentaire': /^Additional permission under GNU GPL version 3 section 7$/m,
     };
     for (const [name, re] of Object.entries(parts)) if (!re.test(text('NOTICE'))) errors.push(`NOTICE : ${name} manque`);
@@ -171,5 +171,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         for (const e of errors) console.error('✗ ' + e);
         process.exit(1);
     }
-    console.log('✓ notices : Kaona Player et Kaona Music sur ordinateur, Kaona Video seul, deux APK Android, appli iPhone, version web');
+    console.log('✓ notices : Kaolu Player et Kaona Music sur ordinateur, Kaona Video seul, deux APK Android, appli iPhone, version web');
 }

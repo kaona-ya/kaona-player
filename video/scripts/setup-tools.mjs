@@ -13,7 +13,7 @@
 //   - mediainfo.exe : MediaInfo CLI (MediaArea, licence BSD 2 clauses) ;
 //   - mediainfo-LICENSE.txt : sa licence, qui doit accompagner le binaire ;
 //   - TOOLS.txt : ce qui a été posé, avec version, adresse et empreinte.
-// Kaona Player les reprend de là (kaona-app, scripts/vendor-video.mjs).
+// Kaolu Player les reprend de là (kaona-app, scripts/vendor-video.mjs).
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';

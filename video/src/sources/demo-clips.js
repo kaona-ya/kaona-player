@@ -4,7 +4,7 @@
 //   { "clips": [ { "id", "title", "artist", "year", "durationSec", "video", "poster", "kind": "clip" | "single",
 //                  "overview", "container", "videoCodec" } ] }
 // and every address in it is https; "shuffle": false keeps its order (otherwise a new order at each start).
-// The clips play in Kaona Player's own player, like any file of the demo catalogue.
+// The clips play in Kaolu Player's own player, like any file of the demo catalogue.
 
 import { loadAppConfig, httpsUrl } from './app-config.js';
 

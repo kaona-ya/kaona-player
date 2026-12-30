@@ -1,4 +1,4 @@
-// Inside Kaona Player: say to the shell when something covers this page, so
+// Inside Kaolu Player: say to the shell when something covers this page, so
 // that its « Musique | Vidéo » pill (drawn above this frame, player/shell.js)
 // goes away under it. Lucas, 13 nov.: « juste par dessus file on voit la
 // pilule musique et vidéo. Je pense que c'est peut-être pas pertinent
@@ -55,4 +55,66 @@ export function watchCover({ doc = document, win = window, shell } = {}) {
     watch.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'open'] });
     tell();
     return () => watch.disconnect();
+}
+
+// ----- A system webview laid on this page (mydiscover-view.js) -----
+// It is above every layer of the page: a menu, a dialog or a panel opened over its place would show behind it.
+
+const MARGIN = 8; // a shadow or a border over the edge does not count
+
+/** Does a layer of the page (a child of <body>, the app itself aside) lie over `rect` { x, y, width, height }? */
+export function layerOver(doc, rect, style = (el) => getComputedStyle(el)) {
+    if (!rect || !doc || !doc.body) return false;
+    const over = (el) => {
+        const r = el.getBoundingClientRect();
+        return Math.min(r.right, rect.x + rect.width) - Math.max(r.left, rect.x) > MARGIN
+            && Math.min(r.bottom, rect.y + rect.height) - Math.max(r.top, rect.y) > MARGIN;
+    };
+    for (const el of doc.body.children) {
+        if (el.id === 'kaona' || /^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName)) continue;
+        // A message, a pill or a badge that stays in a corner (a listening session), the narrow rail: the page stays.
+        if (el.classList.contains('toast') || /^(status|navigation)$/.test(el.getAttribute('role') || '') || el.getAttribute('aria-hidden') === 'true' || el.tagName === 'NAV') continue;
+        const c = style(el);
+        if (c.display === 'none' || c.visibility === 'hidden' || c.pointerEvents === 'none') continue;
+        // A holder with no size of its own: what it holds.
+        const box = el.getBoundingClientRect();
+        if (box.width && box.height ? over(el) : [...el.children].some(over)) return true;
+    }
+    return false;
+}
+
+const SETTLE_MS = 400; // a panel that slides in, the page that makes room for it
+
+/** `said(true | false)` each time a layer comes over the place or leaves it. Returns { look, end }. */
+export function watchLayers({ doc = document, win = window, place, said }) {
+    if (typeof win.MutationObserver !== 'function' || !doc.body) return { look() {}, end() {} };
+    let on = false;
+    let settle = 0;
+    let queued = false;
+    let ended = false;
+    const look = () => {
+        queued = false;
+        if (ended) return;
+        const now = layerOver(doc, place());
+        if (now !== on) { on = now; said(on); }
+    };
+    // On the next frame, once a burst of changes is laid out, then once its transitions are over.
+    const later = () => {
+        if (!queued) { queued = true; win.requestAnimationFrame(look); }
+        clearTimeout(settle);
+        settle = setTimeout(look, SETTLE_MS);
+    };
+    const layers = new win.MutationObserver(later);
+    // The layers only (body's children, shown or hidden by a class), never the app's own tree.
+    layers.observe(doc.body, { childList: true });
+    const each = new win.MutationObserver(later);
+    const follow = () => {
+        each.disconnect();
+        for (const el of doc.body.children) if (el.id !== 'kaona') each.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'open', 'hidden'] });
+    };
+    const list = new win.MutationObserver(follow);
+    list.observe(doc.body, { childList: true });
+    follow();
+    later();
+    return { look: later, end() { ended = true; clearTimeout(settle); layers.disconnect(); each.disconnect(); list.disconnect(); } };
 }

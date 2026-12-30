@@ -1035,8 +1035,12 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     color: var(--k-dim);
     font-size: 12px;
 }
+/* Ordinateur : suivie d'un bouton, la phrase reste près de son titre. */
+html.k-sheet .section__head > .section__sub:not(:last-child) {
+    margin: 0 auto 0 12px;
+}
 
-/* Kaona Player, recommandations croisées (cross.js) : les étagères « Parce que vous écoutez … » de
+/* Kaolu Player, recommandations croisées (cross.js) : les étagères « Parce que vous écoutez … » de
    l'Accueil et « La bande originale » d'une fiche. Vides, elles ne prennent aucune place. */
 .cross-home:empty,
 .cross-ost-slot:empty {
@@ -4763,7 +4767,7 @@ html.is-tv .card-logos__item {
 .ep-tv-btn{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(10,10,14,.7);color:#fff;cursor:pointer;backdrop-filter:blur(8px)}
 .ep-tv-btn:hover{background:var(--k-accent,#c4a8ff);color:#000}
 
-/* Kaona ID : le code d'appairage, son QR code et la lecture par la caméra. */
+/* Kaolu Account : le code d'appairage, son QR code et la lecture par la caméra. */
 .pair-wait{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .pair-qr{flex:none;width:196px;height:196px;padding:8px;border-radius:14px;background:#fff}
 .pair-qr svg{display:block;width:100%;height:100%}
@@ -5360,6 +5364,9 @@ html.is-tv .hero-card__play:focus {
     flex-direction: column;
     min-width: 0;
     flex: 1;
+}
+.sources-card__choice > .icon {
+    flex: none;
 }
 .sources-card__name small,
 .sources-card__choice small {
@@ -10938,7 +10945,7 @@ html:not(.is-tv) .ctx-menu__sep {
 .sheet-pill.is-asked::before {
     background: var(--k-accent);
 }
-/* Les boutons de la fiche sans petite icône (Lucas, 21 nov.) : aussi « Bande originale », que Kaona Player y ajoute
+/* Les boutons de la fiche sans petite icône (Lucas, 21 nov.) : aussi « Bande originale », que Kaolu Player y ajoute
    (player/frame-boot.js, .kp-ost-btn). */
 .detail-hero__actions .kp-ost-btn svg {
     display: none;
@@ -12318,7 +12325,7 @@ html.is-tv .theater.osd-minimal .osd-popover--tracks > .osd-popover {
     background: none;
 }
 
-/* Google TV : l'orbe en haut à gauche, plus gros à côté du nom « Kaona Player » (Lucas, 13 nov.). */
+/* Google TV : l'orbe en haut à gauche, plus gros à côté du nom « Kaolu Player » (Lucas, 13 nov.). */
 html.is-tv .kaona .nav-brand .brand__dot,
 html.is-tv .kaona .brand .brand__dot {
     width: 38px;
@@ -12328,7 +12335,7 @@ html.is-tv .kaona .nav-brand {
     gap: 12px;
 }
 
-/* Kaona Player sur la TV : la pilule « Musique | Vidéo » de la coquille tient à droite de la barre du haut ;
+/* Kaolu Player sur la TV : la pilule « Musique | Vidéo » de la coquille tient à droite de la barre du haut ;
    la recherche, les réglages et le profil se rangent à sa gauche (ils passaient dessous, Lucas, 13 nov.). */
 html.is-tv[data-in-player='1'] .kaona[data-nav]:not([data-nav='laterale']):not([data-nav='rail']) > .kaona__side {
     padding-right: 250px !important;
@@ -12475,7 +12482,7 @@ html:not(.is-tv) .kaona .brand .brand__dot {
     }
 }
 
-/* Le carrousel de l'accueil du PC (Lucas, 20 nov., dans Kaona Player) : l'ombre des cartes était coupée net en
+/* Le carrousel de l'accueil du PC (Lucas, 20 nov., dans Kaolu Player) : l'ombre des cartes était coupée net en
    haut et en bas par la rangée qui défile. Une ombre plus serrée sous la carte (celle de Kaona Music), et sous
    la rangée la place de la voir, rendue par une marge négative : rien ne bouge autour (points, flèches). */
 html:not(.is-tv) .hero-cards.is-wide:not(.is-hero) .hero-card {
@@ -12489,7 +12496,7 @@ html:not(.is-tv) .hero-cards.is-wide:not(.is-hero) .hero-cards__track {
     margin-bottom: -28px;
 }
 
-/* Kaona Player (Lucas, 20 nov.) : les barres de défilement ne se montrent que pendant qu'on fait défiler, fines
+/* Kaolu Player (Lucas, 20 nov.) : les barres de défilement ne se montrent que pendant qu'on fait défiler, fines
    et claires, et s'effacent un peu après (scroll-reveal.js pose .k-scrolling sur ce qui défile, 900 ms). Les
    rangées horizontales restent sans barre (scrollbar-width: none plus haut). Dans Chromium, un scrollbar-width
    ou un scrollbar-color autre que « auto » fait ignorer les ::-webkit-scrollbar : la fenêtre de demande le rend. */
@@ -12999,7 +13006,7 @@ html.os-ios .detail-hero.is-phone {
         color: var(--k-fg);
     }
 
-    /* Kaona ID : le code de l'appareil sur toute la largeur, puis Valider et Scanner côte à côte */
+    /* Kaolu Account : le code de l'appareil sur toute la largeur, puis Valider et Scanner côte à côte */
     html:is(.os-ios, .os-android):not(.is-tv) .kv-setpage form:has(.pair-code-input) {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -13655,7 +13662,7 @@ html.os-ios .detail-hero.is-phone {
     cursor: pointer;
 }
 .p60-bellpop__more:hover { color: var(--k-fg); }
-/* L'onglet « Hors-ligne » de Kaona Player : Sur l'ordinateur | Téléchargés | Administration sous le titre de ses pages,
+/* L'onglet « Hors-ligne » de Kaolu Player : Sur l'ordinateur | Téléchargés | Administration sous le titre de ses pages,
    les pastilles de verre des onglets de « Fichiers locaux » dans Musique (mobile.css de Musique, .chip). */
 .kv-offtabs {
     display: flex;
@@ -13735,7 +13742,7 @@ html[dir='rtl'] :is(.ios-subnav, .hero-cards__track, .home-req-row, .disc-more, 
         grid-row: 2;
         grid-column: 1 / -1;
     }
-    /* Dans Kaona Player, sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo »
+    /* Dans Kaolu Player, sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo »
        (player/shell.css, .p-switch : 6 px sous l'heure, 40 px de haut). */
     html[data-in-player='1']:not(.is-tv):not([data-kp-desk='1']) .kaona__main.is-home:not(.has-hero-top) {
         padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 58px);

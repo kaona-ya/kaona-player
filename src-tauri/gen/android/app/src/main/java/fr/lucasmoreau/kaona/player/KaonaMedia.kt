@@ -205,7 +205,7 @@ object KaonaMedia {
   }
 
   // A request from the car. The music lives in the app's page: without it
-  // (Kaona Player not opened since the phone started), the car says so.
+  // (Kaolu Player not opened since the phone started), the car says so.
   // A play request from the car, the notification or a headset, the phone
   // locked in a pocket: Android cuts the network of an app in the background
   // that plays nothing, and the page would wait for its server forever. The

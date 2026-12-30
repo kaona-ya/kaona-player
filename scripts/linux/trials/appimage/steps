@@ -1,7 +1,7 @@
 # The AppImage as it is given: its pages play each audio format, with only what it carries (no GStreamer plugin of
 # the system is read, no sound server here). A silent song per format, opened as a file manager opens it.
 # Run with: node scripts/linux-player.mjs --build release, then
-#   node scripts/linux-player.mjs --run appimage --app "/t/release/bundle/appimage/Kaona Player_<version>_amd64.AppImage"
+#   node scripts/linux-player.mjs --run appimage --app "/t/release/bundle/appimage/Kaolu Player_<version>_amd64.AppImage"
 # Each format: « lu » twice, and the time moving in its screenshot.
 wait 25
 run sh /w/song.sh essai-flac.flac ask

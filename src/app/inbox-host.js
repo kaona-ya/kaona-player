@@ -1,5 +1,5 @@
 // The messages and the Hub drawn in Kaona Video's frame (Lucas, 25 Nov.: « en mode Vidéo, le bouton Messages me
-// renvoie en Musique »; « un Hub en Vidéo »). Both frames of Kaona Player are of the same origin: Video hands this
+// renvoie en Musique »; « un Hub en Vidéo »). Both frames of Kaolu Player are of the same origin: Video hands this
 // frame an element of its own page (inbox-video.js of kaona-video), and the very panel of inbox.js, the very Hub
 // of hub-view.js, are drawn into it: one client, one poll, nothing written twice. Their look comes along in a
 // shadow root carrying this page's CSS, so that neither page's rules reach the other's; the colours are Video's
@@ -84,24 +84,23 @@ export function shadowOf(win, holder) {
     return root;
 }
 
-/** Kaona Player's shell, or null (Kaona Music on its own). */
+/** Kaolu Player's shell, or null (Kaona Music on its own). */
 export function playerShell() {
     try { return window.parent !== window && window.parent.kaonaPlayer ? window.parent.kaonaPlayer : null; } catch { return null; }
 }
 
-/** Is Kaona Player showing Video now? */
+/** Is Kaolu Player showing Video now? */
 export function videoShown() {
     const kp = playerShell();
     return !!(kp && kp.mode === 'video');
 }
 
 /**
- * A route of Kaona Music asked from Video's side (a profile, a Last.fm friend, a Blend, Réglages): Kaona Player
- * goes to Music on that screen. `/hub` stays in Video (its own #/hub).
+ * A route of Kaona Music asked from Video's side (a profile, a Last.fm friend, a Blend, Réglages): Kaolu Player
+ * goes to Music on that screen.
  */
-export function musicRoute(route, videoWin) {
+export function musicRoute(route) {
     const r = String(route || '');
-    if (/^\/hub\/?$/.test(r) && videoWin) { try { videoWin.location.hash = '#/hub'; return true; } catch { /* below */ } }
     const kp = playerShell();
     if (kp && typeof kp.openIn === 'function' && kp.openIn('music', '#' + (r.startsWith('/') ? r : '/' + r))) return true;
     try { location.hash = '#' + r; } catch { /* nothing more */ }

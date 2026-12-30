@@ -7,6 +7,7 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { hexToRgb } from './themes.js';
 import { t as tr } from './i18n.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
 function wrapCanvasLines(ctx, text, maxWidth) {
     const words = String(text || '').split(/\s+/).filter(Boolean);
@@ -144,7 +145,7 @@ export async function renderLyricsCardCanvas(canvas, { lines = [], title = '', a
     // Footer watermark
     ctx.fillStyle = 'rgba(243, 244, 248, 0.48)';
     ctx.font = '600 22px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('Kaona Player', 88, H - 96);
+    ctx.fillText(PLAYER_NAME, 88, H - 96);
     if (album) {
         ctx.textAlign = 'right';
         ctx.fillText(String(album).slice(0, 42), W - 88, H - 96);

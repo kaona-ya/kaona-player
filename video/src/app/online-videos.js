@@ -1,4 +1,4 @@
-// « Vidéos en ligne » (lot 5, Lucas 22-23 nov.) : YouTube et Twitch dans Kaona Player, par leurs lecteurs officiels
+// « Vidéos en ligne » (lot 5, Lucas 22-23 nov.) : YouTube et Twitch dans Kaolu Player, par leurs lecteurs officiels
 // intégrés seulement. Jamais de téléchargement, d'extraction ni de yt-dlp (CLAUDE.md de kaona-app, et les conditions
 // de YouTube) : un lien collé ou une recherche (YouTube Data API, la clé reste sur kaona-api), une file d'attente, des
 // favoris. Le lecteur reste visible (au moins 200 × 200) et s'arrête dès qu'on quitte la page (il est retiré).
@@ -228,7 +228,7 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
     setTimeout(() => { if (page.parentNode) gone.observe(document.body, { childList: true, subtree: true }); }, 0);
 
     async function searchYoutube(q) {
-        if (!search) return toast(L('La recherche YouTube demande un Kaona ID connecté'));
+        if (!search) return toast(L('La recherche YouTube demande un Compte Kaolu Connecté'));
         results.replaceChildren(el('p', 'kvonline__dim', L('Recherche sur YouTube…')));
         try {
             const r = await search(q);

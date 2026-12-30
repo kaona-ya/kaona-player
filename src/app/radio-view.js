@@ -6,13 +6,14 @@
 import { h, art, thumb } from './dom.js';
 import { trackRows } from './views.js';
 import { icon } from './icons.js';
+import { mixArt } from './mix-art.js';
 import { t as tr } from './i18n.js';
 
 export async function viewRadio(id, { library, player, toast, radio, go }) {
     const status = h('p', { class: 'muted' }, tr('radioView.preparing'));
     const actions = h('div', { class: 'hero__actions' });
     const list = h('div');
-    const cover = h('div', { class: 'hero__art art--mix art--mix-radio', 'aria-hidden': 'true' }, h('span', null, '📻'));
+    const cover = mixArt('radio', [], { cls: 'hero__art' });
     const titleEl = h('h1', { class: 'hero__title' }, tr('radioView.kind'));
     const subEl = h('div', { class: 'hero__sub' });
     const pageEl = h('div', { class: 'page page--album page--playlist page--mix page--radio' },

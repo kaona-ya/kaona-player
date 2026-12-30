@@ -235,7 +235,7 @@ fn scan_blocking(
                             not_downloaded += 1;
                         }
                     } else if guard.as_ref().is_some_and(|g| g.quarantined(&key, modified_ms, meta.len())) {
-                        errors.push(format!("{}: ignoré, sa lecture a fermé Kaona (fichier abîmé ?)", path.display()));
+                        errors.push(format!("{}: ignoré, sa lecture a fermé Kaolu Player (fichier abîmé ?)", path.display()));
                         // A song the library has keeps what it knew of it.
                         if known.contains_key(&key) {
                             unchanged.push(key);
@@ -338,7 +338,7 @@ pub async fn read_audio_file(app: AppHandle, path: String) -> Result<ScannedTrac
 }
 
 /// « Ajouter à ma musique » (the iPhone): the opened file copied into the
-/// app's own folder (Files › Sur mon iPhone › Kaona Player), where the scan
+/// app's own folder (Files › Sur mon iPhone › Kaolu Player), where the scan
 /// finds it. Gives the copy's path; a file of that name and size already
 /// there is the copy.
 #[tauri::command]
@@ -485,7 +485,7 @@ impl CrashGuard {
                 continue;
             }
             if let Some(i) = suspects.iter().position(|s| *s == line) {
-                eprintln!("[scan] mis de côté (a fermé Kaona deux fois) : {line}");
+                eprintln!("[scan] mis de côté (a fermé Kaolu Player deux fois) : {line}");
                 suspects.remove(i);
                 quarantine.push(line);
                 q_changed = true;

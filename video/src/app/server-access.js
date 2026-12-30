@@ -9,7 +9,7 @@ export const accessDenied = (error) => !!error && error.status === 403;
 export const accessMoved = (error) => (error && error.movedTo) || '';
 
 /** La ligne dont l'adresse renvoie ailleurs (`moved` : id → arrivée) et que cette connexion remplace : le même
-    compte du même serveur. Sinon null, et toujours dans Kaona Player (`inPlayer`) : l'adresse d'une ligne y est celle
+    compte du même serveur. Sinon null, et toujours dans Kaolu Player (`inPlayer`) : l'adresse d'une ligne y est celle
     de Musique (player/shell-lib.js), une connexion faite dans Vidéo a donc la sienne. */
 export const movedRow = (servers, moved, auth, { inPlayer = false } = {}) =>
     (!inPlayer && auth && auth.userId && servers.find((s) => s.kind === 'jellyfin' && moved.has(s.id) && s.user_id === auth.userId)) || null;

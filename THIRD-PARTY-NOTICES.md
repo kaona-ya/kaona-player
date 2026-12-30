@@ -1,9 +1,9 @@
-# Code tiers dans Kaona Player
+# Code tiers dans Kaolu Player
 
-Le code de Kaona Player, © Lucas Moreau (Kaonaya), est sous licence GNU GPL 3 ([texte](licenses/GPL-3.0.txt)),
+Le code de Kaolu Player, © Lucas Moreau (Kaonaya), est sous licence GNU GPL 3 ([texte](licenses/GPL-3.0.txt)),
 avec la permission et les exclusions décrites dans [`NOTICE`](NOTICE). Les composants ci-dessous gardent leur
 propre licence ; les textes sont dans [`licenses/`](licenses/). Ce fichier, `NOTICE` et `licenses/` sont joints
-à chaque application : installés avec les applications d'ordinateur (Kaona Player, Kaona Music et le build seul
+à chaque application : installés avec les applications d'ordinateur (Kaolu Player, Kaona Music et le build seul
 de Kaona Video), dans l'APK Android (`assets/notices/`, les deux projets `gen/android`) et dans l'appli iPhone
 (ressources de l'app, une fois le projet Xcode régénéré par `xcodegen generate`). La version web en a sa copie
 dans `notices/` (`scripts/web-notices.mjs`), sans la liste Rust, qui ne concerne que les applications installées.
@@ -21,7 +21,7 @@ dans `notices/` (`scripts/web-notices.mjs`), sans la liste Rust, qui ne concerne
 - À côté de la DLL : `libmpv-LICENSE.txt` (LGPL 2.1), `libmpv-FFmpeg-LGPL-3.0.txt` (LGPL 3),
   `libmpv-FFmpeg-GPL-3.0.txt` (GPL 3, que la LGPL 3 complète) et `libmpv-SOURCE.txt` (commit des sources
   de mpv, archive d'origine et adresse des scripts de compilation, versions de FFmpeg comprises).
-- Kaona Player charge la bibliothèque au lancement d'un film (`video/src-tauri/src/mpv.rs`) : vous
+- Kaolu Player charge la bibliothèque au lancement d'un film (`video/src-tauri/src/mpv.rs`) : vous
   pouvez la remplacer par une autre `libmpv-2.dll`.
 - Sur Mac (Apple Silicon), depuis la version 0.3.11, la libmpv est la version **LGPL** du projet
   [media-kit/libmpv-darwin-build](https://github.com/media-kit/libmpv-darwin-build) (release v0.7.3, archive
@@ -32,7 +32,7 @@ dans `notices/` (`scripts/web-notices.mjs`), sans la liste Rust, qui ne concerne
   modification que son nom (`libmpv.2.dylib`) et ses chemins de chargement (`@loader_path`).
 - `video/scripts/libmpv-licence.mjs` contrôle une à une les bibliothèques de la version Mac
   (`scripts/release-player-macos-build.mjs`) et arrête la publication si l'une d'elles n'est pas distribuable avec
-  Kaona Player (mpv compilée avec `-Dgpl=true`, FFmpeg avec `--enable-gpl` ou `--enable-nonfree`, bibliothèque
+  Kaolu Player (mpv compilée avec `-Dgpl=true`, FFmpeg avec `--enable-gpl` ou `--enable-nonfree`, bibliothèque
   sous GPL seule ou inconnue).
 - Les versions Mac antérieures à la 0.3.11 embarquent la libmpv de l'appli IINA et ses bibliothèques, sous GPL.
   Leurs sources : IINA (GPL-3.0) sur [github.com/iina/iina](https://github.com/iina/iina) ; les scripts qui
@@ -43,7 +43,7 @@ dans `notices/` (`scripts/web-notices.mjs`), sans la liste Rust, qui ne concerne
 
 ## mkvmerge (MKVToolNix) — GPL-2.0 ; MediaInfo — BSD-2-Clause
 
-Programmes séparés de l'Atelier (Windows), lancés par Kaona Player et non intégrés à son code. Leur
+Programmes séparés de l'Atelier (Windows), lancés par Kaolu Player et non intégrés à son code. Leur
 licence (`mkvtoolnix-COPYING.txt`, `mediainfo-LICENSE.txt`), leur version et l'adresse de leurs sources
 (`TOOLS.txt`) sont installées à côté d'eux, dans `lib/`. Les sources de la version de mkvmerge livrée
 sont à l'adresse notée dans `TOOLS.txt` (`mkvtoolnix-<version>.tar.xz`).
@@ -101,7 +101,7 @@ Les textes viennent des sources de ces bibliothèques aux commits que la version
 Sur iPhone, Kaona Player utilise le [SDK Spotify pour iOS](https://github.com/spotify/ios-sdk)
 (`SpotifyiOS`, 5.0.1) pour ouvrir l'appli Spotify. Il est fourni par Spotify sous ses
 [conditions d'utilisation pour les développeurs](https://developer.spotify.com/terms) et n'est pas couvert par
-la licence de Kaona Player. Il contient [MPMessagePack](https://github.com/gabriel/MPMessagePack), dont la
+la licence de Kaolu Player. Il contient [MPMessagePack](https://github.com/gabriel/MPMessagePack), dont la
 licence (MIT) est fournie avec le SDK (dossier `Licenses` de son dépôt) et jointe à l'appli
 ([texte](licenses/MIT-MPMessagePack.txt)).
 
@@ -132,14 +132,14 @@ Police [Inter](https://github.com/rsms/inter). Licence : [`licenses/OFL-1.1-Inte
 ## Logos des radios
 
 Les logos de `src/app/radio-logos/` sont des marques qui appartiennent à leurs radios. Ils ne servent qu'à
-reconnaître chaque station et **ne sont pas couverts** par la licence de Kaona Player ni par aucune autre
+reconnaître chaque station et **ne sont pas couverts** par la licence de Kaolu Player ni par aucune autre
 licence de ce dépôt.
 
 ## Bibliothèques npm et Rust
 
 Chaque bibliothèque npm et Rust, avec sa version, sa licence, son auteur et le texte de sa licence :
 
-- [`licenses/THIRD-PARTY-npm.txt`](licenses/THIRD-PARTY-npm.txt) (Kaona Player et Kaona Video, y compris le code
+- [`licenses/THIRD-PARTY-npm.txt`](licenses/THIRD-PARTY-npm.txt) (Kaolu Player et Kaona Video, y compris le code
   recopié dans `hls.js` et `@tauri-apps/api`) ;
 - [`licenses/THIRD-PARTY-rust.txt`](licenses/THIRD-PARTY-rust.txt) (les deux `Cargo.lock`, toutes plateformes).
 
@@ -152,4 +152,4 @@ Sur Android, les bibliothèques déclarées dans les `build.gradle.kts` (Android
 WorkManager, Kotlin, OkHttp et Okio) sont sous licence Apache 2.0 ([texte](licenses/Apache-2.0.txt)) ;
 la liste des suffixes publics fournie avec OkHttp est sous MPL 2.0 ([texte](licenses/MPL-2.0.txt)). Le SDK
 Google Cast (`play-services-cast-framework`) est fourni par Google sous ses propres conditions et n'est pas
-couvert par la licence de Kaona Player ; la permission supplémentaire de [`NOTICE`](NOTICE) le couvre.
+couvert par la licence de Kaolu Player ; la permission supplémentaire de [`NOTICE`](NOTICE) le couvre.

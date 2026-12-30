@@ -1,6 +1,7 @@
 // The library tab's playlists, on screen: platform marks, the long press,
 // a playlist's menu (pin, custom order), « Trier par » (library-playlists.js).
 
+import { lovedArt, LOVED_ID } from './loved-art.js';
 import { askConfirm } from './dialog.js';
 import { h, art, hash } from './dom.js';
 import { openActionSheet, haptic } from './mobile.js';
@@ -11,8 +12,11 @@ import { SORTS, MAX_PINS, sortEntries, lastPlayed, playlistEntries } from './lib
 import { t } from './i18n.js';
 import { icon, iconHtml } from './icons.js';
 import { livingRadios } from './living-radio.js';
+import { radioShelf } from './radio-shelf.js';
+import { sideFolders } from './side-folders.js';
 import { sourcePrep } from './source-prep.js';
 import { queueGesture, deletePlaylistGesture } from './kit-gestures.js';
+import { BRAND } from '../config/brand.js';
 
 /// The icon of a platform folder (or of a playlist without a cover).
 export function sourceIcon(kind) {
@@ -309,8 +313,65 @@ export async function deletePlaylist({ id, library, toast = () => {}, go = null 
     });
 }
 
+/** Several of his playlists deleted at once: asked once, then a message to bring them all back. */
+export async function deletePlaylists({ ids, library, toast = () => {} }) {
+    const list = ids.map((id) => library.playlistById(id)).filter(Boolean);
+    if (!list.length) return false;
+    if (list.length === 1) return deletePlaylist({ id: list[0].id, library, toast });
+    const n = list.length;
+    const names = list.slice(0, 6).map((p) => p.title).join(', ') + (n > 6 ? '…' : '');
+    if (!await askConfirm(t('multi.deleteConfirm', { n }), { ok: t('common.delete'), danger: true, light: true, body: h('p', { class: 'muted', dir: 'auto' }, names) })) return false;
+    const gone = [];
+    for (const p of list) {
+        try {
+            const songs = (await library.playlistTracks(p.id)).map((x) => x && x.id).filter(Boolean);
+            const was = { title: p.title, songs, art: hasChosenArt(p.id) ? playlistArt(library, p.id) : '', desc: playlistDescription(p.id) };
+            await library.removePlaylist(p.id);
+            gone.push(was);
+            await setPlaylistDescription(p.id, '').catch(() => {});
+        } catch (e) { toast(e.message || String(e)); }
+    }
+    if (gone.length) toast(t('multi.playlistsDeleted', { n: gone.length }), 8000, { label: t('albumMenu.undo'), onclick: async () => {
+        for (const was of gone.reverse()) {
+            try {
+                const made = await library.createPlaylist(was.title);
+                if (!made) continue;
+                if (was.songs.length) await library.addToPlaylist(made.id, was.songs, { quiet: false });
+                if (was.art) await setPlaylistArt(made.id, was.art);
+                if (was.desc) await setPlaylistDescription(made.id, was.desc);
+            } catch (e) { toast(e.message || String(e)); }
+        }
+    } });
+    return true;
+}
+
+/** The menu of several playlists picked together (playlists-page.js). */
+export function openPlaylistsMenu(ids, at, ctx = shell) {
+    const { library, player = null, toast = () => {} } = ctx || {};
+    if (!library) return;
+    const mine = ids.filter((id) => id !== LOVED_ID && isKaona(library, id));
+    const songs = (fn) => async () => {
+        const out = [];
+        for (const id of ids) out.push(...playableIds(await tracksOf(library, id)));
+        const list = [...new Set(out)];
+        if (list.length) fn(list); else toast(t('views.plMenu.empty'));
+    };
+    const title = t('multi.playlists', { n: ids.length });
+    openActionSheet({
+        cover: null, title, className: 'asheet--plmenu', at,
+        items: [
+            player && { iconHtml: lineSvg('play'), label: t('views.plMenu.play'), onclick: songs((l) => player.playTracks(l, 0, 'selection', title)) },
+            player && { iconHtml: lineSvg('shuffle'), label: t('views.plMenu.shuffle'), onclick: songs((l) => player.playTracks(l, 0, 'selection', title, { shuffle: true, random: true })) },
+            player && { iconHtml: lineSvg('queue'), label: t('views.addToQueue'), onclick: songs((l) => { player.addToQueue(l); queueGesture(); toast(t('views.addedToQueue')); }) },
+            mine.length > 0 && { iconHtml: lineSvg('trash'), label: t('multi.deletePlaylists', { n: mine.length }), danger: true, onclick: () => deletePlaylists({ ids: mine, library, toast }) },
+        ].filter(Boolean),
+    });
+}
+
 export function openPlaylistEditor({ id, library, toast = () => {}, autoCover = '' }) {
-    const p = library && library.playlistById(id);
+    // « Loved » keeps its name and is never deleted: its picture and its description only.
+    const loved = id === LOVED_ID;
+    const p = loved ? { id, title: t('common.liked') } : library && library.playlistById(id);
     if (!p) return;
     document.querySelectorAll('.pl-edit-wrap').forEach((el) => el._close && el._close());
     const prev = document.activeElement;
@@ -321,7 +382,7 @@ export function openPlaylistEditor({ id, library, toast = () => {}, autoCover = 
     const autoBtn = h('button', { type: 'button', class: 'pl-edit__link', onclick: () => { pending = ''; paintArt(); } }, t('views.plEdit.autoArt'));
     const paintArt = () => {
         const src = current();
-        pic.replaceChildren(src ? art(src, { cls: 'pl-edit__img', alt: '' }) : h('span', { class: 'pl-edit__img art--empty', 'aria-hidden': 'true' }, '♪'));
+        pic.replaceChildren(!src && loved ? lovedArt({ cls: 'pl-edit__img', size: 64, own: '' }) : src ? art(src, { cls: 'pl-edit__img', alt: '' }) : h('span', { class: 'pl-edit__img art--empty', 'aria-hidden': 'true' }, '♪'));
         autoBtn.hidden = !chosenNow();
     };
     const choose = async () => { const src = await pickPlaylistArt(); if (src) { pending = src; paintArt(); } };
@@ -335,7 +396,7 @@ export function openPlaylistEditor({ id, library, toast = () => {}, autoCover = 
         if (!name) { nameIn.focus(); return; }
         busy = true;
         try {
-            if (name !== p.title) await library.renamePlaylist(id, name);
+            if (!loved && name !== p.title) await library.renamePlaylist(id, name);
             await setPlaylistDescription(id, descIn.value);
             if (pending !== undefined) await setPlaylistArt(id, pending);
             toast(t('views.plEdit.saved'));
@@ -350,11 +411,11 @@ export function openPlaylistEditor({ id, library, toast = () => {}, autoCover = 
                     h('span', { class: 'pl-edit__pickhint', 'aria-hidden': 'true' }, t('views.plEdit.chooseArt'))),
                 autoBtn),
             h('div', { class: 'pl-edit__fields' },
-                h('label', { class: 'pl-edit__field' }, h('span', { class: 'pl-edit__label' }, t('views.plEdit.name')), nameIn),
+                loved ? null : h('label', { class: 'pl-edit__field' }, h('span', { class: 'pl-edit__label' }, t('views.plEdit.name')), nameIn),
                 h('label', { class: 'pl-edit__field' }, h('span', { class: 'pl-edit__label' }, t('views.plEdit.desc')), descIn))),
         h('div', { class: 'pl-edit__acts' },
             // « Supprimer » here, discreet (Lucas, 20 Nov.: off the playlist's page), asked first.
-            h('button', { type: 'button', class: 'pl-edit__delete', onclick: async () => { if (busy) return; if (await deletePlaylist({ id, library, toast })) close(); } }, t('views.playlist.delete')),
+            loved ? null : h('button', { type: 'button', class: 'pl-edit__delete', onclick: async () => { if (busy) return; if (await deletePlaylist({ id, library, toast })) close(); } }, t('views.playlist.delete')),
             h('button', { type: 'button', class: 'btn pl-edit__btn', onclick: () => close() }, t('common.cancel')),
             h('button', { type: 'submit', class: 'btn pl-edit__btn pl-edit__btn--ok' }, t('views.plEdit.save'))));
     // Nothing dimmed behind: the wrap only catches a click beside the card.
@@ -373,6 +434,7 @@ export function openPlaylistEditor({ id, library, toast = () => {}, autoCover = 
     document.addEventListener('keydown', onKey, true);
     document.body.append(wrap);
     requestAnimationFrame(() => wrap.classList.add('is-on'));
+    if (loved) { descIn.focus(); return; }
     nameIn.focus();
     nameIn.select();
 }
@@ -395,7 +457,7 @@ export async function radioPlaylist(sourceId, ctx = shell) {
     const rid = radioPlaylistId(sourceId);
     if (making.has(rid)) { toast(t('views.plRadio.busy')); if (go) go('/playlist/' + encodeURIComponent(rid)); return; }
     const src = (isKaona(library, sourceId) ? library.playlistById(sourceId) : library.serverPlaylistById && library.serverPlaylistById(sourceId)) || null;
-    const srcTitle = (src && src.title) || 'Playlist';
+    const srcTitle = sourceId === 'liked' ? t('common.liked') : (src && src.title) || 'Playlist';
     // A radio made living keeps its name « Radio fraîche · … » (living-radio.js).
     const title = (livingRadios() && livingRadios().titleOf(rid)) || t('radio.title', { title: srcTitle });
     const existed = !!library.playlistById(rid);
@@ -436,7 +498,7 @@ export async function radioPlaylist(sourceId, ctx = shell) {
                     if (Array.isArray(kept) && kept.includes(rid)) await library.setKaonaPlaylistOrder(kept.filter((x) => x !== rid)).catch(() => {});
                 }
             } catch { /* left as it is */ }
-            if (go && location.hash.replace(/^#/, '') === '/playlist/' + encodeURIComponent(rid)) go((isKaona(library, sourceId) ? '/playlist/' : '/server-playlist/') + encodeURIComponent(sourceId));
+            if (go && location.hash.replace(/^#/, '') === '/playlist/' + encodeURIComponent(rid)) go(sourceId === 'liked' ? '/liked' : (isKaona(library, sourceId) ? '/playlist/' : '/server-playlist/') + encodeURIComponent(sourceId));
         }
         // Its page drawn again without « being made » (no change of songs when none was found).
         if (ctx && typeof ctx.rerender === 'function') ctx.rerender();
@@ -445,37 +507,40 @@ export async function radioPlaylist(sourceId, ctx = shell) {
 
 // ----- The right click on a playlist of the side bar ----------------------------------------------------------
 async function tracksOf(library, id) {
+    if (id === 'liked') return typeof library.likedEverywhere === 'function' ? library.likedEverywhere().catch(() => library.likedTracks()) : library.likedTracks();
     try { return isKaona(library, id) ? await library.playlistTracks(id) : await library.serverPlaylistTracks(id); } catch { return []; }
 }
 const playableIds = (tracks) => tracks.filter((x) => x && !x.unavailable && x.access !== 'blocked').map((x) => x.id);
 
 /// Its menu at the pointer (`at`: { x, y }): play, shuffle, queue, edit, pin, radio, delete.
-export async function openPlaylistMenu(id, at, ctx = shell, { moves = null } = {}) {
+export async function openPlaylistMenu(id, at, ctx = shell, { moves = null, shelf = false, more = [] } = {}) {
     const { library, db = null, toast = () => {}, go = null, rerender = null } = ctx || {};
     if (!library) return;
     const player = ctx.player || null;
     const kaona = isKaona(library, id);
-    const p = kaona ? library.playlistById(id) : library.serverPlaylistById && library.serverPlaylistById(id);
+    // « Loved » is the likes, not a playlist: played, pinned, moved, its picture changed, but never renamed nor deleted.
+    const loved = id === 'liked';
+    const p = loved ? { id, title: t('common.liked') } : kaona ? library.playlistById(id) : library.serverPlaylistById && library.serverPlaylistById(id);
     if (!p || p.folder) return;
     const pins = db ? await db.settings.get('library:pinned', []).catch(() => []) : [];
     const pinList = Array.isArray(pins) ? pins : [];
     const pinned = pinList.includes(id);
     const covers = kaona && typeof library.playlistCovers === 'function' ? library.playlistCovers(id) : null;
-    const cover = (kaona ? playlistArt(library, id) : p.cover) || (covers && covers[0]) || '';
+    const cover = (kaona || loved ? playlistArt(library, id) : p.cover) || (covers && covers[0]) || '';
     const withIds = (fn) => async () => {
         const ids = playableIds(await tracksOf(library, id));
         if (!ids.length) { toast(t('views.plMenu.empty')); return; }
         fn(ids);
     };
-    const ctxKey = 'playlist:' + id;
+    const ctxKey = loved ? 'liked' : 'playlist:' + id;
     const prep = kaona ? await prepItem(id) : null;
     openActionSheet({
-        cover, title: p.title, sub: kaona ? 'Kaona' : (p.serverName || ''), className: 'asheet--plmenu', at,
+        cover, title: p.title, sub: kaona || loved ? BRAND : (p.serverName || ''), className: 'asheet--plmenu', at,
         items: [
             player && { iconHtml: lineSvg('play'), label: t('views.plMenu.play'), onclick: withIds((ids) => player.playTracks(ids, 0, ctxKey, p.title)) },
             player && { iconHtml: lineSvg('shuffle'), label: t('views.plMenu.shuffle'), onclick: withIds((ids) => player.playTracks(ids, 0, ctxKey, p.title, { shuffle: true, random: true })) },
             player && { iconHtml: lineSvg('queue'), label: t('views.addToQueue'), onclick: withIds((ids) => { player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); }) },
-            kaona && { iconHtml: lineSvg('edit'), label: t('views.plEdit.button'), onclick: () => openPlaylistEditor({ id, library, toast, autoCover: (covers && covers[0]) || '' }) },
+            (kaona || loved) && { iconHtml: lineSvg('edit'), label: t('views.plEdit.button'), onclick: () => openPlaylistEditor({ id, library, toast, autoCover: (covers && covers[0]) || '' }) },
             prep,
             db && { iconHtml: lineSvg('pin'), label: pinned ? t('views.plMenu.unpin') : t('views.plMenu.pin'), onclick: async () => {
                 if (!pinned && pinList.length >= MAX_PINS) { toast(t('libraryPlaylistsUi.menu.maxPins', { n: MAX_PINS })); return; }
@@ -491,10 +556,15 @@ export async function openPlaylistMenu(id, at, ctx = shell, { moves = null } = {
                     cover, title: p.title, sub: t(word), className: 'asheet--plmenu', at,
                     items: ways.filter(([k]) => moves[k]).map(([k, i, w]) => ({ iconHtml: lineSvg(i), label: t(w), onclick: () => Promise.resolve(moves[k]()).catch((e) => toast(e.message || String(e))) })),
                 }), 0) }),
+            // « Radios » (the side bar): placed there, or back in its own folder (radio-shelf.js).
+            !loved && shelf && radioShelf() && radioShelf().menuItem(p),
+            // Into one of the folders he made there (side-folders.js).
+            shelf && sideFolders() && sideFolders().menuItem(p, at),
             // Strict Spotify: its playlist is no radio's seed.
             !(p.service === 'spotify' && library.spotifyStrictOn && library.spotifyStrictOn()) && { iconHtml: lineSvg('radio'), label: t('views.playlist.radioBtn'), sub: t('views.plRadio.sub'), onclick: () => radioPlaylist(id, ctx) },
             // A radio playlist: made living, or fixed again (living-radio.js).
-            livingRadios() && livingRadios().menuItem(id),
+            !loved && livingRadios() && livingRadios().menuItem(id),
+            ...more,
             kaona && { iconHtml: lineSvg('trash'), label: t('common.delete'), danger: true, onclick: () => deletePlaylist({ id, library, toast, go }) },
         ].filter(Boolean),
     });

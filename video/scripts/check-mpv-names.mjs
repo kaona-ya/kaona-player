@@ -12,7 +12,7 @@ const RELAYS = ['mpvSetProperty(name, value)', 'mpvSetProperty(k, String(v))', '
 
 export function mpvNames() {
     const files = readdirSync(here('../src/app/')).filter((f) => f.endsWith('.js')).map((f) => here('../src/app/' + f));
-    const shell = here('../../player/shell.js'); // Kaona Player : les touches multimédias
+    const shell = here('../../player/shell.js'); // Kaolu Player : les touches multimédias
     if (existsSync(shell)) files.push(shell);
     const set = new Set();
     const read = new Set();

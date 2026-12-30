@@ -62,28 +62,34 @@ mod platform {
     }
 }
 
-/// La passerelle vers Kaona Player (src/app/passerelle.js, 28 nov.) : savoir si Kaona Player est
+/// La passerelle vers Kaolu Player (src/app/passerelle.js, 28 nov.) : savoir si Kaolu Player est
 /// installée sur cet ordinateur, et l'ouvrir. Ailleurs (téléphones, Linux), rien : l'écran renvoie
-/// vers la fiche de Kaona Player.
+/// vers la fiche de Kaolu Player.
 mod passerelle {
     use std::path::PathBuf;
 
-    /// Kaona Player pour Windows (installeur Tauri, par utilisateur) : LOCALAPPDATA, dossier « Kaona Player ».
+    /// Kaolu Player pour Windows (installeur Tauri, par utilisateur) : LOCALAPPDATA, dossier « Kaolu Player »,
+    /// ou celui d’un de ses anciens noms.
     #[cfg(target_os = "windows")]
     fn player_path() -> Option<PathBuf> {
         let base = std::env::var_os("LOCALAPPDATA")?;
-        let exe = PathBuf::from(base).join("Kaona Player").join("kaona-player.exe");
-        exe.is_file().then_some(exe)
+        [("Kaolu Player", "kaolu-player.exe"), ("Kao Player", "kao-player.exe"), ("Kaona Player", "kaona-player.exe")]
+            .iter()
+            .map(|(dir, exe)| PathBuf::from(&base).join(dir).join(exe))
+            .find(|exe| exe.is_file())
     }
 
-    /// Kaona Player pour Mac : /Applications, ou ~/Applications.
+    /// Kaolu Player pour Mac : /Applications, ou ~/Applications, sous son nom ou un ancien.
     #[cfg(target_os = "macos")]
     fn player_path() -> Option<PathBuf> {
-        let mut places = vec![PathBuf::from("/Applications/Kaona Player.app")];
+        let mut places = vec![PathBuf::from("/Applications")];
         if let Some(home) = std::env::var_os("HOME") {
-            places.push(PathBuf::from(home).join("Applications").join("Kaona Player.app"));
+            places.push(PathBuf::from(home).join("Applications"));
         }
-        places.into_iter().find(|p| p.is_dir())
+        ["Kaolu Player.app", "Kao Player.app", "Kaona Player.app"]
+            .iter()
+            .flat_map(|name| places.iter().map(move |dir| dir.join(name)))
+            .find(|p| p.is_dir())
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]

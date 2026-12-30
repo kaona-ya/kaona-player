@@ -3,7 +3,7 @@
 // accompagne le binaire. Ce script pose l'archive des sources de la version livrée, à l'empreinte notée dans
 // setup-tools.mjs (`sourceSha256`), dans un dossier à joindre à la release, à côté de l'installateur.
 //
-//   node video/scripts/fetch-tool-sources.mjs                    livraison/sources/ de Kaona Player
+//   node video/scripts/fetch-tool-sources.mjs                    livraison/sources/ de Kaolu Player
 //   node video/scripts/fetch-tool-sources.mjs --out <dossier>
 //   node video/scripts/fetch-tool-sources.mjs --hash             télécharge une archive sans empreinte notée,
 //                                                                en .unverified, et affiche son empreinte

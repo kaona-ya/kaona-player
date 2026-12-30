@@ -44,7 +44,7 @@ const json = (fn, fallback) => {
 const UPDATES_API = (import.meta.env && import.meta.env.VITE_KAONA_API) ? String(import.meta.env.VITE_KAONA_API).replace(/\/+$/, '') + '/v1/updates/video' : '';
 let pendingUpdate = null;
 
-/** Kaona Player sur un téléphone : une seule appli pour Musique et Vidéo, donc une seule mise à jour. */
+/** Kaolu Player sur un téléphone : une seule appli pour Musique et Vidéo, donc une seule mise à jour. */
 const phoneInPlayer = (bridge) => !isAndroidTv(bridge) && typeof document !== 'undefined' && document.documentElement.getAttribute('data-in-player') === '1';
 
 /** L'appli de Google Play (window.KaonaTv.store() de MainActivity) : c'est Play qui la met à jour. */
@@ -60,7 +60,7 @@ const playStore = () => {
 export function androidHost(bridge, invoke) {
     const host = androidMethods(bridge, invoke);
     if (!phoneInPlayer(bridge)) return host;
-    // Le téléphone, dans Kaona Player : les commandes de l'hôte Tauri restent (update_check, update_install), les
+    // Le téléphone, dans Kaolu Player : les commandes de l'hôte Tauri restent (update_check, update_install), les
     // mêmes que Réglages de Musique (src-tauri/src/android.rs). La recherche du jour et son bandeau sont à Musique :
     // ici, seulement le bouton.
     for (const name of ['checkUpdate', 'installUpdate', 'onUpdateProgress']) delete host[name];
@@ -170,9 +170,9 @@ function androidMethods(bridge, invoke) {
                 const u = await res.json();
                 return u && u.url && u.signature ? u : null;
             };
-            // Les Google TV ont leur propre suite de versions (« androidtv ») : Kaona Player, qui
+            // Les Google TV ont leur propre suite de versions (« androidtv ») : Kaolu Player, qui
             // réunit Musique et Vidéo, y remplace Kaona Video par une mise à jour ; les téléphones gardent la leur.
-            // Dans Kaona Player, seulement cette suite : celle des téléphones y remettrait l'appli vidéo seule.
+            // Dans Kaolu Player, seulement cette suite : celle des téléphones y remettrait l'appli vidéo seule.
             let tv = false;
             try { tv = !!(bridge && typeof bridge.isTv === 'function' && bridge.isTv()); } catch { /* rien */ }
             const inPlayer = typeof document !== 'undefined' && document.documentElement.getAttribute('data-in-player') === '1';
@@ -189,7 +189,7 @@ function androidMethods(bridge, invoke) {
                 window.__kaonaUpdateDone = (err) => {
                     window.__kaonaUpdateDone = null;
                     if (!err) resolve();
-                    else if (err === 'permission') reject(new Error('Autorise Kaona Player à installer des applis, puis reviens : l’installation reprendra seule'));
+                    else if (err === 'permission') reject(new Error('Autorise Kaolu Player à installer des applis, puis reviens : l’installation reprendra seule'));
                     else reject(new Error(err));
                 };
                 androidOrder('downloadAndInstallUpdate', pendingUpdate.url, pendingUpdate.signature);

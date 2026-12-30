@@ -5,8 +5,9 @@
 // Whose releases: the accounts he follows on SoundCloud, the artists he
 // follows on Spotify (only once the link has the scope user-follow-read:
 // kaona-api does not ask for it yet), his most played on Last.fm and
-// ListenBrainz, on this device and in his library: at most 60, a few of each
-// source in turn, the followed ones first.
+// ListenBrainz, on this device, among his liked songs (every platform's) and in
+// his library: at most 240, a few of each source in turn, the followed ones
+// first, but for those he took off the list (« Tes artistes », `upcoming:muted`).
 //
 // Their dates: MusicBrainz's release groups whose first release is ahead, or
 // came out these last 30 days (once out, a release belongs to « Nouveautés »,
@@ -36,13 +37,15 @@ const DAY = 86400000;
 export const RECENT_DAYS = 30;
 /// Le calendrier des sorties (Lucas, 22 nov.) : l'année passée aussi, pour voir ce qu'il a raté.
 export const CALENDAR_DAYS = 365;
-export const MAX_ARTISTS = 60;
+export const MAX_ARTISTS = 240;
 const BATCH = 10;
 const STALE_MS = 20 * 3600 * 1000;
 const FORCE_GAP_MS = 10 * 60 * 1000;
 const KEPT = 'upcoming:kept';
 const PAST = 'upcoming:past';
 const FOLLOW = 'upcoming:spotifyFollow';
+const MUTED = 'upcoming:muted';
+const MAX_MUTED = 500;
 const LB = 'https://api.listenbrainz.org/1';
 
 // ----- Dates ----------------------------------------------------------------------
@@ -140,6 +143,19 @@ export function seedArtists(sources, max = MAX_ARTISTS) {
     while (out.length < max && firsts.some((l) => l.items.length)) take(firsts);
     while (out.length < max && rest.some((l) => l.items.length)) take(rest);
     return out;
+}
+
+/// The artists of a list of songs, the most present first (the first name credited of each song). Pure.
+export function artistsBySongs(tracks, max = MAX_ARTISTS) {
+    const count = new Map();
+    for (const t of tracks || []) {
+        const name = t && (t.albumArtist || String(t.artist || '').split(/,|&| feat\.? | ft\.? /i)[0].trim());
+        if (!name || isUnknownArtist(name)) continue;
+        const k = fold(name);
+        const e = count.get(k);
+        if (e) e.n += 1; else count.set(k, { name, n: 1 });
+    }
+    return [...count.values()].sort((a, b) => b.n - a.n).slice(0, max).map((e) => e.name);
 }
 
 /// The search for a batch of artists' release groups first out from `from` on.
@@ -360,6 +376,22 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
         }));
     }
 
+    // The artists he took off the list, by name.
+    const muted = async () => { const m = await Promise.resolve(db.settings.get(MUTED, null)).catch(() => null); return Array.isArray(m) ? m.filter((n) => typeof n === 'string' && n) : []; };
+    /// Takes an artist off the list, or puts it back; what is shown follows at once (list()).
+    async function mute(name, on = true) {
+        const k = fold(name);
+        const next = (await muted()).filter((n) => fold(n) !== k);
+        await db.settings.set(MUTED, (on ? [String(name), ...next] : next).slice(0, MAX_MUTED));
+    }
+    // His liked songs, on every platform; not Spotify's where that account's content stays on its own.
+    function likedSongs() {
+        if (!library) return [];
+        const all = (typeof library.likedEverywhereKept === 'function' && library.likedEverywhereKept()) || (typeof library.likedTracks === 'function' ? library.likedTracks() : []) || [];
+        const apart = typeof library.spotifyStrictNow === 'function' && library.spotifyStrictNow();
+        return apart ? all.filter((t) => t && t.service !== 'spotify') : all;
+    }
+
     /// The artists to watch, and how many each source gave. The sources are
     /// asked together (each `seedTimeoutMs` at most), then taken in this order.
     async function seeds() {
@@ -387,18 +419,16 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
         }
         add('listenbrainz', lb);
         if (plays) {
-            const count = new Map();
-            for (const p of plays || []) {
-                const t = p && p.track;
-                const name = t && (t.albumArtist || String(t.artist || '').split(/,|&| feat\.? | ft\.? /i)[0].trim());
-                if (name && !isUnknownArtist(name)) count.set(name, (count.get(name) || 0) + 1);
-            }
-            add('plays', [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_ARTISTS).map(([name]) => name));
+            add('plays', artistsBySongs((plays || []).map((p) => p && p.track)));
         }
+        add('liked', artistsBySongs(likedSongs()));
         if (library && typeof library.artists === 'function') {
             add('library', library.artists().filter((a) => a && a.name && !isUnknownArtist(a.name))
                 .sort((a, b) => (b.albumCount - a.albumCount) || (b.trackCount - a.trackCount)).slice(0, MAX_ARTISTS).map((a) => a.name));
         }
+        // Followed: always. The others: not those he took off.
+        const off = new Set((await muted()).map(fold));
+        if (off.size) for (const s of sources) if (!s.first) s.artists = s.artists.filter((a) => !off.has(fold(typeof a === 'string' ? a : a.name)));
         return { artists: seedArtists(sources), counts, spotifyFollow: sp.state };
     }
 
@@ -413,7 +443,8 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
         running = (async () => {
             const prev = await kept();
             if (library && library.offlineNow) return prev;
-            if (prev && now() - prev.at < (force ? FORCE_GAP_MS : STALE_MS)) return prev;
+            // Kept before the artists were (`who`): looked for again.
+            if (prev && prev.who && now() - prev.at < (force ? FORCE_GAP_MS : STALE_MS)) return prev;
             if (force && now() - lastForced < FORCE_GAP_MS) return prev;
             // MusicBrainz off (Réglages): nobody to ask; Spotify's dates still show (list()).
             if (!(await Promise.resolve(db.settings.get('credits:online', true)).catch(() => true))) return prev;
@@ -429,7 +460,7 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
             const keep = async (at, done) => {
                 const items = found.slice();
                 for (const it of (prev && prev.items) || []) if (!asked.has(it.seed) && classify(it.date, today)) items.push(it);
-                const next = { v: 1, at, items: mergeReleases(items), artists: artists.length, counts, spotifyFollow };
+                const next = { v: 1, at, items: mergeReleases(items), artists: artists.length, who: artists.map((a) => ({ n: a.name, s: a.source })), counts, spotifyFollow };
                 await db.settings.set(KEPT, next).catch(() => {});
                 for (const fn of listeners) { try { fn(next, { done, total: artists.length }); } catch { /* a page gone */ } }
                 return next;
@@ -461,12 +492,29 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
         const k = await kept();
         const sp = await Promise.resolve(db.settings.get('releases:spotify', null)).catch(() => null);
         const today = localDay(now());
-        const items = mergeReleases([...((k && k.items) || []), ...spotifyUpcomingItems(sp && sp.upcoming)]);
+        const gone = await muted();
+        const off = new Set(gone.map(fold));
+        const who = ((k && k.who) || []).filter((a) => a.s === 'followed' || !off.has(fold(a.n)));
+        const kept1 = new Set(who.filter((a) => a.s === 'followed').map((a) => fold(a.n)));
+        const items = mergeReleases([...((k && k.items) || []), ...spotifyUpcomingItems(sp && sp.upcoming)]).filter((it) => !off.has(it.seed) || kept1.has(it.seed));
         return {
+            who, muted: gone,
             at: (k && k.at) || 0, today,
             upcoming: upcomingOf(items, today), released: releasedOf(items, today),
             artists: (k && k.artists) || 0, counts: (k && k.counts) || {}, spotifyFollow: (k && k.spotifyFollow) || '',
         };
+    }
+
+    /// One artist added by hand: asked at once, its releases put with the rest.
+    async function look(name) {
+        const batch = [{ name: String(name), mbid: '' }];
+        const today = localDay(now());
+        const r = await ask(releaseGroupsQuery(batch, addDays(today, -RECENT_DAYS)), 'high');
+        const found = parseReleaseGroups(r, batch).filter((it) => classify(it.date, today));
+        const k = (await kept()) || { v: 1, at: 0, items: [], artists: 0, counts: {}, spotifyFollow: '' };
+        const who = [{ n: batch[0].name, s: 'followed' }, ...(k.who || []).filter((a) => fold(a.n) !== fold(name))];
+        await db.settings.set(KEPT, { ...k, items: mergeReleases([...found, ...(k.items || [])]), who: k.who ? who : undefined, artists: Math.max(k.artists || 0, who.length) });
+        return found.length;
     }
 
     /// L'année passée des mêmes artistes, pour le calendrier seulement : gardée à part (`upcoming:past`), lue au
@@ -539,7 +587,7 @@ export function createUpcoming({ db, library = null, kaona = null, fetchImpl, mb
     }
 
     return {
-        refresh, list, seeds, calendar, refreshPast,
+        refresh, list, seeds, calendar, refreshPast, mute, look,
         onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
         get running() { return !!running; },
     };

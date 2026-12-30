@@ -43,7 +43,7 @@ export function startRemoteTarget(client, handlers) {
         } catch {
             return schedule();
         }
-        // Demo web (Kaona Studio) : le catalogue de demonstration n'a pas de socket (adresse vide), rien a ouvrir.
+        // Demo web (Kaolu Suite) : le catalogue de demonstration n'a pas de socket (adresse vide), rien a ouvrir.
         const socketUrl = client.remoteSocketUrl();
         if (!socketUrl) return;
         try {

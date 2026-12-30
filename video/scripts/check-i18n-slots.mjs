@@ -22,7 +22,7 @@ import { TABLES, loadAllLangs } from '../src/app/i18n.js';
 // Ce qui se dit partout pareil : noms propres, formats, unités, adresses d'exemple.
 const EXCEPTIONS = new Set([
     // Marques et services
-    'Jellyfin', 'Kaona Video', 'Kaona Player', 'Kaona ID', 'TMDB', 'OpenSubtitles.com', ' · Wikimedia Commons', 'AirPlay', 'Twitch', 'YouTube', 'NAS', 'VIP', 'TV',
+    'Jellyfin', 'Kaona Video', 'Kaolu Player', 'Kaolu Account', 'TMDB', 'OpenSubtitles.com', ' · Wikimedia Commons', 'AirPlay', 'Twitch', 'YouTube', 'NAS', 'VIP', 'TV',
     // Formats d'image et de son
     'HDR10+', 'HDR10', 'HLG', 'SDR', 'Dolby Vision', ' · Dolby Vision ', 'Atmos', 'TrueHD', 'DTS', 'DTS:X', 'DTS-HD', 'DTS-HD Master Audio', 'Dolby Digital', 'Dolby Digital+',
     'Dolby Digital Plus', 'Dolby TrueHD', 'Dolby Atmos', 'Dolby Atmos (TrueHD)', '4K Ultra HD', 'Full HD 1080p', 'MaxCLL / MaxFALL', 'MKV', 'Direct Play', 'Direct Play Jellyfin', ' SME',
@@ -35,7 +35,7 @@ const EXCEPTIONS = new Set([
 ]);
 // Gabarits sans mot à traduire ({} : la valeur insérée).
 const GABARITS = new Set([
-    'Dolby Vision {}', 'Dolby Vision{}', 'TMDB {}', '{} ({} · {}ch)', ' · Kaona ID {}', 'Letterboxd : {}', ' Letterboxd : {}.', 'MediaInfo : {}', ' · {}{}{} · score {}',
+    'Dolby Vision {}', 'Dolby Vision{}', 'TMDB {}', '{} ({} · {}ch)', ' · {} {}', 'Letterboxd : {}', ' Letterboxd : {}.', 'MediaInfo : {}', ' · {}{}{} · score {}',
     'AM / PM ({})', ' · HTTP {}', 'Auto {}', 'PC · {}', 'Audio {}',
     // Une ligne de journal.
     'écran non gardé allumé (navigator.wakeLock refusé : {})',

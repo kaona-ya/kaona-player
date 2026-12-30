@@ -1,4 +1,4 @@
-// Kaona Player: one sleep timer for Musique and Vidéo. The shell holds it
+// Kaolu Player: one sleep timer for Musique and Vidéo. The shell holds it
 // (player/shell-lib.js, createSleepClock: it outlives both frames' pages), set
 // from either mode and shown in both. This is Kaona Music's side of it, with
 // the interface of its own timer (sleep-timer.js), so that the queue screen,
@@ -173,7 +173,7 @@ export function createSharedSleep({ shell, getPlayer, toast = null, native = nul
     }
 
     // A value of the screens' lists: 'off', 'track', or minutes. What Music's own timer has more
-    // (« après 3 titres », « fin de l'album », the long fade) is not offered in Kaona Player
+    // (« après 3 titres », « fin de l'album », the long fade) is not offered in Kaolu Player
     // (sleepOptions); asked anyway, it is the nearest of the shared ones.
     function apply(value) {
         const v = String(value || '');
@@ -196,7 +196,7 @@ export function createSharedSleep({ shell, getPlayer, toast = null, native = nul
     };
 }
 
-/// Kaona Music's sleep timer: its own, or inside Kaona Player the shared one.
+/// Kaona Music's sleep timer: its own, or inside Kaolu Player the shared one.
 export function createAppSleepTimer({ getPlayer, toast, platform = null } = {}) {
     if (!inPlayerPage()) return createSleepTimer({ getPlayer, toast });
     const native = platform && platform.os === 'ios' && platform.nativeAudio && typeof platform.audioCommand === 'function'

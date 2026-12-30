@@ -18,7 +18,7 @@ import org.json.JSONArray
  *
  * An item's id is "kind:id"; picking it calls window.kaona.playItem(kind, id)
  * in the page (KaonaMedia.onPlayFromMediaId), as the iPhone's widgets and Siri
- * do; « Ok Google, mets … sur Kaona Player » arrives as a search
+ * do; « Ok Google, mets … sur Kaolu Player » arrives as a search
  * (KaonaMedia.onPlayFromSearch → window.kaona.playQuery). Kaona's music lives in that page: the app must have been opened on the
  * phone since it started (the playback service keeps it alive afterwards).
  */

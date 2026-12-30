@@ -6,6 +6,7 @@
 //     tôt (seulement les années où il y a quelque chose) ; un clic ouvre ce jour-là.
 // Les titres sont joués comme ceux du journal Last.fm : par leur nom, sur ses sources (library.namedTrack).
 
+import { LASTFM_LINK } from './lastfm-link.js';
 import { h, art, thumb } from './dom.js';
 import { t, getLang } from './i18n.js';
 import { openExternal } from './attribution.js';
@@ -98,7 +99,7 @@ export function openDaySheet({ date, kaona, library, player, toast = () => {}, p
             const tracks = (d.tracks || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));
             if (tracks.length) {
                 parts.push(section(t('daySheet.listens'), tracks.length, h('div', { class: 'ds-list' }, tracks.map((x) => songRow(x, () => play(songs, Math.max(0, songs.findIndex((s) => s.title === x.title && s.artist === x.artist)), label), hourOf(x.at))))));
-            } else if (d.lastfm === false) {
+            } else if (LASTFM_LINK && d.lastfm === false) {
                 parts.push(section(t('daySheet.listens'), 0, h('p', { class: 'muted ds-none' }, t('daySheet.noLastfm'))));
             }
             const radios = (d.radios || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));

@@ -4,11 +4,11 @@
 //! apps) and its NonPackaged key (the others), with LastUsedTimeStart and LastUsedTimeStop, a stop of 0
 //! after a start meaning « now » — the list the taskbar's microphone icon reads. Only the apps that call
 //! count (CALLERS: Discord, Teams, Zoom, WhatsApp, Phone Link for the phone's own calls, a browser for
-//! Meet…), never Kaona's own apps (Kaona Speech dictating) nor a music program opening its input (FL
+//! Meet…), never Kaona's own apps (Kaolu Voice dictating) nor a music program opening its input (FL
 //! Studio). Read every 2 s; a change emits `call:state` ({ active, app }) to the page (call-pause.js),
 //! which pauses and resumes. Nothing is written.
 //!
-//! On the Mac (Kaona Player Mac, 14 Nov.) the same, by CoreAudio's process objects (macOS 14.2+): each
+//! On the Mac (Kaolu Player Mac, 14 Nov.) the same, by CoreAudio's process objects (macOS 14.2+): each
 //! process that has the microphone running (kAudioProcessPropertyIsRunningInput) and its bundle id. The
 //! iPhone's calls answered on the Mac and FaceTime's go through avconferenced, the others through their
 //! app (Zoom, Teams, Discord, WhatsApp…).
@@ -248,11 +248,18 @@ pub fn is_call(entry: &str) -> bool {
     is_call_on(entry, cfg!(target_os = "linux"))
 }
 
+/// An app of the suite, by its entry in lower case: its program (« kaolu-voice.exe »), its folder or its
+/// app name (« Kaolu Voice »), its bundle id (« …kaonaspeech… »); a former name's too.
+fn is_ours(entry: &str) -> bool {
+    entry.contains("kaona")
+        || entry.split(['#', '\\', '/', '.']).any(|part| ["kaolu-", "kaolu ", "kao-", "kao "].iter().any(|ours| part.starts_with(ours)))
+}
+
 /// The same, LINUX_CALLERS counted or not (apart, so that both are tested anywhere).
 fn is_call_on(entry: &str, linux: bool) -> bool {
     let e = entry.to_ascii_lowercase();
     let more: &[&str] = if linux { LINUX_CALLERS } else { &[] };
-    !e.contains("kaona") && CALLERS.iter().chain(more).any(|c| e.contains(c))
+    !is_ours(&e) && CALLERS.iter().chain(more).any(|c| e.contains(c))
 }
 
 
@@ -361,6 +368,9 @@ mod tests {
         assert!(is_call("Microsoft.YourPhone_8wekyb3d8bbwe"));
         assert!(!is_call("C:#Program Files#Image-Line#FL Studio 2025#FL64.exe"), "a music program opening its input");
         assert!(!is_call("C:#Users#me#AppData#Local#Kaona Speech#kaona-speech.exe"), "Kaona's own dictation");
+        assert!(!is_call("C:#Users#me#AppData#Local#Kao Speak#kao-speak.exe"), "the same under a former name");
+        assert!(!is_call("C:#Users#me#AppData#Local#Kaolu Voice#kaolu-voice.exe"), "the same under its new name");
+        assert!(!is_ours("c:#apps#kaoss#zoom.exe"), "a name that only starts alike");
         assert_eq!(short_name("C:#Users#me#AppData#Local#Discord#app-1.0.9174#Discord.exe"), "Discord");
         assert_eq!(short_name("Microsoft.Teams_8wekyb3d8bbwe"), "Teams");
         assert_eq!(short_name("MicrosoftTeams_8wekyb3d8bbwe"), "MicrosoftTeams");
@@ -380,7 +390,7 @@ mod tests {
     }
 
     /// What `pw-dump -N` prints, cut down: PipeWire itself, the microphone, Discord's client and its
-    /// voice engine recording (a call), Firefox playing, Audacity recording, Kaona Player, and Zoom's
+    /// voice engine recording (a call), Firefox playing, Audacity recording, Kaolu Player, and Zoom's
     /// stream left idle.
     const DUMP: &str = r#"[
   { "id": 0, "type": "PipeWire:Interface:Core", "version": 4, "permissions": [ "r", "w", "x", "m" ],
@@ -420,8 +430,8 @@ mod tests {
   { "id": 123, "type": "PipeWire:Interface:Node", "version": 3, "permissions": [ "r", "w", "x", "m" ],
     "info": { "max-input-ports": 64, "max-output-ports": 0, "change-mask": [ "input-ports", "output-ports", "state", "props", "params" ],
       "n-input-ports": 1, "n-output-ports": 0, "state": "running", "error": null,
-      "props": { "application.name": "kaona-player", "application.process.binary": "WebKitWebProcess", "application.process.id": 6013,
-        "client.api": "pipewire-pulse", "media.class": "Stream/Input/Audio", "media.name": "Record Stream", "node.name": "kaona-player",
+      "props": { "application.name": "kaolu-player", "application.process.binary": "WebKitWebProcess", "application.process.id": 6013,
+        "client.api": "pipewire-pulse", "media.class": "Stream/Input/Audio", "media.name": "Record Stream", "node.name": "kaolu-player",
         "object.serial": 1302 },
       "params": { } } },
   { "id": 130, "type": "PipeWire:Interface:Node", "version": 3, "permissions": [ "r", "w", "x", "m" ],
@@ -441,10 +451,10 @@ mod tests {
     #[test]
     fn linux_calls_from_pipewire() {
         let mut objects: Vec<Value> = serde_json::from_str(DUMP).unwrap();
-        // Three streams record (Discord, Audacity, Kaona Player): Discord's alone is a call.
+        // Three streams record (Discord, Audacity, Kaolu Player): Discord's alone is a call.
         assert_eq!(pw_users(&objects).len(), 3);
         assert_eq!(linux_calls(&objects), vec!["Discord"]);
-        // Without it: Firefox playing, Audacity recording, Kaona Player and Zoom idle are no call.
+        // Without it: Firefox playing, Audacity recording, Kaolu Player and Zoom idle are no call.
         let without: Vec<Value> = objects.iter().filter(|o| o["id"] != 91).cloned().collect();
         assert!(linux_calls(&without).is_empty());
         // Zoom's stream running: a call too, named by its binary.
@@ -469,7 +479,7 @@ mod tests {
         ] {
             assert!(is_call_on(name, true), "{name}");
         }
-        for name in ["kaona-player", "kaona-app", "WebKitWebProcess", "audacity", "obs", "pavucontrol"] {
+        for name in ["kaolu-player", "kao-player", "kaona-player", "kaona-app", "WebKitWebProcess", "audacity", "obs", "pavucontrol"] {
             assert!(!is_call_on(name, true), "{name}");
         }
         assert_eq!(shown("WEBRTC VoiceEngine", "Discord"), "Discord");

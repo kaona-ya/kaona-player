@@ -19,6 +19,7 @@ import { t } from './i18n.js';
 import { accountCover } from './share-card.js';
 import { cleanQuickConnectArgs } from '../kaona-client/index.js';
 import { strictOn, strictTrack } from './spotify-strict.js';
+import { BRAND } from '../config/brand.js';
 
 const HEARTBEAT_MS = 15000;
 const MAX_REFS = 120;
@@ -229,7 +230,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
         // Known to the library before the player asks (as « Reprendre » does).
         for (let i = 0; i < pairs.length; i += 6) await Promise.all(pairs.slice(i, i + 6).map((x) => library.playerTrack(x.id).catch(() => null)));
         const start = Math.max(0, pairs.findIndex((x) => x.i >= index));
-        p.playTracks(pairs.map((x) => x.id), start, 'connect', ctxTitle || 'Kaona Connect');
+        p.playTracks(pairs.map((x) => x.id), start, 'connect', ctxTitle || `${BRAND} Connect`);
         if (positionMs > 2000 && pairs[start].i === index && p._audio) {
             const wantedId = pairs[start].id;
             arriving = { id: wantedId, ms: positionMs + (positionAt ? Date.now() - positionAt : 0), at: Date.now() };
@@ -346,7 +347,7 @@ export function createConnect({ getPlayer, library, kaona, deviceName, kind = 'w
                 case 'prev': p.prev(); break;
                 case 'seek': p.seek(Number(c.args && c.args.seconds) || 0); break;
                 case 'volume': p.setVolume(Math.max(0, Math.min(1, Number(c.args && c.args.value)))); break;
-                case 'shuffle': if (!!p.state().shuffle !== !!(c.args && c.args.value) && p.toggleShuffle) { if (typeof globalThis.__kaonaShuffleBy === 'function') globalThis.__kaonaShuffleBy(`Kaona Connect, ${who}`); p.toggleShuffle(); } break;
+                case 'shuffle': if (!!p.state().shuffle !== !!(c.args && c.args.value) && p.toggleShuffle) { if (typeof globalThis.__kaonaShuffleBy === 'function') globalThis.__kaonaShuffleBy(`${BRAND} Connect, ${who}`); p.toggleShuffle(); } break;
                 // off → all → one → off: turned until it says the mode asked.
                 case 'repeat': for (let i = 0; i < 3 && p.cycleRepeat && (p.state().repeat || 'off') !== (c.args && c.args.mode); i++) p.cycleRepeat(); break;
                 case 'like': {

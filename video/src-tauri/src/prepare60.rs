@@ -678,7 +678,7 @@ pub fn mux_command(src: &Source, p: &Plan, input: &str, out: &Path, limit_second
     }
     a.extend([
         s("-metadata:s:v:0"),
-        s("title=1080p 59,94 i/s (Kaona)"),
+        s("title=1080p 59,94 i/s (Kaolu)"),
         s("-metadata:s:v:0"),
         s("BPS="),
         s("-metadata:s:v:0"),

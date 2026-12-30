@@ -11,6 +11,7 @@
 // the themes (themes.js), then a cog opens the settings (the sidebar's « Réglages » box is not shown
 // then).
 
+import { sheetReserve } from '../../player/sheet-bar.js';
 import { THEMES } from './themes.js';
 
 import { t, onLangChange } from './i18n.js';
@@ -93,6 +94,8 @@ export async function setupWindowControls(root, { mac = false, edges = false, th
     bar.append(buttons);
     root.append(bar);
     root.classList.add('is-frameless', 'has-winbar');
+    // On the sheet they stand on the bar's own line, which ends before them.
+    if (document.documentElement.classList.contains('k-sheet')) sheetReserve(buttons);
 
     // The middle button says what it will do.
     let full = false;

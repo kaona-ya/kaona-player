@@ -1,4 +1,4 @@
-// The client of kaona-api (dépôt kaonaya-studio/kaona-api). With a `baseUrl` it
+// The client of kaona-api (dépôt kaona-ya/kaona-api). With a `baseUrl` it
 // talks to the real API: a code sent by e-mail opens a session whose bearer
 // token is kept in the device's settings. Without one it is the mock the app
 // shipped with: signing in "works" at once and sync calls only count what they
@@ -12,6 +12,7 @@
 
 import { t } from '../app/i18n.js';
 import { pageFetch } from '../sources/answering.js';
+import { ACCOUNT_NAME } from '../config/brand.js';
 
 // Errors kaona-api names by a code (its moderation.js): their words in the app's language.
 const CODE_TEXT = { filtered: 'mod.filtered', suspended: 'mod.suspended' };
@@ -305,7 +306,7 @@ function createHttpClient({ db, base, fetchImpl }) {
         },
         // Signing in from a device already signed in (kaona-api src/pairing.js):
         // the new device shows the code and polls, the other one approves it.
-        // `app`: the session opened is Kaona Player's own (kaona-api's list of apps), not the account's whole key.
+        // `app`: the session opened is Kaolu Player's own (kaona-api's list of apps), not the account's whole key.
         async startDeviceSignIn({ device } = {}) {
             const r = await call('POST', '/v1/auth/device-code', { body: { device, app: 'kaona-player' }, auth: false });
             return { code: r.code, pollToken: r.pollToken, expiresAt: r.expiresAt, interval: r.interval || 2 };
@@ -513,7 +514,7 @@ function createHttpClient({ db, base, fetchImpl }) {
         // read of it (no session: the room's token, its own random id `g`).
         async togetherState(roomId, state) { needSession(); return call('PUT', `/v1/together/rooms/${encodeURIComponent(roomId)}/state`, { body: state }); },
         async togetherGuestState(roomId, token, g) { return call('GET', `/v1/together/rooms/${encodeURIComponent(roomId)}/state?t=${encodeURIComponent(token)}&g=${encodeURIComponent(g)}`, { auth: false }); },
-        // Jam Kaona (/v1/jam, docs/JAM-KAONA.md): no Kaona ID needed. The room opens with the
+        // Jam Kaona (/v1/jam, docs/JAM-KAONA.md): no Kaolu Account needed. The room opens with the
         // token of kaona-api's own Jellyfin (kept by kaona-api for the room's life, never sent to a guest),
         // then answers to its own host token (Authorization: Jam …), kept in memory only.
         async jamOpen({ serverId, token }) { return call('POST', '/v1/jam/rooms', { body: { serverId, token }, auth: false }); },
@@ -566,7 +567,7 @@ function createHttpClient({ db, base, fetchImpl }) {
             return call('GET', `/v1/music/artist-photo?${q}`);
         },
         async lastfmArtist(name) { needSession(); return call('GET', `/v1/lastfm/artist?name=${encodeURIComponent(name)}`); },
-        // The Kaona Player profile (kaona-api profiles.js) and the video journal (journal.js, Letterboxd's too).
+        // The Kaolu Player profile (kaona-api profiles.js) and the video journal (journal.js, Letterboxd's too).
         async profile(handle) { needSession(); return call('GET', `/v1/u/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`); },
         async putProfile(body) {
             needSession();
@@ -673,6 +674,9 @@ function createHttpClient({ db, base, fetchImpl }) {
         // Songs like a song from a frontier model (kaona-api ai.js): the ones it has a key for, then one's picks.
         async aiProviders() { needSession(); return call('GET', '/v1/ai/providers'); },
         async aiSimilar({ provider, artist, title } = {}) { needSession(); return call('GET', '/v1/ai/similar' + query({ provider, artist, title })); },
+        /// Songs like a song, from kaona-api's own index (similar.js, administrator only): { seed, fans, gems }, each
+        /// [{ title, artist, cover }]; seed null when it does not know the song.
+        async similarSongs({ artist, title } = {}) { needSession(); return call('GET', '/v1/similar' + query({ artist, title })); },
         async deezerSimilar({ artist, title } = {}) { needSession(); return call('GET', '/v1/deezer/similar' + query({ artist, title })); },
         /// The same label, the same style (Discogs, kaona-api's token): { configured, seed, songs: [{ title, artist, by, label, style, year }] }.
         async discogsSimilar({ artist, title } = {}) { needSession(); return call('GET', '/v1/discogs/similar' + query({ artist, title })); },
@@ -838,14 +842,14 @@ function createMockClient({ db, accountStore }) {
         // Messages and links need the real kaona-api: the demo has nobody to write to.
         async inbox() { return { conversations: [], demo: true }; },
         async inboxUnread() { return { count: 0, latestAt: 0, latest: null, demo: true }; },
-        async shareLink() { throw Object.assign(new Error('Partager demande un Kaona ID'), { status: 503 }); },
-        async sendMessage() { throw Object.assign(new Error('Partager demande un Kaona ID'), { status: 503 }); },
+        async shareLink() { throw Object.assign(new Error(`Partager demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sendMessage() { throw Object.assign(new Error(`Partager demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
         features: () => ({ spotify: false }),
         isAdmin: () => null,
         async refreshAccount() { return { spotify: false }; },
         async terms() { return { version: 1, accepted: true, demo: true }; },
         async acceptTerms(version) { return { version, accepted: true, demo: true }; },
-        async report() { throw Object.assign(new Error('Signaler demande un Kaona ID'), { status: 503 }); },
+        async report() { throw Object.assign(new Error(`Signaler demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
         setTermsHook() {},
         async signOut() {
             session = null;
@@ -877,20 +881,20 @@ function createMockClient({ db, accountStore }) {
         async reactActivity() { return { reactions: [], demo: true }; },
         // Lot 5: nobody to listen with nor to share a playlist with in the demo.
         async myDuos() { return { sessions: [], demo: true }; },
-        async duoStart() { throw Object.assign(new Error('Écouter ensemble demande un Kaona ID'), { status: 503 }); },
-        async duoAnswer() { throw Object.assign(new Error('Écouter ensemble demande un Kaona ID'), { status: 503 }); },
+        async duoStart() { throw Object.assign(new Error(`Écouter ensemble demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async duoAnswer() { throw Object.assign(new Error(`Écouter ensemble demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
         async duoEnd() { return { ok: true, demo: true }; },
-        async duoPlayback() { throw Object.assign(new Error('Écouter ensemble demande un Kaona ID'), { status: 503 }); },
-        async duoReady() { throw Object.assign(new Error('Écouter ensemble demande un Kaona ID'), { status: 503 }); },
-        async duoRead() { throw Object.assign(new Error('Écouter ensemble demande un Kaona ID'), { status: 404 }); },
+        async duoPlayback() { throw Object.assign(new Error(`Écouter ensemble demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async duoReady() { throw Object.assign(new Error(`Écouter ensemble demande un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async duoRead() { throw Object.assign(new Error(`Écouter ensemble demande un ${ACCOUNT_NAME.fr}`), { status: 404 }); },
         async sharedPlaylists() { return { playlists: [], demo: true }; },
-        async sharedPlaylist() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 404 }); },
-        async sharedCreate() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
-        async sharedAdd() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
-        async sharedRemove() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
-        async sharedMove() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
-        async sharedRename() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
-        async sharedDelete() { throw Object.assign(new Error('Les playlists communes demandent un Kaona ID'), { status: 503 }); },
+        async sharedPlaylist() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 404 }); },
+        async sharedCreate() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sharedAdd() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sharedRemove() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sharedMove() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sharedRename() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
+        async sharedDelete() { throw Object.assign(new Error(`Les playlists communes demandent un ${ACCOUNT_NAME.fr}`), { status: 503 }); },
         // The demo keeps no hearts and no listens to read back: it answers as a
         // kaona-api without the route does, and account-history.js asks no more.
         async getSourceRows() { throw Object.assign(new Error(t('kaonaClient.http', { status: 404 })), { status: 404 }); },

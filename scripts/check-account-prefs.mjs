@@ -1,4 +1,4 @@
-// What lived on the device only and follows the Kaona ID (src/app/account-prefs.js,
+// What lived on the device only and follows the Kaolu Account (src/app/account-prefs.js,
 // timed-map.js, portable-keys.js): the maps merge entry by entry, a song is
 // named by its source, and the app removed, installed again and signed in
 // finds it all, with the real settings-sync.js against an account that has

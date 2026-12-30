@@ -8,16 +8,18 @@ import androidx.media3.exoplayer.ExoPlayer
 import org.json.JSONObject
 import java.io.OutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /**
- * Bornes du serveur d'[AudioShare], à part pour être testées sans Android. Sans jeton d'appairage, par choix (voir
- * [AudioShare]) : réseau local et adresses privées seulement, port fixe, et seule la position de lecture du film
- * en cours est donnée. Ces bornes tiennent un appareil du réseau qui enverrait trop, ou rien.
+ * Bornes et adresses du serveur d'[AudioShare], à part pour être testées sans Android. Ces bornes tiennent un
+ * appareil du réseau qui enverrait trop, ou rien.
  */
 internal object ShareRequest {
     /** Ligne de requête et en-têtes ensemble, au plus (les sorties du PC tiennent en quelques Kio). */
@@ -53,6 +55,26 @@ internal object ShareRequest {
             }
         }
     }
+
+    /** Un jeton neuf : 32 chiffres hexadécimaux. */
+    fun newToken(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+    /**
+     * Ce que demande la ligne de requête : « sync » (le flux de position), ou ce qui suit « d= » (les sorties du PC),
+     * précédé de « outputs: ». Null si l'adresse ne porte pas le [token] du partage en cours.
+     */
+    fun wanted(line: String, token: String): String? {
+        val parts = line.split(' ')
+        if (parts.size != 3 || parts[0] != "GET" || token.isEmpty()) return null
+        val path = parts[1].substringBefore('?')
+        val given = path.substringAfterLast('/')
+        if (!MessageDigest.isEqual(given.toByteArray(), token.toByteArray())) return null
+        return when (path.removeSuffix("/$given")) {
+            "/sync" -> "sync"
+            "/outputs" -> "outputs:" + parts[1].substringAfter("?d=", "")
+            else -> null
+        }
+    }
 }
 
 /**
@@ -60,15 +82,14 @@ internal object ShareRequest {
  * un autre appareil Kaona du réseau local (le PC et ses enceintes, son casque Bluetooth) joue la même
  * piste audio, calée sur la position diffusée ici.
  *
- * Ici, un petit serveur HTTP sur le réseau local (port 47830) : GET /sync tient une connexion ouverte
+ * Ici, un petit serveur HTTP sur l'adresse du réseau local (port 47830) : GET /sync/<jeton> tient une connexion ouverte
  * (text/event-stream) et y écrit, cinq fois par seconde, la position de la lecture, l'état lecture/pause,
  * la vitesse, l'heure de la box (horloge monotone, en ms) et le décalage voulu par l'utilisateur. Le PC en
  * déduit l'écart entre les deux horloges et règle sa lecture (src/app/audio-follow.js).
  *
- * Choix assumé : pas de jeton d'appairage entre le PC et la box. Le serveur n'écoute que sur un port fixe du réseau
- * local et refuse toute adresse qui n'est pas privée ; il ne donne que la position de lecture du film en cours
- * (rien sur le film lui-même, ni sur le compte), et ne reçoit que la liste des sorties audio du PC. Un appareil du
- * même réseau local peut donc lire cette position : c'est accepté.
+ * Le jeton est tiré à chaque partage. Le PC le reçoit avec l'adresse du flux, par le serveur Jellyfin où les deux
+ * appareils sont connectés ; sans lui, le serveur répond 404. Il ne donne que la position de lecture du film en
+ * cours, et ne reçoit que la liste des sorties audio du PC.
  */
 object AudioShare {
     private const val TAG = "KaonaAudioShare"
@@ -79,10 +100,14 @@ object AudioShare {
     @Volatile private var delayMs = 0
     @Volatile private var snapshot = JSONObject()
     // Les sorties audio de l'appareil qui écoute (le PC) : { current, list: [{ name, label }] }, qu'il
-    // envoie lui-même par GET /outputs?d=… ; la page de la box les propose sous « Écouter sur ».
+    // envoie lui-même par GET /outputs/<jeton>?d=… ; la page de la box les propose sous « Écouter sur ».
     @Volatile var peerOutputs = ""
         private set
+    /** Un appareil lit le flux de position. */
+    val followed get() = clients.isNotEmpty()
     private var server: ServerSocket? = null
+    @Volatile private var token = ""
+    private var address = ""
     private val clients = CopyOnWriteArrayList<OutputStream>()
     private val main = Handler(Looper.getMainLooper())
     private var playerRef: () -> ExoPlayer? = { null }
@@ -124,22 +149,27 @@ object AudioShare {
         }
     }
 
-    /** Démarre (ou garde) le serveur ; rend « ip:port » à donner au PC. */
+    /** Démarre (ou garde) le serveur ; rend « ip:port/sync/<jeton> » à donner au PC, « » s'il ne peut pas démarrer. */
     fun start(player: () -> ExoPlayer?): String {
         playerRef = player
         if (!active) {
-            active = true
-            main.post(tick)
-            try {
-                val s = ServerSocket(PORT)
-                server = s
-                thread(name = "kaona-audio-share", isDaemon = true) { acceptLoop(s) }
-                thread(name = "kaona-audio-share-out", isDaemon = true) { writeLoop() }
+            val ip = lanAddress()
+            if (ip.isEmpty()) return ""
+            val s = try {
+                ServerSocket(PORT, ShareRequest.MAX_CLIENTS, InetAddress.getByName(ip))
             } catch (e: Exception) {
                 Log.w(TAG, "Serveur impossible : ${e.message}")
+                return ""
             }
+            token = ShareRequest.newToken()
+            address = ip
+            server = s
+            active = true
+            main.post(tick)
+            thread(name = "kaona-audio-share", isDaemon = true) { acceptLoop(s) }
+            thread(name = "kaona-audio-share-out", isDaemon = true) { writeLoop() }
         }
-        return "${lanAddress()}:$PORT"
+        return "$address:$PORT/sync/$token"
     }
 
     fun setDelay(ms: Int) {
@@ -153,6 +183,7 @@ object AudioShare {
         peerOutputs = ""
         broadcast()
         active = false
+        token = ""
         main.removeCallbacks(tick)
         try { server?.close() } catch (_: Exception) {}
         server = null
@@ -172,7 +203,7 @@ object AudioShare {
             thread(isDaemon = true) {
                 try {
                     sock.tcpNoDelay = true
-                    // La requête : GET /sync (le flux de position) ou GET /outputs?d=… (les sorties du PC).
+                    // La requête : le flux de position, ou les sorties du PC.
                     // Lue en 15 s et 32 Kio au plus : un appareil du réseau qui n'envoie
                     // rien, ou sans fin, ne tient plus un fil de la box.
                     sock.soTimeout = ShareRequest.READ_TIMEOUT_MS
@@ -182,11 +213,17 @@ object AudioShare {
                         return@thread
                     }
                     val out = sock.getOutputStream()
-                    val path = first.split(' ').getOrNull(1).orEmpty()
-                    if (path.startsWith("/outputs?d=")) {
-                        val d = java.net.URLDecoder.decode(path.removePrefix("/outputs?d="), "UTF-8")
+                    val wanted = ShareRequest.wanted(first, token)
+                    if (wanted == null) {
+                        out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.flush()
+                        sock.close()
+                        return@thread
+                    }
+                    if (wanted.startsWith("outputs:")) {
+                        val d = java.net.URLDecoder.decode(wanted.removePrefix("outputs:"), "UTF-8")
                         if (d.length < 8000) peerOutputs = d
-                        out.write("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".toByteArray())
                         out.flush()
                         sock.close()
                         return@thread

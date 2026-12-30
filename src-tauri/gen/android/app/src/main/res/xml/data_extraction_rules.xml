@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Rien ne quitte l'appareil, ni par la sauvegarde Google ni par le transfert d'un téléphone à l'autre
      (Android 12 et plus : allowBackup="false" ne coupe plus ce transfert). Les bases et les préférences
-     portent des jetons : session Kaona ID, serveurs Jellyfin et Subsonic, adresses de flux. -->
+     portent des jetons : session Kaolu Account, serveurs Jellyfin et Subsonic, adresses de flux. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

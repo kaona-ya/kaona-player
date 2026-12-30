@@ -2,7 +2,7 @@
 //!
 //!   cargo run --example prepare60 -- <film> <sortie.mkv> [--chunks N] [--chunk-seconds S] [--keep] [--cq Q] [--kbps K] [--pause-at S --pause-for S] [--live]
 //!
-//! The pack: KAONA_SMOOTH_PACK (default %LOCALAPPDATA%\Kaona Player\smooth-pack), the engines: KAONA_SMOOTH_ENGINES
+//! The pack: KAONA_SMOOTH_PACK (default %LOCALAPPDATA%\Kaolu Player\smooth-pack), the engines: KAONA_SMOOTH_ENGINES
 //! (a folder with kaona-rife.json), ffmpeg: KAONA_FFMPEG or the PATH.
 
 use kaona_video_lib::prepare60::*;
@@ -17,7 +17,11 @@ fn main() {
     let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     let pack = std::env::var_os("KAONA_SMOOTH_PACK")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Kaona Player").join("smooth-pack"));
+        .unwrap_or_else(|| {
+            let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
+            let at = |name: &str| base.join(name).join("smooth-pack");
+            ["Kaolu Player", "Kao Player", "Kaona Player"].into_iter().map(at).find(|p| p.is_dir()).unwrap_or_else(|| at("Kaolu Player"))
+        });
     let runtime = ["runtime-r79", "runtime"].iter().map(|r| pack.join(r)).find(|r| r.exists()).expect("runtime du pack");
     let (ffmpeg, ffprobe) = find_ffmpeg(Some(&pack)).expect("ffmpeg");
     let tools = Tools {

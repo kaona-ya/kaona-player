@@ -1,6 +1,6 @@
 // The administrator's Spotify playlists as Kaona playlists in Kaona's folder, kept in step with Spotify: he
 // may reorder them, add SoundCloud songs; a song added to a Spotify playlist comes into its Kaona playlist,
-// as for the liked songs. His alone (his Kaona ID), and only on a device where his Spotify is linked.
+// as for the liked songs. His alone (his Kaolu Account), and only on a device where his Spotify is linked.
 //
 // From Spotify: a song added on Spotify comes into its Kaona playlist; what he takes out in Kaona does not come
 // back (only a song added on Spotify after it does). Its name follows Spotify's when the playlist is renamed
@@ -339,7 +339,7 @@ export function explainLine(title, e) {
     if (e.unavailable) parts.push(`${e.unavailable} titre(s) retiré(s) du catalogue, gardé(s) par leur nom`);
     if (e.missing) parts.push(`${e.missing} ligne(s) vide(s), sans nom`);
     if (e.notRead) parts.push(`${e.notRead} ligne(s) non lue(s)`);
-    return `${title} : ${e.total} à Spotify, ${e.copy} dans Kaona` + (parts.length ? ` (${parts.join(', ')})` : '');
+    return `${title} : ${e.total} à Spotify, ${e.copy} dans Kaolu` + (parts.length ? ` (${parts.join(', ')})` : '');
 }
 
 /**
@@ -523,7 +523,7 @@ export function createSpotifyMirror({ library, kaona, db, wait = (ms) => new Pro
             await db.settings.set(SNAPS_KEY, snaps);
         }
         if (gapsChanged) await db.settings.set(GAPS_KEY, gaps).catch(() => {});
-        if (out.made || out.added) log(`copies Kaona de Spotify : ${out.made} créée(s), ${out.added} titre(s) ajouté(s)`);
+        if (out.made || out.added) log(`copies Kaolu de Spotify : ${out.made} créée(s), ${out.added} titre(s) ajouté(s)`);
         return out;
     }
 

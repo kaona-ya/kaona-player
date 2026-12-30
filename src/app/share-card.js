@@ -7,6 +7,8 @@
 //
 // Pure: no DOM, read by the Node checks (scripts/check-share.mjs).
 
+import { LINK_SCHEMES } from '../config/brand.js';
+
 export const KINDS = ['track', 'album', 'artist', 'playlist', 'film', 'series'];
 export const SECRET_PARAMS = /^(u|t|s|p|token|api_key|apikey|x-emby-token|x-mediabrowser-token|x-plex-token|access_token)$/i;
 
@@ -165,8 +167,9 @@ export function cardTarget(card) {
     }
 }
 
-/** A link of Kaona to a shared card: kaona://k/<code>, kaonaplayer://k/<code> or the public page's address. */
+const CARD_LINK = new RegExp(`^(?:${LINK_SCHEMES.join('|')})://k/([A-Za-z0-9]{10})\\b`, 'i');
+/** A link of Kaona to a shared card: kaoluplayer://k/<code>, an older scheme, or the public page's address. */
 export function shareCodeOf(url) {
-    const m = /^(?:kaona|kaonaplayer):\/\/k\/([A-Za-z0-9]{10})\b/i.exec(String(url || '')) || /^https:\/\/[^/]+\/k\/([A-Za-z0-9]{10})(?:[?#]|$)/.exec(String(url || ''));
+    const m = CARD_LINK.exec(String(url || '')) || /^https:\/\/[^/]+\/k\/([A-Za-z0-9]{10})(?:[?#]|$)/.exec(String(url || ''));
     return m ? m[1] : '';
 }

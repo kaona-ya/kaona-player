@@ -71,7 +71,7 @@ export function notifTests() {
         for (const x of p) assert.ok(x.path.startsWith('/') && !/token|api_key/i.test(x.path), 'un chemin, sans secret');
         assert.deepEqual(core.plan({ config, settings: { episodes: false, requests: false }, now: T0 }), []);
         assert.deepEqual(core.plan({ config: { kaona: {} }, settings: both, now: T0 }).map((x) => x.key), ['requests'], 'sans Jellyfin : les demandes seules');
-        assert.deepEqual(core.plan({ config: { jellyfin: config.jellyfin }, settings: both, now: T0 }).map((x) => x.key), ['nextup', 'favorites', 'episodes'], 'sans Kaona ID : les épisodes seuls');
+        assert.deepEqual(core.plan({ config: { jellyfin: config.jellyfin }, settings: both, now: T0 }).map((x) => x.key), ['nextup', 'favorites', 'episodes'], 'sans Kaolu Account : les épisodes seuls');
     }
 
     // ---- Épisodes : le premier relevé retient, sans rien annoncer
@@ -298,12 +298,12 @@ export function notifTests() {
         assert.ok(Math.abs((T0 - a.playbackStart) / (a.playbackEnd - a.playbackStart) - 0.42) < 1e-6, 'la barre est à 42 % maintenant');
         assert.equal(a.staleAt, T0 + 4320000);
         assert.equal(core.activity({ ...dl, etaSec: null }, T0).playbackEnd, 0, 'sans estimation, pas de compte à rebours');
-        assert.equal(core.activity({ ...dl, stage: 'rangement' }, T0).subtitle, 'Arrivée sur Kaona…');
+        assert.equal(core.activity({ ...dl, stage: 'rangement' }, T0).subtitle, 'Arrivée sur Kaolu…');
         assert.equal(core.activity({ ...dl, stage: 'attente', progress: 0 }, T0).subtitle, 'En attente…');
         assert.equal(core.activity({ ...dl, stage: 'probleme', problem: 'Aucune source' }, T0).subtitle, 'Problème : Aucune source');
         assert.equal(core.activity({ ...dl, type: 'tv', episodes: { total: 10, done: 3 } }, T0).subtitle, '48,9 Go restants · 23 Mo/s · 3 épisodes sur 10');
         const done = core.activity({ ...dl, stage: 'disponible' }, T0);
-        assert.deepEqual([done.action, done.done, done.subtitle], ['end', true, 'Disponible sur Kaona']);
+        assert.deepEqual([done.action, done.done, done.subtitle], ['end', true, 'Disponible sur Kaolu']);
         assert.equal(core.activity({ ...dl, stage: 'inconnu' }, T0), null);
         // Premier relevé : les activités, rien d'annoncé.
         const r1 = core.decide({ config, settings: follow, now: T0, responses: { progress: prog([dl, { tmdbId: 701, type: 'movie', title: 'Déjà là', stage: 'disponible' }]) } });
@@ -463,7 +463,7 @@ export async function notifLinkTests() {
         sent.length = 0;
         list = [{ ...dl, stage: 'disponible' }];
         await ra.tick();
-        assert.deepEqual(sent.map((m) => [m.action, m.done, m.subtitle]), [['end', true, 'Disponible sur Kaona']]);
+        assert.deepEqual(sent.map((m) => [m.action, m.done, m.subtitle]), [['end', true, 'Disponible sur Kaolu']]);
         assert.deepEqual(saved, []);
         sent.length = 0;
         const broken = createRequestActivities({ load: async () => { throw new Error('hors ligne'); }, send: (m) => sent.push(m), readStarted: async () => ['req:movie:1'], saveStarted: async () => {} });

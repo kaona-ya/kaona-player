@@ -122,7 +122,7 @@ export async function viewConcerts({ concerts, platform, toast, go }) {
             case 'list': drawList(out.events); break;
             case 'loading': if (!hasList()) body.replaceChildren(h('p', { class: 'muted' }, t('concerts.loading'))); break;
             case 'demo': body.replaceChildren(emptyBox(t('concerts.demo'))); break;
-            case 'signedOut': body.replaceChildren(emptyBox(t('concerts.signedOut'), h('button', { type: 'button', class: 'btn btn--primary', onclick: () => go('/settings') }, t('concerts.signIn')))); break;
+            case 'signedOut': body.replaceChildren(emptyBox(t('concerts.signedOut'), h('button', { type: 'button', class: 'btn btn--primary', onclick: () => go('/settings?tab=general') }, t('concerts.signIn')))); break;
             case 'noPlace': body.replaceChildren(emptyBox(t('concerts.noPlace'))); break;
             case 'notConfigured': body.replaceChildren(emptyBox(t('concerts.notConfigured'))); break;
             case 'notDeployed': body.replaceChildren(emptyBox(t('concerts.notDeployed'))); break;

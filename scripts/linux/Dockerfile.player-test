@@ -1,4 +1,4 @@
-# Kaona Player's Linux trials (scripts/linux-player.mjs --image, image
+# Kaolu Player's Linux trials (scripts/linux-player.mjs --image, image
 # kaona-player-linux-test): Ubuntu 24.04 as on Lucas's NAS, what the app needs
 # to run (WebKitGTK, GTK, libmpv2, GStreamer), a virtual screen (Xvfb) with a
 # window manager (openbox: moving, maximizing and resizing are its work), and

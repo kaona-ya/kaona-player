@@ -40,6 +40,11 @@ export function externalGroups(results, local = []) {
 }
 
 /**
+ * Un titre se demande quand le serveur ne l'a pas : jamais vu (aucun statut), là en partie (4), ou effacé depuis (7).
+ */
+export const askable = (status) => !status || status === 4 || status === 7;
+
+/**
  * L'ordre des sections de la recherche : toujours « Déjà sur Kaona » en premier (même vide, pour que la
  * page ne saute pas quand la suite arrive), puis « Pas encore sur Kaona » si Seerr est joignable.
  */

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Paquet MSIX x64 de Kaona Player pour le Microsoft Store (Partner Center).
-// Procédure complète : a-lire/store-msix-kaona-player.md. Même architecture que Kaona Frame
+// Paquet MSIX x64 de Kaolu Player pour le Microsoft Store (Partner Center).
+// Procédure complète : a-lire/store-msix-kaona-player.md. Même architecture que Kaolu Lab
 // (kaona-darkroom 864d9a6), adaptée à l'assemblage du Player.
 //
 // Ne touche pas au build NSIS (release-player.mjs) : le paquet se fait à part, dans src-tauri/target/msix/,
-// à partir de l'exécutable de release `kaona-player.exe` (tauri build --no-bundle, configs du Player),
+// à partir de l'exécutable de release `kaolu-player.exe` (tauri build --no-bundle, configs du Player),
 // de src-tauri/lib/ (libmpv-2.dll, mkvmerge.exe, mediainfo.exe et leurs licences, posés par
 // vendor-video.mjs), du modèle src-tauri/msix/AppxManifest.xml et de src-tauri/msix/Assets/
 // (scripts/make-msix-assets.py). Rien n'est publié.
 //
 //   node scripts/build-msix.mjs [options]
 //     --version <x.y.z[-n]>           version du Player (défaut : celle de tauri.conf.json)
-//     --skip-build                    réutilise src-tauri/target/release/kaona-player.exe et dist-player/
+//     --skip-build                    réutilise src-tauri/target/release/kaolu-player.exe et dist-player/
 //     --identity-name <Name>          Identity Name de Partner Center   (KAONA_MSIX_IDENTITY_NAME)
 //     --publisher <CN=…>              Publisher de Partner Center       (KAONA_MSIX_PUBLISHER)
 //     --publisher-display-name <txt>  PublisherDisplayName              (KAONA_MSIX_PUBLISHER_DISPLAY_NAME)
@@ -25,6 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { localConfigArgs, localEnv } from './local-config.mjs';
+import { withoutPublishSecrets } from './publish-target.mjs';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -116,14 +117,14 @@ export function fileTypeAssociations(assocs) {
     return out.join('\n');
 }
 
-/** Schémas du lien profond (plugins.deep-link.desktop.schemes) → uap:Protocol : `kaona:` arrive en argument. */
+/** Schémas du lien profond (plugins.deep-link.desktop.schemes) → uap:Protocol : `kaoluplayer:` et les plus anciens arrivent en argument. */
 export function protocols(schemes) {
     return [...new Set((schemes || []).map((s) => String(s).toLowerCase()))]
         .filter((s) => /^[a-z][a-z0-9.+-]{1,38}$/.test(s))
         .map((s) => [
             '        <uap:Extension Category="windows.protocol">',
             `          <uap:Protocol Name="${xml(s)}">`,
-            '            <uap:DisplayName>Kaona Player</uap:DisplayName>',
+            '            <uap:DisplayName>Kaolu Player</uap:DisplayName>',
             '          </uap:Protocol>',
             '        </uap:Extension>',
         ].join('\n'))
@@ -153,8 +154,9 @@ function findSdkBin() {
     return '';
 }
 
+// No child gets a release key or a publication token: the build runs the code of every dependency.
 function run(exe, args, label, env = process.env) {
-    const res = spawnSync(exe, args, { cwd: root, stdio: 'inherit', env });
+    const res = spawnSync(exe, args, { cwd: root, stdio: 'inherit', env: withoutPublishSecrets(env) });
     if (res.status !== 0) fail(`${label} a échoué (code ${res.status ?? res.error?.message})`);
 }
 
@@ -180,7 +182,7 @@ async function main() {
     if (!sdk) fail('SDK Windows introuvable (makeappx.exe + makepri.exe). Installer le Windows SDK ou définir WINDOWS_SDK_BIN.');
 
     // 1. Exécutable de release du Player (les deux cadres embarqués), sans installeur : le NSIS n'est pas touché.
-    const exeName = `${playerWin.mainBinaryName || 'kaona-player'}.exe`;
+    const exeName = `${playerWin.mainBinaryName || 'kaolu-player'}.exe`;
     const targetDir = path.resolve(root, 'src-tauri', process.env.CARGO_TARGET_DIR || 'target');
     const exePath = path.join(targetDir, 'release', exeName);
     if (!flag('skip-build')) {
@@ -229,7 +231,7 @@ async function main() {
 
     // 3. Manifeste.
     const languages = manifestLanguages(fs.readFileSync(path.join(root, 'src', 'app', 'i18n.js'), 'utf8'));
-    const description = 'Music and video player: local files, Jellyfin, Subsonic and your Kaona ID, in one app.';
+    const description = 'Music and video player: local files, Jellyfin, Subsonic and your Kaolu Account, in one app.';
     const manifest = renderManifest(
         fs.readFileSync(path.join(root, 'src-tauri', 'msix', 'AppxManifest.xml'), 'utf8'),
         {

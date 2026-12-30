@@ -7,6 +7,9 @@
 // (Ctrl B) », shows the shortcut in its own small box. The sidebar folded into a rail of icons
 // (look-uppwind.js, html.lk-folded): each entry shows its hidden name.
 //
+// An element marked data-tip-now (the marks of the folded playlists' bar, playlists-sidebar.js) shows it at once, and
+// when the keyboard reaches it too.
+//
 // Beside the element when it stands in a narrow column at the window's edge (the rail), else under
 // it, or above when there is no room under it; always inside the window.
 
@@ -48,7 +51,7 @@ export function placeTip(rect, size, view, { side = false, rtl = false } = {}) {
 
 /** A narrow column at the window's left or right edge (the rail, a folded sidebar). */
 function inEdgeColumn(el) {
-    const col = el.closest('.lk-rail, .kaona__side, nav');
+    const col = el.closest('.lk-rail, .kaona__side, .plpanel, nav');
     if (!col) return false;
     const r = col.getBoundingClientRect();
     return r.width <= 96 && (r.left < 120 || r.right > window.innerWidth - 120);
@@ -131,8 +134,17 @@ export function installTooltips(doc = typeof document !== 'undefined' ? document
         hide();
         if (!el || el.closest('.k-tip, iframe') || !take(el)) return;
         target = el;
-        timer = setTimeout(show, Date.now() - lastShown < WARM_MS ? 0 : DELAY_MS);
+        timer = setTimeout(show, el.dataset.tipNow || Date.now() - lastShown < WARM_MS ? 0 : DELAY_MS);
     };
+    const onFocus = (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('[data-tip-now]') : null;
+        if (!el || el === target || !el.matches(':focus-visible')) return;
+        hide();
+        if (!take(el)) return;
+        target = el;
+        show();
+    };
+    const onLeave = () => { if (target && target.dataset.tipNow) hide(); };
     const onOut = (e) => {
         if (!target) return;
         const to = e.relatedTarget;
@@ -142,6 +154,8 @@ export function installTooltips(doc = typeof document !== 'undefined' ? document
     const onBlur = () => hide();
     doc.addEventListener('pointerover', onOver, true);
     doc.addEventListener('pointerout', onOut, true);
+    doc.addEventListener('focusin', onFocus, true);
+    doc.addEventListener('focusout', onLeave, true);
     doc.addEventListener('pointerdown', onBlur, true);
     doc.addEventListener('keydown', onBlur, true);
     doc.addEventListener('wheel', onBlur, { capture: true, passive: true });
@@ -152,6 +166,8 @@ export function installTooltips(doc = typeof document !== 'undefined' ? document
         tip.remove();
         doc.removeEventListener('pointerover', onOver, true);
         doc.removeEventListener('pointerout', onOut, true);
+        doc.removeEventListener('focusin', onFocus, true);
+        doc.removeEventListener('focusout', onLeave, true);
         doc.removeEventListener('pointerdown', onBlur, true);
         doc.removeEventListener('keydown', onBlur, true);
         doc.removeEventListener('wheel', onBlur, { capture: true });

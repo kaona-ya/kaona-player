@@ -496,7 +496,7 @@ export async function jellyfinRelayTests(test) {
         } finally { await sc.end(); }
     });
 
-    await test('jellyfin relay: inside Kaona Player, a server connected by itself keeps its music off', async () => {
+    await test('jellyfin relay: inside Kaolu Player, a server connected by itself keeps its music off', async () => {
         const sc = scenario('qc-relay-music@example.org');
         const jf = fakeJellyfin({ users: { lucas: { pw: 'sesame', admin: true } } });
         const fetchImpl = network({ 'movies.example.org': jf });

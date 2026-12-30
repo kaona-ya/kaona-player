@@ -1465,7 +1465,7 @@ pub fn mpv_get_state(state: tauri::State<'_, MpvState>) -> Result<MpvTelemetry, 
 // the decoder and gpu-next: RIFE v4.6 on an Nvidia card (vs-mlrt, TensorRT), MVTools on the processor
 // otherwise. Subtitles are drawn by mpv after the filter, as always. Nothing of it is in the app: the « pack »
 // (VapourSynth R79 + embedded Python, vs-mlrt with TensorRT, the RIFE model) is a folder of its own:
-//   KAONA_SMOOTH_PACK, else `pack` in <données>/smooth/settings.json, else %LOCALAPPDATA%\Kaona Player\smooth-pack
+//   KAONA_SMOOTH_PACK, else `pack` in <données>/smooth/settings.json, else %LOCALAPPDATA%\Kaolu Player\smooth-pack
 //   <pack>\runtime-r79 (or runtime)\python.exe, Lib\site-packages\vapoursynth\vsscript.dll (R79: vs-mlrt's
 //   vstrt.dll uses VapourSynth's API 3, which R80 dropped)
 //   <pack>\vsmlrt\vstrt.dll, vsmlrt.py, models\rife\rife_v4.6.onnx, vsmlrt-cuda\trtexec.exe
@@ -1804,7 +1804,11 @@ fn smooth_pack_dir(app: &AppHandle) -> PathBuf {
         return PathBuf::from(p);
     }
     std::env::var_os("LOCALAPPDATA")
-        .map(|d| PathBuf::from(d).join("Kaona Player").join("smooth-pack"))
+        .map(|d| {
+            // The pack stays where it was installed: under a former name of the app too, the latest first.
+            let at = |name: &str| PathBuf::from(&d).join(name).join("smooth-pack");
+            ["Kaolu Player", "Kao Player", "Kaona Player"].into_iter().map(at).find(|p| p.is_dir()).unwrap_or_else(|| at("Kaolu Player"))
+        })
         .unwrap_or_else(|| PathBuf::from("smooth-pack"))
 }
 
@@ -2052,7 +2056,7 @@ pub fn smooth_local_set(
     let m = ensure_context(&mut guard, &app)?;
     let status = smooth_status_of(&app, true);
     if status.needs_restart {
-        return Err("Le pack Smooth est arrivé après le lecteur : relancer Kaona pour l’utiliser".into());
+        return Err("Le pack Smooth est arrivé après le lecteur : relancer Kaolu Player pour l’utiliser".into());
     }
     if status.available.is_empty() {
         return Err(if status.pack_present { "Pack Smooth incomplet".into() } else { "Pack Smooth absent".into() });

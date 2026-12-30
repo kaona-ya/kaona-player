@@ -8,4 +8,3 @@
 .vinbox__dot[hidden] { display: none; }
 /* Où Kaona Music dessine sa boîte et le Hub (inbox-video.js, 25 nov.) : leur racine d'ombre porte leur allure. */
 .vinbox-host { display: contents; }
-.vhub-host { display: block; min-height: 60vh; }

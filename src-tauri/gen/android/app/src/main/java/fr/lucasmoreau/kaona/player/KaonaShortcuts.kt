@@ -52,7 +52,7 @@ object KaonaShortcuts {
   }
 
   private fun shortcut(context: Context, key: String, it: JSONObject, cover: Bitmap?): ShortcutInfo {
-    val title = it.optString("title").ifEmpty { "Kaona" }
+    val title = it.optString("title").ifEmpty { "Kaolu Player" }
     val sub = it.optString("sub")
     return ShortcutInfo.Builder(context, key)
       .setShortLabel(title.take(24))

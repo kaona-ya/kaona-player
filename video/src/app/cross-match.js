@@ -1,4 +1,4 @@
-// Kaona Player, recommandations croisées (cross.js), les parties sans page ni serveur : ce que la
+// Kaolu Player, recommandations croisées (cross.js), les parties sans page ni serveur : ce que la
 // vidéothèque a autour d'un artiste que la musique écoute beaucoup, et le film qu'un album de bande
 // originale désigne. scripts/check.mjs les essaie.
 //

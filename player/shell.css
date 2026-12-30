@@ -1,4 +1,4 @@
-/* Kaona Player's shell: two frames, one on screen, and « Musique | Vidéo ».
+/* Kaolu Player's shell: two frames, one on screen, and « Musique | Vidéo ».
    No inline style anywhere (the app's CSP is style-src 'self'). */
 
 html, body {
@@ -37,6 +37,13 @@ html[data-native-film] #frame-video {
     visibility: hidden;
     pointer-events: none;
 }
+
+/* « Vidéo » of Réglages on a computer: Kaona Video's cards over Music's page, cut to that page (shell.js layVideo). */
+.p-frame.is-laid {
+    background: transparent;
+}
+/* A frame is see-through only while its colour scheme is its page's: Video's, light with Music. */
+html[data-theme="light"] .p-frame.is-laid { color-scheme: light; }
 
 /* « Musique | Vidéo », under the clock: the glass pill of Kaona Music's bare
    Home bar (src/mobile.css, .kaona__top.is-bare .k-switch), same sizes. */

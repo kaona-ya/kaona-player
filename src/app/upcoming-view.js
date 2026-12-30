@@ -8,6 +8,8 @@ import { t as tr, dateLocale } from './i18n.js';
 import { countdown, dateLabel, monthOf, precisionOf, RECENT_DAYS, releaseKey } from './upcoming.js';
 import { calendarBody } from './upcoming-calendar.js';
 import { openExternal } from './attribution.js';
+import { toggleFollow } from './artist-follow.js';
+import { icon } from './icons.js';
 import './upcoming.css';
 
 const TYPE = {
@@ -23,6 +25,7 @@ const SEED = {
     listenbrainz: () => 'ListenBrainz',
     followed: () => tr('upcoming.seed.followed'),
     plays: () => tr('upcoming.seed.plays'),
+    liked: () => tr('upcoming.seed.liked'),
     library: () => tr('upcoming.seed.library'),
 };
 
@@ -68,7 +71,10 @@ function monthHeading(key) {
     return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export async function viewUpcoming({ upcoming, go, platform }) {
+// An artist's page, asked on the click (sc-artist-view.js brings the whole of the app's lists with it).
+const openArtist = (name, go, library) => import('./sc-artist-view.js').then((m) => go(m.artistNameRoute(name, library))).catch(() => {});
+
+export async function viewUpcoming({ upcoming, go, platform, library = null }) {
     // « À venir » (ce qui est annoncé) ou « Calendrier » (la frise de l'année, upcoming-calendar.js) ; déclarés
     // avant la page, qui dessine ses onglets en se construisant.
     let mode = 'list';
@@ -92,9 +98,11 @@ export async function viewUpcoming({ upcoming, go, platform }) {
         return h('div', { class: 'chips upc-modes', role: 'group' },
             chip('list', tr('upcoming.modeList')),
             chip('calendar', tr('upcoming.modeCalendar')),
+            chip('artists', tr('upcoming.modeArtists')),
             mode === 'calendar' ? h('label', { class: 'chip upc-missed' }, h('input', { type: 'checkbox', checked: missedOnly ? true : null, onchange: (e) => { missedOnly = !!e.target.checked; redraw(); } }), ' ', tr('upcoming.missedOnly')) : null);
     }
     function draw(l) {
+        if (mode === 'artists') { drawArtists(l); return; }
         if (mode === 'calendar') return;
         count.textContent = String(l.upcoming.length);
         count.hidden = !l.upcoming.length;
@@ -112,6 +120,50 @@ export async function viewUpcoming({ upcoming, go, platform }) {
             ...(progress ? [h('p', null, tr('upcoming.progress', { n: progress.done, total: progress.total }))] : []),
             ...(l.at ? [h('p', null, tr('upcoming.watched', { n: l.artists, when: ago(l.at) }))] : []),
             ...(seeds ? [h('p', null, tr('upcoming.sources', { list: seeds }))] : []));
+    }
+    // « Tes artistes »: whose releases are looked for, by where each was found; one is taken off with its cross,
+    // put back below, or added by hand (followed then: artist-follow.js).
+    function drawArtists(l) {
+        count.hidden = true;
+        foot.replaceChildren();
+        const field = h('input', { type: 'text', class: 'upa__field', placeholder: tr('upcoming.addArtist'), 'aria-label': tr('upcoming.addArtist'), maxlength: '80' });
+        const add = async (e) => {
+            e.preventDefault();
+            const name = field.value.trim();
+            if (!name) return;
+            field.disabled = true;
+            await upcoming.mute(name, false).catch(() => {});
+            await toggleFollow(name, true).catch(() => {});
+            await upcoming.look(name).catch(() => {});
+            await redraw();
+            const again = body.querySelector('.upa__field');
+            if (again) again.focus();
+        };
+        const one = (a, off = false) => h('span', { class: 'upa__one' + (off ? ' is-off' : '') },
+            h('button', { type: 'button', class: 'upa__name', dir: 'auto', onclick: () => openArtist(a.n, go, library) }, a.n),
+            h('button', {
+                type: 'button', class: 'upa__x', title: tr(off ? 'upcoming.putBack' : 'upcoming.takeOff'), 'aria-label': `${tr(off ? 'upcoming.putBack' : 'upcoming.takeOff')} : ${a.n}`,
+                onclick: async () => {
+                    if (a.s === 'followed') await toggleFollow(a.n, false).catch(() => {});
+                    await upcoming.mute(a.n, !off).catch(() => {});
+                    if (off) await upcoming.look(a.n).catch(() => {});
+                    redraw();
+                },
+            }, icon(off ? 'plus' : 'close', { size: 12 })));
+        const by = new Map(Object.keys(SEED).map((k) => [k, []]));
+        for (const a of l.who || []) if (by.has(a.s)) by.get(a.s).push(a);
+        const order = ['followed', ...Object.keys(SEED).filter((k) => k !== 'followed')];
+        const shown = (l.who || []).length;
+        body.replaceChildren(h('div', { class: 'upa' },
+            h('p', { class: 'muted upa__note' }, tr('upcoming.artistsNote', { n: shown })),
+            h('form', { class: 'upa__add', onsubmit: add }, field, h('button', { type: 'submit', class: 'btn' }, tr('upcoming.add')),
+                go ? h('button', { type: 'button', class: 'btn', onclick: () => go('/sources') }, tr('upcoming.linkMore')) : null),
+            ...order.filter((k) => by.get(k).length).map((k) => h('section', { class: 'upa__group' },
+                h('h2', { class: 'upa__head' }, h('span', null, SEED[k]()), h('small', null, String(by.get(k).length))),
+                h('div', { class: 'upa__list' }, by.get(k).map((a) => one(a))))),
+            (l.muted || []).length ? h('section', { class: 'upa__group' },
+                h('h2', { class: 'upa__head' }, h('span', null, tr('upcoming.taken')), h('small', null, String(l.muted.length))),
+                h('div', { class: 'upa__list' }, l.muted.map((n) => one({ n, s: '' }, true)))) : null));
     }
     // Drawn even off screen: app.js keeps a page for a back, it is then up to date.
     async function redraw() {

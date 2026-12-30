@@ -1,8 +1,10 @@
 /* SoundCloud attribution (attribution.js): logo, uploader, link to the track. */
 
 .sc-credit { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--k-muted, rgba(243, 244, 248, .62)); min-width: 0; }
-.sc-mark { display: inline-flex; color: #ff5500; flex: none; }
-.sc-mark svg { width: 26px; height: 12px; display: block; }
+/* The cloud: 30 px wide at least, white on a dark page and black on a light one. */
+.sc-mark { display: inline-flex; color: #fff; flex: none; }
+.sc-mark svg { width: 30px; height: 13.5px; min-width: 30px; display: block; }
+html[data-theme="light"] .sc-mark { color: #000; }
 .sc-credit__who { color: inherit; font-weight: 600; text-decoration: none; }
 .sc-credit__go { color: #ff7a33; text-decoration: none; white-space: nowrap; }
 .sc-credit a:hover { text-decoration: underline; }
@@ -11,11 +13,11 @@
 
 /* In a row: under the artist, on its own line. */
 .row__title .sc-credit { display: flex; margin-top: 2px; }
-.sc-credit--compact .sc-mark svg { width: 22px; height: 10px; }
 
 /* The "now playing" screen of the player. */
 .np-credit { margin: 10px 0 4px; font-size: 13px; color: rgba(255, 255, 255, .78); }
-.np-credit .sc-mark svg { width: 34px; height: 16px; }
+.np-credit .sc-mark { color: #fff; }
+.np-credit .sc-mark svg { width: 36px; height: 16.2px; }
 .np-credit .sc-credit__go { color: #ff8a47; font-weight: 600; }
 
 /* Spotify's attribution (attribution.js spotifyCredit): its full logo, at least 70 px wide, and the button that opens
@@ -30,14 +32,13 @@ html[data-theme="light"] .sp-credit__logo, html[data-theme="light"] .sp-logo { c
 
 /* The bar: one small line under the artist. */
 .bar-credit { display: flex; margin-top: 1px; font-size: 11px; }
-.bar-credit .sc-mark svg { width: 20px; height: 9px; }
 @media (max-width: 1000px) { .bar-credit .sc-credit__go { display: none; } }
 
 /* The SoundCloud section of Sources. */
 .sc-connect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .btn--soundcloud { background: #ff5500; color: #fff; border-color: transparent; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
 .btn--soundcloud:hover { background: #ff6a1f; }
-.btn--soundcloud .sc-mark { color: #fff; }
+html .btn--soundcloud .sc-mark { color: #fff; }
 
 /* Spotify: its icon (21 px high at least, never stretched), the button that links it. */
 .sp-mark { display: inline-flex; color: #fff; flex: none; }
@@ -50,6 +51,10 @@ html[data-theme="light"] .sp-mark { color: #000; }
 /* The name where the logo has no room (it never goes under 21 px): plain letters. */
 .sp-name { font-size: 10px; font-weight: 700; letter-spacing: .02em; line-height: 1; width: auto !important; height: auto !important; white-space: nowrap; }
 .np-fmt__src .sp-name, .row__pill .sp-name { font-size: 10px; }
+
+/* In a row of the side bar, a chip or a source: the cloud whole, its box as wide as it. */
+.sc-mark.nav__mark, .sc-mark.lib-mark, .sc-mark.chip__mark, .sc-mark.src-row__mark { width: auto; height: auto; }
+.sc-mark.nav__mark svg, .sc-mark.lib-mark svg, .chip--src .sc-mark.lib-mark svg { width: 30px; height: 13.5px; }
 
 /* Wherever the icon shows it is 21 px high at least, its width following. */
 .sp-mark.nav__mark, .sp-mark.nav__mark svg, .sp-mark.chip__mark, .sp-mark.chip__mark svg, .sp-mark.src-row__mark, .sp-mark.src-row__mark svg,

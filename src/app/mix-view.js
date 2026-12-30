@@ -5,26 +5,44 @@
 // today's when it is ready; nothing kept, it says it is being made.
 
 import { h, mosaic } from './dom.js';
-import { trackRows } from './views.js';
+import { trackRows, artistCovers } from './views.js';
 import { icon } from './icons.js';
 import { t as tr } from './i18n.js';
 import { familyOf, genreArt } from './genre-mixes.js';
+import { mixArt } from './mix-art.js';
+import { firstCovers } from './mix-covers.js';
+
+// The computer's sheet: the fan wears the first songs' covers, or an artist's latest releases, as its card does.
+const onSheet = () => document.documentElement.classList.contains('k-sheet');
 
 const MIXES = (radio) => ({
     daily: { kind: 'mix', title: tr('mixView.daily.title'), sub: tr('mixView.daily.sub') },
     discover: { kind: 'discover', title: tr('mixView.discover.title'), sub: tr('mixView.discover.sub') },
     // This time of day (radio.js makeHourMix): its name follows the hour.
+    // What he plays again and again, and a mix of one artist (more-mixes.js).
+    repeat: { kind: 'repeat', art: 'genre-3', title: tr('mixMore.repeat'), sub: tr('mixMore.repeatSub') },
     hour: { kind: 'hour', title: tr('radio.hour.' + (radio && typeof radio.hourSlot === 'function' ? radio.hourSlot() : 'evening')), sub: tr('mixView.hour.sub') },
 });
 
-export async function viewMix(which, { library, player, toast, radio }) {
+export async function viewMix(which, { library, player, toast, radio, platform = null }) {
     const mixes = MIXES(radio);
     // #/mix/genre/<family> (« Pour toi », genre-mixes.js): a genre's mix, its own colours.
     const fam = String(which || '').startsWith('genre:') ? familyOf(String(which).slice(6)) : null;
-    const m = fam
+    const who = String(which || '').startsWith('artist:') ? String(which).slice(7) : '';
+    const m = who ? { kind: 'artist', slug: who, art: genreArt(who), title: tr('genre.mix', { genre: who }), sub: tr('mixMore.artistSub', { artist: who }) } : fam
         ? { kind: 'genre', slug: fam.slug, art: genreArt(fam.slug), title: tr('genre.mix', { genre: fam.label }), sub: tr('genre.sub', { genre: fam.label }) }
         : (mixes[which] || mixes.daily);
-    const art0 = h('div', { class: `hero__art art--mix art--mix-${m.art || m.kind}`, 'aria-hidden': 'true' }, h('span', null, m.title));
+    const art0 = mixArt(m.art || m.kind, [], { cls: 'hero__art' });
+    const setArt = (covers) => {
+        const old = pageEl.querySelector('.hero > .hero__art');
+        if (old && covers.length) old.replaceWith(mixArt(m.art || m.kind, covers, { cls: 'hero__art' }));
+    };
+    let latest = null; // an artist's latest covers, asked once
+    const sheetArt = async (tracks) => {
+        latest = latest || (who ? artistCovers(who, library, platform).catch(() => []) : Promise.resolve([]));
+        const [a, b] = await Promise.all([latest, firstCovers(library, tracks)]);
+        if (last && last.tracks === tracks) setArt([...new Set([...a, ...b])].slice(0, 3));
+    };
     const status = h('p', { class: 'muted' }, tr('mixView.preparing'));
     const actions = h('div', { class: 'hero__actions' });
     const list = h('div');
@@ -46,20 +64,19 @@ export async function viewMix(which, { library, player, toast, radio }) {
         if (!kept && !pageEl.isConnected && !pageEl.parentNode) return;
         const tracks = r.ids.map((id) => library.getTrackSync(id)).filter(Boolean);
         if (!tracks.length) { if (!stale) status.textContent = tr('mixView.empty'); return; }
-        last = { r, stale };
+        last = { r, stale, tracks };
         const sig = tracks.map((t) => t.id).join();
         if (sig === shownSig && !stale) return;
         shownSig = sig;
-        // Four covers of the mix, of four albums (Lucas, 17 Nov.: the picture was empty), from the
+        // The covers of the mix, of different albums (Lucas, 17 Nov.: the picture was empty), from the
         // first list shown: the one kept from the night or the device, at once.
         // Fewer than four (« Tes soirées », Lucas, 17 Nov.: no picture at all): the first, whole.
         const covers = [];
-        for (const t of tracks) { if (t.cover && !covers.includes(t.cover)) covers.push(t.cover); if (covers.length >= 4) break; }
+        if (onSheet()) sheetArt(tracks);
+        else for (const t of tracks) { if (t.cover && !covers.includes(t.cover)) covers.push(t.cover); if (covers.length >= 4) break; }
         if (covers.length > heroN && heroN < 4) {
             heroN = covers.length;
-            const grid = mosaic(covers, { cls: 'hero__art hero__art--mix', size: 400 });
-            const old = pageEl.querySelector('.hero > .hero__art');
-            if (old) old.replaceWith(grid);
+            setArt(covers);
         }
         if (stale) { status.textContent = tr('mixView.stale'); status.classList.add('mix__stale'); if (!status.isConnected) pageEl.insertBefore(status, list); }
         else status.remove();
@@ -87,6 +104,6 @@ export async function viewMix(which, { library, player, toast, radio }) {
         if (ids.length !== last.r.ids.length) show({ ...last.r, ids }, last.stale, true);
     };
     radio.make(m.kind, m.slug).then((r) => { fresh = true; show(r); }).catch((e) => { status.textContent = tr('mixView.error', { msg: e.message || e }); });
-    if (m.kind !== 'hour' && m.kind !== 'genre' && typeof radio.quick === 'function') radio.quick(m.kind).then((r) => { if (r && !fresh && r.ids.length) show(r, !!r.stale); }).catch(() => {});
+    if ((m.kind === 'mix' || m.kind === 'discover') && typeof radio.quick === 'function') radio.quick(m.kind).then((r) => { if (r && !fresh && r.ids.length) show(r, !!r.stale); }).catch(() => {});
     return pageEl;
 }

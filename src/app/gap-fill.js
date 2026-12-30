@@ -88,7 +88,7 @@ export function createGapFill({ library, db, playlistId, fetchImpl = null, toast
         if (!f) { el.replaceChildren(h('span', { class: 'gf-none' }, t('gapFill.none'))); return; }
         const ok = h('button', { type: 'button', class: 'pl-gaps__btn gf-ok' }, t('gapFill.keep'));
         ok.onclick = () => keep(it, ok);
-        el.replaceChildren(...(f.label ? [h('span', { class: 'gf-src' }, f.label)] : []), h('span', { class: 'gf-found', title: f.title + ' — ' + f.artist }, h('b', null, f.title), f.artist ? ' · ' + f.artist : ''), ok);
+        el.replaceChildren(...(f.label ? [h('span', { class: 'gf-src' }, f.label)] : []), h('span', { class: 'gf-found', title: f.title + ' - ' + f.artist }, h('b', null, f.title), f.artist ? ' · ' + f.artist : ''), ok);
     }
     async function keep(it, btn) {
         const f = found.get(it);

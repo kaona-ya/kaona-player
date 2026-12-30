@@ -1,4 +1,4 @@
-// Kaona Player : description d'une activité en direct vidéo (Dynamic Island, écran verrouillé).
+// Kaolu Player : description d'une activité en direct vidéo (Dynamic Island, écran verrouillé).
 // Compilé dans l'app et dans l'extension KaonaWidget.
 import ActivityKit
 import Foundation

@@ -9,12 +9,31 @@
 import { h } from './dom.js';
 import { t as tr, dateLocale } from './i18n.js';
 import { recoSourceLabel, firstArtist } from './recommend.js';
+// In a browser only: it brings CSS with it, and this file is also read under Node by the tests.
+let soundcloudMark = () => null;
+if (typeof document !== 'undefined') import('./attribution.js').then((m) => { soundcloudMark = m.soundcloudMark; }).catch(() => {});
 
 // Brands stay as they are; the radio's own lane, the mix and the kindred
 // listeners are said in his language.
 // (Discogs: no longer a lane, 13 nov.; its name stays for a card kept from before.)
 const LANE_BRANDS = { soundcloud: 'SoundCloud', lastfm: 'Last.fm', listenbrainz: 'ListenBrainz', deezer: 'Deezer', discogs: 'Discogs' };
 export const laneLabel = (key) => (key === 'radio' ? tr('reco.lane.radio') : key === 'mix' ? tr('reco.lane.mix') : key === 'peers' ? tr('reco.lane.peers') : key === 'neighbours' ? tr('reco.lane.neighbours') : LANE_BRANDS[key] || String(key || ''));
+// Each lane's small mark, one colour (Kaolu Player's sheet: a line of marks, the name on the title's line and the card).
+const LANE_MARKS = {
+    mix: '<path d="M16 4h4v4"/><path d="M4 20 20 4"/><path d="M20 16v4h-4"/><path d="m14.5 14.5 5.5 5.5"/><path d="M4 4l5 5"/>',
+    radio: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.6 3.9-5.6 7.5-5.6s6.5 2 7.5 5.6"/>',
+    peers: '<circle cx="8.5" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.4"/><path d="M2.5 19c.9-3 3.1-4.5 6-4.5s5.1 1.5 6 4.5"/><path d="M16.5 15c2.3 0 4 1.2 5 3.5"/>',
+    neighbours: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/>',
+    lastfm: '<path fill="currentColor" stroke="none" d="M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.382 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.93-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z"/>',
+    listenbrainz: '<path d="M10.5 3 4 6.8v10.4l6.5 3.8z" fill="currentColor"/><path d="M13.5 3 20 6.8v10.4L13.5 21z"/>',
+    deezer: '<g fill="currentColor" stroke="none"><rect x="2" y="15.5" width="4.4" height="2.6" rx=".6"/><rect x="7.2" y="15.5" width="4.4" height="2.6" rx=".6"/><rect x="12.4" y="15.5" width="4.4" height="2.6" rx=".6"/><rect x="17.6" y="15.5" width="4.4" height="2.6" rx=".6"/><rect x="7.2" y="12" width="4.4" height="2.6" rx=".6"/><rect x="12.4" y="12" width="4.4" height="2.6" rx=".6"/><rect x="17.6" y="12" width="4.4" height="2.6" rx=".6"/><rect x="7.2" y="8.5" width="4.4" height="2.6" rx=".6"/><rect x="17.6" y="8.5" width="4.4" height="2.6" rx=".6"/><rect x="17.6" y="5" width="4.4" height="2.6" rx=".6"/></g>',
+};
+function laneMark(key) {
+    if (key === 'soundcloud') return soundcloudMark('reco-lane__m');
+    const el = h('span', { class: 'reco-lane__m', 'aria-hidden': 'true' });
+    el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${LANE_MARKS[key] || '<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>'}</svg>`;
+    return el;
+}
 // A source heads its line: « Titres proches (ListenBrainz) », not mid-sentence.
 const capital = (s) => (s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s);
 
@@ -142,6 +161,7 @@ function lanePreview(key, items) {
 export function laneChips(choices, { choose, resolve = () => null, toast = null } = {}) {
     if (!choices || !Array.isArray(choices.lanes)) return null;
     const many = choices.lanes.length >= 2;
+    const small = typeof document !== 'undefined' && !!document.documentElement && !!document.documentElement.classList && document.documentElement.classList.contains('k-sheet');
     if (!many && !choices.pending) return null;
     const chip = (lane) => {
         const on = lane.key === choices.current;
@@ -152,13 +172,14 @@ export function laneChips(choices, { choose, resolve = () => null, toast = null 
                 const n = choose(lane.key);
                 if (toast) toast(n ? tr('reco.lanes.chosen', { lane: laneLabel(lane.key), n }) : tr('reco.lanes.none'));
             },
-        }, laneLabel(lane.key), h('span', { class: 'chip__n' }, num(lane.count)));
+        ...(small ? { 'aria-label': laneLabel(lane.key) } : {}),
+        }, ...(small ? [laneMark(lane.key)] : [laneLabel(lane.key), h('span', { class: 'chip__n' }, num(lane.count))]));
         // Its first songs, for the card over it (setupWhyCard).
         el._preview = lane.ids.slice(0, 5).map(resolve).filter(Boolean).map((t) => ({ title: t.title || '', artist: t.artist || '' }));
         return el;
     };
     return h('div', { class: 'reco-lanes', role: 'group', 'aria-label': tr('reco.lanes.title') },
-        h('div', { class: 'reco-lanes__title' }, tr('reco.lanes.title')),
+        h('div', { class: 'reco-lanes__title' }, tr('reco.lanes.title') + (small && choices.current ? ' · ' + laneLabel(choices.current) : '')),
         many ? h('div', { class: 'chips reco-lanes__chips' }, choices.lanes.map(chip)) : null,
         choices.pending ? h('p', { class: 'muted reco-lanes__wait' }, tr('reco.lanes.pending')) : null);
 }

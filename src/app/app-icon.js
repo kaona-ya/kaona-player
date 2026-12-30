@@ -9,6 +9,7 @@
 import { h } from './dom.js';
 import { coverHue } from './accent.js';
 import { t } from './i18n.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
 const KEY = 'kaona:app-icon';
 const AUTO = 'auto';
@@ -20,7 +21,7 @@ export const ICONS = [
     ['AppIcon-Violet', 'appIcon.violet', 272], ['AppIcon-Night', 'appIcon.night', null],
 ];
 
-// Kaona Player's own icon is not the pink orb: Music's rose melting into Video's indigo, as on
+// Kaolu Player's own icon is not the pink orb: Music's rose melting into Video's indigo, as on
 // Windows (Lucas, 13 nov.). Its entry is named after the app there, in every language.
 const inKaonaPlayer = () => { try { return typeof window !== 'undefined' && window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } };
 const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
@@ -77,7 +78,7 @@ export function appIconSettings(platform, onCover) {
             write(v);
             if (v === AUTO) { shown = null; if (onCover) onCover(); } else apply(v);
         },
-    }, [...ICONS.map(([name, key]) => [name, name === '' && inKaonaPlayer() ? 'Kaona Player' : t(key)]), [AUTO, t('appIcon.follow')]]
+    }, [...ICONS.map(([name, key]) => [name, name === '' && inKaonaPlayer() ? PLAYER_NAME : t(key)]), [AUTO, t('appIcon.follow')]]
         .map(([k, label]) => h('option', { value: k, selected: k === read() ? true : null }, label)));
     return h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('appIcon.title')),

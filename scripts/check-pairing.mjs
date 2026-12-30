@@ -20,7 +20,7 @@ const device = async (name, opts = {}) => {
 };
 
 // A kaona-api reduced to sign-in: magic link with a fixed code, device codes.
-// `lookup`: what kaona-api adds to a lookup (sameNetwork, requestedAt since kaonaya-studio/kaona-api#2).
+// `lookup`: what kaona-api adds to a lookup (sameNetwork, requestedAt since kaona-ya/kaona-api#2).
 function fakeApi({ lookup = {} } = {}) {
     const sessions = new Map(); // token -> email
     const codes = new Map(); // code -> { pollToken, device, email }
@@ -137,7 +137,7 @@ export async function pairingTests(test) {
         const now = 1_800_000_000_000;
         for (const notice of [pairCodeNotice, videoPairCodeNotice]) {
             // Without these fields: no warning.
-            assert.deepEqual(notice({ device: 'Kaona Player — Salon', expiresAt: now + 300000 }, now), { otherNetwork: false, ageMs: null });
+            assert.deepEqual(notice({ device: 'Kaolu Player — Salon', expiresAt: now + 300000 }, now), { otherNetwork: false, ageMs: null });
             assert.deepEqual(notice(null, now), { otherNetwork: false, ageMs: null });
             // null: same address, or nothing known. Never a warning (a relay puts strangers behind one address).
             assert.deepEqual(notice({ device: 'x', sameNetwork: null, requestedAt: null }, now), { otherNetwork: false, ageMs: null });
@@ -164,7 +164,7 @@ export async function pairingTests(test) {
             await pc.kaona.requestMagicLink('lucas@example.org');
             await pc.kaona.verify({ email: 'lucas@example.org', code: '123456' });
             const tv = await device('warn-tv-' + JSON.stringify(lookup), { baseUrl: 'http://api.test', fetchImpl });
-            const shown = await tv.kaona.startDeviceSignIn({ device: 'Kaona Player — Salon' });
+            const shown = await tv.kaona.startDeviceSignIn({ device: 'Kaolu Player — Salon' });
             const notice = pairCodeNotice(await pc.kaona.lookupDeviceCode(shown.code));
             assert.equal(notice.otherNetwork, expected.otherNetwork);
             if ('ageMs' in expected) assert.equal(notice.ageMs, expected.ageMs);

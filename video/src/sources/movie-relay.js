@@ -19,7 +19,7 @@ export async function resolveMovieRelayUrl({ setting = '', apiBase = '', fetchIm
 // A sheet from the relay has what the page reads of one: nothing on a server of one's own, nothing of the user's.
 function sheet(f) {
     if (!f || typeof f !== 'object') return null;
-    return { cast: [], close: [], genres: [], seasons: [], ...f, nas: { status: 'absent', jellyfinId: '', ...(f.nas || {}) }, mine: { ...(f.mine || {}) } };
+    return { cast: [], close: [], genres: [], directors: [], seasons: [], ...f, nas: { status: 'absent', jellyfinId: '', ...(f.nas || {}) }, mine: { sources: [], viewings: [], ...(f.mine || {}) } };
 }
 
 export function createMovieRelay({ url, fetchImpl, timeoutMs = 12000 } = {}) {

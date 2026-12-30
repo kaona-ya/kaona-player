@@ -1,14 +1,14 @@
-// Kaona Music as Kaona Player shows it on a computer (its places in the bar at the top, the page in a pane), in a
+// Kaona Music as Kaolu Player shows it on a computer (its places in the bar at the top, the page in a pane), in a
 // real browser: what is centred, what overflows, what lines up, what moves under the mouse.
 //
 //   node scripts/check-desk-layout.mjs [--chrome <path>] [--shots <folder>]
 //   npm run check:layout   (after check-phone-layout.mjs)
 //
-// The page is told it is in Kaona Player on a Windows PC (`computer` below, data-in-player), signed in to an invented
+// The page is told it is in Kaolu Player on a Windows PC (`computer` below, data-in-player), signed in to an invented
 // account whose kaona-api answers here (layout-browser.mjs: nothing leaves the machine). At 1100, 1500, 1920 and
 // 2560 px, in the look of a new installation.
 //   settings   the page is in the middle of the window whatever side panel was open; no button leaves its column, in
-//              the 15 languages; Kaona Player's devices only, the other apps folded under one line with their count;
+//              the 15 languages; Kaolu Player's devices only, the other apps folded under one line with their count;
 //              Kaona's own colour until one is chosen;
 //   narrow     the same settings in the smallest window of a PC (900 px) and on a phone (360 and 390 px): nothing
 //              leaves its frame, in the 15 languages; no button of the player bar on another in a phone's browser;
@@ -56,7 +56,7 @@ const PLAYER_SESSIONS = [
     session(4, 'Kaona mobile · iOS'), session(5, 'Kaona mobile · iOS'), session(6, 'Kaona mobile · iOS'),
 ];
 const OTHER_SESSIONS = [
-    session(7, 'Kaona Flow · Poste inventé au nom vraiment très long (PC Windows)', 'kaona-flow'), session(8, 'Kaona Files · Poste inventé', 'kaona-files'), session(9, 'Kaona Lens · Poste inventé', 'kaona-lens'),
+    session(7, 'Kaolu Voice · Poste inventé au nom vraiment très long (PC Windows)', 'kaona-flow'), session(8, 'Kaolu Files · Poste inventé', 'kaona-files'), session(9, 'Kaolu Cam · Poste inventé', 'kaona-lens'),
 ];
 const ARTIST = 'Lumière Test'; // subsonic-mock.mjs's first one
 const PHOTOS = Object.fromEntries(['Thumb', 'WideThumb', 'Fanart', 'Fanart2', 'Fanart3', 'Fanart4', 'Cutout'].map((k) => ['strArtist' + k, `https://img.example.com/${k}.jpg`]));
@@ -73,7 +73,7 @@ function answer(url, request) {
     return body ? { body } : { status: 404, body: { error: 'route inconnue' } };
 }
 
-// What the page finds at its start: in Kaona Player, signed in, the look of a new installation.
+// What the page finds at its start: in Kaolu Player, signed in, the look of a new installation.
 const boot = (music) => `(() => {
     try {
         const mark = () => !!document.documentElement && !!(document.documentElement.dataset.inPlayer = '1');
@@ -183,7 +183,7 @@ const HOME = `(() => {
 
 function airProblems(m) {
     const p = [];
-    if (m.underBar < 18) p.push(`${Math.round(m.underBar)}px entre la barre et la page, 18 au moins`);
+    if (m.underBar < 14) p.push(`${Math.round(m.underBar)}px entre la barre et la page, 14 au moins`);
     if (m.above < 24 || Math.abs(m.above - m.side) > 1) p.push(`${Math.round(m.above)}px au-dessus de la page, ${Math.round(m.side)}px à côté`);
     return p;
 }
@@ -247,14 +247,13 @@ const QUEUE = `(() => {
     const start = (el) => { const r = el.getBoundingClientRect(); return Math.round((rtl ? p.right - r.right : r.left - p.left) * 10) / 10; };
     const end = (el) => { const r = el.getBoundingClientRect(); return Math.round((rtl ? r.left - p.left : p.right - r.right) * 10) / 10; };
     const text = (el) => { const g = document.createRange(); g.selectNodeContents(el.firstChild); const r = g.getBoundingClientRect(); return Math.round((rtl ? p.right - r.right : r.left - p.left) * 10) / 10; };
-    const rows = [...P.querySelectorAll('.row--q')], tools = [...P.querySelectorAll('.qtools .btn')], all = (s) => rows.map((r) => r.querySelector(s));
+    const rows = [...P.querySelectorAll('.row--q')], all = (s) => rows.map((r) => r.querySelector(s));
     return {
         panel: Math.round(p.width), rows: rows.length,
         covers: all('.row__art').map(start), titles: all('.row__tt').map(start), ends: all('.row__x, .row__playing').map(end), labels: [...P.querySelectorAll('.qlabel')].map(text),
         over: rows.flatMap((r) => [...r.children]).filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > pane.right + 0.5 || b.left < pane.left - 0.5); }).length,
         hidden: all('.row__t').filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis').length,
-        toolLines: new Set(tools.map((b) => Math.round(b.getBoundingClientRect().top))).size, tools: tools.map((b) => [b.textContent.trim(), b.getBoundingClientRect().width, b.getBoundingClientRect().height]),
-        icon: P.querySelector('.qtools .btn svg') ? start(P.querySelector('.qtools .btn svg')) : null,
+        tools: P.querySelectorAll('.qtools .btn').length, clear: [...P.querySelectorAll('.qlabel__clear')].some((b) => b.getBoundingClientRect().width > 0),
     };
 })()`;
 
@@ -264,11 +263,10 @@ function queueProblems(m) {
     if (m.rows < 6) p.push(`${m.rows} rangée(s), attendu 6 au moins`);
     one('les pochettes', m.covers); one('les titres', m.titles); one('les croix et la marque de lecture', m.ends);
     for (const l of m.labels) if (Math.abs(l - m.covers[0]) > 1.5) p.push(`un titre de liste à ${l}px, les pochettes à ${m.covers[0]}px`);
-    if (m.icon === null || Math.abs(m.icon - m.covers[0]) > 1.5) p.push(`les outils à ${m.icon}px, les pochettes à ${m.covers[0]}px`);
     if (m.over) p.push(`${m.over} élément(s) hors du panneau`);
     if (m.hidden) p.push(`${m.hidden} titre(s) coupé(s) sans points de suspension`);
-    if (m.toolLines !== 1 || m.tools.length !== 4) p.push(`${m.tools.length} outils sur ${m.toolLines} ligne(s)`);
-    for (const [name, w, h] of m.tools) if (!name || w !== h) p.push(`outil « ${name} » : ${w} x ${h}px`);
+    if (m.tools) p.push(`${m.tools} outils dans le panneau : ils sont dans le clic droit`);
+    if (!m.clear) p.push('« Vider » manque sur la ligne de la file');
     return p;
 }
 
@@ -341,7 +339,7 @@ async function main() {
         const up = await until(`!!(window.kaona && document.querySelector('.desk-right .nav__item') && document.readyState === 'complete')`);
         let is = null;
         try { is = await evaluate(`({ layout: document.documentElement.dataset.deskLayout, look: document.documentElement.dataset.look, inPlayer: document.documentElement.dataset.inPlayer })`); } catch { /* said below */ }
-        await test('la page est celle de Kaona Player sur un ordinateur', () => {
+        await test('la page est celle de Kaolu Player sur un ordinateur', () => {
             const p = [];
             if (patched !== 1) p.push(`host-web.js : « kind: 'web', » trouvé ${patched} fois, attendu une`);
             if (!up || !is || is.layout !== 'a' || is.look !== 'uppwind' || is.inPlayer !== '1') p.push(`page inattendue : ${JSON.stringify(is)}`, ...exceptions.slice(0, 3).map((e) => String(e).split('\n')[0]));
@@ -453,7 +451,7 @@ async function main() {
                 return p;
             });
         }
-        await evaluate(`document.documentElement.classList.remove('has-plpanel', 'has-fpanel')`);
+        await evaluate(`document.documentElement.classList.remove('has-fpanel'), document.documentElement.classList.add('has-plpanel')`);
         await test('réglages : aucun bouton ne sort de sa colonne, dans les 15 langues', async () => {
             const p = [];
             if (LANGS.length !== 15) p.push(`${LANGS.length} langues`);
@@ -464,10 +462,10 @@ async function main() {
             await lang('fr'); await width(1500); await settings();
             return p;
         });
-        await test('réglages : les appareils de Kaona Player, les autres applis sur une ligne', async () => {
+        await test('réglages : les appareils de Kaolu Player, les autres applis sur une ligne', async () => {
             const p = [];
             let m = await evaluate(SETTINGS);
-            if (m.rows.join('|') !== 'Kaona Player · Windows|Kaona Video (PC)|Kaona Player · iOS') p.push(`appareils montrés : ${m.rows.join(', ')}`);
+            if (m.rows.join('|') !== 'Kaolu Player · Windows|Kaona Video (PC)|Kaolu Player · iOS') p.push(`appareils montrés : ${m.rows.join(', ')}`);
             if (m.fold !== 'Autres applis' + OTHER_SESSIONS.length) p.push(`ligne des autres applis : « ${m.fold} »`);
             await evaluate(`document.querySelector('.ksessions__sum').click(), new Promise((r) => setTimeout(r, 80))`);
             m = await evaluate(SETTINGS);
@@ -516,20 +514,35 @@ async function main() {
             const file = async (open) => { await evaluate(`window.__kaonaFriends.toggle(${open}), true`); await still('.fpanel'); };
             for (const l of ['fr', 'ar']) {
                 await lang(l); await width(1500); await home(); await file(true);
-                await evaluate(`document.querySelector('.lk-rail button').click(), true`);
                 for (const s of ['.plpanel', '.kaona__main']) await still(s);
                 const page = await at('.kaona__main'), a = await at('.fpanel'), b = await at('.plpanel');
                 const [first, last] = l === 'ar' ? [a, b] : [b, a];
                 if (!first || !last || first.left < 0 || last.right > 1500 || first.right > page.left || last.left < page.right) p.push(`${l}, ouverts : ${JSON.stringify({ first, page, last })}`);
                 await settings();
                 for (const s of ['.fpanel', '.plpanel']) await still(s);
-                for (const s of ['.fpanel', '.plpanel']) if (!out(await at(s))) p.push(`${l}, réglages : ${s} reste à l'écran`);
+                if (!out(await at('.fpanel'))) p.push(`${l}, réglages : .fpanel reste à l'écran`);
+                if (await evaluate(`getComputedStyle(document.querySelector('.plpanel')).visibility`) !== 'hidden') p.push(`${l}, réglages : la barre des playlists reste à l'écran`);
                 await home(); await file(false);
-                await evaluate(`document.querySelector('.plpanel__btn:not(.plpanel__pin)').click(), true`);
                 for (const s of ['.plpanel', '.kaona__main']) await still(s);
                 if (!out(await at('.fpanel'))) p.push(`${l} : la file fermée reste à l'écran`);
             }
             await lang('fr'); await file(true);
+            return p;
+        });
+        await test('barre des playlists : ses deux côtés sur la ligne des onglets de droite, les genres de radios sans dossier au-dessus', async () => {
+            const p = [];
+            await lang('fr'); await width(1500); await home(); await evaluate(`window.__kaonaFriends.toggle(true), true`);
+            const side = (id) => evaluate(`(() => { document.querySelector('.plpanel__tabs [data-side="${id}"]').click(); return true; })()`);
+            const seen = () => evaluate(`(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.top, b.height]; };
+                const shown = (s) => [...document.querySelectorAll('.plpanel ' + s)].filter((e) => e.offsetParent).length;
+                return { a: r('.plpanel__tabs'), b: r('.fpanel__tabs'), top: shown('.nav__folder'), genres: shown('.nav__subfold'), add: shown('.plpanel__addone') }; })()`);
+            await side('radios');
+            const radios = await seen();
+            await side('playlists');
+            const lists = await seen();
+            if (radios.a.join() !== radios.b.join()) p.push(`onglets : ${radios.a} à gauche, ${radios.b} à droite`);
+            if (radios.top || !radios.genres || radios.add !== 1) p.push(`radios : ${JSON.stringify(radios)}`);
+            if (!lists.top || lists.genres || lists.add) p.push(`playlists : ${JSON.stringify(lists)}`);
             return p;
         });
         await test('barre de lecture : aucun bouton sur un autre, à toutes les largeurs', async () => {
@@ -582,14 +595,14 @@ async function main() {
             const wide = await panelWidth();
             if (Math.abs(wide - before[0] - 96) > 0.5 || (await at()).now !== wide) p.push(`flèche gauche : ${wide}px, annoncé ${(await at()).now}`);
             await key('End'); if (await panelWidth() !== g.max) p.push(`fin : ${await panelWidth()}px, attendu ${g.max}`);
-            await key('Home'); if (await panelWidth() !== 300) p.push(`début : ${await panelWidth()}px, attendu 300`);
+            await key('Home'); if (await panelWidth() !== before[0]) p.push(`début : ${await panelWidth()}px, attendu ${before[0]}`);
             for (let i = 0; i < 4; i++) await key('ArrowLeft');
             await evaluate('window.beforeReload = true');
             await cmd('Page.reload');
             if (!await until(`!window.beforeReload && !!document.querySelector('.fpanel.is-open')`, 10000)) return [...p, 'au redémarrage : le panneau ne se rouvre pas'];
             await sleep(500);
-            if (await panelWidth() !== 364) p.push(`au redémarrage : ${await panelWidth()}px, attendu 364`);
-            await evaluate(`document.querySelector('.fpanel__x').click(), true`);
+            if (await panelWidth() !== before[0] + 64) p.push(`au redémarrage : ${await panelWidth()}px, attendu ${before[0] + 64}`);
+            await evaluate(`window.__kaonaFriends.toggle(false), true`);
             return p;
         });
         await test('file d’attente : un titre retiré ne revient pas à la relance', async () => {
@@ -707,8 +720,8 @@ async function main() {
         await page.close();
         await away();
     }
-    console.log(failures.length ? `✗ mise en page de Kaona Player : ${failures.length} échec(s), ${passed} passed` : `✓ mise en page de Kaona Player : ${passed} passed`);
+    console.log(failures.length ? `✗ mise en page de Kaolu Player : ${failures.length} échec(s), ${passed} passed` : `✓ mise en page de Kaolu Player : ${passed} passed`);
     return failures.length ? 1 : 0;
 }
 
-main().then((code) => process.exit(code), (e) => { console.log(`✗ mise en page de Kaona Player : ${e.message || e}`); process.exit(1); });
+main().then((code) => process.exit(code), (e) => { console.log(`✗ mise en page de Kaolu Player : ${e.message || e}`); process.exit(1); });

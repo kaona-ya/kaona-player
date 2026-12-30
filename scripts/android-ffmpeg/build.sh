@@ -34,7 +34,7 @@ CMDLINE_TOOLS_SHA1=5fdcc763663eefb86a5b8879697aa6088b041e70
 CMAKE_VERSION=3.22.1
 PLATFORM=android-35
 BUILD_TOOLS=35.0.0
-# La plus petite minSdk des deux projets Android (Kaona Player 26, Kaona Video 28).
+# La plus petite minSdk des deux projets Android (Kaolu Player 26, Kaona Video 28).
 ANDROID_API=26
 ABIS=(armeabi-v7a arm64-v8a)
 # Les mêmes décodeurs son que la bibliothèque FFmpeg d'avant (sans l'image) : même couverture.
@@ -148,7 +148,7 @@ unzip -l "$WORK/classes.jar" | grep -q 'androidx/media3/decoder/ffmpeg/FfmpegAud
 
 {
     echo "Extension FFmpeg de Media3 (androidx/media, libraries/decoder_ffmpeg), son seulement."
-    echo "Construite par scripts/android-ffmpeg/build.sh (Kaona Player)."
+    echo "Construite par scripts/android-ffmpeg/build.sh (Kaolu Player)."
     echo
     echo "androidx/media : https://github.com/androidx/media étiquette $MEDIA3_TAG, commit $MEDIA3_COMMIT (Apache-2.0)"
     echo "FFmpeg : https://github.com/FFmpeg/FFmpeg étiquette $FFMPEG_TAG, commit $FFMPEG_COMMIT (LGPL-2.1 ou ultérieure)"

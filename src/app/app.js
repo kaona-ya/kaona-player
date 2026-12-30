@@ -10,12 +10,14 @@ import { loadAlbumLikes } from './album-likes.js';
 import { loadFollowed, tellReleases } from './artist-follow.js';
 import { setupMusicBell } from './music-bell.js';
 import { viewProfile } from './profile-view.js';
-import { viewHub, viewLastfmProfile } from './hub-view.js';
+import { viewLastfmProfile } from './hub-view.js';
 import { setupFriendsPanel } from './friends-panel.js';
 import './settings-layout.js'; // the settings at full width, the side panels away (Lucas, 25 Nov.)
 import { setupShare } from './share-menu.js';
 import { setupInbox } from './inbox.js';
 import { setupDuo } from './duo-ui.js';
+import { loadSideStyle, rowCover } from './sidebar-style.js';
+import { LOVED } from './loved-place.js';
 import { setupShared, viewShared, sharedNavItems, sharedChooserRows } from './shared-playlist-view.js';
 import { createLiveRadios, viewLive, openRadioMenu, openRadioEditor, nowLine } from './live-view.js';
 import { stationCover, groupStations, mergeOrder, siteOf } from './live-radios.js';
@@ -34,6 +36,7 @@ import { createUpcoming } from './upcoming.js';
 import { viewUpcoming } from './upcoming-view.js';
 import { viewMix } from './mix-view.js';
 import { viewRadio, viewRadios } from './radio-view.js';
+import { viewSimilar } from './similar-view.js';
 import { viewScArtist, artistRoute } from './sc-artist-view.js';
 import { setupIosLang } from './ios-lang.js';
 import { skeletonPage } from './skeleton.js';
@@ -75,6 +78,7 @@ import { viewConcerts } from './concerts-view.js';
 import { setupSideResize } from './side-resize.js';
 import { setupShortcuts } from './shortcuts-help.js';
 import { createUserShortcuts } from './user-shortcuts.js';
+import { appActions } from './app-actions.js';
 import { setupCommandPalette } from './command-palette.js';
 import { setupDevicesMenu } from './devices-menu.js';
 import { formatQuickConnectCode } from './connect.js';
@@ -83,18 +87,20 @@ import { seedDemoMusic } from './demo-sources.js';
 import { afterStartup } from './after-startup.js';
 import { installTooltips } from './tooltips.js';
 import { createAppSwitch, PLAYER_NAME } from './app-switch.js';
-import { setupDeskLayout, arrangeDeskSidebar, deskTopBar } from './desk-layout.js';
+import { setupDeskLayout, arrangeDeskSidebar, deskTopBar, focusBarSearch, heartByTitle } from './desk-layout.js';
+import { onHiddenMenus } from '../../player/sheet-bar.js';
 // Historique and the album journal (Lucas, 13 Nov.): history-view.js, album-journal-view.js.
 import { viewHistory } from './history-view.js';
 import { setupAlbumJournal, viewAlbumJournal } from './album-journal-view.js';
 import { viewJournal } from './journal-tabs.js';
 
-// The app's name where the system shows it (the tray): Kaona Player.
+// The app's name where the system shows it (the tray): Kaolu Player.
 const APP_NAME = PLAYER_NAME;
 import { setupBarSleep } from './bar-sleep.js';
 import { setupUppwindLook } from './look-uppwind.js';
 import { createRadioKeep } from './radio-keep.js';
 import { createYtChannels } from './yt-channels.js';
+import { openYtChannels } from './yt-channels-view.js';
 import { createSourcePrep } from './source-prep.js';
 import { createRadioAlarm, setupBarAlarm } from './radio-alarm.js';
 import { setupCallPause } from './call-pause.js';
@@ -125,15 +131,18 @@ import { setupRemoteBar } from './remote-bar.js';
 import { createIosBridge } from './ios-bridge.js';
 import { createOfflineKeeper } from './offline-keep.js';
 import { lockBarVolume } from './audio-output.js';
-import { onLangChange, getLang, t } from './i18n.js';
+import { accountName, onLangChange, getLang, t } from './i18n.js';
 import { askConfirm } from './dialog.js';
 import { loginLinkFlow, ASK_MS } from './login-link.js';
-import { makeNavSortable, makeFolderSortable, orderFolders } from './nav-sort.js';
+import { makeNavSortable, makeFolderSortable, makeTreeSortable, orderFolders } from './nav-sort.js';
+import { createRadioShelf, setRadioShelf } from './radio-shelf.js';
+import { createSideFolders, setSideFolders, rowOf, folderOf, flatten, foldersList, parentOf, moveRow, orderRows, NAME_MAX } from './side-folders.js';
 import { staleKind } from './kept-pages.js';
 import { watchCover } from './overlay-signal.js';
 import { playlistGesture, enhanceView } from './kit-gestures.js';
 import { setPlaylistShell, radioPlaylistId } from './library-playlists-ui.js';
 import { createLivingRadios } from './living-radio.js';
+import { BRAND } from '../config/brand.js';
 
 export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim = null, root = null, bar = null, library, platform, kaona, db, listenRule = null }) {
     let player = null;
@@ -141,7 +150,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     let renderTimer = null;
     // « Musique | Vidéo » (app-switch.js): made further down, once the desktop is set up.
     let appSwitch = null;
-    // Kaona Player on a computer: the music side's layout (desk-layout.js, A by default).
+    // Kaolu Player on a computer: the music side's layout (desk-layout.js, A by default).
     const deskLayoutOn = setupDeskLayout(platform);
     let toastEl = null;
 
@@ -168,13 +177,14 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         },
     });
     themes.load().catch(() => {});
-    // Inside Kaona Player: the one timer of Musique and Vidéo, held by the shell (sleep-shared.js).
+    // Inside Kaolu Player: the one timer of Musique and Vidéo, held by the shell (sleep-shared.js).
     const sleep = createAppSleepTimer({ getPlayer: () => player, toast, platform });
-    // Inside Kaona Player: what Musique and Vidéo tell each other (cross.js); nothing on its own.
+    // Inside Kaolu Player: what Musique and Vidéo tell each other (cross.js); nothing on its own.
     const cross = createCross({ library });
     cross.start();
     // Desktop: the timer's moon in the player bar, next to « + » (bar-sleep.js).
     if (!platform.mobile) setupBarSleep({ bar, sleep });
+    if (deskLayoutOn) heartByTitle(bar);
     // The Uppwind look's behaviours around the bar (look-uppwind.js), when it is the look chosen in Apparence.
     const uppwindLook = setupUppwindLook({ bar, side: sidebar, getPlayer: () => player, themes, platform, go: (path) => go(path) });
     const lyricsPanel = createLyricsPanel({ getPlayer: () => player, library, toast });
@@ -201,7 +211,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     setupCoverZoom();
     // What was played lately, for Home's grid, shared by the devices (recent-contexts.js).
     const recent = createRecentContexts({ library, db });
-    // The album journal (album-journal.js): synced with the Kaona ID, its card at an album's end.
+    // The album journal (album-journal.js): synced with the Kaolu Account, its card at an album's end.
     const albumJournal = setupAlbumJournal({ library, db, kaona, toast });
     // « Reprendre sur un autre appareil » (src/app/resume.js).
     const resume = createResume({ getPlayer: () => player, library, kaona, deviceName: views.deviceName(platform), toast, go });
@@ -376,6 +386,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const book = createSuggestionBook({ db });
     book.load().catch(() => {});
     feedback.onChange((id, value) => book.feedback(id, value));
+    // A thumb down taken back, or turned up, anywhere: the song may come again in the mixes.
+    feedback.onChange((id, value) => { if (value !== 'down' && radio && radio.unnope) { const x = library.getTrackSync(id) || (player && player.getTrack(id)); if (x) radio.unnope(x).catch(() => {}); } });
     // Ghosts in the lanes everywhere. The iPhone's native list stops at a
     // song still to look for: there, a lane's names are looked for ahead
     // (prepare's `ahead`, below).
@@ -493,11 +505,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         // covers, and what plays when that mix is the context: its songs to come, and the song
         // itself when it is the one playing (radio.js planNope). The mix kept for the day needs
         // nothing: it is sifted each time it is asked for (radio.js sift).
-        // Since 17 nov., two choices (mobile.js nopeSheet): 'song', that song only; 'artist', the
+        // Asked by « Moins de titres comme ça » (mobile.js voteOn). `scope`: 'song', that song only; 'artist', the
         // artist made rare (known.js), what plays sifted the same way.
-        nope: async (tr, scope = 'song') => {
+        nope: async (tr, scope = 'song', { quiet = false } = {}) => {
             await known.nope(tr, scope);
-            toast(t(scope === 'artist' ? 'app.radio.nopeArtist' : 'app.radio.nope', { title: tr.title, artist: tr.artist }), 3500);
+            if (!quiet) toast(t(scope === 'artist' ? 'app.radio.nopeArtist' : 'app.radio.nope', { title: tr.title, artist: tr.artist }), 3500);
             for (const el of [shown && shown.el, ...[...kept.values()].map((c) => c.el)]) {
                 if (el && typeof el.kaonaSift === 'function') el.kaonaSift(radioMaker.keeps);
             }
@@ -509,11 +521,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             }
             views.refreshMixCovers(library, radio);
         },
+        // « Plus » or « moins de titres comme ça » taken back or changed: the song may come again.
+        unnope: async (tr) => { if (await known.unnope(tr)) views.refreshMixCovers(library, radio); },
         daily: () => playRadio(() => radioMaker.dailyMix(), t('app.radio.waitDaily')),
         discover: () => playRadio(() => radioMaker.discoveries(), t('app.radio.waitDiscover')),
         peek: (kind) => radioMaker.peek(kind),
         // A mix made (or being made), for its page (mix-view.js).
-        make: (kind, arg) => (kind === 'genre' ? radioMaker.genreMix(arg) : kind === 'discover' ? radioMaker.discoveries() : kind === 'hour' ? radioMaker.hourMix() : radioMaker.dailyMix()),
+        make: (kind, arg) => (kind === 'genre' ? radioMaker.genreMix(arg) : kind === 'artist' ? radioMaker.artistMix(arg) : kind === 'repeat' ? radioMaker.repeatMix() : kind === 'discover' ? radioMaker.discoveries() : kind === 'hour' ? radioMaker.hourMix() : radioMaker.dailyMix()),
         // The slot of the day (morning, afternoon, evening, night): Home's card and the mix's page.
         hourSlot: () => radioMaker.hourSlot(),
         // The mix kept on the device, at once (yesterday's while today's is made).
@@ -576,7 +590,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     library.onChange((what) => { if (what === 'ready' || what === 'servers' || what === 'server-up' || what === 'server-heard') { if (what === 'server-up') queueFill.again(); fillQueue(); } });
     // The side bar's right-click on a playlist (« Modifier », « Radio »…) works from the first screen (20 Nov.).
     setPlaylistShell(ctx);
-    // The moon of « En cours » too: in Kaona Player the timer may change from the Video mode, with no tap here.
+    // The moon of « En cours » too: in Kaolu Player the timer may change from the Video mode, with no tap here.
     sleep.onChange(() => { refreshQueueTab(); if (platform.mobile) { try { syncNowPlaying(); } catch { /* not set up yet */ } } if (route.parts[0] === 'queue' || route.parts[0] === 'settings') scheduleRender(); });
 
     function parseHash() {
@@ -767,7 +781,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         topbar.append(arrow, topTitle, ...[offPill()].filter(Boolean));
     }
     // A phone's way to his Kaona profile (profile-view.js, Lucas 21 nov.: « aucun moyen d'accéder à mon profil »): his
-    // round picture at the top left of the home's bare bar; his letter without one. Signed in to Kaona ID only.
+    // round picture at the top left of the home's bare bar; his letter without one. Signed in to Kaolu Account only.
     function profileAvatar() {
         if (!platform.mobile || !kaona || typeof kaona.isSignedIn !== 'function' || !kaona.isSignedIn()) return null;
         const me = typeof kaona.me === 'function' ? kaona.me() || {} : {};
@@ -794,7 +808,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // that lead to those pages, the rest of the list without scrolling all the way down.
     function libraryPlaces() {
         if (!platform.mobile) return [];
-        return [['/live', t('live.title')], ['/hub', t('hub.title')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => { haptic(); go(to); } }, label));
+        return [['/live', t('live.title')], ['/profile?tab=friends', t('profile.tab.friends')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => { haptic(); go(to); } }, label));
     }
     // Messages on a phone (inbox.js, Lucas 21 nov.): the inbox's button at the right of the Réglages tab's top bar
     // (and of the home's when it has one: the carousel's bare bar keeps « Musique | Vidéo » alone), with
@@ -873,11 +887,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // above the web view and hid the sheet's last lines (Lucas, 13 nov.: « l'information est
     // masquée par la pilule en bas »). It leaves while one is open, as under any iOS sheet.
     const isSheetOpen = () => !!document.querySelector('.asheet-wrap.is-on, dialog[open], .ask-veil');
-    // Inside Kaona Player (the shell above this frame, found as host-tauri.js finds it). The native
+    // Inside Kaolu Player (the shell above this frame, found as host-tauri.js finds it). The native
     // bar and what it changes for the tabs are the player's alone: Kaona Music on its own keeps its
     // tabs exactly as they were.
     const inPlayer = (() => { try { return window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } })();
-    // Réglages (the cog, the phone's tab, the account's menu, Ctrl+K…) opens Kaona Player's « Général » first,
+    // Réglages (the cog, the phone's tab, the account's menu, Ctrl+K…) opens Kaolu Player's « Général » first,
     // through the shell so its rubrics follow; Kaona Music alone has no rubrics and opens its settings.
     function openGeneralSettings() {
         if (inPlayer) {
@@ -981,10 +995,10 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'open'] });
         }
     }
-    // Inside Kaona Player: the shell's pill leaves when something covers this page (overlay-signal.js).
+    // Inside Kaolu Player: the shell's pill leaves when something covers this page (overlay-signal.js).
     // Asked of the frame itself, not of `inPlayer`: this page can start before the shell's module.
     if ((() => { try { return window.parent !== window; } catch { return false; } })()) watchCover({ shell: () => { try { return window.parent.kaonaPlayer || null; } catch { return null; } } });
-    // Inside Kaona Player: tell the shell whenever Music's servers, account or theme change so Video stays in sync.
+    // Inside Kaolu Player: tell the shell whenever Music's servers, account or theme change so Video stays in sync.
     try {
         const parentShell = window.parent !== window ? window.parent.kaonaPlayer : null;
         if (parentShell && typeof parentShell.notifySync === 'function') {
@@ -1084,7 +1098,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             case 'recent': case 'history': return viewJournal(ctx, 'listens');
             case 'journal': return viewJournal(ctx, arg === 'liked' ? 'liked' : 'rated');
             case 'search': return views.viewSearch(r.query.get('q') || '', ctx);
-            // A film's soundtrack, asked from Kaona Player's Video mode (soundtrack-view.js).
+            // A film's soundtrack, asked from Kaolu Player's Video mode (soundtrack-view.js).
             case 'soundtrack': return viewSoundtrack({ title: r.query.get('title') || '', year: r.query.get('year') || '' }, ctx);
             case 'queue': return views.viewQueue(ctx);
             case 'sources': return views.viewSources(ctx);
@@ -1114,17 +1128,19 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             case 'offline': return views.viewOffline(ctx);
             case 'missing': return viewMissing(ctx);
             // #/mix/genre/<family>: a genre's mix (« Pour toi », genre-mixes.js).
-            case 'mix': return viewMix(arg === 'genre' ? 'genre:' + decodeURIComponent(r.parts[2] || '') : arg, ctx);
-            // The Kaona Player profile (profile-view.js): his own, or someone's (#/u/<handle>).
+            case 'mix': return viewMix(arg === 'genre' || arg === 'artist' ? arg + ':' + decodeURIComponent(r.parts[2] || '') : arg, ctx);
+            // The Kaolu Player profile (profile-view.js): his own, or someone's (#/u/<handle>).
             case 'profile': return viewProfile('', ctx);
             case 'u': return viewProfile(decodeURIComponent(arg || ''), ctx);
             case 'radio': return viewRadio(arg, ctx);
             case 'radios': return viewRadios(ctx);
+            // « Trouver des titres similaires », from a song's menu (similar-view.js).
+            case 'similar': return viewSimilar(arg, ctx);
             case 'sc-artist': return viewScArtist(arg, ctx);
             // A Blend starts only from someone's profile (20 Nov.); #/blend lists his, #/blend?id=<id> one (social.js).
             case 'blend': return views.viewBlend(ctx);
-            // The Hub (hub-view.js, 20 Nov.): Kaona's members and his Last.fm friends, each one's page.
-            case 'hub': return viewHub(ctx);
+            // The former Hub (an old link): its members, his Blends and his friends are in the profile's Friends tab.
+            case 'hub': setTimeout(() => location.replace('#/profile?tab=friends'), 0); return h('div', { class: 'page' });
             case 'lastfm': return viewLastfmProfile(decodeURIComponent(arg || ''), ctx);
             case 'new': return viewReleases(ctx);
             // « Prochainement » (upcoming-view.js) and a person's credits (credits-view.js).
@@ -1149,7 +1165,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // The questions are asked over Settings (the render is not held while they wait).
     function viewLogin(token) {
         if (token) loginLink(token);
-        go('/settings');
+        go('/settings?tab=general');
         return h('div', { class: 'view' });
     }
     async function loginLink(token) {
@@ -1212,10 +1228,12 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         navRender = false;
         let outlined = false;
         kept.delete(r.raw); // shown now: kept again when it is left
+        // Réglages' rubrics on the sheet are one page: only what is under its tabs changes.
+        const rubrics = !back && shown && shown.head === 'settings' && r.parts[0] === 'settings' && shown.el && shown.el.isConnected && shown.el.classList.contains('page--sheet') ? shown.el : null;
         if (back) view = back.el;
         else {
             // A screen slow to build: its outline at once, sliding in (skeleton.js).
-            const slow = nav && !gestureBack ? setTimeout(() => {
+            const slow = nav && !gestureBack && !rubrics ? setTimeout(() => {
                 if (mine !== renderSeq) return;
                 const sk = skeletonPage(r.parts[0] || 'home', { hero: !!(topbar && topbar.classList.contains('is-bare') && !topbar.classList.contains('is-empty-home')) });
                 if (pendingDir && platform.mobile) sk.classList.add(pendingDir < 0 ? 'page--back' : 'page--fwd');
@@ -1233,6 +1251,18 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             clearTimeout(slow);
         }
         if (mine !== renderSeq) return;
+        if (rubrics && view && view.classList && view.classList.contains('page--sheet')) {
+            const top = shown.raw === r.raw ? main.scrollTop : 0;
+            if (views.swapRubric(rubrics, view)) {
+                pendingDir = 0; pendingScroll = null; gestureBack = false;
+                try { enhanceView(rubrics); } catch { /* a page drawn without them */ }
+                main.scrollTop = top;
+                if (topbar) topbar.classList.toggle('is-scrolled', top > scrolledAt());
+                shown = { raw: r.raw, head: 'settings', el: rubrics, at: Date.now() };
+                window.dispatchEvent(new CustomEvent('kaona:page', { detail: { raw: r.raw, kept: false } }));
+                return;
+            }
+        }
         // The screen on display drawn again (a like read from Spotify): a long list
         // (« Titres likés », thousands of songs) draws its rows a batch at a time (views.js fillLater), so put in
         // at once it is too short for the place he had scrolled to and the page jumped up. It fills out of
@@ -1242,7 +1272,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         }
         const scrollTop = main.scrollTop;
         // Another screen: MyDiscover's webview steps aside.
-        // Another screen, or Home standing in for it (the Kaona ID gone): the webview steps aside.
+        // Another screen, or Home standing in for it (the Kaolu Account gone): the webview steps aside.
         if (!((r.parts[0] === 'mydiscover' || r.parts[0] === 'digging') && canMyDiscover(platform, kaona))) { hideMyDiscover(platform); diggingKaona.close(); }
         clear(main);
         if (view && view.classList) view.classList.remove('page--fwd', 'page--back', 'page--fade');
@@ -1295,8 +1325,9 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // extra.again: what a click does on the item of the screen already shown.
     function navItem(label, path, count, extra = {}) {
         const active = route.path === path || (path !== '/albums' && route.path.startsWith(path + '/')) || (path === '/albums' && route.parts[0] === 'album') || (path === '/tracks' && route.path === '/offline');
-        return h('button', { class: 'nav__item' + (active ? ' is-active' : '') + (extra.sub ? ' nav__item--sub' : ''), 'data-path': path, title: extra.title || null, 'aria-label': label, onclick: () => { if (route.path === path && extra.again) { extra.again(); return; } if (extra.pick) extra.pick(); if (extra.open) { extra.open(); return; } go(path); } },
+        return h('button', { class: 'nav__item' + (active ? ' is-active' : '') + (extra.sub ? ' nav__item--sub' : '') + (extra.cover ? ' nav__item--pl' : ''), 'data-path': path, title: extra.title || null, 'aria-label': label, onclick: () => { if (route.path === path && extra.again) { extra.again(); return; } if (extra.pick) extra.pick(); if (extra.open) { extra.open(); return; } go(path); } },
             extra.mark ? extra.mark() : extra.icon ? (hasIcon(extra.icon) ? icon(extra.icon, { cls: 'nav__icon' }) : h('span', { 'aria-hidden': 'true' }, extra.icon)) : null,
+            extra.cover || null,
             h('span', { class: 'nav__label' }, label),
             extra.pinned ? pinMark() : null,
             count != null ? h('small', null, String(count)) : null);
@@ -1309,6 +1340,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         return el;
     }
 
+    loadSideStyle();
     // The playlists in folders: Kaona's own (they mix every source), then one
     // per source with its mark. Folded folders are remembered on the device.
     const FOLDS_KEY = 'kaona:side:folded';
@@ -1344,13 +1376,14 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A right click on a playlist of the sidebar: hide it.
     const hideOnRightClick = (el, key, title) => { el.addEventListener('contextmenu', (e) => { e.preventDefault(); hidePlaylist(key, title); }); return el; };
     // A folder of the sidebar: its button, then its items while open. `menu(e)`: its right click.
-    function folderEls(key, label, mark, items, onReorder = null, menu = null) {
+    function folderEls(key, label, mark, items, onReorder = null, menu = null, count = 0, drop = null, tree = null) {
         const open = !folded.has(key);
         const btn = h('button', { class: 'nav__folder' + (open ? ' is-open' : ''), 'aria-expanded': String(open), onclick: () => toggleFold(key) },
-            h('span', { class: 'nav__chev', 'aria-hidden': 'true' }, '›'), mark(), h('span', { class: 'nav__label' }, label));
+            h('span', { class: 'nav__chev', 'aria-hidden': 'true' }, '›'), mark(), h('span', { class: 'nav__label' }, label), count ? h('small', { class: 'nav__count' }, String(count)) : null);
         if (menu) btn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menu(e); });
         const out = [btn];
-        if (open) out.push(onReorder ? makeNavSortable(h('div', { class: 'nav__group' }, ...items), onReorder) : h('div', { class: 'nav__group' }, ...items));
+        if (open && tree) out.push(makeTreeSortable(h('div', { class: 'nav__group nav__group--root' }, ...items), tree, drop));
+        else if (open) out.push(onReorder ? makeNavSortable(h('div', { class: 'nav__group' }, ...items), onReorder, drop) : h('div', { class: 'nav__group' }, ...items));
         return out;
     }
     // The folders' order and the names he gave them (Lucas, 21 Nov.: « reorder les dossiers de playlist ainsi que
@@ -1382,10 +1415,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A platform's settings: Réglages, at the part that names it (its heading), shown a moment.
     // (The sources are in the « Général » rubric of Réglages.)
     function openPlatformSettings(word) {
-        go('/settings?tab=general');
+        // On the sheet the platforms have their own page; the account's part stays in Réglages.
+        go(document.documentElement.classList.contains('k-sheet') && word !== accountName() ? '/sources' : '/settings?tab=general');
         let tries = 0;
         const find = () => {
-            // Its own part (« Kaona ID »), else « Sources », where Spotify, SoundCloud and the servers are.
+            // Its own part (« Kaolu Account »), else « Sources », where Spotify, SoundCloud and the servers are.
             const heads = [...document.querySelectorAll('.page h2, .page h3, .section__title')];
             const head = heads.find((el) => el.textContent.toLowerCase().includes(String(word).toLowerCase())) || heads.find((el) => /^sources$/i.test(el.textContent.trim()));
             if (head) { head.scrollIntoView({ block: 'start', behavior: 'smooth' }); head.classList.add('is-flash'); setTimeout(() => head.classList.remove('is-flash'), 1600); return; }
@@ -1393,13 +1427,19 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         };
         setTimeout(find, 120);
     }
-    const PLATFORM_WORD = { kaona: 'Kaona ID', spotify: 'Spotify', soundcloud: 'SoundCloud', jellyfin: 'Jellyfin', subsonic: 'Subsonic', uppwind: 'Uppwind' };
+    const PLATFORM_WORD = { kaona: accountName(), spotify: 'Spotify', soundcloud: 'SoundCloud', jellyfin: 'Jellyfin', subsonic: 'Subsonic', uppwind: 'Uppwind' };
     const FLINE = {
         hide: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 8.5 4.5 9.5 6a17 17 0 0 1-2.6 3.2M6.6 7.6A16.6 16.6 0 0 0 2.5 12c1 1.5 4.5 6 9.5 6a9.6 9.6 0 0 0 4.1-.9"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/>',
         edit: '<path d="M4.5 19.5l.9-3.6L15.8 5.5a1.9 1.9 0 0 1 2.7 2.7L8.1 18.6z"/><path d="M14 7.3l2.7 2.7"/>',
         settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
         plus: '<path d="M12 5v14M5 12h14"/>',
+        radios: '<rect x="3.5" y="9" width="17" height="11" rx="2.5"/><path d="M7 9l9.5-5M7 13h5"/><circle cx="16" cy="14.5" r="2"/>',
+        back: '<path d="M8.5 6 4 10.5 8.5 15"/><path d="M4 10.5h10.5a5 5 0 0 1 0 10H11"/>',
         fold: '<path d="m6 9 6 6 6-6"/>',
+        folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+        out: '<path d="M12 19V6"/><path d="M6.5 11.5 12 6l5.5 5.5"/>',
+        remove: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7"/>',
+        youtube: '<rect x="2.8" y="5.6" width="18.4" height="12.8" rx="4"/><path d="M10.2 9.2v5.6l4.7-2.8z"/>',
     };
     const fline = (n) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${FLINE[n]}</svg>`;
     /** The right click on a folder: hide it, rename it, its platform's settings, and what it adds. */
@@ -1410,8 +1450,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             at: { x: e.clientX, y: e.clientY },
             items: [
                 f.kind === 'kaona' && { iconHtml: fline('plus'), label: t('common.newPlaylist'), onclick: () => newPlaylist() },
-                // The playlists of his YouTube channels are made there (yt-channels.js).
-                f.kind === 'kaona' && { iconHtml: fline('settings'), label: t('ytch.title'), onclick: () => go('/settings?tab=music&yt=1') },
+                f.top && { iconHtml: fline('folder'), label: t('folder.new'), onclick: () => newSideFolder(f.top) },
+                f.kind === 'kaona' && { iconHtml: fline('youtube'), label: t('ytch.one'), onclick: () => openYtChannels({ toast, go }) },
                 f.kind === 'radios' && { iconHtml: fline('plus'), label: t('live.addOne'), onclick: () => openRadioEditor({ radios: liveRadios, toast }) },
                 f.kind !== 'kaona' && f.kind !== 'radios' && folderAdd(f) && { iconHtml: fline('plus'), label: folderAdd(f).label, onclick: () => folderAdd(f).run() },
                 { iconHtml: fline('fold'), label: folded.has(f.key) ? t('folder.open') : t('folder.fold'), onclick: () => toggleFold(f.key) },
@@ -1506,36 +1546,203 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             return r.bottom > b.top && r.top < b.bottom;
         }).map((el) => el.dataset.sortId))];
     }
+    // The playlists placed in « Radios » (radio-shelf.js): dragged onto that folder or by their right click, and back.
+    // While « Radios » is hidden they show in their own folders.
+    const shelf = createRadioShelf({ db, library, onChange: () => sidebarSoon() });
+    const shelfOn = () => !hiddenKeys.has('folder:radios');
+    const playlistOf = (id) => library.playlistById(id) || (library.serverPlaylistById && library.serverPlaylistById(id)) || null;
+    const homeKey = (p) => (p.serverId ? 'srv:' + p.serverId : 'kaona');
+    function homeName(p) {
+        const key = homeKey(p);
+        const g = p.serverId ? library.playlistGroups().find((x) => x.key === key) : null;
+        return folderNames[key] || (g ? g.name : BRAND);
+    }
+    const shelfFailed = (e) => toast(e.message || String(e));
+    function placeInRadios(p, { undo = true } = {}) {
+        return shelf.place(p).then(() => toast(t('radioShelf.placed', { title: p.title }), 6000, undo ? { label: t('kit.undo'), onclick: () => shelf.takeOut(p).catch(shelfFailed) } : null)).catch(shelfFailed);
+    }
+    function backHome(p) {
+        return shelf.takeOut(p).then(() => toast(t('radioShelf.backDone', { title: p.title, name: homeName(p) }), 6000, { label: t('kit.undo'), onclick: () => shelf.place(p).catch(shelfFailed) })).catch(shelfFailed);
+    }
+    setRadioShelf({
+        menuItem(p) {
+            if (!p || !shelfOn() || !shelf.nameOf(p)) return null;
+            return shelf.has(p)
+                ? { iconHtml: fline('back'), label: t('radioShelf.back', { name: homeName(p) }), onclick: () => backHome(p) }
+                : { iconHtml: fline('radios'), label: t('radioShelf.place'), onclick: () => placeInRadios(p) };
+        },
+    });
+    const toRadios = {
+        key: (id) => { const p = shelfOn() && playlistOf(id); return p && shelf.nameOf(p) ? 'radios' : ''; },
+        run: (id) => { const p = playlistOf(id); if (p) placeInRadios(p); },
+    };
+    const toHome = {
+        key: (id) => { const p = playlistOf(id); return p ? homeKey(p) : ''; },
+        run: (id) => { const p = playlistOf(id); if (p) backHome(p); },
+    };
+    // The folders he makes inside a folder of the bar (side-folders.js), as deep as he likes: « + » or a right click makes
+    // one, rows and folders are dragged between one another, or moved by their right click.
+    const folders = createSideFolders({ db, onChange: () => sidebarSoon(), full: () => t('folder.full') });
+    /** The name of a folder of the bar on every device ('' when it takes no folder). */
+    function topOf(key) {
+        if (key === 'kaona') return key;
+        const row = (library.allServers || library.servers || []).find((s) => 'srv:' + s.id === key);
+        return row && typeof library.accountSourceId === 'function' ? library.accountSourceId(row) : '';
+    }
+    // A row's name on every device, « Loved » among them.
+    const rowName = (p) => (p && p.id === LOVED ? LOVED : p ? shelf.nameOf(p) : '');
+    const tops = new Map(); // what each one shows: { list, name }, for the menus
+    const treeNow = (top) => folders.tree(top, (tops.get(top) || { list: [] }).list);
+    async function askFolder(title, value = '') {
+        const { promptSheet } = await import('./views.js');
+        const name = await promptSheet(title, value, { placeholder: t('folder.renameTitle'), ok: value ? t('folder.rename') : t('app.newPlaylist.create') });
+        return String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+    }
+    async function newSideFolder(top, parent = '', fill = null) {
+        const name = await askFolder(t('folder.new'));
+        if (!name) return;
+        try {
+            const id = await folders.create(top, name, parent);
+            if (fill) await fill(id);
+        } catch (e) { shelfFailed(e); }
+    }
+    function arrangeTree(top, next, setOrder) {
+        if (!next) return;
+        const ids = flatten(next);
+        const before = flatten(treeNow(top));
+        folders.arrange(top, next).then(() => (ids.join('\n') !== before.join('\n') ? setOrder(ids) : null)).catch(shelfFailed);
+    }
+    /** Where a playlist or a folder may go: the folders of its part of the bar, a new one, or out of them. */
+    function moveMenu({ top, key, title, at, into }) {
+        const tree = treeNow(top);
+        const here = parentOf(tree, key);
+        openActionSheet({
+            title, sub: t('folder.moveTo'), className: 'asheet--plmenu', at,
+            items: [
+                here ? { iconHtml: fline('out'), label: (tops.get(top) || {}).name, onclick: () => into('') } : null,
+                ...foldersList(tree).filter((f) => f.id !== here && moveRow(tree, key, f.id)).map((f) => ({ iconHtml: fline('folder'), label: f.name, sub: f.path.join(' › '), onclick: () => into(f.id) })),
+                { iconHtml: fline('plus'), label: t('folder.new'), onclick: () => newSideFolder(top, folderOf(key) ? here || '' : '', into) },
+            ].filter(Boolean),
+        });
+    }
+    const intoFolder = (top, id) => (to) => {
+        const next = moveRow(treeNow(top), rowOf(id), to, null);
+        // A folder just made is not in the tree shown yet when the menu made it: read again.
+        return next ? folders.arrange(top, next).catch(shelfFailed) : null;
+    };
+    function sideFolderMenu(top, node, e) {
+        const at = { x: e.clientX, y: e.clientY };
+        const key = 'sub:' + node.folder;
+        openActionSheet({
+            title: node.name, sub: (tops.get(top) || {}).name || '', className: 'asheet--plmenu', at,
+            items: [
+                { iconHtml: fline('folder'), label: t('folder.new'), onclick: () => newSideFolder(top, node.folder) },
+                top === 'kaona' && { iconHtml: fline('plus'), label: t('common.newPlaylist'), onclick: () => newPlaylist(node.folder) },
+                { iconHtml: fline('fold'), label: folded.has(key) ? t('folder.open') : t('folder.fold'), onclick: () => toggleFold(key) },
+                { iconHtml: fline('edit'), label: t('folder.rename'), onclick: async () => { const name = await askFolder(t('folder.renameTitle'), node.name); if (name && name !== node.name) folders.rename(node.folder, name).catch(shelfFailed); } },
+                { iconHtml: fline('back'), label: t('folder.moveTo'), trailing: '›', onclick: () => setTimeout(() => moveMenu({ top, key: rowOf(node.folder), title: node.name, at, into: intoFolder(top, node.folder) }), 0) },
+                { iconHtml: fline('remove'), label: t('folder.delete'), sub: t('folder.deleteSub'), onclick: () => folders.remove(node.folder).catch(shelfFailed) },
+            ].filter(Boolean),
+        });
+    }
+    setSideFolders({
+        menuItem(p, at) {
+            const name = rowName(p);
+            const top = name && !(p.id !== LOVED && shelfOn() && shelf.has(p)) ? topOf(homeKey(p)) : '';
+            if (!top || !tops.has(top)) return null;
+            return { iconHtml: fline('folder'), label: t('folder.moveTo'), trailing: '›', onclick: () => setTimeout(() => moveMenu({ top, key: p.id, title: p.title, at, into: (to) => folders.place(name, to).catch(shelfFailed) }), 0) };
+        },
+    });
+    function treeRows(top, nodes, row) {
+        return nodes.map((n) => {
+            if (!n.folder) return row(n.id);
+            const key = 'sub:' + n.folder;
+            const open = !folded.has(key);
+            const btn = h('button', { class: 'nav__item nav__item--sub nav__subfold nav__tfold' + (open ? ' is-open' : ''), 'aria-expanded': String(open), title: n.name, onclick: () => toggleFold(key) },
+                icon('folder', { cls: 'nav__foldic' }), h('span', { class: 'nav__label' }, n.name), open ? null : h('small', null, String(flatten(n.kids).length)));
+            btn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); sideFolderMenu(top, n, e); });
+            const box = h('div', { class: 'nav__treebox', dataset: { sortId: n.key, folder: n.folder } }, btn);
+            if (open && n.kids.length) box.append(h('div', { class: 'nav__group nav__group--tree', dataset: { tree: n.folder } }, ...treeRows(top, n.kids, row)));
+            return box;
+        });
+    }
+    // The songs liked on every platform.
+    function lovedRow() {
+        const el = navItem(t('common.liked'), '/liked', null, { icon: 'liked', sub: true, cover: rowCover(playlistArt(library, LOVED), 'loved'), pinned: pinnedIds.has(LOVED) });
+        el.dataset.sortId = LOVED;
+        return el;
+    }
+    function kaonaRow(p) {
+        const cover = playlistArt(library, p.id) || (typeof library.playlistCovers === 'function' && library.playlistCovers(p.id) || [])[0];
+        const el = hideOnRightClick(navItem(p.title, '/playlist/' + encodeURIComponent(p.id), null, { icon: 'playlist', cover: rowCover(cover), sub: true, title: t('app.sidebar.dragHint'), pinned: pinnedIds.has(p.id) }), 'pl:' + p.id, p.title);
+        el.dataset.dropPlaylist = p.id;
+        el.dataset.sortId = p.id;
+        return el;
+    }
+    function serverRow(p, kind, serverId) {
+        const el = hideOnRightClick(navItem(p.title, '/server-playlist/' + encodeURIComponent(p.id), null, { ...(p.folder ? { icon: 'folder' } : { mark: markOf(kind) }), cover: rowCover(p.cover, p.folder ? 'folder' : p.pinned ? 'liked' : 'playlist'), sub: true, title: p.folder ? t('app.sidebar.serverFolder') : p.locked ? t('app.sidebar.locked') : p.pinned ? t('app.sidebar.rightClickHide') : t('app.sidebar.dragOrHide'), pinned: pinnedIds.has(p.id) }), 'pl:' + p.id, p.title);
+        if (!p.pinned && !p.folder && p.serverId === serverId) el.dataset.sortId = p.id;
+        return el;
+    }
     function playlistFolders() {
         const list = [];
-        const folder = (key, label, mark, count, items, onReorder, kind = key) => list.push({ key, own: label, label: folderNames[key] || label, mark, items, onReorder, kind });
-        folder('kaona', 'Kaona Playlists', MARKS.kaona, library.playlists.length, [
-            // Lucas (4 nov.): the songs liked on every platform, first in the folder.
-            navItem(t('common.liked'), '/liked', null, { icon: 'liked', sub: true }),
-            ...library.playlists.filter((p) => !hiddenKeys.has('pl:' + p.id)).map((p) => { const el = hideOnRightClick(navItem(p.title, '/playlist/' + encodeURIComponent(p.id), null, { icon: 'playlist', sub: true, title: t('app.sidebar.dragHint'), pinned: pinnedIds.has(p.id) }), 'pl:' + p.id, p.title); el.dataset.dropPlaylist = p.id; el.dataset.sortId = p.id; return el; }),
+        const folder = (key, label, mark, count, items, onReorder, kind = key, drop = null, more = {}) => list.push({ key, own: label, label: folderNames[key] || label, mark, items, onReorder, kind, count, drop, ...more });
+        // A folder's playlists, laid out in the folders he made there when there are some.
+        tops.clear();
+        const laid = (key, name, rows, row, setOrder) => {
+            const top = topOf(key);
+            const plain = { rows: () => rows.map(row), more: { top } };
+            if (!top) return plain;
+            tops.set(top, { list: rows.filter((p) => !p.pinned && !p.folder).map((p) => ({ id: p.id, name: rowName(p) })), name: folderNames[key] || name });
+            if (!folders.any(top)) return plain;
+            const by = new Map(rows.map((p) => [p.id, p]));
+            return {
+                rows: () => [...rows.filter((p) => p.pinned || p.folder).map(row), ...treeRows(top, treeNow(top), (id) => row(by.get(id)))],
+                more: { top, tree: {
+                    move: (k, parent, before) => arrangeTree(top, moveRow(treeNow(top), k, parent, before), setOrder),
+                    order: (parent, keys) => arrangeTree(top, orderRows(treeNow(top), parent, keys), setOrder),
+                } },
+            };
+        };
+        const groups = library.playlistGroups();
+        const kindOf = new Map(groups.map((g) => [g.serverId, g.kind]));
+        const shown = (p) => !hiddenKeys.has('pl:' + p.id);
+        const placed = shelfOn() ? shelf.pick([...library.playlists, ...groups.flatMap((g) => g.playlists)].filter(shown)) : [];
+        const away = new Set(placed.map((p) => p.id));
+        const own = library.playlists.filter((p) => !away.has(p.id));
+        // « Loved » among them: first, or where he dragged it (loved-place.js).
+        const withLoved = (list) => { const at = typeof library.lovedAt === 'function' ? library.lovedAt(list.map((p) => p.id)) : 0; return [...list.slice(0, at), { id: LOVED }, ...list.slice(at)]; };
+        const setOwnOrder = (ids) => library.setKaonaPlaylistOrder(mergeOrder(withLoved(library.playlists).map((p) => p.id), ids));
+        const kaonaLaid = laid('kaona', BRAND, withLoved(own.filter(shown)), (p) => (p.id === LOVED ? lovedRow() : kaonaRow(p)), setOwnOrder);
+        folder('kaona', BRAND, MARKS.kaona, own.length, [
+            ...kaonaLaid.rows(),
             ...sharedNavItems(navItem),
             h('button', { class: 'nav__item nav__item--sub nav__add', onclick: newPlaylist }, t('app.sidebar.newPlaylist')),
         // Dragged, a Kaona playlist takes another place (Lucas, 16 Nov.), on all his devices (library:playlistOrder).
-        ], typeof library.setKaonaPlaylistOrder === 'function' ? (ids) => library.setKaonaPlaylistOrder(ids).catch((e) => toast(e.message || String(e))) : null);
+        ], typeof library.setKaonaPlaylistOrder === 'function' ? (ids) => setOwnOrder(ids).catch((e) => toast(e.message || String(e))) : null, 'kaona', toRadios, kaonaLaid.more);
         // His radios, after Kaona's folder until he moves it.
-        if (!hiddenKeys.has('folder:radios')) folder('radios', t('folder.radios'), () => h('span', { class: 'nav__mark nav__mark--radio', 'aria-hidden': 'true' }, icon('radio', { size: 15 })), 0, radioFolders(), null, 'radios');
+        if (!hiddenKeys.has('folder:radios')) folder('radios', t('folder.radios'), () => h('span', { class: 'nav__mark nav__mark--radio', 'aria-hidden': 'true' }, icon('radio', { size: 15 })), liveRadios.all().length + placed.length, [
+            // The playlists he placed there, above the kinds of music, dragged among themselves.
+            ...(placed.length ? [makeNavSortable(h('div', { class: 'nav__group nav__group--shelf' }, ...placed.map((p) => (p.serverId ? serverRow(p, kindOf.get(p.serverId), p.serverId) : kaonaRow(p)))),
+                (ids) => shelf.reorder(ids.map(playlistOf).filter(Boolean)).catch(shelfFailed), toHome)] : []),
+            ...radioFolders()], null, 'radios');
         // Jellyfin playlists named as one of the account's Spotify playlists stay out (library-playlists.js),
         // and Spotify playlists that have their Kaona copy (spotify-mirror.js): the copy is in Kaona's folder.
-        const shadow = shadowedBySpotify(library.playlistGroups());
+        const shadow = shadowedBySpotify(groups);
         const mirrored = mirroredIds(library);
-        for (const g of library.playlistGroups()) {
+        for (const g of groups) {
             if (hiddenKeys.has('folder:' + g.key)) continue;
             // Dragged, a playlist takes another place among its source's (« Titres likés » stays first).
-            folder(g.key, g.name, markOf(g.kind), g.playlists.length, g.playlists.filter((p) => !hiddenKeys.has('pl:' + p.id) && !shadow.has(p.id) && !mirrored.has(p.id)).map((p) => {
-                const el = hideOnRightClick(navItem(p.title, '/server-playlist/' + encodeURIComponent(p.id), null, { ...(p.folder ? { icon: 'folder' } : { mark: markOf(g.kind) }), sub: true, title: p.folder ? t('app.sidebar.serverFolder') : p.locked ? t('app.sidebar.locked') : p.pinned ? t('app.sidebar.rightClickHide') : t('app.sidebar.dragOrHide'), pinned: pinnedIds.has(p.id) }), 'pl:' + p.id, p.title);
-                if (!p.pinned && !p.folder && p.serverId === g.serverId) el.dataset.sortId = p.id;
-                return el;
-            }), g.serverId ? (ids) => library.setServerPlaylistOrder(g.serverId, ids).catch((e) => toast(e.message || String(e))) : null, g.kind);
+            const here = g.playlists.filter((p) => !away.has(p.id));
+            const inOrder = () => g.playlists.filter((p) => !p.pinned && !p.folder).map((p) => p.id);
+            const rows = laid(g.serverId ? g.key : '', g.name, here.filter((p) => shown(p) && !shadow.has(p.id) && !mirrored.has(p.id)), (p) => serverRow(p, g.kind, g.serverId), (ids) => library.setServerPlaylistOrder(g.serverId, mergeOrder(inOrder(), ids)));
+            folder(g.key, g.name, markOf(g.kind), here.length, rows.rows(),
+                g.serverId ? (ids) => library.setServerPlaylistOrder(g.serverId, here.length < g.playlists.length ? mergeOrder(g.playlists.filter((p) => !p.pinned && !p.folder).map((p) => p.id), ids) : ids).catch((e) => toast(e.message || String(e))) : null, g.kind, toRadios, rows.more);
         }
         // In his order; each folder in a box of its own, its title dragged to move it.
         const kaonaHidden = hiddenKeys.has('folder:kaona');
         const folds = orderFolders(list.filter((f) => !(f.key === 'kaona' && kaonaHidden)), folderOrder).map((f) => {
-            const box = h('div', { class: 'nav__fold' }, ...folderEls(f.key, f.label, f.mark, f.items, f.onReorder, (e) => folderMenu(f, e)));
+            const box = h('div', { class: 'nav__fold' }, ...folderEls(f.key, f.label, f.mark, f.items, f.onReorder, (e) => folderMenu(f, e), f.count, f.drop, f.tree));
             box.dataset.foldKey = f.key;
             return box;
         });
@@ -1548,7 +1755,14 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // dossier Spotify, Soundcloud et Jellyfin »): a Kaona playlist, a radio, or a playlist made at that source.
     function folderAdd(f) {
         if (!f) return null;
-        if (f.kind === 'kaona') return { label: t('common.newPlaylist'), run: () => newPlaylist() };
+        // Kaolu's: a playlist or a YouTube channel, the two in a small menu under the « + ».
+        if (f.kind === 'kaona') {
+            return { label: t('ytch.addBtn'), run: (at) => (at ? openActionSheet({ className: 'asheet--plmenu', at, items: [
+                { iconHtml: fline('plus'), label: t('common.newPlaylist'), onclick: () => newPlaylist() },
+                { iconHtml: fline('folder'), label: t('folder.new'), onclick: () => newSideFolder('kaona') },
+                { iconHtml: fline('youtube'), label: t('ytch.one'), onclick: () => openYtChannels({ toast, go }) },
+            ] }) : newPlaylist()) };
+        }
         if (f.kind === 'radios') return { label: t('live.addOne'), run: () => openRadioEditor({ radios: liveRadios, toast }) };
         const serverId = String(f.key).startsWith('srv:') ? f.key.slice(4) : '';
         if (!serverId || !['spotify', 'soundcloud', 'jellyfin'].includes(f.kind) || typeof library.canCreateServerPlaylist !== 'function' || !library.canCreateServerPlaylist(serverId)) return null;
@@ -1575,7 +1789,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function diggingNav() {
         const again = reselectDigging;
         const pick = pickDigging;
-        const item = navItem('Digging', '/digging', null, { icon: 'discover', again, pick });
+        const item = navItem(t('desk.discoveries'), '/digging', null, { icon: 'discover', again, pick });
         // The bar at the top (desk-layout.js): its sub-items would go into « Plus »; the page's grid has them.
         if (route.parts[0] !== 'digging' || (deskLayoutOn && deskTopBar())) return [item];
         const albums = diggingAlbums().map((a) => {
@@ -1595,7 +1809,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         });
         return [
             item,
-            ...(kaonaLists.length ? folderEls('dig:kaona', folderNames.kaona || 'Kaona Playlists', MARKS.kaona, kaonaLists) : []),
+            ...(kaonaLists.length ? folderEls('dig:kaona', folderNames.kaona || BRAND, MARKS.kaona, kaonaLists) : []),
             ...(albums.length ? folderEls('dig:albums', t('app.sidebar.likedAlbums'), MARKS.spotify, albums) : []),
             ...(lists.length ? folderEls('dig:playlists', t('common.playlists'), MARKS.spotify, lists) : []),
         ];
@@ -1668,6 +1882,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         return [h('div', { class: 'nav__demo' }, row, x)];
     }
     library.onChange((what) => { if (what === 'servers') sidebarSoon(); });
+    if (deskLayoutOn) onHiddenMenus(sidebarSoon);
     function sidebarSoon() {
         if (!sidebarTimer) sidebarTimer = setTimeout(() => { sidebarTimer = 0; renderSidebar(); }, 0);
     }
@@ -1685,12 +1900,12 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                 h('div', { class: 'account__head' },
                     h('span', { class: 'account__orb', 'aria-hidden': 'true' }),
                     h('div', { class: 'account__who' },
-                        h('div', { class: 'account__name' }, me ? '@' + me.handle : 'Kaona'),
-                        h('div', { class: 'account__sub' }, me ? (me.email || 'Kaona ID') : t('app.account.noId')))),
+                        h('div', { class: 'account__name' }, me ? '@' + me.handle : BRAND),
+                        h('div', { class: 'account__sub' }, me ? (me.email || accountName()) : t('app.account.noId')))),
                 h('div', { class: 'account__items' },
                     // The app's own icons (Lucas, 4 Nov.: the signs looked like special characters).
                     accItem(icon('settings', { size: 20 }), me ? t('app.account.settings') : t('app.account.signInSettings'), openGeneralSettings),
-                    // « Profil » (the Kaona ID: avatar, name, friends, activity) and « Sources & comptes » (Spotify,
+                    // « Profil » (the Kaolu Account: avatar, name, friends, activity) and « Sources & comptes » (Spotify,
                     // Last.fm, YouTube channels, music servers…), two entries told apart.
                     me ? accItem(icon('user', { size: 20 }), t('kp.profile.short'), '/profile') : null,
                     accItem(icon('globe', { size: 20 }), t('kp.sources.title'), '/sources'),
@@ -1700,7 +1915,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                     canOpenPassing() ? accItem(icon('openFile', { size: 20 }), t('localMusic.openFile'), openPassingFile) : null,
                     accItem(icon('devices', { size: 20 }), t('common.devices'), '/devices'),
                     accItem(icon('queue', { size: 20 }), t('common.queue'), '/queue'))),
-            // « Kaona Player » (Lucas, 12 nov.): the name Kaona Music and Kaona Video both wear in this corner (docs/PONT-MUSIQUE-VIDEO.md §1).
+            // « Kaolu Player » (Lucas, 12 nov.): the name Kaona Music and Kaona Video both wear in this corner (docs/PONT-MUSIQUE-VIDEO.md §1).
             // « Kaona » bold, « Player » light (Lucas, 13 Nov.), the same in Kaona Video's corner (frame-boot.js).
             // One run of text beside the orb: the two words a word space apart, as in Kaona Video, not the
             // flex gap that keeps the orb away (Lucas, 14 Nov., on the Mac: Video's spacing is the nicer one).
@@ -1726,14 +1941,12 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                 navItem(t('upcoming.title'), '/upcoming', null, { icon: 'calendar' }),
                 navItem(t('common.stats'), '/stats', null, { icon: 'stats' }),
                 navItem(t('live.tab'), '/live', null, { icon: 'radio' }),
-                // The Hub (Lucas, 20 Nov.): in « Plus » on a computer (desk-layout.js keeps the rest there).
-                navItem(t('hub.title'), '/hub', null, { icon: 'together' }),
                 // « Téléchargés » is a tab of « Titres » now (19 Nov.).
                 h('div', { class: 'nav__title' }, t('common.playlists')),
                 ...playlistFolders(),
                 ...demoNavItems()),
             h('div', { class: 'side__foot' },
-                // Kaona Player's bar: a round button titled « Réglages », as Kaona Video's (Lucas, 16 Nov.).
+                // Kaolu Player's bar: a round button titled « Réglages », as Kaona Video's (Lucas, 16 Nov.).
                 navItem(t('common.settings'), '/settings', null, { icon: 'settings', open: openGeneralSettings, title: deskLayoutOn ? t('common.settings') : me ? t('app.sidebar.signedInAs', { handle: me.handle }) : t('app.sidebar.signIn') }),
                 me ? h('small', { class: 'side__who' }, '@' + me.handle) : null));
         if (deskLayoutOn) arrangeDeskSidebar(sidebar);
@@ -1762,11 +1975,13 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // Playlists: the chooser lists give ids to, and the "new" button of the
     // sidebar. The chooser is a dialog with the playlists and a field for a
     // new one; a choice appends the tracks and says what went in.
-    async function newPlaylist() {
+    // `into`: the side bar's folder it goes in (side-folders.js).
+    async function newPlaylist(into = '') {
         const name = await views.promptSheet(t('common.newPlaylist'), '', { placeholder: t('app.newPlaylist.placeholder'), ok: t('app.newPlaylist.create') });
         if (!name) return;
         try {
             const p = await library.createPlaylist(name);
+            if (typeof into === 'string' && into) await folders.place(shelf.nameOf(p), into).catch(shelfFailed);
             go('/playlist/' + encodeURIComponent(p.id));
         } catch (e) { toast(e.message || String(e)); }
     }
@@ -1847,8 +2062,14 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // Quick command palette (Ctrl+K / ⌘K) and keyboard shortcuts (shortcuts-help.js).
     const palette = !platform.mobile ? setupCommandPalette({ library, getPlayer: () => player, go, openSettings: openGeneralSettings, radio, sleep, toast }) : null;
     if (!platform.mobile) setupShortcuts({ getPlayer: () => player, platform, onOpenPalette: () => palette && palette.toggle() });
-    // The shortcuts the user adds (right click › Ajouter un raccourci…, listed in Réglages › Raccourcis).
-    if (!platform.mobile) ctx.userShortcuts = createUserShortcuts({ platform, go, toast });
+    // The shortcuts the user adds (Réglages › Raccourcis, or a right click › Ajouter un raccourci…).
+    const showMusic = () => { try { if (inPlayer && window.parent.kaonaPlayer.mode !== 'music') window.parent.kaonaPlayer.setMode('music'); } catch { /* the shell is gone */ } };
+    if (!platform.mobile) ctx.userShortcuts = createUserShortcuts({ platform, go, toast, actions: () => appActions({
+        show: showMusic, getPlayer: () => player, library, toast, sleep, radio, desktop: !!platform.desktop, mac: platform.os === 'macos',
+        go: (path) => { showMusic(); go(path); },
+        lyrics: () => { const p = player; if (!p) return; showMusic(); const on = lyricsPanel.isOpen(); if (!on && !p.isFullscreenOpen()) p.openFullscreen(); lyricsPanel.setOpen(!on); },
+        openMini: () => openMini(), openPalette: () => { showMusic(); palette.toggle(); }, openSettings: openGeneralSettings,
+    }) });
     // "/" goes to the search and focuses it, unless the user is typing.
     document.addEventListener('keydown', (e) => {
         // Ctrl+Shift+M (⌘⇧M on a Mac): the mini-player (desktop app).
@@ -1862,6 +2083,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         if (macFind || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
             e.preventDefault();
             go('/search');
+            if (deskLayoutOn && deskTopBar()) { focusBarSearch(); return; }
             setTimeout(() => { const el = root.querySelector('.search'); if (el) { el.focus(); el.select(); } }, 120);
         }
     });
@@ -2149,7 +2371,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             const kinds = new Set(['album', 'track', 'playlist', 'server-playlist']);
             const recent = (await iosBridge.recentItems(6).catch(() => []))
                 .filter((it) => kinds.has(it.kind))
-                .map((it) => ({ kind: it.kind, id: String(it.id), title: it.sub ? `${it.title} — ${it.sub}` : it.title }));
+                .map((it) => ({ kind: it.kind, id: String(it.id), title: it.sub ? `${it.title} - ${it.sub}` : it.title }));
             const labels = { pinned: t('desktop.jump.pinned'), recent: t('common.recent'), toggle: t('desktop.tray.toggle'), next: t('desktop.tray.next'), prev: t('desktop.tray.prev'), mini: t('desktop.tray.mini') };
             const sig = JSON.stringify([pins, recent, labels]);
             if (sig === lastPins) return;
@@ -2431,6 +2653,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     renderSidebar();
     refreshHidden();
     refreshFolderPrefs();
+    shelf.load().catch(() => {});
+    folders.load().catch(() => {});
     // The radios' folder follows his stations, their order and what they play.
     liveRadios.onChange((what) => { if (what !== 'now') sidebarSoon(); else paintRadioNow(); });
     liveRadios.ready.then(() => { sidebarSoon(); setTimeout(() => { const ids = radiosOnScreen(); if (!document.hidden && ids.length) liveRadios.refreshAll(ids).catch(() => {}); }, 4000); });
@@ -2453,7 +2677,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     loadAlbumLikes(db).then(() => { dataVer += 1; scheduleRender(); }).catch(() => {});
     loadFollowed(db).catch(() => {});
     // The friends' panel (friends-panel.js): its button in the top bar (desk-layout.js), on a computer.
-    // A phone has no panel: the same rows at the top of the Hub (hub-view.js, Lucas 21 Nov.).
+    // A phone has no panel: the same rows in the profile's Friends tab.
     // The bell left of Messages (music-bell.js, Lucas 4 Dec.: the same round buttons as Kaona Video's bar).
     window.__kaonaBell = setupMusicBell({ go });
     window.__kaonaFriends = setupFriendsPanel({ kaona, go, library, platform, getPlayer: () => player, toast, autoOpen: !platform.mobile,
@@ -2533,7 +2757,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A Mac's menu bar and Dock menu come with them (macos.rs, `set_labels`).
     const MAC_MENU = ['about', 'settings', 'services', 'hide', 'hideOthers', 'showAll', 'edit', 'undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'playback', 'window', 'minimize', 'zoom', 'fullscreen', 'closeWindow', 'front'];
     const trayLabels = () => ({
-        ...Object.fromEntries(['show', 'toggle', 'prev', 'next', 'radio', 'like', 'mini', 'quit'].map((id) => [id, t('desktop.tray.' + id).replace(/Kaona Music/g, APP_NAME)])),
+        ...Object.fromEntries(['show', 'toggle', 'prev', 'next', 'radio', 'like', 'mini', 'quit'].map((id) => [id, t('desktop.tray.' + id)])),
         ...(platform.os === 'macos' ? {
             ...Object.fromEntries(MAC_MENU.map((id) => [id, t('desktop.macMenu.' + id, { name: APP_NAME })])),
             dockPlay: t('common.play'),
@@ -2572,7 +2796,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     function soundPopover() {
         if (platform.mobile) return;
         if (soundPop) soundPop.refresh();
-        else soundPop = setupSoundPopover({ bar, getAudioOut: () => ctx.audioOut, getFx: () => ctx.fx, toast, here: platform.thisDevice });
+        else soundPop = setupSoundPopover({ bar, getAudioOut: () => ctx.audioOut, getFx: () => ctx.fx, toast, isPlaying: () => !!(player && player.state().playing), ask: (title, v) => views.promptSheet(title, v) });
     }
     function attachCrossfade(c) { ctx.crossfade = c; }
     function attachFx(f, stride = null) {
@@ -2629,6 +2853,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
 
     return {
         themes,
+        radioShelf: shelf,
         attachBus, attachConnect, attachAnnouncer, attachAudioOutput, attachCrossfade, attachFx, attachPlayer, onPlayerEvent,
         // The iPhone's widgets and Siri ask for these (ios-bridge.js).
         playItem: (k, i) => iosBridge.playItem(k, i), playQuery: (q) => iosBridge.playQuery(q), log: (t) => iosBridge.log(t), onQueueToggle, go, back, toast, render, choosePlaylist, replace,

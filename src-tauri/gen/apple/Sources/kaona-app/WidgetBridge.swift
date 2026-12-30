@@ -481,7 +481,7 @@ final class KaonaStride {
         #if !targetEnvironment(simulator)
         switch CMPedometer.authorizationStatus() {
         case .denied, .restricted:
-            kaonaLog("course : autorisation refusée (Réglages › Kaona Player › Mouvements et forme)")
+            kaonaLog("course : autorisation refusée (Réglages › Kaolu Player › Mouvements et forme)")
             tell(["state": "denied"])
             return
         case .authorized: kaonaLog("course : autorisation déjà accordée")
@@ -545,7 +545,7 @@ final class KaonaStride {
     }
 
     private func refused() {
-        kaonaLog("course : autorisation refusée (Réglages › Kaona Player › Mouvements et forme)")
+        kaonaLog("course : autorisation refusée (Réglages › Kaolu Player › Mouvements et forme)")
         stop("autorisation refusée")
         tell(["state": "denied"])
     }

@@ -90,6 +90,45 @@ export async function liveNowTests(test) {
         assert.equal(await createLiveNow({ fetchJson: async () => null }).readNow(by('dublab')), null, 'no stream titles on a phone');
     });
 
+    await test('live radio: Rinse’s four stations show the show on air, in each station’s own clock', async () => {
+        const { readRinse, rinseNow } = await import('../src/app/live-now.js');
+        const ep = (channel, day, hour, length, name, more = {}) => ({ title: `${name} - x`, episodeDate: `${day}T00:00:00+00:00`, episodeTime: `2020-01-01T${hour}:00+00:00`, episodeLength: length, channel: [{ slug: channel }], parentShow: [{ title: name }], ...more });
+        const json = { episodes: [
+            ep('france', '2026-12-29', '21:00', 180, 'Late'), ep('france', '2026-12-30', '09:00', 300, 'Playlist'), ep('france', '2026-12-30', '12:00', 120, 'Noon', { displayTitle: 'invite Mira Sol' }),
+            ep('uk', '2026-12-30', '12:00', null, 'Series', { artistTitle: 'Vela', displayTitle: 'HQ1' }), ep('uk', '2026-12-30', '14:00', 60, 'After'),
+            { ...ep('kool', '2026-12-30', '10:00', 60, ''), title: 'No Show - 30/12/2026 - 10:00', parentShow: [] }, ep('elsewhere', '2026-12-30', '09:00', 60, 'x'), { title: 'broken' }, null,
+        ] };
+        const shows = readRinse(json);
+        assert.equal(shows.length, 6, 'its four stations, each entry read');
+        const at = (iso, ch) => { const n = rinseNow(shows, ch, Date.parse(iso)); return n && [n.title, new Date(n.until).toISOString().slice(11, 16)]; };
+        assert.deepEqual(at('2026-12-30T09:30:20Z', 'france'), ['Playlist', '11:00'], 'Paris: 10:30 there, until the next one');
+        assert.deepEqual(at('2026-12-30T11:30:00Z', 'france'), ['Noon invite Mira Sol', '13:00'], 'the last one begun, over the long one');
+        assert.deepEqual(at('2026-12-29T22:59:00Z', 'france'), ['Late', '23:00'], 'up to midnight');
+        assert.equal(at('2026-12-29T23:30:00Z', 'france'), null, 'a hole of the schedule');
+        assert.deepEqual(at('2026-12-30T13:30:00Z', 'uk'), ['Series · Vela · HQ1', '14:00'], 'no length: until the next one');
+        assert.deepEqual(at('2026-12-30T10:10:00Z', 'kool'), ['No Show', '11:00'], 'no show page: the title without its date');
+        const summer = readRinse({ episodes: [ep('france', '2026-07-10', '12:00', 60, 'Paris'), ep('uk', '2026-07-10', '12:00', 60, 'London')] });
+        const july = (iso, ch) => (rinseNow(summer, ch, Date.parse(iso)) || {}).title;
+        assert.equal(july('2026-07-10T10:30:00Z', 'france'), 'Paris', 'summer time');
+        assert.equal(july('2026-07-10T11:30:00Z', 'uk'), 'London');
+        assert.equal(july('2026-07-10T10:30:00Z', 'uk'), undefined);
+        assert.deepEqual(readRinse(null), []);
+        for (const id of ['rinse', 'rinsefr', 'kool', 'swu']) assert.equal(sourceOf(id).kind, 'rinse');
+        // One reading for the four, kept; a failed one asked again a minute later.
+        let asked = 0; let now = Date.parse('2026-12-30T11:30:00Z'); let up = false;
+        const r = createLiveNow({ fetchJson: async () => { asked += 1; if (!up) throw new Error('down'); return json; }, nowMs: () => now });
+        const by = (id) => STATIONS.find((s) => s.id === id);
+        assert.equal(await r.readNow(by('rinsefr')), null);
+        await r.readNow(by('rinse'));
+        assert.equal(asked, 1, 'not hammered while it is down');
+        up = true; now += 61000;
+        assert.equal((await r.readNow(by('rinsefr'))).title, 'Noon invite Mira Sol');
+        await r.readNow(by('kool')); now += 3600000; await r.readNow(by('swu'));
+        assert.equal(asked, 2, 'one for the four stations, for hours');
+        const shown = stationTrack(by('rinsefr'), { liveWord: 'En direct', now: { title: 'Noon', artist: '' } });
+        assert.equal(shown.title, 'Noon');
+    });
+
     await test('live radio: the player shows the song, the station as its album; stations changed and ordered', () => {
         const fip = STATIONS.find((s) => s.id === 'fip');
         const tr = stationTrack(fip, { liveWord: 'En direct', now: { title: 'Spa', artist: 'Anna Erhard', cover: 'https://www.radiofrance.fr/c.jpg' } });

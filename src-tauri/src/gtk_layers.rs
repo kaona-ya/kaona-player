@@ -1,12 +1,12 @@
 //! Linux: the main window's content as layers in one gtk::Overlay, in the
 //! place of Tauri's webviews in the window's vertical box. From the bottom:
-//! a base (Kaona Player's films, drawn by mpv: video/linux_render.rs), Kaona's
+//! a base (Kaolu Player's films, drawn by mpv: video/linux_render.rs), Kaona's
 //! page over the whole window, then Digging's page (embed.rs) where it is
 //! asked. Tauri packs a second webview in the box under the first and ignores
 //! its position, and GTK 3 cannot put anything under a widget that is the
 //! box's child: the overlay does both.
 //!
-//! Made once, on the main thread: by Kaona Player at its start (lib.rs, before
+//! Made once, on the main thread: by Kaolu Player at its start (lib.rs, before
 //! the page has asked anything), or by embed.rs the first time Digging is laid.
 //! Until then the window is as Tauri made it.
 
@@ -27,7 +27,7 @@ pub struct Layers {
     pub overlay: gtk::Overlay,
     /// Under the page: a film's GL area goes there (video/linux_render.rs).
     pub base: gtk::Box,
-    /// Kaona's page (Kaona Player's shell), over the whole window.
+    /// Kaona's page (Kaolu Player's shell), over the whole window.
     pub page: gtk::Widget,
 }
 

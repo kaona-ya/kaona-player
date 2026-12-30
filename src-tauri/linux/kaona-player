@@ -1,0 +1,3 @@
+#!/bin/sh
+# A former name of the program, still called by an autostart entry, a shortcut or an update of the app.
+exec /usr/bin/kaolu-player "$@"

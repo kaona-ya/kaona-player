@@ -266,6 +266,47 @@ export function glueStep(currentMk, grDb) {
   return cur + (targetLin - cur) * alpha;
 }
 
+// « FM » (fm-stage.js): where its three bands are cut, and what holds each.
+export const FM = Object.freeze({
+  cuts: [150, 4200],
+  low: { threshold: -28, knee: 10, ratio: 2.8, attack: 0.008, release: 0.18, gain: 0.81 },
+  mid: { threshold: -30, knee: 10, ratio: 2.8, attack: 0.005, release: 0.18, gain: 0.84 },
+  high: { threshold: -32, knee: 10, ratio: 1.9, attack: 0.002, release: 0.1, gain: 0.8 },
+  limit: { threshold: -20, knee: 5, ratio: 14, attack: 0.001, release: 0.12, gain: 0.7 },
+});
+const between = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** Its last edge: untouched under 60 %, rounded above, never over 1. */
+export function fmClip(n = 4097) {
+  const c = new Float32Array(n);
+  const [from, room] = [0.6, 0.36];
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    const a = Math.abs(x);
+    c[i] = Math.sign(x) * (a <= from ? a : from + room * Math.tanh((a - from) / room));
+  }
+  return c;
+}
+
+/** The level of a stretch of sound, in dB; -Infinity for silence. */
+export function dbOfSamples(buf) {
+  let s = 0;
+  for (const v of buf) s += v * v;
+  return buf.length && s > 0 ? 10 * Math.log10(s / buf.length) : -Infinity;
+}
+
+/** The way in, eased towards the working level (-14 dB): a quiet song is held as a loud one is. A silence moves nothing. */
+export function fmDriveStep(cur, inDb) {
+  if (!Number.isFinite(inDb) || inDb < -50) return cur;
+  return cur + (between(-14 - inDb, -6, 12) - cur) * 0.04;
+}
+
+/** The way out, eased towards the loudness that came in. */
+export function fmMatchStep(cur, inDb, outDb) {
+  if (!Number.isFinite(inDb) || !Number.isFinite(outDb) || inDb < -50 || outDb < -50) return cur;
+  return cur + (between(inDb - outDb, -24, 10) - cur) * 0.15;
+}
+
 function makeCurve(fn) {
   const out = new Array(FREQ_COUNT);
   for (let i = 0; i < FREQ_COUNT; i++) {

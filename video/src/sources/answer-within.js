@@ -7,7 +7,7 @@ import { ownHostPageFetch } from '../../../player/own-host.js';
 
 /** Ce que dit une adresse qui renvoie vers une autre (player/own-host.js), et le fetch() de la page avec cette phrase. */
 export const addressMoved = (to) => L('Cette adresse renvoie vers {to}. Si c’est le bon serveur, c’est cette adresse qu’il faut saisir', { to });
-/** La même chose dans Kaona Player, où cette adresse se change dans Musique ; Vidéo la reprend. */
+/** La même chose dans Kaolu Player, où cette adresse se change dans Musique ; Vidéo la reprend. */
 export const addressMovedInPlayer = (to) => L('Cette adresse renvoie vers {to}. Si c’est le bon serveur, c’est cette adresse qu’il faut donner dans Musique, page Sources, avec « Changer l’adresse » : Vidéo la reprend', { to });
 export const pageFetch = ownHostPageFetch(undefined, { say: addressMoved });
 /** L'erreur de cette adresse, quand l'hôte d'arrivée ne donne pas la réponse attendue. */

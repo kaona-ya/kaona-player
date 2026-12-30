@@ -38,7 +38,7 @@ export async function lot6Tests(test) {
         assert.deepEqual(calls[2][2], { ready: true, hasFilm: true });
         assert.deepEqual(calls[3][2], { ready: false, hasFilm: false });
         const mock = createKaonaClient({ db: { settings: { get: async () => null, set: async () => {} } } });
-        await assert.rejects(() => mock.duoReady('f1', { ready: true }), /Kaona ID/);
+        await assert.rejects(() => mock.duoReady('f1', { ready: true }), /Compte Kaolu/);
     });
 
     await test('lot 6: a film night\'s invitation read from a message; the others unchanged', () => {

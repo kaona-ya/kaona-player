@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Android's adaptive icon of Kaona Player (Music + Video), from src-tauri/icons-player/android-square.png.
+"""Android's adaptive icon of Kaolu Player (Music + Video), from src-tauri/icons-player/android-square.png.
 
-The Kaona Player logo is a gradient (pink, violet, blue) with a glow in the middle. As PogoSphere and Kaona
+The Kaolu Player logo is a gradient (pink, violet, blue) with a glow in the middle. As PogoSphere and Kaona
 Lens, the whole logo goes inside the visible part of the 108 dp background layer, a little smaller (VISIBLE_DP;
 Lucas, 24 Nov.: filling the layer zoomed it far too much); around it the gradient goes on (its edge pixels
 stretched outwards, then softened), so no frame shows. The foreground stays empty; the themed icon
@@ -42,7 +42,7 @@ anydpi = OUT / "mipmap-anydpi-v26"
 anydpi.mkdir(parents=True, exist_ok=True)
 (anydpi / "ic_launcher.xml").write_text(
     '<?xml version="1.0" encoding="utf-8"?>\n'
-    "<!-- Kaona Player's logo, whole, in the visible middle of the background layer, its gradient going on\n"
+    "<!-- Kaolu Player's logo, whole, in the visible middle of the background layer, its gradient going on\n"
     "     around it (scripts/make-player-android-icons.py). -->\n"
     '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
     '  <background android:drawable="@mipmap/ic_launcher_background"/>\n'

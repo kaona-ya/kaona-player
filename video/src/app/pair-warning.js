@@ -1,11 +1,11 @@
 // Ce que montre l'appareil qui valide un code d'appairage (kaona-api POST /v1/auth/device-code/lookup),
-// contre l'hameçonnage par code : quelqu'un lance un appairage sur sa machine, la nomme « Kaona Player —
+// contre l'hameçonnage par code : quelqu'un lance un appairage sur sa machine, la nomme « Kaolu Player —
 // Salon » et fait taper son code à la victime. kaona-api dit deux choses du code :
 //   - `sameNetwork` : false quand le code a été demandé depuis une autre adresse que celle qui valide,
 //     null sinon. Jamais true (un relais met deux inconnus derrière une même adresse) : seul `false`
 //     met en garde.
 //   - `requestedAt` : le moment de la demande, en millisecondes.
-// Un kaona-api sans ces champs (avant kaonaya-studio/kaona-api#2) donne { otherNetwork: false,
+// Un kaona-api sans ces champs (avant kaona-ya/kaona-api#2) donne { otherNetwork: false,
 // ageMs: null } : rien ne change à l'écran. Même fonction côté Musique : src/app/pair-warning.js.
 
 export function pairCodeNotice(info, now = Date.now()) {

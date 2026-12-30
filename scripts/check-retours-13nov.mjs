@@ -1,4 +1,4 @@
-// Lucas' feedback of 13 nov. on Kaona Player's queue tab: the queue as one
+// Lucas' feedback of 13 nov. on Kaolu Player's queue tab: the queue as one
 // list that can be reordered as a whole (src/app/queue-rows.js planMove),
 // « Pas pour moi » that takes the song out of a mix of the day at once
 // (src/app/radio.js siftIds, planNope), and the shell's pill that leaves when
@@ -157,7 +157,7 @@ export async function retours13novTests(test) {
         return { doc, win, change };
     }
 
-    await test('Kaona Player: the music tells the shell what covers its page, read from the page each time', async () => {
+    await test('Kaolu Player: the music tells the shell what covers its page, read from the page each time', async () => {
         for (const sel of ['.mp-npfs.is-on', '.asheet-wrap.is-on', 'dialog[open]', '#kaona.is-menu-open', '.ask-veil', '.k-rnp.is-on']) assert.ok(COVER_SELECTOR.includes(sel), sel);
         // What takes the whole window behind a veil (Lucas, 21 Nov.): a cover opened large, the shortcuts, the palette.
         for (const sel of ['.k-czoom', '.keys-veil']) assert.ok(COVER_SELECTOR.split(', ').includes(sel), sel);

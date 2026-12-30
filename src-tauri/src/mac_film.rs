@@ -1,4 +1,4 @@
-//! Kaona Player on the Mac: mpv's picture under the page, timed on the screen's refreshes.
+//! Kaolu Player on the Mac: mpv's picture under the page, timed on the screen's refreshes.
 //!
 //! Kaona Video's mac_render.rs (vendored until 15 Nov.) draws each frame on the main thread, when mpv
 //! asks for it, through `run_on_main_thread`, and the swap it then reports is all mpv knows of the

@@ -21,7 +21,7 @@ export default {
     'common.artists': ['Artistes', 'Artists'],
     'common.tracks': ['Titres', 'Songs'],
     'common.playlists': ['Playlists', 'Playlists'],
-    'common.liked': ['Titres likés', 'Liked songs'],
+    'common.liked': ['Loved', 'Loved'],
     'common.recent': ['Récents', 'Recent'],
     'common.stats': ['Statistiques', 'Stats'],
     'common.settings': ['Réglages', 'Settings'],

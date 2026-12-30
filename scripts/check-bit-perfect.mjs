@@ -114,7 +114,7 @@ export async function bitPerfectTests(test) {
             fire(box, 'change', { target: { checked: true } });
             assert.equal(localStorage.getItem('kaona:bit-perfect'), 'on');
             assert.equal(restartRow.style.display, '');
-            assert.equal(toasts.at(-1), 'Relance Kaona pour l’appliquer');
+            assert.equal(toasts.at(-1), 'Relance Kaolu pour l’appliquer');
             fire(all(restartRow).find((e) => e.tagName === 'BUTTON'), 'click', {});
             assert.equal(reloads, 1, '« Relancer maintenant » reloads the page');
             fire(box, 'change', { target: { checked: false } });

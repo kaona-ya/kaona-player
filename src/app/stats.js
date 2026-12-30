@@ -62,7 +62,7 @@ function inferSourceKey(trackId, t) {
     if (id.startsWith('local:')) return 'local';
     if (id.startsWith('yt:')) return 'youtube';
     if (id.startsWith('sub:')) return 'sub';
-    // A listen read back from the Kaona ID whose source is not on this device (portable-keys.js).
+    // A listen read back from the Kaolu Account whose source is not on this device (portable-keys.js).
     if (id.startsWith('src:')) return 'sub';
     if (id.startsWith('uppwind:')) return 'uppwind';
     return 'local';

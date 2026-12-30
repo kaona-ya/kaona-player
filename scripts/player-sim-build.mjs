@@ -1,4 +1,4 @@
-// Kaona Player (prototype): a debug build for the iOS SIMULATOR, without « tauri ios build ».
+// Kaolu Player (prototype): a debug build for the iOS SIMULATOR, without « tauri ios build ».
 //
 //   node scripts/player-sim-build.mjs [--destination <xcodebuild destination>]
 //
@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { withoutPublishSecrets } from './publish-target.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -129,7 +130,7 @@ server.listen(0, '127.0.0.1', () => {
     ];
     console.log('player-sim-build: options sur ' + addr + ' ; xcodebuild ' + args.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(' '));
     const t0 = Date.now();
-    const child = spawn('xcodebuild', args, { cwd: apple, stdio: 'inherit', env: { ...process.env, FORCE_COLOR: '--force-color' } });
+    const child = spawn('xcodebuild', args, { cwd: apple, stdio: 'inherit', env: { ...withoutPublishSecrets(process.env), FORCE_COLOR: '--force-color' } });
     const stop = (signal) => { try { child.kill(signal); } catch { /* gone */ } };
     process.on('SIGINT', () => stop('SIGINT'));
     process.on('SIGTERM', () => stop('SIGTERM'));

@@ -298,6 +298,7 @@ export async function uiCleanupTests(test) {
                 toast: () => {},
                 rerender: () => {},
                 pollDelayMs: 10,
+                linkLastfm: true,
             });
             const btn = sec.children[2].children[0].children[1];
             const clickPromise = btn.click();
@@ -307,6 +308,23 @@ export async function uiCleanupTests(test) {
             const pollsAtCancel = statusPolls;
             await new Promise((r) => setTimeout(r, 30));
             assert.equal(statusPolls, pollsAtCancel, 'scrobbleSettings polling stopped after _cancel()');
+
+            // 3 bis) Last.fm no longer offered: ListenBrainz alone, but an account already linked can still be unlinked.
+            const words = (n) => (!n ? '' : typeof n === 'string' ? n : [n.textContent, ...(n.children || []).map(words)].join(' '));
+            const rowsWith = async (lastfm) => {
+                const s = await scrobbleSettings({
+                    kaona: { isSignedIn: () => true, scrobbleStatus: async () => ({ lastfm, listenbrainz: { linked: false } }) },
+                    platform: { kind: 'tauri' }, toast: () => {}, rerender: () => {},
+                });
+                return { intro: words(s.children[1]), rows: s.children[2].children.map(words) };
+            };
+            const none = await rowsWith({ configured: true, linked: false });
+            assert.equal(none.rows.length, 1, 'ListenBrainz alone');
+            assert.match(none.rows[0], /ListenBrainz/);
+            assert.doesNotMatch(none.intro + none.rows.join(' '), /Last\.fm/);
+            const linked = await rowsWith({ configured: true, linked: true, user: 'lea' });
+            assert.equal(linked.rows.length, 2);
+            assert.match(linked.rows[0], /Last\.fm[\s\S]*lea[\s\S]*(Déconnecter|Disconnect)/);
 
             // 4) startPairing stops polling as soon as isActive() returns false
             let pairPolls = 0;

@@ -11,12 +11,14 @@
 //
 // The build runs the code of every dependency, so it refuses to start when the updater's key or its password
 // is in the environment, and its children get no publication token. --artifact is the only step that reads the
-// key (run it in a shell of its own); it runs the tauri signer alone, and reads the token just before sending.
+// key (run it in a shell of its own); it signs with scripts/update-signature.mjs (nothing from node_modules, the key
+// goes to no other process), and reads the token just before sending.
 // The signature and the upload happen on the machine that runs that step, never in the CI (which only builds,
 // without the local addresses: its files are not for publication). Linux: scripts/release-linux.mjs builds,
 // then --artifact with --target=linux-x86_64 (and linux-x86_64-deb). Mac: scripts/release-macos.command builds,
 // signs and notarizes for Apple, then --artifact=<…app.tar.gz> with --target=darwin-aarch64, and again with
-// --target=darwin-x86_64 for a universal build. A <file>.sig already beside the file is reused (no key needed).
+// --target=darwin-x86_64 for a universal build. A <file>.sig already beside the file is checked
+// against it, then reused (no key needed).
 //
 // Needs (environment only: a NAME_FILE variable names a file to read instead):
 //   KAONA_UPDATE_SIGNING_KEY            --artifact only: the updater's key file (or TAURI_SIGNING_PRIVATE_KEY)
@@ -52,8 +54,8 @@ import { localConfigArgs, localEnv } from './local-config.mjs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { releaseNotes } from './release-notes.mjs';
-import { targetOrExit, preflight, updaterKeyOrExit, tokenOrExit, envValueOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
-import { signArgs, signedVersionProblem } from './signed-version.mjs';
+import { targetOrExit, preflight, tokenOrExit, envValueOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
+import { updateSignatureOrExit } from './update-signature.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
@@ -87,8 +89,8 @@ const target = optTarget || { win32: 'windows', darwin: 'darwin', linux: 'linux'
 const arch = optArch || { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
 if (!target || !arch) fail(`plateforme non gérée : ${process.platform}/${process.arch}`);
 if (prebuilt) {
-    // Kaona Player's files are signed with the same key: one of them here would take Kaona Music's place.
-    if (/^Kaona ?(Player|Video)/.test(path.basename(prebuilt))) fail(`${path.basename(prebuilt)} n’est pas un fichier de Kaona Music`);
+    // Kaolu Player's files are signed with the same key: one of them here would take Kaona Music's place.
+    if (/^(Kao(?:lu|na)? ?Player|Kaona ?Video)/.test(path.basename(prebuilt))) fail(`${path.basename(prebuilt)} n’est pas un fichier de Kaona Music`);
     const ends = { windows: '.exe', darwin: '.app.tar.gz', linux: arch.endsWith('-deb') ? '.deb' : '.AppImage' }[target];
     if (!ends || !prebuilt.endsWith(ends)) fail(`${path.basename(prebuilt)} ne va pas avec --target=${target}-${arch}${ends ? ` (attendu : un fichier ${ends})` : ''}`);
 }
@@ -187,7 +189,7 @@ function notarizeMac() {
         if (gk.status !== 0 || !/Notarized Developer ID/.test(gk.stderr)) fail('Gatekeeper refuse l’app : ' + String(gk.stderr).trim());
         const tgz = path.join(dir, `${app}.tar.gz`);
         for (const f of [tgz, tgz + '.sig']) fs.rmSync(f, { force: true });
-        execFileSync('tar', ['--no-mac-metadata', '-czf', tgz, '-C', dir, app], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+        execFileSync('tar', ['--no-mac-metadata', '-czf', tgz, '-C', dir, app], { env: { ...withoutPublishSecrets(env), COPYFILE_DISABLE: '1' } });
         console.log('→ ticket agrafé, archive de mise à jour faite');
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
@@ -220,33 +222,20 @@ if (!prebuilt) {
     console.log(`  signer et publier : node scripts/release-desktop.mjs --artifact="${file}" --target=${target}-${arch}`);
     process.exit(0);
 }
-// The finished file, built here or elsewhere: the only step that reads the key, given to the signer alone.
-function signed() {
-    const file = path.resolve(prebuilt);
-    const sig = file + '.sig';
-    if (!fs.existsSync(file)) fail(`fichier introuvable : ${prebuilt}`);
-    console.log(`  SHA-256 ${sha256(file)}`);
-    if (fs.existsSync(sig)) console.log(`→ signature déjà là, réutilisée (${path.basename(sig)})`);
-    else {
-        const keyed = { ...env };
-        updaterKeyOrExit(keyed);
-        const signerEnv = { ...withoutPublishSecrets(env), TAURI_SIGNING_PRIVATE_KEY: keyed.TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: keyed.TAURI_SIGNING_PRIVATE_KEY_PASSWORD };
-        const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), ...signArgs(file, version)], { cwd: root, env: signerEnv, stdio: ['ignore', 'ignore', 'inherit'] });
-        if (r.status !== 0) fail('signature impossible de ' + path.basename(file));
-    }
-    return { file, sig };
-}
-const a = signed();
-if (!fs.existsSync(a.sig)) fail(`signature absente (${path.basename(a.sig)})`);
+// The finished file, built here or elsewhere, read once: what is signed is what is sent.
+const file = path.resolve(prebuilt);
+if (!fs.existsSync(file)) fail(`fichier introuvable : ${prebuilt}`);
+const data = fs.readFileSync(file);
+console.log(`  SHA-256 ${crypto.createHash('sha256').update(data).digest('hex')}`);
+// The only step that reads the key.
+const signature = updateSignatureOrExit({ file, bytes: data, version, pubkey: conf.plugins.updater.pubkey, env });
 
 // A name without spaces, unique per version and platform.
-const name = `Kaona_${version}_${target}-${arch}${path.extname(a.file) === '.gz' ? '.app.tar.gz' : path.extname(a.file)}`;
-const signature = fs.readFileSync(a.sig, 'utf8').trim();
-{ const p = signedVersionProblem(signature, version); if (p) fail(p); }
+const name = `Kaona_${version}_${target}-${arch}${path.extname(file) === '.gz' ? '.app.tar.gz' : path.extname(file)}`;
 let notes = env.RELEASE_NOTES || '';
 if (!notes) { try { notes = releaseNotes(execFileSync('git', ['log', '-12', '--format=%s'], { cwd: root, encoding: 'utf8', env: withoutPublishSecrets(env) }).split('\n')); } catch { notes = ''; } }
 
-console.log(`→ ${path.basename(a.file)} (${(fs.statSync(a.file).size / 1e6).toFixed(1)} Mo) → ${api}/v1/updates/files/${name}`);
+console.log(`→ ${path.basename(file)} (${(data.length / 1e6).toFixed(1)} Mo) → ${api}/v1/updates/files/${name}`);
 if (args.has('--dry-run')) { console.log('(essai : rien n\'est envoyé)'); process.exit(0); }
 
 const token = tokenOrExit('root', env);
@@ -256,7 +245,7 @@ async function put(pathname, body, type) {
     if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
     return text;
 }
-await put(`/v1/updates/files/${encodeURIComponent(name)}`, fs.readFileSync(a.file), 'application/octet-stream');
+await put(`/v1/updates/files/${encodeURIComponent(name)}`, data, 'application/octet-stream');
 
 // kaona-api merges the platforms of a same version: Windows and macOS can
 // each publish their own build of it.

@@ -21,7 +21,7 @@ export function showVideoTermsGate({ url = TERMS_URL, open = (u) => window.open(
         card.style.maxWidth = '460px';
         const title = el('h2', 'card-panel__title', L('Conditions d’utilisation'));
         title.style.margin = '0 0 10px';
-        const lead = el('p', null, L('Avant ton premier message, accepte les règles de la communauté Kaona.'));
+        const lead = el('p', null, L('Avant ton premier message, accepte les règles de la communauté Kaolu.'));
         const list = el('ul');
         list.style.cssText = 'margin:0 0 12px;padding-left:18px;display:grid;gap:8px;font-size:13.5px;line-height:1.45;opacity:.85';
         for (const r of [

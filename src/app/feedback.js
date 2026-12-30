@@ -2,7 +2,7 @@
 // screen, the queue and Découvrir: for the mixes and radios (radio.js). A
 // song set aside never comes back in a mix; an artist's score is its ups
 // minus its downs (below zero: set aside, above: first). Kept in the
-// settings ('radio:feedback'), which follow the Kaona ID (settings-sync.js):
+// settings ('radio:feedback'), which follow the Kaolu Account (settings-sync.js):
 // each choice carries its time and a choice taken back stays a while as
 // `off`, so two devices merge (mergeFeedback) instead of one undoing the other.
 

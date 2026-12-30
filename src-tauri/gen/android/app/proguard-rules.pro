@@ -33,7 +33,7 @@
     @app.tauri.annotation.PermissionCallback <methods>;
 }
 
-# Kaona Player (Google TV) : le natif de Kaona Video (ponts de la page appelés par leur nom, réflexion de libass).
+# Kaolu Player (Google TV) : le natif de Kaona Video (ponts de la page appelés par leur nom, réflexion de libass).
 -keepattributes JavascriptInterface
 -keep class fr.lucasmoreau.kaona.video.android.** { *; }
 # L'extension FFmpeg de Media3 : DefaultRenderersFactory la charge par réflexion, son JNI appelle ses méthodes.

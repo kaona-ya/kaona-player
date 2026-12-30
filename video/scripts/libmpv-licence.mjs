@@ -1,4 +1,4 @@
-// libmpv is distributed with Kaona Player (Windows, macOS) and loaded at run time by mpv.rs. Only an
+// libmpv is distributed with Kaolu Player (Windows, macOS) and loaded at run time by mpv.rs. Only an
 // LGPL build of mpv (meson -Dgpl=false) may go with an app that is not under the GPL: this module
 // tells one from the other by the build options libmpv carries, and writes the licence and the
 // address of the sources that must go with the library.
@@ -78,7 +78,7 @@ export function writeLibmpvNotices(libDir, { release = null, asset = null, url =
     const lines = [
         'libmpv-2.dll : mpv, version LGPL (-Dgpl=false), GNU Lesser General Public License 2.1 ou ultérieure.',
         ...FFMPEG_LINES,
-        'Chargée par Kaona Player au lancement d’un film ; vous pouvez la remplacer par une autre libmpv-2.dll.',
+        'Chargée par Kaolu Player au lancement d’un film ; vous pouvez la remplacer par une autre libmpv-2.dll.',
         '',
         `Sources de mpv : https://github.com/mpv-player/mpv${commit ? `/commit/${commit}` : ''}`,
         'Compilation (scripts, versions de FFmpeg et des bibliothèques incluses) : https://github.com/zhongfly/mpv-winbuild',
@@ -99,7 +99,7 @@ export function writeMacLibmpvNotices(libDir) {
     const lines = [
         'libmpv.2.dylib : mpv, version LGPL (-Dgpl=false), GNU Lesser General Public License 2.1 ou ultérieure.',
         ...FFMPEG_LINES,
-        'Chargée par Kaona Player au lancement d’un film ; vous pouvez la remplacer par une autre libmpv.2.dylib.',
+        'Chargée par Kaolu Player au lancement d’un film ; vous pouvez la remplacer par une autre libmpv.2.dylib.',
         '',
         'Sources de mpv : https://github.com/mpv-player/mpv',
         'Sources de FFmpeg : https://ffmpeg.org/download.html',
@@ -113,7 +113,7 @@ export function writeMacLibmpvNotices(libDir) {
 // ---------------------------------------------------------------------------------------------
 // The Mac: libmpv.2.dylib and the libraries copied with it.
 
-/** Libraries that are under the GPL only (or carry a GPL part when present): never with Kaona Player. */
+/** Libraries that are under the GPL only (or carry a GPL part when present): never with Kaolu Player. */
 const GPL_ONLY = /^lib(postproc|dvdnav|dvdread|dvdcss|rubberband|cdio|cdio_cdda|cdio_paranoia|x264|x265|xvidcore|vidstab|smbclient|zvbi|davs2|avisynth|frei0r|mpeg2|a52|faad|gpl)[.-]/i;
 
 /**
@@ -195,7 +195,7 @@ export function describeMacCheck({ ok, libraries }) {
     const refused = libraries.filter((l) => !l.ok);
     const lines = refused.map((l) => `  ✗ ${l.name} : ${l.licence} (${l.why})`);
     lines.push(`  ${libraries.length - refused.length} bibliothèque(s) admise(s) sur ${libraries.length}`);
-    lines.unshift(ok ? 'libmpv et ses bibliothèques : distribuables avec Kaona Player' : 'libmpv et ses bibliothèques : NON distribuables avec Kaona Player');
+    lines.unshift(ok ? 'libmpv et ses bibliothèques : distribuables avec Kaolu Player' : 'libmpv et ses bibliothèques : NON distribuables avec Kaolu Player');
     return lines.join('\n');
 }
 

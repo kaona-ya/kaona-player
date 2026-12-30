@@ -1,4 +1,4 @@
-// Réglages › Scrobbling: Last.fm and ListenBrainz, through the Kaona ID.
+// Réglages › Scrobbling: ListenBrainz, and Last.fm when it can be linked (lastfm-link.js), through the Kaolu Account.
 // kaona-api sends every device's listens to both (no secret on the device):
 // Last.fm is linked by its authorization page, ListenBrainz by the user's own
 // token (listenbrainz.org › Paramètres), kept sealed on the server.
@@ -12,6 +12,7 @@ import { t } from './i18n.js';
 
 import { cleanForScrobble } from './scrobble-clean.js';
 import { strictTrack } from './spotify-strict.js';
+import { LASTFM_LINK } from './lastfm-link.js';
 
 export function createNowPlayingAnnouncer({ getPlayer, kaona, library }) {
     let last = '';
@@ -39,12 +40,12 @@ export function createNowPlayingAnnouncer({ getPlayer, kaona, library }) {
     };
 }
 
-export async function scrobbleSettings({ kaona, platform, toast, rerender, announcer, pollDelayMs = 2000 }) {
+export async function scrobbleSettings({ kaona, platform, toast, rerender, announcer, pollDelayMs = 2000, linkLastfm = LASTFM_LINK }) {
     let cancelled = false;
     const box = h('div', { class: 'scrobble' }, h('span', { class: 'muted' }, t('scrobbleView.checking')));
     const section = h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, 'Scrobbling'),
-        h('p', { class: 'muted' }, t('scrobbleView.intro')),
+        h('p', { class: 'muted' }, t(linkLastfm ? 'scrobbleView.intro' : 'setSheet.scrobbleIntro')),
         box);
     section._cancel = () => { cancelled = true; };
     if (!kaona.isSignedIn() || typeof kaona.scrobbleStatus !== 'function') {
@@ -58,7 +59,8 @@ export async function scrobbleSettings({ kaona, platform, toast, rerender, annou
 
     // Last.fm: its page to authorize, then back here.
     let lastfm;
-    if (!st.lastfm.configured) lastfm = h('div', { class: 'scrobble__row' }, h('strong', null, 'Last.fm'), h('span', { class: 'muted' }, t('scrobbleView.noLastfmKey')));
+    if (!linkLastfm && !st.lastfm.linked) lastfm = null;
+    else if (!st.lastfm.configured) lastfm = h('div', { class: 'scrobble__row' }, h('strong', null, 'Last.fm'), h('span', { class: 'muted' }, t('scrobbleView.noLastfmKey')));
     else if (st.lastfm.linked) {
         lastfm = h('div', { class: 'scrobble__row' }, h('strong', null, 'Last.fm'), h('span', null, t('scrobbleView.linkedTo'), h('b', null, st.lastfm.user || t('scrobbleView.yourAccount')), count(st.lastfm)),
             h('button', { class: 'btn btn--danger btn--mini', onclick: async () => { try { await kaona.lastfmUnlink(); await done(t('scrobbleView.lastfmUnlinked')); } catch (e) { toast('Last.fm : ' + (e.message || e), 5000); } } }, t('scrobbleView.unlink')));
@@ -105,8 +107,8 @@ export async function scrobbleSettings({ kaona, platform, toast, rerender, annou
             save.disabled = false;
         } }, t('scrobbleView.link'));
         lb = h('div', { class: 'scrobble__row scrobble__row--lb' }, h('strong', null, 'ListenBrainz'), input, save,
-            h('small', { class: 'muted' }, t('scrobbleView.lbHelp')));
+            h('small', { class: 'muted' }, t(linkLastfm ? 'scrobbleView.lbHelp' : 'setSheet.lbHelp')));
     }
-    box.replaceChildren(lastfm, lb);
+    box.replaceChildren(...[lastfm, lb].filter(Boolean));
     return section;
 }

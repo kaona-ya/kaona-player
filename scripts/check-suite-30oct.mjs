@@ -23,6 +23,10 @@ import {
     curveFromNodes,
     glueCurve,
     glueStep,
+    fmClip,
+    fmDriveStep,
+    fmMatchStep,
+    dbOfSamples,
 } from '../src/app/eq-core.js';
 import { clubParams, clean as cleanFx } from '../src/app/native-fx.js';
 import { clubImpulse } from '../src/app/reverb.js';
@@ -70,6 +74,14 @@ export async function suite30OctTests(test) {
         assert.equal(ws.length, 256);
         assert.ok(Math.abs(ws[128]) < 0.05);
         assert.ok(ws[255] > 0.8 && ws[255] <= 1);
+
+        const edge = fmClip(1001);
+        assert.ok(Math.abs(edge[700] - 0.4) < 1e-6 && Math.max(...edge) < 1 && edge.every((v, i) => !i || v >= edge[i - 1]), 'FM: untouched under 60 %, rounded above');
+        let [drive, match] = [0, 0];
+        for (let i = 0; i < 300; i++) { drive = fmDriveStep(drive, -22); match = fmMatchStep(match, -22, -12); }
+        assert.ok(Math.abs(drive - 8) < 0.1 && Math.abs(match + 10) < 0.1, 'FM: a quiet song is brought up on the way in, and back to its loudness on the way out');
+        assert.equal(fmMatchStep(-4, -Infinity, -80), -4, 'a silence moves nothing');
+        assert.ok(Math.abs(dbOfSamples([0.5, -0.5]) + 6.02) < 0.01);
 
         const mk = glueStep(1.08, -4.5);
         assert.ok(mk > 1.08 && mk < 2.0, 'glueStep increases makeup gain when compressor reduces level');

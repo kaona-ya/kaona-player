@@ -9,11 +9,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createLocalDb } from '../src/db/local-db.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
-import { spotifyAllowed } from '../src/app/spotify-allowed.js';
+import { spotifyAllowed, spotifyAccessPage } from '../src/app/spotify-allowed.js';
 import { MOD_LANGS, MOD_LANGS_LIST, legalUrls } from '../src/app/strings/moderation.js';
 import moderationStrings from '../src/app/strings/moderation.js';
 import { REPORT_REASONS } from '../src/app/report.js';
-import { setServices } from '../src/config/services.js';
+import { setServices, serviceUrl } from '../src/config/services.js';
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 // A page of the terms, as kaona-api gives it: the tests' own address.
@@ -176,6 +176,17 @@ export async function moderationTests(test) {
         await kaona.signOut();
         assert.equal(kaona.features().spotify, false, 'signed out: nothing');
         assert.equal(await db.settings.get('kaona:features'), null);
+    });
+
+    await test('spotify: the page where access is asked for, for a signed-in account that is not the administrator', async () => {
+        const who = (o = {}) => ({ isSignedIn: () => true, isAdmin: () => false, features: () => ({ spotify: true }), ...o });
+        const kept = serviceUrl('mydiscover');
+        setServices({ mydiscover: '' });
+        assert.equal(spotifyAccessPage(who()), '', 'a build without the page');
+        setServices({ mydiscover: 'https://example.com/mydiscover' });
+        for (const spotify of [true, false]) assert.equal(spotifyAccessPage(who({ features: () => ({ spotify }) })), 'https://example.com/discover?from=kaolu-player');
+        for (const no of [null, {}, who({ isSignedIn: () => false }), who({ isAdmin: () => true }), who({ isAdmin: () => null }), who({ features: () => ({ unknown: true }) })]) assert.equal(spotifyAccessPage(no), '');
+        setServices({ mydiscover: kept });
     });
 
     await test('spotify: never read yet, an account with its Spotify source keeps it; an older kaona-api, all', async () => {

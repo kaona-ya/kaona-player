@@ -4,6 +4,7 @@
 // browser has setSinkId.
 
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { syncSelect } from './kaona-select.js';
 import { EQ_BANDS, EQ_PRESETS } from './audio-output.js';
 import {
@@ -17,8 +18,8 @@ const bandLabel = (f) => (f >= 1000 ? `${f / 1000}k` : String(f));
 
 /// `ask(title, value)`: the app's own question sheet for a preset's name
 /// (views.js promptSheet), given on the phones where a web view may have no
-/// prompt(); without it, the browser's.
-export function audioOutputSection({ audioOut, toast, phone = false, here = null, bitPerfect = false, ask = null }) {
+/// prompt(); without it, the browser's. `popup`: the equalizer alone, compact, for the bar's sound window (sound-popover.js).
+export function audioOutputSection({ audioOut, toast, phone = false, here = null, bitPerfect = false, ask = null, popup = false }) {
     // « ce MacBook », « cet ordinateur » (platform.thisDevice, in the interface's language).
     const where = here || t('audioOutputView.thisComputer');
     if (!audioOut) return null;
@@ -26,7 +27,8 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
     // outputs replace this list, and the equalizer stays in sight, greyed:
     // nothing may touch the samples.
     const locked = !!bitPerfect;
-    const sup = locked ? { ...audioOut.supports, output: false, eq: true, glue: true } : audioOut.supports;
+    const all = locked ? { ...audioOut.supports, output: false, eq: true, glue: true } : audioOut.supports;
+    const sup = popup ? { ...all, output: false } : all;
     if (!sup.output && !sup.eq) return null;
 
     const outBox = h('div', { class: 'form__row aov-out', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } });
@@ -104,7 +106,31 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             },
         });
 
+        // The window's presets: a chip each, his own with a cross.
+        const chips = popup ? h('div', { class: 'snd__chips', role: 'group', 'aria-label': t('audioOutputView.eq.preset') }) : null;
+        let drawnChips = '';
+        function drawChips() {
+            const list = [...Object.entries(EQ_PRESETS).map(([id, p]) => ({ id, name: p.label.replace(/\s*[(（].*[)）]$/, ''), full: p.label })), ...(audioOut.userPresets || []).map((u) => ({ id: u.id, name: u.name, own: true }))];
+            const key = JSON.stringify(list);
+            if (key !== drawnChips) {
+                drawnChips = key;
+                chips.replaceChildren(...list.map((p) => h('span', { class: 'snd__chip', 'data-preset': p.id },
+                    h('button', { type: 'button', title: p.full && p.full !== p.name ? p.full : null, onclick: () => {
+                        if (p.own) audioOut.applyUserPreset(p.id); else audioOut.setEq({ preset: p.id, on: true });
+                        syncControls();
+                    } }, p.name),
+                    p.own ? h('button', { type: 'button', class: 'snd__chipx', title: t('audioOutputView.eq.deletePreset'), 'aria-label': t('audioOutputView.eq.deletePreset') + ' : ' + p.name, onclick: () => { audioOut.deleteUserPreset(p.id); syncControls(); } }, icon('close', { size: 11 })) : null)));
+            }
+            const cur = audioOut.eq;
+            for (const c of chips.children) {
+                const lit = !!cur.on && c.dataset.preset === cur.preset;
+                c.classList.toggle('is-on', lit);
+                c.firstElementChild.setAttribute('aria-pressed', String(lit));
+            }
+        }
+
         function rebuildPresetOptions() {
+            if (chips) { drawChips(); return; }
             const cur = audioOut.eq.preset;
             const userList = audioOut.userPresets || [];
             preset.replaceChildren(
@@ -139,7 +165,25 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
                 audioOut.setEq({ glue: !cur.glue, on: true });
                 syncControls();
             },
-        }, t('audioOutputView.eq.glue'), grBadge);
+        }, t('audioOutputView.eq.glue'), popup ? null : grBadge);
+
+        const fmBtn = h('button', {
+            type: 'button',
+            class: 'btn sig-eq__fm-btn',
+            title: t('snd.fm'),
+            onclick: () => {
+                audioOut.setEq({ fm: !audioOut.eq.fm, on: true });
+                syncControls();
+            },
+        }, 'FM');
+
+        // What Glue and FM hold back: in figures in Réglages; in the window, a line under each, whose length follows the
+        // music (figures would push the buttons beside them).
+        function showHeld() {
+            const [glue, fm] = [audioOut.eq.glue && audioOut.glueReductionDb ? audioOut.glueReductionDb() : 0, audioOut.fmReductionDb ? audioOut.fmReductionDb() : 0];
+            if (popup) for (const [b, db] of [[glueBtn, glue], [fmBtn, fm]]) b.style.setProperty('--held', Math.min(1, db / 12).toFixed(2));
+            else grBadge.textContent = glue > 0.05 ? ` -${glue.toFixed(1)} dB` : '';
+        }
 
         // A/B flat comparison button
         const abBtn = h('button', {
@@ -193,7 +237,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
         });
         const canvasWrap = h('div', { class: 'sig-eq__canvas-wrap' },
             canvas,
-            h('div', { class: 'sig-eq__hint muted' }, t('audioOutputView.eq.drawHint')),
+            popup ? null : h('div', { class: 'sig-eq__hint muted' }, t('audioOutputView.eq.drawHint')),
         );
         const slidersWrap = h('div', { class: 'eq' }, ...sliders.map((s) => s.el));
 
@@ -321,6 +365,23 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             syncControls();
         }, { passive: false });
 
+        // Its colours: the window's are the app's (the accent, the ink of its text), read when it opens.
+        const ink = (a) => (popup ? `rgba(${look.ink}, ${a})` : `rgba(255,255,255,${a})`);
+        const look = { ink: '255, 255, 255', acc: '167, 139, 250' };
+        function readLook() {
+            const s = popup && canvas.isConnected && typeof getComputedStyle === 'function' ? getComputedStyle(canvas) : null;
+            if (!s) return;
+            const rgb = (v) => (/^\s*[\d.]+\s*,/.test(v) ? v.trim() : '');
+            look.ink = rgb(s.getPropertyValue('--snd-ink')) || look.ink;
+            // A mix can be written in any colour space: one pixel painted with it gives its three numbers.
+            const dot = document.createElement('canvas').getContext('2d');
+            if (!dot || !dot.getImageData) return;
+            dot.fillStyle = s.color;
+            dot.fillRect(0, 0, 1, 1);
+            look.acc = [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ');
+        }
+        const acc = (a) => `rgba(${look.acc}, ${a})`;
+
         function drawCanvas() {
             const ctx2d = canvas.getContext && canvas.getContext('2d');
             if (!ctx2d) return;
@@ -332,12 +393,14 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             const ph = plotH();
             ctx2d.clearRect(0, 0, W, H);
 
-            // Background
-            ctx2d.fillStyle = 'rgba(12, 12, 18, 0.72)';
-            ctx2d.beginPath();
-            if (ctx2d.roundRect) ctx2d.roundRect(0, 0, W, H, 10);
-            else ctx2d.rect(0, 0, W, H);
-            ctx2d.fill();
+            // Background (the window's is its glass)
+            if (!popup) {
+                ctx2d.fillStyle = 'rgba(12, 12, 18, 0.72)';
+                ctx2d.beginPath();
+                if (ctx2d.roundRect) ctx2d.roundRect(0, 0, W, H, 10);
+                else ctx2d.rect(0, 0, W, H);
+                ctx2d.fill();
+            }
 
             // Grid lines (dB)
             const dbSteps = [12, 6, 0, -6, -12];
@@ -346,13 +409,13 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             ctx2d.textBaseline = 'middle';
             for (const db of dbSteps) {
                 const y = Math.round(yForGain(db)) + 0.5;
-                ctx2d.strokeStyle = db === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)';
+                ctx2d.strokeStyle = db === 0 ? ink(0.22) : ink(0.07);
                 ctx2d.lineWidth = 1;
                 ctx2d.beginPath();
                 ctx2d.moveTo(PAD_L, y);
                 ctx2d.lineTo(W - PAD_R, y);
                 ctx2d.stroke();
-                ctx2d.fillStyle = 'rgba(255,255,255,0.45)';
+                ctx2d.fillStyle = ink(popup ? 0.5 : 0.45);
                 ctx2d.fillText((db > 0 ? '+' : '') + db, PAD_L - 6, y);
             }
 
@@ -361,12 +424,12 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             ctx2d.textBaseline = 'top';
             for (const f of EQ_BANDS) {
                 const x = Math.round(xForIdx(idxOfFreq(f))) + 0.5;
-                ctx2d.strokeStyle = 'rgba(255,255,255,0.06)';
+                ctx2d.strokeStyle = ink(0.06);
                 ctx2d.beginPath();
                 ctx2d.moveTo(x, PAD_T);
                 ctx2d.lineTo(x, H - PAD_B);
                 ctx2d.stroke();
-                ctx2d.fillStyle = 'rgba(255,255,255,0.45)';
+                ctx2d.fillStyle = ink(popup ? 0.5 : 0.45);
                 ctx2d.fillText(bandLabel(f), x, H - PAD_B + 6);
             }
 
@@ -374,8 +437,8 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             const spec = audioOut.spectrum ? audioOut.spectrum(FREQ_COUNT) : null;
             if (spec) {
                 const specGrad = ctx2d.createLinearGradient(0, PAD_T, 0, H - PAD_B);
-                specGrad.addColorStop(0, 'rgba(139, 92, 246, 0.32)');
-                specGrad.addColorStop(1, 'rgba(139, 92, 246, 0.02)');
+                specGrad.addColorStop(0, popup ? ink(0.16) : 'rgba(139, 92, 246, 0.32)');
+                specGrad.addColorStop(1, popup ? ink(0.02) : 'rgba(139, 92, 246, 0.02)');
                 ctx2d.fillStyle = specGrad;
                 ctx2d.beginPath();
                 ctx2d.moveTo(xForIdx(0), H - PAD_B);
@@ -388,7 +451,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
                 ctx2d.closePath();
                 ctx2d.fill();
 
-                ctx2d.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+                ctx2d.strokeStyle = popup ? ink(0.22) : 'rgba(167, 139, 250, 0.45)';
                 ctx2d.lineWidth = 1.2;
                 ctx2d.beginPath();
                 for (let i = 0; i < FREQ_COUNT; i++) {
@@ -407,9 +470,9 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             const active = !!(cur.on && !cur.ab);
 
             const fillGrad = ctx2d.createLinearGradient(0, PAD_T, 0, H - PAD_B);
-            fillGrad.addColorStop(0, active ? 'rgba(232, 93, 42, 0.34)' : 'rgba(160, 160, 175, 0.14)');
-            fillGrad.addColorStop(0.5, 'rgba(232, 93, 42, 0.04)');
-            fillGrad.addColorStop(1, active ? 'rgba(139, 92, 246, 0.30)' : 'rgba(160, 160, 175, 0.14)');
+            fillGrad.addColorStop(0, active ? (popup ? acc(0.34) : 'rgba(232, 93, 42, 0.34)') : 'rgba(160, 160, 175, 0.14)');
+            fillGrad.addColorStop(0.5, popup ? acc(0.04) : 'rgba(232, 93, 42, 0.04)');
+            fillGrad.addColorStop(1, active ? (popup ? acc(0.34) : 'rgba(139, 92, 246, 0.30)') : 'rgba(160, 160, 175, 0.14)');
 
             ctx2d.fillStyle = fillGrad;
             ctx2d.beginPath();
@@ -421,7 +484,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             ctx2d.closePath();
             ctx2d.fill();
 
-            ctx2d.strokeStyle = active ? '#ff7a45' : 'rgba(200, 200, 214, 0.55)';
+            ctx2d.strokeStyle = active ? (popup ? acc(1) : '#ff7a45') : popup ? ink(0.4) : 'rgba(200, 200, 214, 0.55)';
             ctx2d.lineWidth = 2.4;
             ctx2d.lineJoin = 'round';
             ctx2d.lineCap = 'round';
@@ -442,7 +505,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
                     const ny = yForGain(n.gain);
                     ctx2d.beginPath();
                     ctx2d.arc(nx, ny, idx === hoverNodeIdx || idx === dragNodeIdx ? NODE_R + 1.5 : NODE_R, 0, Math.PI * 2);
-                    ctx2d.fillStyle = idx === dragNodeIdx ? '#fff' : '#ff7a45';
+                    ctx2d.fillStyle = idx === dragNodeIdx ? '#fff' : popup ? acc(1) : '#ff7a45';
                     ctx2d.fill();
                     ctx2d.lineWidth = 1.8;
                     ctx2d.strokeStyle = '#121218';
@@ -455,8 +518,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             const cur = audioOut.eq;
             on.checked = !!cur.on;
             rebuildPresetOptions();
-            preset.value = cur.preset || 'custom';
-            syncSelect(preset);
+            if (!popup) { preset.value = cur.preset || 'custom'; syncSelect(preset); }
             const g = cur.gains;
             sliders.forEach((s, i) => {
                 s.input.value = String(g[i]);
@@ -465,14 +527,16 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             for (const b of [btnDraw, btnNodes, btnSliders]) {
                 const activeMode = b.getAttribute('data-mode') === cur.mode;
                 b.classList.toggle('btn--primary', activeMode);
+                b.setAttribute('aria-pressed', String(activeMode));
             }
-            glueBtn.classList.toggle('btn--primary', !!cur.glue);
-            abBtn.classList.toggle('btn--primary', !!cur.ab);
+            for (const [b, lit] of [[glueBtn, cur.glue], [fmBtn, cur.fm], [abBtn, cur.ab]]) {
+                b.classList.toggle('btn--primary', !!lit);
+                b.setAttribute('aria-pressed', String(!!lit));
+            }
             delBtn.style.display = cur.preset && String(cur.preset).startsWith('user:') ? '' : 'none';
             canvasWrap.style.display = cur.mode === 'sliders' ? 'none' : '';
             slidersWrap.style.display = cur.mode === 'sliders' ? '' : 'none';
-            const gr = audioOut.glueReductionDb ? audioOut.glueReductionDb() : 0;
-            grBadge.textContent = cur.glue && gr > 0.05 ? ` -${gr.toFixed(1)} dB` : '';
+            showHeld();
             drawCanvas();
         }
 
@@ -487,6 +551,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             const ro = new ResizeObserver(() => {
                 if (!canvas.isConnected) { if (shown) ro.disconnect(); return; }
                 shown = true;
+                readLook();
                 if (canvasWrap.style.display !== 'none') drawCanvas();
             });
             ro.observe(canvas);
@@ -497,8 +562,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
         function tick() {
             if (!eqBox || !eqBox.isConnected) { rafId = 0; return; }
             if (audioOut.eq.mode !== 'sliders') drawCanvas();
-            const gr = audioOut.glueReductionDb ? audioOut.glueReductionDb() : 0;
-            grBadge.textContent = audioOut.eq.glue && gr > 0.05 ? ` -${gr.toFixed(1)} dB` : '';
+            showHeld();
             if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
         }
         if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
@@ -509,12 +573,29 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             if (!rafId && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
         });
 
-        eqBox = h('div', { class: 'sig-eq' },
+        const reset = () => {
+            audioOut.setEq({ preset: 'flat', curve: flatCurve(), nodes: defaultNodes(), ab: false });
+            syncControls();
+        };
+        const mini = (name, label, onclick) => h('button', { type: 'button', class: 'snd__ico', title: label, 'aria-label': label, onclick }, icon(name, { size: 15 }));
+        on.setAttribute('aria-label', t('audioOutputView.eq.toggle'));
+        eqBox = popup ? h('div', { class: 'snd__part snd__eq' },
+            h('div', { class: 'snd__head' }, h('h2', { class: 'snd__t' }, t('eqPopover.title')), h('label', { class: 'snd__sw' }, on)),
+            chips,
+            canvasWrap,
+            slidersWrap,
+            h('div', { class: 'snd__tools' },
+                h('div', { class: 'snd__seg' }, btnDraw, btnNodes, btnSliders),
+                sup.glue ? glueBtn : null,
+                sup.fm ? fmBtn : null,
+                abBtn,
+                h('span', { class: 'snd__end' }, mini('reset', t('audioOutputView.eq.reset'), reset), mini('plus', t('audioOutputView.eq.savePreset').replace(/^\+\s*/, ''), () => saveBtn.click())))) : h('div', { class: 'sig-eq' },
             h('div', { class: 'form__row sig-eq__toolbar', style: { alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' } },
                 h('label', { class: 'check' }, on, t('audioOutputView.eq.toggle')),
                 h('div', { class: 'sig-eq__modes', style: { display: 'inline-flex', gap: '4px' } }, btnDraw, btnNodes, btnSliders),
                 // « Glue » only where the engine has its compressor (not the phones' native engines).
                 sup.glue ? glueBtn : null,
+                sup.fm ? fmBtn : null,
                 abBtn,
                 preset,
                 saveBtn,
@@ -522,10 +603,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
                 h('button', {
                     type: 'button',
                     class: 'btn',
-                    onclick: () => {
-                        audioOut.setEq({ preset: 'flat', curve: flatCurve(), nodes: defaultNodes(), ab: false });
-                        syncControls();
-                    },
+                    onclick: reset,
                 }, t('audioOutputView.eq.reset'))),
             canvasWrap,
             slidersWrap);
@@ -543,6 +621,7 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
         follow(strictPlayingNow());
         const stop = onStrictPlaying((on) => { if (!eqHolder.isConnected) { stop(); return; } follow(on); });
     }
+    if (popup) return h('div', null, eqHolder ? spotifyNote : null, eqHolder || eqBox);
     return h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, phone ? t('audioOutputView.titlePhone') : t('audioOutputView.titleComputer', { here: where })),
         h('p', { class: 'muted' }, phone

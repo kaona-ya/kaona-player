@@ -1,11 +1,11 @@
-// Kaona ID & Google TV Pairing Client for Kaona Video (Android, Google TV, Windows, iOS)
-// Connects to kaona-api (shared Kaona ID backend, address from the build) and local LAN Pairing Bridge.
+// Kaolu Account & Google TV Pairing Client for Kaona Video (Android, Google TV, Windows, iOS)
+// Connects to kaona-api (shared Kaolu Account backend, address from the build) and local LAN Pairing Bridge.
 // Synchronizes:
 //   - Account session (/v1/auth/magic-link, /v1/auth/magic-link/verify, /v1/auth/device-code, /v1/auth/device-code/poll, /v1/auth/device-code/approve)
 //   - Server sources (/v1/me/sources — GET, PUT /v1/me/sources/:id, DELETE /v1/me/sources/:id)
 //   - Shared settings (/v1/me/settings — GET, PUT /v1/me/settings)
 //   - End-to-End Encrypted Smartphone -> Google TV Pairing Bundle (AES-256-GCM keyed by the 8-char pairing code)
-//   - The profile: a Jellyfin account of the linked server opens its Kaona ID (/v1/auth/jellyfin), its
+//   - The profile: a Jellyfin account of the linked server opens its Kaolu Account (/v1/auth/jellyfin), its
 //     preferences (/v1/me/profile-prefs), and the admin's routes (/admin/v1/*), on their own
 //     port (a private address), with the Jellyfin token asked to Jellyfin at every call.
 
@@ -267,6 +267,8 @@ export function adminOf(r) {
 // kept on this device for the same account stands in for it (localStorage, VIDEO_ADMIN_KEY); an answer never kept for
 // this account means no. The kept answer is dropped at a sign-out or when another account signs in.
 export const VIDEO_ADMIN_KEY = 'kaona:video-admin';
+/** « Demander » pour ce compte (canRequest de GET /v1/auth/me), gardé sur l'appareil par la même règle. */
+export const VIDEO_REQUEST_KEY = 'kaona:video-request';
 
 /**
  * The rule. `isAdmin`: what the account says now (true, false, or null when not said); `kept`: the value kept on this
@@ -368,7 +370,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
     }
 
     // Ce que la dernière réponse du compte dit de cette session (adminAccess), pour ce jeton seulement.
-    let access = { token: '', admin: null };
+    let access = { token: '', admin: null, request: null };
 
     const persist = async () => {
         if (db && db.settings) await db.settings.set('kaona:session', session).catch(() => {});
@@ -391,7 +393,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                 ...(ctrl ? { signal: ctrl.signal } : {}),
             });
         } catch (e) {
-            throw Object.assign(new Error(`Serveur Kaona ID injoignable (${e.message || e})`), { unreachable: true });
+            throw Object.assign(new Error(`Serveur Compte Kaolu injoignable (${e.message || e})`), { unreachable: true });
         } finally {
             if (timer) clearTimeout(timer);
         }
@@ -507,14 +509,14 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             let expiresAt = Date.now() + 5 * 60 * 1000;
             let interval = 2;
             // Un code que kaona-api ne connaît pas ne pourrait jamais être validé : pas de code fabriqué ici.
-            // `app` : la session ouverte est celle de Kaona Player (Vidéo en est une partie ; la liste des applis de
+            // `app` : la session ouverte est celle de Kaolu Player (Vidéo en est une partie ; la liste des applis de
             // kaona-api ne connaît que ce nom), pas la clé entière du compte.
             const r = await call('POST', '/v1/auth/device-code', { body: { device, app: 'kaona-player' }, auth: false });
             code = r.code;
             pollToken = r.pollToken;
             expiresAt = r.expiresAt;
             interval = r.interval || 2;
-            // Also register on the LAN Pairing Bridge so smartphone pairing works with or without Kaona ID email login
+            // Also register on the LAN Pairing Bridge so smartphone pairing works with or without Kaolu Account email login
             await callLanBridge('/kaona-pair/register', { code, device }).catch(() => {});
             return {
                 code,
@@ -541,7 +543,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                     }
                 }
             }
-            // 2. Check Kaona ID Cloud API (HTTPS — works from iOS, Android, Windows & macOS)
+            // 2. Check Kaolu Account Cloud API (HTTPS — works from iOS, Android, Windows & macOS)
             if (pollToken && !String(pollToken).startsWith('local:')) {
                 const r = await call('POST', '/v1/auth/device-code/poll', {
                     body: { pollToken },
@@ -608,7 +610,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                 );
             }
 
-            // 1. Send over HTTPS to Kaona ID API (/v1/auth/device-code/approve with encrypted bundle — works with or without Kaona ID email login!)
+            // 1. Send over HTTPS to Kaolu Account API (/v1/auth/device-code/approve with encrypted bundle — works with or without Kaolu Account email login!)
             let cloudApproved = null;
             if (session && encryptedBundle) {
                 const userKey = `${session.user.id}:kaona-video-vault:${session.user.email}`;
@@ -678,7 +680,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/connect/devices', { timeoutMs: 15000 });
         },
         async connectCommand({ from, to, cmd, args }) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/connect/commands', { body: { from, to, cmd, args }, timeoutMs: 15000 });
         },
         async connectInbox(deviceId, { after = 0, wait = false } = {}) {
@@ -704,7 +706,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             await call('POST', '/v1/auth/jellyfin', { body: { serverId, token }, auth: false });
         },
 
-        // The profile: the Jellyfin account of the network drive opens its Kaona ID (made the first
+        // The profile: the Jellyfin account of the network drive opens its Kaolu Account (made the first
         // time, without an e-mail for the family). kaona-api checks the token with its own
         // Jellyfin and never keeps it. Another server's id is refused (400).
         async signInWithJellyfin({ serverId, token, device = 'Kaona Video', localServerId = '' } = {}) {
@@ -723,7 +725,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // « Relier mon e-mail » : signed in with the account that has the e-mail, its
         // Jellyfin user is linked to it (the account made for it alone merges in).
         async linkJellyfin({ serverId, token, localServerId = '' } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const r = await call('POST', '/v1/auth/jellyfin', { body: { serverId, token } });
             session = { ...session, user: r.user, jellyfin: { ...r.jellyfin, localServerId } };
             await persist();
@@ -739,12 +741,27 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             if (!session) return { isAdmin: null };
             const { token } = session;
             const r = await call('GET', '/v1/auth/me');
-            access = { token, admin: adminAccessOf(r) };
+            access = { token, admin: adminAccessOf(r), request: r && typeof r.canRequest === 'boolean' ? r.canRequest : null };
             return { isAdmin: adminOf(r) };
         },
         // Whether this session opens the administration, as the last answer said it (adminAccess): true, false, or null
         // when it did not say (an older kaona-api): the role alone decides then.
         adminAccess: () => (session && session.token === access.token ? access.admin : null),
+        // Whether this account may ask for a film or a series, decided by kaona-api only: its last answer, else the one
+        // kept on this device for the same account, else no (adminDecision).
+        canRequest(store = defaultAdminStore()) {
+            const me = session && session.user;
+            const account = me && (me.id || me.handle || me.email) ? String(me.id || me.handle || me.email) : '';
+            try {
+                const kept = store ? store.getItem(VIDEO_REQUEST_KEY) : null;
+                const d = adminDecision({ isAdmin: session && session.token === access.token ? access.request : null, kept, account });
+                if (store && d.keep === '') store.removeItem(VIDEO_REQUEST_KEY);
+                else if (store && d.keep !== null && d.keep !== kept) store.setItem(VIDEO_REQUEST_KEY, d.keep);
+                return d.allowed;
+            } catch {
+                return !!account && session.token === access.token && access.request === true;
+            }
+        },
         // The administrator role of this account, decided by kaona-api only (resolveAccountAdmin): true or false.
         async accountAdmin(store) {
             return resolveAccountAdmin({ kaona: this, ...(store !== undefined ? { store } : {}) });
@@ -764,37 +781,37 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
 
         // A profile asks the admin for a better version of a film: an issue in Seerr, through kaona-api.
         async requestBetterQuality({ tmdbId, title = '' } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/video/qualite', { body: { tmdbId, title } });
         },
 
         // A YouTube search through kaona-api (youtube.js: its key, its quota), for « Vidéos en ligne ».
         async youtubeSearch(q) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/youtube/search', { body: { q } });
         },
 
         // What the profile watches now (kaona-api profiles.js), for its friends; { playing: false } when it stops.
         async putWatching(body = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', '/v1/me/watching', { body });
         },
 
         // The profile's age limit (kaona-api kids.js): { maxAge: null } when it has none.
         async videoLimit() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/limite');
         },
 
         // A playback that failed (kaona-api admin-watch.js): for the admin's dashboard, nothing sensitive.
         async reportIncident(body = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/video/incident', { body });
         },
 
         // Another audio language or subtitles (type 'audio' | 'sous-titres'), asked the same way.
         async requestTrack({ tmdbId, title = '', type, lang } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/video/piste', { body: { tmdbId, title, type, lang } });
         },
 
@@ -813,29 +830,29 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/me/letterboxd');
         },
         async putLetterboxd(username) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', '/v1/me/letterboxd', { body: { username: String(username || '') }, timeoutMs: 30000 });
         },
         // Letterboxd's export: its film lists alone ({ 'watched.csv': text, … }, the .zip opened
         // on the device), in place of the last import's; taken back with the second.
         async importLetterboxd(files) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/me/letterboxd/import', { body: { files }, timeoutMs: 60000 });
         },
         async forgetLetterboxdImport() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', '/v1/me/letterboxd/import');
         },
         // His friends' activity (kaona-api profiles.js feed): each Kaona user he follows, the last film he
         // logged (`film`: tmdbId, title, year, rating, poster, watchedOn) and his song (`listening`), as each allows.
         async friendsFeed() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/feed/friends', { timeoutMs: 20000 });
         },
         // What the people he follows on Letterboxd watched lately (kaona-api letterboxd-feed.js):
         // { username, error, partial, friends, items: [{ user, displayName, avatar, film }] }.
         async letterboxdFriendsFeed() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/letterboxd/friends-feed', { timeoutMs: 20000 });
         },
         // Trakt (kaona-api, trakt.js): linked by a code typed on trakt.tv/activate; then what Jellyfin
@@ -845,7 +862,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/me/trakt');
         },
         async linkTrakt() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/me/trakt/link', { timeoutMs: 20000 });
         },
         async pollTrakt() {
@@ -853,7 +870,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('POST', '/v1/me/trakt/poll', { timeoutMs: 20000 });
         },
         async unlinkTrakt() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', '/v1/me/trakt', { timeoutMs: 20000 });
         },
         async syncTrakt(jellyfinToken) {
@@ -866,7 +883,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/me/simkl');
         },
         async linkSimkl() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/me/simkl/link', { timeoutMs: 20000 });
         },
         async pollSimkl() {
@@ -874,7 +891,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('POST', '/v1/me/simkl/poll', { timeoutMs: 20000 });
         },
         async unlinkSimkl() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', '/v1/me/simkl', { timeoutMs: 20000 });
         },
         async syncSimkl(jellyfinToken) {
@@ -887,7 +904,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/me/mdblist');
         },
         async linkMdblist() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/me/mdblist/link', { timeoutMs: 20000 });
         },
         async pollMdblist() {
@@ -895,7 +912,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('POST', '/v1/me/mdblist/poll', { timeoutMs: 20000 });
         },
         async unlinkMdblist() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', '/v1/me/mdblist', { timeoutMs: 20000 });
         },
         async syncMdblist(jellyfinToken) {
@@ -907,27 +924,27 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             return call('GET', '/v1/video/votes');
         },
         async putVote(tmdbId, { vote, title = '', year = null } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', `/v1/video/votes/${encodeURIComponent(tmdbId)}`, { body: { vote, title, year } });
         },
         async getRecommendations() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/recommandations', { timeoutMs: 120000 });
         },
         // Le journal Letterboxd : ses derniers films (fiche TMDB, place sur le lecteur réseau), puis tous ses films vus.
         async getLetterboxdDiary() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/letterboxd', { timeoutMs: 60000 });
         },
         // « Mon journal » (journal.js de kaona-api) : tous ses films vus, avec le jeton Jellyfin du
         // profil pour ses films du lecteur réseau vus jusqu'au bout ; un film marqué vu, noté, aimé ou retiré ;
         // la fiche d'un film, sur le lecteur réseau ou non.
         async getJournal(jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/journal', { headers: jellyfinToken ? { 'X-Jellyfin-Token': String(jellyfinToken) } : {}, timeoutMs: 60000 });
         },
         async markFilm(tmdbId, body = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', `/v1/video/journal/${encodeURIComponent(tmdbId)}`, { body });
         },
         // Les fonds Unsplash d'un thème (kaona-api, wallpapers.js ; la clé reste sur le lecteur réseau).
@@ -944,35 +961,35 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
 
         // La fiche d'une série (recherche, Mes demandes) : résumé, saisons avec ce que le lecteur réseau en a, etc.
         async getSerie(tmdbId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/serie/${encodeURIComponent(tmdbId)}`, { timeoutMs: 30000 });
         },
         // La page d'un acteur ou d'un réalisateur : qui c'est, ses films et séries, ce que le lecteur réseau en a.
         async getPerson(personId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/personne/${encodeURIComponent(personId)}`, { timeoutMs: 30000 });
         },
         // « Partager » (kaona-api messages.js, la même route que Kaona Music) : un lien public, ou une carte envoyée à
         // une personne suivie ; la carte est nettoyée encore par le serveur.
         async shareLink(card) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/share', { body: { card } });
         },
         async sendMessage(handle, { text = '', card = null } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return withAccess(() => withTerms(() => call('POST', `/v1/messages/${encodeURIComponent(String(handle || '').replace(/^@/, ''))}`, { body: { ...(text ? { text } : {}), ...(card ? { card } : {}) } })));
         },
         // « À voir » (kaona-api towatch.js) : kind 'film' | 'series'.
         async toWatch() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/a-voir');
         },
         async putToWatch(kind, tmdbId, body = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', `/v1/video/a-voir/${encodeURIComponent(kind)}/${encodeURIComponent(tmdbId)}`, { body });
         },
         async removeToWatch(kind, tmdbId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', `/v1/video/a-voir/${encodeURIComponent(kind)}/${encodeURIComponent(tmdbId)}`);
         },
         // « À découvrir » (Kaona Swipe, kaona-api swipe) : le paquet du jour du profil, et un geste sur une carte.
@@ -990,86 +1007,96 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
             }
         },
         async swipeGesture(mode, id, action, jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/swipe/geste', { body: { mode: mode === 'music' ? 'music' : 'video', id: String(id), action }, headers: jellyfinToken ? { 'X-Jellyfin-Token': String(jellyfinToken) } : {}, timeoutMs: 15000 });
         },
         async follows() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/me/follows');
         },
         // « Soirée film à deux » (lot 6, kaona-api duo.js, les mêmes routes que Kaona Music) : l'invitation (un film
         // et une heure), la réponse, « prêt » (le film trouvé et chargé ici), la lecture partagée, la fin.
         // duoRead : une attente longue (25 s au plus côté serveur) d'une version au-dessus de `after`.
         async duoStart(handle, { film = null, startAt = 0 } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const body = { with: String(handle || '').replace(/^@/, '') };
             if (film) Object.assign(body, { film, startAt: Number(startAt) || 0 });
             return withTerms(() => call('POST', '/v1/duo', { body }));
         },
         async duoAnswer(id, accept) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/duo/${encodeURIComponent(id)}/answer`, { body: { accept: !!accept } });
         },
         async duoEnd(id) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', `/v1/duo/${encodeURIComponent(id)}`);
         },
         async duoReady(id, { ready = false, hasFilm = true } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', `/v1/duo/${encodeURIComponent(id)}/ready`, { body: { ready: !!ready, hasFilm: !!hasFilm } });
         },
         async duoPlayback(id, state = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', `/v1/duo/${encodeURIComponent(id)}/playback`, { body: state || {} });
         },
         async duoRead(id, { after = 0, wait = false } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const qs = `?after=${encodeURIComponent(Number(after) || 0)}${wait ? '&wait=1' : ''}`;
             return call('GET', `/v1/duo/${encodeURIComponent(id)}${qs}`, { timeoutMs: wait ? 35000 : 15000 });
         },
         async myDuos() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/me/duo');
         },
         async getFilm(tmdbId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/film/${encodeURIComponent(tmdbId)}`, { timeoutMs: 30000 });
         },
         // « Demander » avec le choix de la version (l'administrateur) : les versions que le serveur trouve,
         // puis celle choisie (un numéro de cette recherche) ; kaona-api redemande le rôle à chaque appel.
         // kaona-api garde la réponse dix minutes : `fresh` la redemande.
         async searchVersions(tmdbId, jellyfinToken, { fresh = false } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/versions/${encodeURIComponent(tmdbId)}/recherche${fresh ? '?fresh=1' : ''}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 170000 });
         },
         async grabVersion(tmdbId, jellyfinToken, { searchId, n } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/versions/${encodeURIComponent(tmdbId)}`, { body: { searchId, n }, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 70000 });
         },
         // Les versions d'une saison de série, vues par tout profil relié ; l'administrateur en choisit une.
         async searchSerieVersions(tmdbId, season, jellyfinToken, { fresh = false } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/versions/serie/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/recherche${fresh ? '?fresh=1' : ''}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 170000 });
         },
         async grabSerieVersion(tmdbId, jellyfinToken, { searchId, n } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/versions/serie/${encodeURIComponent(tmdbId)}`, { body: { searchId, n }, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 70000 });
         },
         // Une demande du profil sans source, relancée dans une autre qualité (un profil de qualité de Seerr).
         async retargetRequest(requestId, profileId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/demandes/${encodeURIComponent(requestId)}/qualite`, { body: { profileId }, timeoutMs: 60000 });
         },
         // Tout film ou série de TMDB (la recherche de Seerr) : q, genre, type (movie, tv), tri ; pour tout profil
         // du serveur Jellyfin relié.
         async searchTitles(params = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
-            return call('GET', `/v1/video/recherche${qs ? `?${qs}` : ''}`, { timeoutMs: 15000 });
+            const ask = () => call('GET', `/v1/video/recherche${qs ? `?${qs}` : ''}`, { timeoutMs: 15000 });
+            const started = Date.now();
+            try {
+                return await ask();
+            } catch (err) {
+                // Une connexion qui échoue aussitôt (réseau changé, appli à peine revenue) : un second essai, un seul.
+                // Une réponse du serveur, même une erreur, ou une longue attente n'en ont pas.
+                if (!err.unreachable || Date.now() - started > 5000) throw err;
+                await new Promise((r) => setTimeout(r, 700));
+                return ask();
+            }
         },
         // « Mes demandes » : les demandes du profil à Seerr et l'avancement de chaque téléchargement.
         async myRequests() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/demandes', { timeoutMs: 20000 });
         },
         // L'avancement d'une demande (request-progress.js) : { tmdbId, type, title, stage, progress (0 à 1), leftGb,
@@ -1077,17 +1104,17 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // probleme ou inconnu.
         // Le jeton Jellyfin du profil : kaona-api redemande son appartenance au lecteur réseau à chaque appel.
         async requestProgress({ tmdb, type = 'movie', jellyfinToken = '' } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/demandes/progression?tmdb=${encodeURIComponent(tmdb)}&type=${type === 'tv' ? 'tv' : 'movie'}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 15000 });
         },
         // Les demandes du profil qui avancent encore (même forme), la plus récente en tête.
         async requestsInProgress(jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/demandes/en-cours', { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 15000 });
         },
         // Le mode fluide (Smooth 60 i/s, app/smooth.js) : le lecteur réseau interpole le film en 60 i/s et le sert en HLS.
         // Le jeton Jellyfin du serveur du film prouve qu'il est bien celui du lecteur réseau (kaona-api refuse tout autre
-        // serveur) ; la session Kaona ID part en plus quand il y en a une. Réponse : { sid, playlist (URL HLS
+        // serveur) ; la session Kaolu Account part en plus quand il y en a une. Réponse : { sid, playlist (URL HLS
         // signée), state (URL signée), expiresAt, startPosition, generation, downscaled, sourceFps, outFps, audioIndex… } ;
         // erreurs { error, code } : occupe (503), dv5 et deja-fluide (422), fichier-absent et « smooth indisponible »
         // (404), 403. Le code HTTP est dans `err.status`, le corps dans `err.data`. Le saut rend la même forme.
@@ -1115,16 +1142,16 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // La télé du salon (kaona-api tv.js, l'administrateur seulement) : son état, ses réglages, et allumer,
         // éteindre, le volume, l'entrée, « Allumer la box ». Le lecteur réseau parle à la télé ; la clé d'appairage y reste.
         async tvState(jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/tv', { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 20000 });
         },
         async tvSettings(body, jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('PUT', '/v1/video/tv', { body, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: 20000 });
         },
         // « appairer » attend que la demande soit acceptée sur la télé (une minute), « box » que la télé s'allume.
         async tvAct(action, body = {}, jellyfinToken = '') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', `/v1/video/tv/${encodeURIComponent(action)}`, { body, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs: action === 'appairer' ? 80000 : 45000 });
         },
         // Les télés de chaque profil (kaona-api tv.js, 8 déc. : /v1/me/tv), la Télécommande de tous : rangées
@@ -1132,57 +1159,57 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // (tv-profiles.js) : POST ajoute toujours une télé, PUT ne change que les champs envoyés, et
         // `ifUpdatedAt` refuse en 409 une écriture partie d'une version changée ailleurs.
         async myTvs() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/me/tv', { timeoutMs: 15000 });
         },
         async addTv(fields) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('POST', '/v1/me/tv', { body: fields || {}, timeoutMs: 15000 });
         },
         async updateTv(id, fields, ifUpdatedAt) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const body = { ...(fields || {}) };
             if (ifUpdatedAt != null) body.ifUpdatedAt = ifUpdatedAt;
             return call('PUT', `/v1/me/tv/${encodeURIComponent(id)}`, { body, timeoutMs: 15000 });
         },
         async removeTv(id) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', `/v1/me/tv/${encodeURIComponent(id)}`, { timeoutMs: 15000 });
         },
         // Le profil reprend sa demande tant que l'administrateur n'y a pas répondu.
         async cancelRequest(requestId) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('DELETE', `/v1/video/demandes/${encodeURIComponent(requestId)}`, { timeoutMs: 20000 });
         },
         // La découverte, comme l'accueil de Jellyseerr : liste (tendances, films-populaires, series-populaires,
         // films-a-venir, series-a-venir, genre, theme, studio, reseau, anime), type, id, tri, langue, decennie, note, page.
         async discover(params = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
             return call('GET', `/v1/video/decouvrir${qs ? `?${qs}` : ''}`, { timeoutMs: 20000 });
         },
         async discoverGenres() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/decouvrir/genres', { timeoutMs: 20000 });
         },
         // Les thèmes (mots-clés de TMDB : Noël, histoires vraies…), ceux de la saison en tête.
         async discoverThemes() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/decouvrir/themes', { timeoutMs: 30000 });
         },
         async discoverBrands() {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', '/v1/video/decouvrir/marques', { timeoutMs: 30000 });
         },
         // Ce qu'une demande peut choisir : les qualités de Seerr (ses profils de qualité) et les saisons.
         async requestOptions(tmdbId, type = 'movie') {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/demande/options?tmdbId=${encodeURIComponent(tmdbId)}&type=${type === 'tv' ? 'tv' : 'movie'}`, { timeoutMs: 15000 });
         },
         // Un film, ou une série (mediaType « tv », ses saisons choisies, toutes sinon) : demandé à Seerr au
         // nom du profil, dans la qualité choisie (serverId + profileId), celle de Seerr sinon.
         async requestFilm({ tmdbId, mediaType, seasons, serverId, profileId } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             const body = { tmdbId };
             if (mediaType === 'tv') body.mediaType = 'tv';
             if (mediaType === 'tv' && Array.isArray(seasons) && seasons.length) body.seasons = seasons;
@@ -1193,19 +1220,19 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
         // The admin's routes (/admin/v1/*): their own port, on a private address.
         // Each call carries the Jellyfin token, which kaona-api asks Jellyfin about again.
         async admin(path, jellyfinToken, { method = 'GET', body, timeoutMs = 5000 } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             if (!adminBase) throw new Error('Adresse d’administration non réglée.');
             return call(method, path, { at: adminBase, body, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs });
         },
         // The dashboard read by a VIP (or the admin when the admin port does not answer): /v1/video/vip/*, on the
         // public port, read only; kaona-api asks the role again at every call.
         async vip(path, jellyfinToken, { timeoutMs = 5000 } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call('GET', `/v1/video/vip${path}`, { headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs });
         },
         // L'Atelier sur le serveur (atelier-nas.js de kaona-api) : l'admin et les VIP, sur le port public.
         async vipAtelier(path, jellyfinToken, { method = 'GET', body, timeoutMs = 8000 } = {}) {
-            if (!session) throw new Error('Connexion Kaona ID requise.');
+            if (!session) throw new Error('Connexion au Compte Kaolu requise.');
             return call(method, `/v1/video/vip/atelier${path}`, { body, headers: { 'X-Jellyfin-Token': String(jellyfinToken || '') }, timeoutMs });
         },
     };

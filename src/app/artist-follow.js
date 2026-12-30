@@ -7,6 +7,8 @@
 // (releases-view.js); a release of one whose bell is on, newer than the last one told, is told once on this
 // device (the system's notification when allowed, else a message in the app).
 
+import { PLAYER_NAME } from '../config/brand.js';
+
 const KEY = 'artists:followed';
 const TOLD = 'artists:toldAt'; // this device's: the date of the newest release told
 const MAX = 300;
@@ -64,7 +66,7 @@ export async function toggleBell(name, on = !bellOn(name)) {
  * The releases (releases-view.js newReleases: songs with `artist` and `createdAt`) of the artists whose bell
  * is on, newer than the last told here: told once each. `tell(text)` is the app's message (a toast).
  */
-export async function tellReleases(releases, { db = dbRef, tell = () => {}, title = (r) => `${r.artist} · ${r.title}`, heading = 'Kaona Player', notify = notifier } = {}) {
+export async function tellReleases(releases, { db = dbRef, tell = () => {}, title = (r) => `${r.artist} · ${r.title}`, heading = PLAYER_NAME, notify = notifier } = {}) {
     const bells = new Set(list.filter((x) => x.b).map((x) => x.k));
     if (!bells.size || !db) return [];
     const toldAt = Number(await Promise.resolve(db.settings.get(TOLD, 0)).catch(() => 0)) || 0;

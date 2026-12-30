@@ -6,7 +6,7 @@
         "windows": [
             {
                 "label": "main",
-                "title": "Kaona Player",
+                "title": "Kaolu Player",
                 "theme": "Dark",
                 "transparent": true,
                 "backgroundColor": "#00000000"

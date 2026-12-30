@@ -30,7 +30,7 @@ function dress(el) {
 
 // Groups of exclusive choices drawn as the glass bubble selector (.k-seg, aura-g.css). aura-g.js places the bubble
 // from aria-pressed, so the state the app keeps in aria-selected or .is-on is copied there.
-const SEG = '.lf-chips, .fpanel__tabs';
+const SEG = '.lf-chips, .fpanel__tabs, .plpanel__tabs';
 const isOn = (b) => b.getAttribute('aria-selected') === 'true' || b.classList.contains('is-on');
 function mirror(box) {
     for (const b of box.children) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', isOn(b) ? 'true' : 'false');
@@ -58,6 +58,8 @@ function scan(node) {
 
 export function setupAura(root = document.body) {
     scan(root);
+    // A language read the other way: each bubble goes back under its choice (aura-g.js places it on aria-pressed).
+    new MutationObserver(() => document.querySelectorAll(SEG).forEach(mirror)).observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] });
     const mo = new MutationObserver((list) => {
         for (const m of list) m.addedNodes.forEach(scan);
     });

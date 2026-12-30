@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Assets visuels du paquet MSIX de Kaona Player (Microsoft Store, a-lire/store-msix-kaona-player.md).
+"""Assets visuels du paquet MSIX de Kaolu Player (Microsoft Store, a-lire/store-msix-kaona-player.md).
 
-Part de l'icône officielle src-tauri/icons-player/icon.png (512 px, l'orbe de Kaona Player,
+Part de l'icône officielle src-tauri/icons-player/icon.png (512 px, l'orbe de Kaolu Player,
 icône des installeurs) et écrit dans src-tauri/msix/Assets/ les tailles que
 Windows et Partner Center attendent, avec les qualificateurs MRT que `makepri` indexe :
 

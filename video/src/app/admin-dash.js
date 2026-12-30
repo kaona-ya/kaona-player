@@ -307,7 +307,7 @@ export function ageLimitsCard({ list, save, applyJellyfin }) {
             status.textContent = L('Enregistrement…');
             try {
                 const r = await save(u.userId, { maxAge: age.value === '' ? null : Number(age.value), hideUnrated: unrated.checked });
-                status.textContent = r.maxAge == null ? L('Aucune limite dans Kaona.') : L('Limite de {n} ans dans Kaona.', { n: r.maxAge });
+                status.textContent = r.maxAge == null ? L('Aucune limite dans Kaolu.') : L('Limite de {n} ans dans Kaolu.', { n: r.maxAge });
                 u.maxAge = r.maxAge;
             } catch (e) {
                 status.textContent = L('Erreur : {e}', { e: (e && e.message) || e });

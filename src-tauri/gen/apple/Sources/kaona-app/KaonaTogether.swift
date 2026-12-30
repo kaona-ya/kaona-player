@@ -46,7 +46,7 @@ struct KaonaListenTogether: GroupActivity {
     var metadata: GroupActivityMetadata {
         var m = GroupActivityMetadata()
         m.title = title.isEmpty ? "Écouter ensemble" : title
-        m.subtitle = "Kaona Music"
+        m.subtitle = "Kaolu Player"
         m.type = .listenTogether
         return m
     }
@@ -301,7 +301,7 @@ final class KaonaTogether {
 //   pending      (la coquille) → { route } : la fiche à ouvrir après un toucher, rendue une fois
 //   openSettings les Réglages de l'iPhone, à la page de l'appli
 //
-// Où vont les choses : l'en-tête d'autorisation de Jellyfin et le jeton Kaona ID, dans le trousseau de
+// Où vont les choses : l'en-tête d'autorisation de Jellyfin et le jeton Kaolu Account, dans le trousseau de
 // l'iPhone (lisibles après le premier déverrouillage, jamais copiés vers un autre appareil) ; les
 // adresses, les réglages et ce qui a déjà été vu, dans Application Support de l'appli. Rien dans le
 // groupe d'apps, rien dans le journal (des nombres et des codes seulement), rien dans une notification
@@ -587,7 +587,7 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
                 }
                 let alert = UIAlertController(
                     title: "Te prévenir des nouveautés ?",
-                    message: "Kaona Player peut t’envoyer une notification quand un nouvel épisode arrive ou quand ce que tu as demandé est prêt. L’iPhone va te demander ton accord.",
+                    message: "Kaolu Player peut t’envoyer une notification quand un nouvel épisode arrive ou quand ce que tu as demandé est prêt. L’iPhone va te demander ton accord.",
                     preferredStyle: .alert
                 )
                 alert.addAction(UIAlertAction(title: "Plus tard", style: .cancel) { _ in self.status(reply) })

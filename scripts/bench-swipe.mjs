@@ -199,9 +199,9 @@ try {
         check('titre entier : un clic lance le titre une fois', lw.filter((x) => x.startsWith('main:playTracks')).length === 1, lw.join(' | '));
         await evalJs(`(() => { window.__main.time = 107; window.__main.subs.forEach((f) => f({})); return true; })()`);
         await sleep(700);
-        check('titre entier : la barre suit le lecteur (1:47 / 3:35)', await evalJs(`(() => { const t = [...document.querySelectorAll('.sw-seek__t')].map((e) => e.textContent); const p = parseFloat(getComputedStyle(document.querySelector('.sw-seek')).getPropertyValue('--p')); return t[0] === '1:47' && t[1] === '3:35' && p > 0.45 && p < 0.55; })()`),
-            await evalJs(`[...document.querySelectorAll('.sw-seek__t')].map((e) => e.textContent).join(' ')`));
-        check('titre entier : les chiffres seuls, sans « Extrait »', await evalJs(`!/Extrait/.test(document.querySelector('.sw-seek__times').textContent)`));
+        check('titre entier : la barre suit le lecteur (1:47 / 3:35)', await evalJs(`(() => { const t = (document.querySelector('.sw-seek__bar').getAttribute('aria-valuetext') || '').split(' · '); const p = parseFloat(getComputedStyle(document.querySelector('.sw-seek')).getPropertyValue('--p')); return t[0] === '1:47' && t[1] === '3:35' && p > 0.45 && p < 0.55; })()`),
+            await evalJs(`document.querySelector('.sw-seek__bar').getAttribute('aria-valuetext')`));
+        check('titre entier : aucune durée écrite sur la pochette', await evalJs(`!/\\d:\\d\\d/.test(document.querySelector('.sw-seek').textContent)`));
         wb = await box('.sw-seek__bar');
         await clickBar(0.8); await clickBar(0.6); await clickBar(0.9);
         lw = await logNow();

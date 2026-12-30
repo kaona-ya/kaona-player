@@ -50,7 +50,7 @@ function clock() {
     return { later: (fn, ms) => { due.push({ fn, ms }); return 0; }, due, ring: async () => { for (const d of due.splice(0)) d.fn(); await settle(); } };
 }
 
-/// Kaona Player's two pages, each with its own Uint8Array as in a browser: the shell, with Tauri's page side as it
+/// Kaolu Player's two pages, each with its own Uint8Array as in a browser: the shell, with Tauri's page side as it
 /// is there, and a frame, with frame-boot.js and the plugin's own code. `android`: a call is written as JSON for
 /// postMessage (tauri/scripts/process-ipc-message-fn.js); elsewhere the bytes are the body of a request, as they are.
 /// The answer is what Rust would do of them (tauri-plugin-http commands.rs: raw bytes, or a list of numbers).
@@ -154,7 +154,7 @@ export async function nativeFetchTests(test) {
         assert.match(read('video/src/hosts/host-tauri.js'), /silent: \(\) => L\('Le serveur ne répond pas'\)/);
     });
 
-    await test('native fetch: from a frame of Kaona Player, Rust gets the bytes of a request, on Android (postMessage) as elsewhere', async () => {
+    await test('native fetch: from a frame of Kaolu Player, Rust gets the bytes of a request, on Android (postMessage) as elsewhere', async () => {
         for (const mode of ['music', 'video']) for (const android of [true, false]) {
             const p = shellAndFrame(mode, android);
             const label = `${mode}, ${android ? 'Android' : 'elsewhere'}`;

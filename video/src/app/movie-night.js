@@ -35,7 +35,7 @@ function avatar(p) {
 
 // ----- « Inviter à regarder » ------------------------------------------------------------------------------------
 
-/** Le bouton d'une fiche de film. `film` : { tmdbId, title, year, posterPath }. Sans Kaona ID : rien. */
+/** Le bouton d'une fiche de film. `film` : { tmdbId, title, year, posterPath }. Sans Kaolu Account : rien. */
 export function movieInviteButton({ getKaona, film, toast = () => {} }) {
     const k = getKaona();
     const clean = cleanFilm(film);
@@ -114,7 +114,7 @@ function openInviteSheet({ kaona, film, toast }) {
         list.replaceChildren();
         if (!people) return;
         const shown = pickablePeople(people, field.value);
-        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaona'))); return; }
+        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaolu'))); return; }
         for (const p of shown) {
             const b = button('kvmn-person' + (chosen && chosen.handle === p.handle ? ' is-on' : ''), '', () => { chosen = p; paintPeople(); paintWhen(); });
             const txt = el('span', 'kvmn-person__txt'); txt.append(el('b', null, p.name || p.handle), el('small', null, '@' + p.handle));

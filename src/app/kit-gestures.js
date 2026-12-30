@@ -1,11 +1,11 @@
-// Kaona Kit 1.2.0, the « vague 2 » gestures of Kaona Player's Music side (fiche de passation 27, kit/CARTE-DES-GESTES.md,
-// « Le plan Vague 2 », Kaona Player). The kit (vendor/kaona-kit/1.2.0) does the motion; this file says where.
+// Kaona Kit 1.2.0, the « vague 2 » gestures of Kaolu Player's Music side (fiche de passation 27, kit/CARTE-DES-GESTES.md,
+// « Le plan Vague 2 », Kaolu Player). The kit (vendor/kaona-kit/1.2.0) does the motion; this file says where.
 //
 // Rules (Lucas, 27 Nov., and hand-over note 21):
 // - The final state is always set at once (the kit's rule): a gesture skipped (reduced motion, html.kaona-calm,
 //   html.kaona-lite, data-perf="low", a hidden tab, a video playing in full screen) only loses its motion.
 // - Nothing over a video that plays: every gesture first asks isVideoFullscreen() (kaona-kit.js).
-// - Sounds: only `drop`, on a like and on an add to the queue or to a playlist, through the kit's `sound: true`, which
+// - Sounds: only `add` and `like` (a computer) or `drop` (elsewhere), on a like and on an add to the queue or to a playlist, through the kit's `sound: true`, which
 //   goes through playUiSound (kaona-kit.js guardKitSounds: ≤ 0.5, silent while music or video plays, `kaona:sons`).
 //   No sound on play / pause, on the volume, on a switch, on a deletion.
 // - The heart is the app's accent (--kaona-like: var(--kaona-accent), kaona-kit.css).
@@ -15,7 +15,7 @@
 // - The origin of a gesture is passed by the caller, or is the element the user last pressed outside a menu (lastOrigin):
 //   code that runs without a gesture (Kaona Connect, a jam, the mini-player's commands) gets the state only.
 
-import { isVideoFullscreen } from './kaona-kit.js';
+import { isVideoFullscreen, ownSound } from './kaona-kit.js';
 import { isAndroidTv } from './tv.js';
 import { t } from './i18n.js';
 
@@ -91,7 +91,7 @@ export function likeGesture(btn, liked, { fly = true } = {}) {
         btn.setAttribute('aria-pressed', String(!!liked));
         return false;
     }
-    return m.like(btn, !!liked, { target: liked && fly ? likedTarget() : null, sound: true });
+    return m.like(btn, !!liked, { target: liked && fly ? likedTarget() : null, sound: ownSound('like') });
 }
 
 // ── Ajouter à la file (s2·m1, s10·m1) et à une playlist (s7·b2, s14·m3) ─────────────────────────────────────────────
@@ -159,7 +159,7 @@ export function queueGesture(from = null, player = queuePlayer) {
         else { b.textContent = n ? String(n) : ''; b.hidden = !n; }
     };
     if (!m || typeof m.flyTo !== 'function' || !src || !dst) { count(); return false; }
-    return m.flyTo(src, dst, { sound: true, onArrive: count });
+    return m.flyTo(src, dst, { sound: ownSound('add'), onArrive: count });
 }
 
 /** The playlist's line in the sidebar (app.js navItem), when it is on screen. */
@@ -178,7 +178,7 @@ export function playlistGesture(id, from = null) {
     const dst = playlistTarget(id);
     const src = coverOf(from || lastOrigin());
     if (!m || typeof m.flyTo !== 'function' || !src || !dst || src === dst) return false;
-    return m.flyTo(src, dst, { sound: true });
+    return m.flyTo(src, dst, { sound: ownSound('add') });
 }
 
 // ── Lecture / pause (s2·m2) : the bar, the full screen; no sound ─────────────────────────────────────────────────
@@ -312,20 +312,21 @@ export function attachBarGestures(bar, player) {
     setQueuePlayer(player);
     const st0 = player.state ? player.state() : {};
     let playing = !!st0.playing;
-    let liked = null;
-    let likeAsked = 0;
     let lastDir = 1;
     let lastTrack = st0.track || '';
     const toggle = bar.querySelector('[data-mu="toggle"]');
     const pp = dressPlayButton(toggle, playing);
     const vol = dressVolume(bar, player);
-    const likeBtn = bar.querySelector('[data-mu="like"]');
-    if (likeBtn) liked = likeBtn.getAttribute('aria-pressed') === 'true';
+    const pressed = (b) => b.getAttribute('aria-pressed') === 'true';
     const onClick = (e) => {
         const el = e.target instanceof Element ? e.target : null;
         if (!el) return;
-        if (el.closest('[data-mu="like"]')) likeAsked = Date.now();
-        else if (el.closest('[data-mu="prev"]')) lastDir = -1;
+        const heart = el.closest('[data-mu="like-current"], [data-mu="like"]');
+        if (heart) {
+            // The player marks it in the same click: looked at once that is done.
+            const was = pressed(heart);
+            setTimeout(() => { if (pressed(heart) !== was) likeGesture(heart, !was); }, 0);
+        } else if (el.closest('[data-mu="prev"]')) lastDir = -1;
         else if (el.closest('[data-mu="next"]')) lastDir = 1;
     };
     bar.addEventListener('click', onClick, true);
@@ -350,11 +351,6 @@ export function attachBarGestures(bar, player) {
             playPauseGesture(toggle, playing);
         }
         if (vol) vol.sync(s);
-        if (likeBtn) {
-            const now = likeBtn.getAttribute('aria-pressed') === 'true' || likeBtn.classList.contains('is-on');
-            if (liked !== null && now !== liked && (s.track || '') === lastTrack && Date.now() - likeAsked < 3000) likeGesture(likeBtn, now);
-            liked = now;
-        }
         const track = s.track || '';
         if (track && track !== lastTrack) {
             lastTrack = track;
@@ -421,7 +417,8 @@ export function searchGesture(results, text) {
 }
 
 // ── Réglages : interrupteurs (s2·d2), pastilles (s3·a3), accent (s6·b6) ──────────────────────────────────────────
-const SWITCH_SELECTOR = 'label.check > input[type="checkbox"]';
+// A line of the one-page Réglages too (settings-sheet.js): its box is in its last cell.
+const SWITCH_SELECTOR = 'label.check > input[type="checkbox"], label.kset__row--check > .kset__ctl > input[type="checkbox"]';
 const TABS_SELECTOR = '.chips[role="tablist"], .p-rubrics, .seg';
 const ACTIVE_TAB = ':scope > .is-on, :scope > [aria-selected="true"], :scope > [aria-pressed="true"], :scope > .is-active';
 
@@ -432,7 +429,8 @@ export function enhanceSwitches(root) {
     let n = 0;
     for (const input of root.querySelectorAll(SWITCH_SELECTOR)) {
         if (input._ktoggle || input.disabled && input.closest('[data-native]') || input.matches('[data-native]')) continue;
-        const span = input.parentElement && input.parentElement.querySelector(':scope > span');
+        const line = input.closest('.kset__row--check');
+        const span = line ? line.querySelector('b') : input.parentElement && input.parentElement.querySelector(':scope > span');
         const inst = m.toggle.enhance(input, { label: span ? span.textContent.trim() : '' });
         if (inst) { input.parentElement.classList.add('km-switch'); n++; }
     }

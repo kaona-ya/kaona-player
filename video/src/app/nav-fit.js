@@ -1,11 +1,11 @@
 // La barre du haut de Kaona Video sur l'ordinateur (navigations « barre » et « capsule ») : autant d'onglets que la
 // fenêtre en tient, comme celle de Kaona Music (Lucas, 1er déc. : « plus on élargit, plus on affiche d'onglets ») ;
 // ceux qui n'y tiennent pas passent dans « Plus », qui n'apparaît que s'il a quelque chose. Copie de pickFolds de
-// Musique (src/app/desk-layout.js de Kaona Player : video/ ne peut pas l'importer). Pur : app.js mesure et applique.
+// Musique (src/app/desk-layout.js de Kaolu Player : video/ ne peut pas l'importer). Pur : app.js mesure et applique.
 
 /**
  * La place gardée à droite des onglets, juste avant les boutons ronds, pour la pilule « Musique | Vidéo » de
- * Kaona Player (182 px en français, la plus large, son écart de 12 px avec la cloche, les 8 px qu'elle laisse au
+ * Kaolu Player (182 px en français, la plus large, son écart de 12 px avec la cloche, les 8 px qu'elle laisse au
  * dernier onglet, une marge) : la coquille ne l'y pose que là où elle ne couvre rien (player/shell-lib.js, pillDock),
  * sinon elle sautait au milieu de la barre de titre, au-dessus des onglets. La même que celle de Musique.
  */
@@ -28,7 +28,7 @@ export function pickFolds({ widths = [], gap = 0, room = Infinity, plus = 0, kee
 }
 
 /**
- * Une tablette dans Kaona Player : les onglets qui passent dans « Plus » (toujours là, il a d'autres pages) pour laisser
+ * Une tablette dans Kaolu Player : les onglets qui passent dans « Plus » (toujours là, il a d'autres pages) pour laisser
  * à la pilule sa place à côté des boutons ronds. `tabs` et `actions` : les boîtes des onglets et de ces boutons, à
  * l'opposé l'une de l'autre (à gauche et à droite, l'inverse en arabe).
  */

@@ -161,7 +161,6 @@ input[type=range] { accent-color: var(--k-accent-fill, var(--k-accent)); }
 .nav__group .nav__item--sub { padding-left: 10px; }
 .nav__mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .nav__mark svg { width: 16px; height: 16px; }
-.nav__mark--sc svg { width: 18px; height: 9px; }
 .nav__mark--orb { background: url("./orb.png") center / contain no-repeat; }
 /* A radio's logo in its folder (app.js radioItems), the radios' folder mark. */
 .nav__mark--logo { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; }
@@ -185,6 +184,18 @@ input[type=range] { accent-color: var(--k-accent-fill, var(--k-accent)); }
 .nav__pin { flex: none; display: inline-grid; place-items: center; margin-inline-start: 6px; color: var(--k-dim); opacity: .75; line-height: 0; transform: rotate(35deg); }
 .nav__pin svg { display: block; }
 .nav__item.is-active .nav__pin { color: var(--k-muted); }
+/* « Radios » while a playlist is held over it (nav-sort.js `drop`). */
+.nav__fold.is-drop-in > .nav__folder, .nav__fold.is-drop-in > .plpanel__frow { border-radius: 12px; background: color-mix(in srgb, var(--k-accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-accent) 55%, transparent); }
+.nav__item.is-over-fold { opacity: 0; }
+.nav__group--shelf { margin-left: 0; padding-left: 0; border-left: 0; }
+/* The folders made by hand inside a folder (side-folders.js): the row that goes elsewhere, the line where it goes. */
+.nav__group--root { position: relative; }
+.nav__foldic { flex: none; width: 16px; height: 16px; opacity: .85; }
+.nav__group--root :is(.nav__item, .nav__treebox).is-dragging { opacity: .45; background: none; box-shadow: none; }
+.nav__group--root.is-sorting .nav__item { cursor: grabbing; }
+.nav__treebox.is-drop-in > .nav__tfold { background: color-mix(in srgb, var(--k-accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-accent) 55%, transparent); color: var(--k-fg); }
+.nav__dropline { position: absolute; z-index: 3; height: 2px; border-radius: 2px; background: var(--k-accent); pointer-events: none; }
+.nav__dropline[hidden] { display: none; }
 /* The folders dragged into another order (nav-sort.js makeFolderSortable): a thin accent line where it goes. */
 .nav__fold { position: relative; }
 .nav__fold.is-dragging { opacity: .45; }
@@ -406,7 +417,7 @@ img.is-none:not([src]), img.is-none[src=''] {
         radial-gradient(ellipse 34% 30% at 50% 88%, rgba(255, 255, 255, 0.16) 0 99%, transparent 100%),
         linear-gradient(135deg, #1b1d27, #2a2d3a);
 }
-/* Kaona Player, « En vidéo » on an artist's page (cross.js): a film's poster, not a square cover. */
+/* Kaolu Player, « En vidéo » on an artist's page (cross.js): a film's poster, not a square cover. */
 .card--video .card__art { aspect-ratio: 2 / 3; }
 .artist-videos-slot:empty { display: none; }
 .card__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -801,7 +812,6 @@ img.is-none:not([src]), img.is-none[src=''] {
 .qc__code { font-size: 28px; font-weight: 700; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
 /* Search: the services' catalogues under the library's results. */
 .catalog__title { display: flex; align-items: center; gap: 8px; margin-top: 26px; }
-.catalog__title .sc-mark svg { width: 26px; height: 12px; }
 .catalog__note { margin: -4px 0 8px; font-size: 12px; }
 .catalog__yt { margin-top: 22px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* Appareils (Kaona Connect): one card per device, with its remote. */
@@ -1012,25 +1022,19 @@ body.is-dragging-song { cursor: grabbing; user-select: none; }
 .k-eqpop { width: min(560px, calc(100vw - 16px)); }
 .k-eqpop .section { margin: 0; }
 /* Speed, effects and the equalizer in one glass panel (sound-popover.js). */
-.k-soundbtn { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 6px; }
 .k-soundbtn.is-on { color: var(--k-accent-ink, var(--k-accent)); }
-.k-soundbtn__eq { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
 .k-soundpop {
-    width: min(560px, calc(100vw - 16px)); max-height: min(78vh, 720px); padding: 10px 14px 14px;
+    width: min(476px, calc(100vw - 16px)); max-height: min(calc(100vh - 130px), 720px); padding: 14px 18px 16px;
     border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.14);
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 42%), rgba(20, 20, 30, 0.58);
     backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     animation: k-soundpop-in .16s ease-out;
 }
+@keyframes k-bar-nod { 40% { transform: translateY(var(--rise)) rotate(var(--nod)) scale(1.14); } }
+@keyframes k-bar-ring { 20% { transform: rotate(13deg); } 45% { transform: rotate(-10deg); } 70% { transform: rotate(6deg); } 88% { transform: rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .kaona__bar .mu-ib svg { animation: none !important; transition: none !important; } }
 @keyframes k-soundpop-in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
-.k-soundpop .section { margin: 0; background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
-/* The tab already names the section: its own title is not repeated (a lone section keeps it). */
-.k-soundpop__tabs + .k-soundpop__body > .section > .section__title:first-child { display: none; }
-.k-soundpop__tabs { display: flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); width: max-content; }
-.k-soundpop__tab { padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--k-muted); font: 600 12px/1.2 var(--k-font); cursor: pointer; }
-.k-soundpop__tab:hover { color: var(--k-fg); }
-.k-soundpop__tab.is-on { color: var(--k-fg); background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 /* The sleep timer in the bar (bar-sleep.js): a moon over an invisible select. */
 .k-sleepbtn { position: relative; display: inline-grid; place-items: center; }
 .k-sleepbtn.is-on { color: var(--k-accent-ink, var(--k-accent)); }
@@ -1158,10 +1162,14 @@ html[data-theme="warm"] {
     box-shadow: 0 0 0 2px var(--k-bg), 0 0 0 4px var(--sw-color, var(--k-accent));
     transform: scale(1.08);
 }
-.theme-color-picker {
-    width: 28px; height: 28px; padding: 0; border: 1px solid var(--k-line);
-    border-radius: 50%; background: none; cursor: pointer; overflow: hidden;
+.theme-swatch--custom {
+    position: relative; display: block; flex: none; overflow: hidden; cursor: pointer;
+    background: conic-gradient(from 90deg, #ff5c5c, #ffb03a, #f6e84b, #4fd675, #3ec9e8, #5b7cff, #c565f2, #ff5c9d, #ff5c5c);
 }
+.theme-swatch--custom::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--sw-color, transparent); opacity: 0; }
+.theme-swatch--custom.is-on::after { opacity: 1; box-shadow: 0 0 0 1.5px rgba(16, 14, 28, 0.5); }
+.theme-swatch--custom:focus-within { outline: 2px solid var(--k-accent); outline-offset: 3px; }
+.theme-color-picker { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
 .living-cover {
     position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
@@ -1835,7 +1843,7 @@ html[data-card-tint="on"] .hero.is-tinted[style*="--hero-tint-rgb"]::before {
 .k-czoom__sheen { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--tilt-gx, 50%) var(--tilt-gy, 50%), rgba(255, 255, 255, 0.18), transparent 55%); opacity: 0; transition: opacity 0.4s ease; }
 .k-czoom__card.is-tilting .k-czoom__sheen { opacity: 1; }
 
-/* ── Kaona Player's layouts on a computer (desk-layout.js; Lucas, 13 Nov.) ───────────────────────────────
+/* ── Kaolu Player's layouts on a computer (desk-layout.js; Lucas, 13 Nov.) ───────────────────────────────
    a (default): the navigation as a bar at the top, the corner and the row of buttons where Kaona Video has
    them (its bar: 94 px, the orb at 32 px and the name at 19 px, from x = 30), Home on a poster; b: the same
    bar, the poster across the width; c: a thin rail of icons; d: the side bar as it was. */
@@ -1897,7 +1905,7 @@ html[data-desk-layout='c'] .kaona__side > .brand { padding: 0; margin-right: 18p
 html[data-desk-layout] .kaona__side > .brand .brand__dot { width: 32px; height: 32px; }
 html[data-desk-layout='a'] .kaona__side > .nav,
 html[data-desk-layout='b'] .kaona__side > .nav { flex: 1 1 auto; flex-direction: row; align-items: center; gap: 2px; min-width: 0; padding: 0; }
-/* Lucas, 27 Nov.: the tabs on the very line of « Kaona Player », as in Video. The side bar's 14 px at the foot of
+/* Lucas, 27 Nov.: the tabs on the very line of « Kaolu Player », as in Video. The side bar's 14 px at the foot of
    its list (.kaona__side > .nav, for the sticky Réglages) lifted the whole row 7 px in a and b. */
 /* The tabs are Kaona Video's (its bar « barre », Lucas, 13 Nov.: « vraiment identique entre les deux
    modes »): no background, the active one underlined in the accent, Inter. */
@@ -1932,7 +1940,7 @@ html[data-desk-layout='b'] .kaona__side > .nav > .nav__item.is-active::after { c
 /* « Kaona » bold, « Player » light (Lucas, 13 Nov.: « pas trop thin, mais juste light »). */
 .brand__light { font-weight: 300; }
 .brand__name { white-space: nowrap; }
-/* The Kaona ID's avatar (Kaona OS) over the letter; the round the same as Kaona Video's (frame-boot.js). */
+/* The Kaolu Account's avatar (Kaolu Suite) over the letter; the round the same as Kaona Video's (frame-boot.js). */
 .desk-avatar__dot { position: relative; overflow: hidden; }
 .desk-avatar__dot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 html[data-desk-layout] { --k-font: 'Kaona Symbols', 'Kaona Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
@@ -1965,10 +1973,10 @@ html[data-desk-layout] .desk-right .nav__item .nav__icon { opacity: 1; }
 .desk-right .desk-icon svg { display: block; stroke-width: 1.75; }
 .desk-right .desk-icon:hover, .desk-right .desk-icon:focus-visible { background: rgba(255, 255, 255, 0.1); color: var(--k-fg); }
 .desk-right .desk-icon.is-on, .desk-right .desk-icon[aria-expanded="true"] { color: var(--k-accent-ink, var(--k-accent)); }
-/* « Zéro différence » with Kaona Video's bar (Lucas, 4 Dec.), as Kaona Player draws it on a computer, not as
+/* « Zéro différence » with Kaona Video's bar (Lucas, 4 Dec.), as Kaolu Player draws it on a computer, not as
    Kaona Video's own sources do: frame-boot.js restyles Video's round buttons there (its muted grey, rgba of the text
    at 0.72; white when hovered or open, on a light circle; every icon 18 px with a 1.7 stroke). The same values
-   here for the bell, Messages, the friends and the cog, measured in the built Kaona Player (dist-player) in both
+   here for the bell, Messages, the friends and the cog, measured in the built Kaolu Player (dist-player) in both
    modes. The bubbles where Video puts them (inbox-video.css .vinbox__dot, theme.css .p60-bell__dot: 2 px from the
    top, 1 from the right). */
 html[data-desk-layout] .desk-right .desk-icon,
@@ -2002,7 +2010,7 @@ html[data-desk-layout='a'] .kaona .kaona__main,
 html[data-desk-layout='b'] .kaona .kaona__main { padding: 26px 26px 40px; }
 html.is-settings-route[data-desk-layout='a'] .kaona .kaona__main,
 html.is-settings-route[data-desk-layout='b'] .kaona .kaona__main { padding-top: 18px; }
-/* The update banner (updates.js) inside Kaona Player: the shell lays its « Musique | Vidéo » over this page
+/* The update banner (updates.js) inside Kaolu Player: the shell lays its « Musique | Vidéo » over this page
    (player/shell.css), in the middle of the window strip or, in a and b, on the bar's line left of its round
    buttons (shell.js, dockPill). At the top right, the banner went under the pill, which hid most of
    « Installer et relancer » (Linux, 14 Nov.). It starts under the strip's 30 px instead (42 px, Kaona Video's
@@ -2088,9 +2096,7 @@ html[data-desk-layout='a'] .page--home > .desk-hero ~ .tiles:has(> .tile:nth-chi
 .desk-hero__art > * { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }
 .desk-hero__art:empty { display: none; }
 /* « Mix du jour »: four of its covers. */
-.desk-hero__grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 100%; height: 100%; }
-.desk-hero__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.desk-hero__grid--one { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.desk-hero__art--crate.desk-hero__art { overflow: visible; background: none; box-shadow: none; }
 /* No tiles beside it (« Pour toi »'s « Tout voir », Lucas, 17 Nov.: an empty column on the right): the
    whole width. */
 html[data-desk-layout='a'] .page--home:has(> .desk-hero):not(:has(> .tiles)) > .desk-hero { grid-column: 1 / -1; }
@@ -2403,8 +2409,8 @@ a.row__pill:hover { opacity: 1; color: var(--k-fg); }
 .artist-top__spmark, .artist-top__spmark svg { width: 15px; height: 15px; display: block; color: #1ed760; }
 .artist-top__src--spotify { padding: 0 7px; }
 
-/* ---- Réglages: Kaona ID card, the cog's wrapper, « Dynamique (Pochette) » glass (18 Nov.) ---- */
-/* Réglages › Kaona ID as an account card (views.js settingsAccountCard). */
+/* ---- Réglages: Kaolu Account card, the cog's wrapper, « Dynamique (Pochette) » glass (18 Nov.) ---- */
+/* Réglages › Kaolu Account as an account card (views.js settingsAccountCard). */
 .set-acct { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--k-line); background: var(--k-panel); }
 .set-acct__av { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, var(--k-accent), color-mix(in srgb, var(--k-accent) 62%, #000)); color: #0b0c10; font-size: 22px; font-weight: 800; }
 .set-acct__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -2429,8 +2435,7 @@ html[data-theme="dynamic"][data-desk-layout='b'] .kaona__side { background: none
 html[data-theme="dynamic"] .dynamic-backdrop { inset: min(-12%, -220px); }
 /* Dynamic theme: the settings' rubrics and « Signaler un bug » (frame-boot.js) as light glass. */
 html[data-theme="dynamic"] .kp-set-rubrics,
-html[data-theme="dynamic"] .kp-set-bug,
-html[data-theme="dynamic"] .k-soundpop__tabs {
+html[data-theme="dynamic"] .kp-set-bug {
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(20px) saturate(1.4);
@@ -2542,10 +2547,20 @@ html[data-theme="glass"] .home__shelf .card { -webkit-backdrop-filter: blur(8px)
     /* The small buttons on both sides: one box (30 × 32), one icon size (19 px), one gap (2 px: the title
        keeps its room beside the download button). */
     .kaona__bar .mu-np__acts, .kaona__bar .mu-extra { gap: 2px; }
-    .kaona__bar .mu-np__acts .mu-ib, .kaona__bar .mu-extra > .mu-ib:not(.k-soundbtn) { width: 30px; height: 32px; }
-    .kaona__bar .mu-np__acts .mu-ib svg, .kaona__bar .mu-extra .mu-ib:not(.k-soundbtn) svg { width: 19px; height: 19px; }
-    .kaona__bar .mu-extra > .k-soundbtn { height: 32px; }
+    .kaona__bar .mu-np__acts .mu-ib, .kaona__bar .mu-extra > .mu-ib { width: 30px; height: 32px; }
+    .kaona__bar .mu-np__acts .mu-ib svg, .kaona__bar .mu-extra .mu-ib svg { width: 19px; height: 19px; }
     .kaona__bar .mu-vol > .mu-ib { flex: none; width: 30px; height: 32px; }
+    /* Each picture answers the hand: it gives under the press, « previous » and « next » lean their way, a thumb given
+       nods, the bell rings under the pointer. (Shuffle, repeat, play and the heart: the kit's gestures.) */
+    .kaona__bar .mu-ib :is(svg, .icon) { transition: transform .22s cubic-bezier(.3, 1.5, .5, 1); }
+    .kaona__bar .mu-ib:not(:disabled):active svg { transform: scale(.84); }
+    .kaona__bar [data-mu="prev"]:not(:disabled):active svg { transform: translateX(-2.5px) scale(.92); }
+    .kaona__bar [data-mu="next"]:not(:disabled):active svg { transform: translateX(2.5px) scale(.92); }
+    .kaona__bar .k-thumb--up.is-on svg { animation: k-bar-nod .46s cubic-bezier(.3, 1.2, .5, 1); --nod: -16deg; --rise: -3px; }
+    .kaona__bar .k-thumb--down.is-on svg { animation: k-bar-nod .46s cubic-bezier(.3, 1.2, .5, 1); --nod: 16deg; --rise: 3px; }
+    .kaona__bar .rk-bell:hover svg { animation: k-bar-ring .7s ease-in-out; transform-origin: 50% 12%; }
+    .kaona__bar .k-sleepbtn:hover svg { transform: rotate(-14deg); }
+    html.kaona-calm .kaona__bar .mu-ib svg, html.kaona-lite .kaona__bar .mu-ib svg { animation: none; transition: none; transform: none; }
     /* A narrow right part: the volume's slider gives way, not the buttons (the full screen's was 21 px wide at 1100 px). */
     .kaona__bar .mu-extra > .mu-ib { flex: none; }
     .kaona__bar .mu-vol { flex: 0 1 auto; min-width: 0; }

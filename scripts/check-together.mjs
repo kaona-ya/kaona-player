@@ -150,7 +150,7 @@ export async function togetherTests(test) {
             await tg.stop();
             assert.equal(tg.link, '');
         }
-        // The web version and a phone without Kaona ID stay as they were.
+        // The web version and a phone without Kaolu Account stay as they were.
         const web = createTogether({ library, kaona, platform: { kind: 'web', mobile: false, os: 'windows' }, getPlayer: () => player });
         assert.equal(web.available, false);
         // A friend's link joins, on the desktop too.
@@ -160,11 +160,11 @@ export async function togetherTests(test) {
         guest.leave();
         assert.equal(guest.join('https://example.org/nothing'), false);
     });
-    await test('together in Kaona Player (iPhone): kaonaplayer://ensemble/… joins, the invitation names Kaona Player, Kaona Music alone says Kaona Music', async () => {
+    await test('together in Kaolu Player (iPhone): kaonaplayer://ensemble/… joins, the invitation names Kaolu Player, Kaona Music alone says Kaona Music', async () => {
         const room = 'room1234567890abcdef';
         const token = 'guest-token-0123456789abc';
         const page = `https://kaona-api.example/ensemble/${room}#${token}`;
-        for (const link of [`kaonaplayer://ensemble/${room}#${token}`, `kaona://ensemble/${room}#${token}`, page, `Écoute avec moi sur Kaona Player : ${page}`]) {
+        for (const link of [`kaoluplayer://ensemble/${room}#${token}`, `kaoplayer://ensemble/${room}#${token}`, `kaonaplayer://ensemble/${room}#${token}`, `kaona://ensemble/${room}#${token}`, page, `Écoute avec moi sur Kaolu Player : ${page}`]) {
             assert.deepEqual(parseTogetherLink(link), { roomId: room, token }, link);
         }
         // The other links of the scheme (KaonaEntry), a room without its token, a room too short: not a room.
@@ -199,14 +199,14 @@ export async function togetherTests(test) {
             await tg.stop();
             return native.find(([c]) => c === 'share-text')[1].text;
         };
-        assert.equal(await invitation({ inPlayer: () => true }), `Écoute avec moi sur Kaona Player : ${page}`);
-        assert.equal(await invitation({ inPlayer: () => false }), `Écoute avec moi sur Kaona Player : ${page}`);
+        assert.equal(await invitation({ inPlayer: () => true }), `Écoute avec moi sur Kaolu Player : ${page}`);
+        assert.equal(await invitation({ inPlayer: () => false }), `Écoute avec moi sur Kaolu Player : ${page}`);
         // Not told: asked of the page itself.
-        assert.equal(await invitation({}), `Écoute avec moi sur Kaona Player : ${page}`);
-        // Even with legacy schemes, the user-facing app name is always Kaona Player (hand-over note 22).
-        assert.equal(await invitation({ inPlayer: () => true }, null), `Écoute avec moi sur Kaona Player : ${page}`);
-        assert.equal(await invitation({ inPlayer: () => true }, ['kaona']), `Écoute avec moi sur Kaona Player : ${page}`);
-        assert.equal(await invitation({ inPlayer: () => true }, 'kaonaplayer'), `Écoute avec moi sur Kaona Player : ${page}`, 'a list, nothing else');
+        assert.equal(await invitation({}), `Écoute avec moi sur Kaolu Player : ${page}`);
+        // Even with legacy schemes, the user-facing app name is always Kaolu Player (hand-over note 22).
+        assert.equal(await invitation({ inPlayer: () => true }, null), `Écoute avec moi sur Kaolu Player : ${page}`);
+        assert.equal(await invitation({ inPlayer: () => true }, ['kaona']), `Écoute avec moi sur Kaolu Player : ${page}`);
+        assert.equal(await invitation({ inPlayer: () => true }, 'kaonaplayer'), `Écoute avec moi sur Kaolu Player : ${page}`, 'a list, nothing else');
 
         const guest = createTogether({ library, kaona, platform: { os: 'ios', nativeAudio: true, audioCommand() {} }, getPlayer: () => player, toast() {} });
         assert.equal(guest.join(`kaonaplayer://ensemble/${room}#${token}`), true);
@@ -251,28 +251,28 @@ export async function togetherTests(test) {
         assert.equal(src.split('join(field.value, { asked: true })').length, 3, 'the two pasted links');
         assert.match(fs.readFileSync(path.join(ROOT, 'src/app/app.js'), 'utf8'), /askJoin: \(\) => askConfirm\(t\('together\.joinAsk'\)/);
     });
-    await test('Kaona Player on the iPhone has its own scheme: kaonaplayer:// declared, opened by « Partager » and by Spotify, taken by KaonaEntry; Kaona Music’s two are left to it', () => {
+    await test('Kaolu Player on the iPhone has its own schemes: kaoluplayer://, kaoplayer:// and kaonaplayer:// declared, opened by « Partager » and by Spotify, taken by KaonaEntry; Kaona Music’s two are left to it', () => {
         const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
         const apple = 'src-tauri/gen/apple/';
         const yml = read(apple + 'project.yml');
         const schemes = [...yml.matchAll(/CFBundleURLSchemes: \[([^\]]*)\]/g)].map((m) => m[1].trim());
-        assert.deepEqual(schemes, ['kaonaplayer'], 'one scheme, not Kaona Music’s kaona or kaona-player');
+        assert.deepEqual(schemes, ['kaoluplayer, kaoplayer, kaonaplayer'], 'its own and the older ones, not Kaona Music’s kaona or kaona-player');
         // The committed Info.plist is what Xcode builds with: written by « xcodegen generate » from project.yml.
         const plist = read(apple + 'kaona-app_iOS/Info.plist');
         const declared = /<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist);
         assert.ok(declared, 'Info.plist regenerated after project.yml (xcodegen generate, on the Mac)');
-        assert.deepEqual([...declared[1].matchAll(/<string>([^<]*)<\/string>/g)].map((m) => m[1]), ['kaonaplayer']);
-        // « Partager › Kaona Player »: its name apart from Kaona Music’s « Kaona », and Kaona Player to the front.
-        assert.match(read(apple + 'KaonaShare/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Kaona Player<\/string>/);
+        assert.deepEqual([...declared[1].matchAll(/<string>([^<]*)<\/string>/g)].map((m) => m[1]), ['kaoluplayer', 'kaoplayer', 'kaonaplayer']);
+        // « Partager › Kaolu Player »: its name apart from Kaona Music’s « Kaona », and Kaolu Player to the front.
+        assert.match(read(apple + 'KaonaShare/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Kaolu Player<\/string>/);
         const share = read(apple + 'KaonaShare/ShareViewController.swift');
-        assert.match(share, /URL\(string: "kaonaplayer:\/\/share"\)/);
+        assert.match(share, /URL\(string: "kaoluplayer:\/\/share"\)/);
         assert.match(read(apple + 'Sources/kaona-app/SpotifyBridge.swift'), /redirect = URL\(string: "kaonaplayer:\/\/spotify-callback"\)!/);
         for (const f of ['KaonaShare/ShareViewController.swift', 'Sources/kaona-app/SpotifyBridge.swift']) {
             assert.ok(!/URL\(string: "kaona(-player)?:\/\//.test(read(apple + f)), f + ': no link of Kaona Music’s');
         }
         const entry = read(apple + 'Sources/kaona-app/KaonaAudio.swift');
-        assert.match(entry, /static let scheme = "kaonaplayer"/);
-        assert.match(entry, /guard scheme == "kaona" \|\| scheme == Self\.scheme else \{ return false \}/);
+        assert.match(entry, /static let schemes: Set<String> = \["kaoluplayer", "kaoplayer", "kaonaplayer"\]/);
+        assert.match(entry, /guard scheme == "kaona" \|\| Self\.schemes\.contains\(scheme\) else \{ return false \}/);
         // A room: Music on screen first, then the page.
         assert.match(entry, /url\.host == "ensemble"[\s\S]{0,300}joinTogether\([\s\S]{0,120}music: true\)/);
         assert.match(entry, /url\.host == "share"[\s\S]{0,120}kaonaShareArrived\(\)[\s\S]{0,40}return true/);
@@ -290,7 +290,7 @@ export async function togetherTests(test) {
         run({ kaonaPlayer: { mode: 'video', setMode: (m) => modes.push(m) } });
         run({ kaonaPlayer: { mode: 'music', setMode: (m) => modes.push(m) } });
         run({});
-        assert.deepEqual(modes, ['music'], 'only from Video, only in Kaona Player');
+        assert.deepEqual(modes, ['music'], 'only from Video, only in Kaolu Player');
         // What was shared: Music shown, then handed over; a cold start waits for the page’s first message.
         const bridge = read(apple + 'Sources/kaona-app/ShareBridge.swift');
         assert.match(bridge, /\\\(KaonaEntry\.showMusic\) k\.share\(/);

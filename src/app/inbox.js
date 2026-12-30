@@ -28,7 +28,8 @@ import { fillReportForm } from './report.js';
 import { threadButtons, inviteBubble, inviteLine } from './duo-ui.js';
 import { sharedCardButtons } from './shared-playlist-view.js';
 // Lucas, 25 Nov.: the same panel drawn in Kaona Video's frame (inbox-host.js), « Nouveau message », the Hub in Video.
-import { shadowOf, musicRoute, playerShell, carryPopupsTo, refreshLook } from './inbox-host.js';
+import { shadowOf, musicRoute, playerShell, carryPopupsTo } from './inbox-host.js';
+import { BRAND } from '../config/brand.js';
 import './share.css';
 import './inbox-new.css';
 import './moderation.css';
@@ -61,8 +62,8 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     let host = null;
     const hostWin = () => (host ? host.win : window);
     const say = (msg) => { try { (host && typeof host.toast === 'function' ? host.toast : toast)(msg); } catch { /* none */ } };
-    // A screen of Kaona Music asked from the panel: in Video, Kaona Player goes to Music on it.
-    const nav = (route) => { if (host) musicRoute(route, host.win); else go(route); };
+    // A screen of Kaona Music asked from the panel: in Video, Kaolu Player goes to Music on it.
+    const nav = (route) => { if (host) musicRoute(route); else go(route); };
     const signedIn = () => !!(kaona && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn());
     // The demo account (no kaona-api) has nobody to write to: no « Message », no blocked people.
     const real = () => signedIn() && kaona.kind !== 'mock' && typeof kaona.conversation === 'function';
@@ -70,7 +71,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
 
     // ----- the badge, the notification -------------------------------------------------------------------------
 
-    // Kaona Video's button (inbox-video.js of kaona-video, in Kaona Player) shows the same count.
+    // Kaona Video's button (inbox-video.js of kaona-video, in Kaolu Player) shows the same count.
     const countListeners = new Set();
     function onCount(cb) { if (typeof cb !== 'function') return () => {}; countListeners.add(cb); try { cb(count); } catch { /* its own */ } return () => countListeners.delete(cb); }
     let painted = null;   // the count last painted (null: never, the first paint does not bump)
@@ -92,7 +93,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     function setSeenMark(v) { try { localStorage.setItem(SEEN_KEY, String(v)); } catch { /* no storage */ } }
 
     async function notify(latest) {
-        const who = (latest.from && (latest.from.name || '@' + latest.from.handle)) || 'Kaona';
+        const who = (latest.from && (latest.from.name || '@' + latest.from.handle)) || BRAND;
         const what = inviteLine(latest) || latest.text || (latest.card ? cardLine(latest.card) : '');
         const title = latest.request ? t('inbox.notifyRequest', { name: who }) : who;
         let shown = false;
@@ -204,13 +205,13 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         build();
         if (on && host) {
             carryPopupsTo(host.root);
-            // Kaona Player going back to Music: the panel drawn in Video closes (its own button opens it there).
+            // Kaolu Player going back to Music: the panel drawn in Video closes (its own button opens it there).
             const kp = playerShell();
             if (!modeWatch && kp && typeof kp.onMode === 'function') modeWatch = kp.onMode(() => { if (host && isOpen()) toggle(false); });
         }
         panel.classList.toggle('is-open', on);
         panel.classList.toggle('is-in-video', !!host);
-        // Full screen on a phone (share.css): Kaona Player's « Musique | Vidéo » pill leaves (overlay-signal.js).
+        // Full screen on a phone (share.css): Kaolu Player's « Musique | Vidéo » pill leaves (overlay-signal.js).
         panel.classList.toggle('is-full', on && onPhone());
         for (const b of buttons) { b.classList.toggle('is-on', on && !host); b.setAttribute('aria-expanded', on && !host ? 'true' : 'false'); }
         if (host && host.anchor) { host.anchor.classList.toggle('is-on', on); host.anchor.setAttribute('aria-expanded', on ? 'true' : 'false'); }
@@ -352,7 +353,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
     async function renderThread(person, { draft = '' } = {}) {
         view = { name: 'thread', handle: person.handle, person, at: 0 };
         clear(body);
-        // In Video, the link would move Video's page: Kaona Player goes to Music on the profile instead.
+        // In Video, the link would move Video's page: Kaolu Player goes to Music on the profile instead.
         const who = h('a', { class: 'kinbox__who', href: '#/u/' + encodeURIComponent(person.handle), onclick: (e) => {
             if (host) { e.preventDefault(); toggle(false); nav('/u/' + encodeURIComponent(person.handle)); } else toggle(false);
         } }, personPic(person, 'kshare-pic kinbox__pic--s'), h('b', null, person.name || '@' + person.handle));
@@ -545,13 +546,14 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         return [msg, more];
     }
 
-    /** Réglages › Kaona ID: the people he blocked, each with « Débloquer ». */
+    /** Réglages › Kaolu Account: the people he blocked, each with « Débloquer ». */
     function blockedSection() {
         if (!real() || typeof kaona.blocks !== 'function') return null;
         const list = h('div', { class: 'kinbox-blocked__list' }, h('p', { class: 'muted' }, t('kshare.loading')));
         const paint = async (fresh) => {
             const people = await blockedList(fresh);
             clear(list);
+            list.classList.toggle('is-empty', !blockedRefusal && !people.length);
             if (blockedRefusal) {
                 const btn = accessButton({ kaona, e: blockedRefusal, say, cls: 'btn btn--mini', after: () => paint(true) });
                 list.append(h('div', { class: 'kaccess-note' }, h('p', null, errMsg(blockedRefusal)), btn));
@@ -620,7 +622,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         const reactBtn = picker ? h('button', { type: 'button', class: 'kinbox__react-btn', 'aria-label': t('inbox.react'), title: t('inbox.react'), onclick: () => { picker.hidden = !picker.hidden; } }, '☺') : null;
         const played = m.mine && m.played && m.card && m.card.kind === 'track'
             ? h('small', { class: 'kinbox__played' }, icon('check', { size: 12 }), ' ' + t('inbox.played', { name: (view.person && (view.person.name || '@' + view.person.handle)) || '' })) : null;
-        // An invitation (lot 5) is drawn instead of its text (« mets Kaona Player à jour », for the older apps).
+        // An invitation (lot 5) is drawn instead of its text (« mets Kaolu Player à jour », for the older apps).
         const invite = inviteBubble(m, view.person, { close: () => toggle(false) });
         return h('div', { class: 'kinbox__msg' + (m.mine ? ' is-mine' : '') },
             invite || (m.card ? cardEl(m.card) : null),
@@ -792,7 +794,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
             try {
                 const kp = window.parent !== window ? window.parent.kaonaPlayer : null;
                 if (kp && typeof kp.openIn === 'function' && kp.openIn('video', target.video)) { toggle(false); return; }
-            } catch { /* not in Kaona Player */ }
+            } catch { /* not in Kaolu Player */ }
         }
         if (target.external) openExternal(platform, target.external);
     }
@@ -813,14 +815,14 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
             try {
                 const kp = window.parent !== window ? window.parent.kaonaPlayer : null;
                 if (kp && typeof kp.openIn === 'function' && kp.openIn('video', target.video)) return true;
-            } catch { /* not in Kaona Player */ }
+            } catch { /* not in Kaolu Player */ }
         }
-        return false; // a playlist (no page of its own), or a film outside Kaona Player
+        return false; // a playlist (no page of its own), or a film outside Kaolu Player
     }
 
     /**
      * A shared link opened in Kaona (kaona://k/<code>, main.js): straight to its page (Lucas: « ouverte dans Kaona
-     * Player, elle mène à la fiche »); a playlist, or a film outside Kaona Player, shows its card in the panel.
+     * Player, elle mène à la fiche »); a playlist, or a film outside Kaolu Player, shows its card in the panel.
      * The card is as public as its page: read signed in or not.
      */
     async function openShared(code) {
@@ -895,7 +897,7 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
 
     // A profile's « Message » and « ⋯ », Réglages' blocked people (profile-view.js and views.js ask share-hook.js).
     // A phone's way in (Lucas, 21 nov.): a line « Messages » with its unread count, at the top of Réglages' account
-    // (Kaona Player's Réglages have the shell's bar, the home its carousel: no top bar to hold the button there).
+    // (Kaolu Player's Réglages have the shell's bar, the home its carousel: no top bar to hold the button there).
     function entryRow() {
         if (!real() || !onPhone()) return null;
         const dot = h('span', { class: 'kinbox__count' });
@@ -923,41 +925,11 @@ export function setupInbox({ kaona, platform = null, go = () => {}, library = nu
         b.dataset.shown = '1';
         return b;
     }
-    /**
-     * The Hub (hub-view.js) in Kaona Video's #/hub (Lucas, 25 Nov.; inbox-video.js of kaona-video): the very page,
-     * drawn into `opts.holder` (an element of Video's page) with this page's look. `opts`: { win, holder, portal
-     * (an element on Video's body, for a sheet opened from it), toast }. A member's page, a Last.fm friend's, a
-     * Blend, Réglages: Kaona Player goes to Music on it. `getCtx` (app.js): the screens' ctx (his Blends need its db).
-     */
-    function hub(opts) {
-        if (!opts || !opts.win || !opts.holder) return null;
-        const root = shadowOf(opts.win, opts.holder);
-        if (opts.portal) { try { carryPopupsTo(shadowOf(opts.win, opts.portal)); } catch { /* the sheet stays out of sight */ } }
-        const box = h('div', { class: 'khubv' }, h('p', { class: 'muted khubv__wait' }, t('kshare.loading')));
-        root.replaceChildren(box);
-        let base = {};
-        try { base = (typeof getCtx === 'function' && getCtx()) || {}; } catch { base = {}; }
-        const ctx = {
-            ...base,
-            kaona, platform, library,
-            db: base.db || null,
-            get player() { return getPlayer(); },
-            toast: (m) => { try { (typeof opts.toast === 'function' ? opts.toast : toast)(m); } catch { /* none */ } },
-            go: (route) => musicRoute(route, opts.win),
-        };
-        // Loaded when asked (hub-view.js pulls the profile's pieces: not at this module's load).
-        import('./hub-view.js')
-            .then((m) => m.viewHub(ctx))
-            .then((page) => { refreshLook(opts.win); if (page) box.replaceChildren(page); })
-            .catch((e) => box.replaceChildren(h('p', { class: 'muted' }, t('kshare.failed', { msg: errMsg(e) }))));
-        return root;
-    }
-
     setInboxHooks({ profileActions, blockedSection, entryRow, entryButton });
     start();
-    // `hub`, `t`, `real`: for Kaona Video's side (inbox-video.js): the Hub, its words in his language, a Kaona ID.
+    // `t`, `real`: for Video's side (inbox-video.js): its words in his language, a Kaolu Account.
     // Where a dialog of the panel goes (terms-gate.js): Video's frame and its shadow root when the panel is drawn there.
     const hostRoot = () => (host ? { doc: host.win.document, parent: host.root } : null);
 
-    return { hostRoot, button, toggle, refresh: poll, openShared, openThread, openNew: () => { toggle(true); renderNew(); }, hub, t, real, profileActions, blockedSection, cardEl, onCount, get count() { return count; } };
+    return { hostRoot, button, toggle, refresh: poll, openShared, openThread, openNew: () => { toggle(true); renderNew(); }, t, real, profileActions, blockedSection, cardEl, onCount, get count() { return count; } };
 }

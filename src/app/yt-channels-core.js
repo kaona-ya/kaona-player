@@ -46,7 +46,7 @@ export function parseFeed(xml) {
     return { channel, entries };
 }
 
-/** What « Ajouter une chaîne » was given: { id } for /channel/UC…, { handle } for /@x or @x, else null. */
+/** What « Ajouter une chaîne » was given: { id } for /channel/UC…, { handle } for /@x, @x or the bare name x, else null. */
 export function parseChannelInput(input) {
     const s = String(input || '').trim();
     if (!s) return null;
@@ -54,6 +54,8 @@ export function parseChannelInput(input) {
     if (m) return { id: m[1] };
     m = /(?:^|youtube\.com\/|^\s*)@([A-Za-z0-9._·-]{3,100})(?:[/?#]|$)/i.exec(s);
     if (m) return { handle: '@' + m[1] };
+    m = /^[\p{L}\p{N}_-][\p{L}\p{N}._·-]{2,29}$/u.exec(s);
+    if (m && !/\.(com|be|net|org|fr|tv)$/i.test(s)) return { handle: '@' + s };
     return null;
 }
 

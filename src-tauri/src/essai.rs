@@ -1,4 +1,4 @@
-//! Kaona Player on the Mac, in a test build only: what a session over SSH
+//! Kaolu Player on the Mac, in a test build only: what a session over SSH
 //! cannot see for itself (docs/KAONA-PLAYER-MAC.md, « Essais sur le Mac »).
 //! The Mac shows no screen to SSH and its webview has no remote inspector to
 //! reach from there, so the test build watches a folder of its own,
@@ -24,7 +24,7 @@
 //!
 //! Each request file is taken away once read. Compiled in debug builds only,
 //! and started by a build whose identifier ends with `.essai` only: never in
-//! the installed Kaona Player, never in Kaona Music.
+//! the installed Kaolu Player, never in Kaona Music.
 
 use std::ffi::CStr;
 use std::os::raw::c_char;

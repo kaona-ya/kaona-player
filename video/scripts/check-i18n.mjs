@@ -13,7 +13,7 @@ await loadAllLangs();
 const names = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const ref = Object.keys(TABLES.en);
 const COMPLETES = ['en', 'de'];
-const A_TRADUIRE = 1734;
+const A_TRADUIRE = 1732;
 const socle = Object.keys(TABLES.es).sort();
 assert.ok(ref.length > 300, `trop peu de phrases en anglais (${ref.length})`);
 assert.equal(LANGS.length, 15);
@@ -76,7 +76,7 @@ await setLang('xx-YY');
 assert.equal(getLang(), 'en', 'une langue hors des 15 : anglais');
 await setLang('fr');
 assert.equal(L('Accueil'), 'Accueil');
-// Dans Kaona Player : les onglets de la barre sont dans la langue montrée ; seul ce que la coquille masque
+// Dans Kaolu Player : les onglets de la barre sont dans la langue montrée ; seul ce que la coquille masque
 // reste en français.
 globalThis.window = { parent: { kaonaPlayer: { language: 'de' } } };
 await setLang('de');
@@ -84,7 +84,7 @@ for (const tab of ['Accueil', 'Recherche', 'Découvrir']) assert.equal(L(tab), T
 assert.equal(L('Thème'), 'Thème');
 `;
 execFileSync(process.execPath, ['--input-type=module', '-e', child], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'inherit' });
-// Sans Kaona Player ni kaona:locale, la langue du système quand elle est des 15, sinon l'anglais.
+// Sans Kaolu Player ni kaona:locale, la langue du système quand elle est des 15, sinon l'anglais.
 assert.ok(LANGS.includes(pickLang()));
 {
     const real = ['navigator', 'localStorage'].map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);

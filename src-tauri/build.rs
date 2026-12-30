@@ -1,4 +1,4 @@
-// Kaona Player: the commands of the plugin `video` (src/video.rs), Kaona
+// Kaolu Player: the commands of the plugin `video` (src/video.rs), Kaona
 // Video's. tauri-build writes a permission for each and `video:default`,
 // which allows them all (capabilities/default.json); a command that is not
 // listed here is refused by the ACL.
@@ -48,7 +48,7 @@ const VIDEO_COMMANDS: &[&str] = &[
     "prepare60_add",
     "prepare60_list",
     "prepare60_control",
-    // The Kaona ID token of Video's frame, in the keychain (secret_store.rs VIDEO_SESSION).
+    // The Kaolu Account token of Video's frame, in the keychain (secret_store.rs VIDEO_SESSION).
     "session_secret_available",
     "session_secret_get",
     "session_secret_set",

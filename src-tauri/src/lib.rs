@@ -6,6 +6,9 @@
 mod android;
 #[cfg(any(test, target_os = "android"))]
 mod apk_host;
+// Some of the names serve one platform only.
+#[allow(dead_code)]
+mod brand;
 mod db_checksum;
 #[cfg(desktop)]
 mod discord;
@@ -49,7 +52,7 @@ mod linux_output;
 // Linux: the system's notification with its hints, and its failure told (linux_notify.rs).
 #[cfg(target_os = "linux")]
 mod linux_notify;
-// Kaona Player on the Mac, a test build only: the folder a session over SSH
+// Kaolu Player on the Mac, a test build only: the folder a session over SSH
 // works through (essai.rs).
 #[cfg(all(target_os = "macos", debug_assertions))]
 mod essai;
@@ -113,7 +116,7 @@ mod open_url {
         vec![]
     }
 }
-// Kaona Player: what Kaona Video's page asks of its Rust side, as the plugin
+// Kaolu Player: what Kaona Video's page asks of its Rust side, as the plugin
 // `video` (video.rs).
 mod video;
 // A call on the PC (Discord, Teams, Phone Link…): the page pauses and resumes (call_watch.rs).
@@ -310,14 +313,14 @@ const SCHEMA: &str = include_str!("../../src/db/schema.sql");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Kaona Player's watcher of the LG television (video.rs, Kaona Video's
+    // Kaolu Player's watcher of the LG television (video.rs, Kaona Video's
     // veille.rs), started with Windows: no window, no Tauri.
     #[cfg(windows)]
     if video::watcher_asked() {
         video::run_watcher();
         return;
     }
-    // An installed copy still named « Kaona Player.app »: renamed, started again.
+    // An installed copy under a former name (« Kaolu Player.app »): renamed, started again.
     #[cfg(target_os = "macos")]
     if macos::take_new_name() {
         return;
@@ -426,12 +429,12 @@ pub fn run() {
                 if let Some(window) = app.get_webview_window("main") {
                     linux::console_to_stdout(&window);
                 }
-                // Kaona Player: the window's layers now, before the page asks anything; a film's
+                // Kaolu Player: the window's layers now, before the page asks anything; a film's
                 // first play only adds its GL area under the page (video/linux_render.rs).
                 if linux::is_player() {
                     linux::numbers_for_mpv();
                     video::prepare_films(app.handle());
-                    // kaona:// and the audio files, as on Windows: the installed Kaona Player takes them (linux.rs).
+                    // kaona:// and the audio files, as on Windows: the installed Kaolu Player takes them (linux.rs).
                     if let Ok(dir) = app.path().app_config_dir() {
                         linux::take_kaona_types(dir);
                     }
@@ -469,9 +472,11 @@ pub fn run() {
             taskbar::setup(app.handle());
             // A calling app takes the microphone: `call:state` to the page (call-pause.js).
             call_watch::setup(app.handle());
-            // Kaona Player takes the LG television's watcher over from Kaona Video (video.rs).
+            // What the session starts under the app's former name (startup.rs), before the watcher looks for its own.
+            startup::take_new_name(app.handle());
+            // Kaolu Player takes the LG television's watcher over from Kaona Video (video.rs).
             video::take_over_watcher(app.handle());
-            // Kaona Player on the Mac: the kaona:// links are its own (video.rs).
+            // Kaolu Player on the Mac: the kaona:// links are its own (video.rs).
             #[cfg(target_os = "macos")]
             video::take_links(app.handle());
             // Started with the session (Windows or macOS): in the tray, or
@@ -486,12 +491,12 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::Resized(_) = event {
                 macos::hide_traffic_lights(window);
-                // Kaona Player: mpv's view under the page, drawn again at the new size (video.rs).
+                // Kaolu Player: mpv's view under the page, drawn again at the new size (video.rs).
                 if window.label() == "main" {
                     video::redraw();
                 }
             }
-            // Kaona Player: maybe another screen, of another refresh rate (video.rs, mac_film.rs).
+            // Kaolu Player: maybe another screen, of another refresh rate (video.rs, mac_film.rs).
             #[cfg(target_os = "macos")]
             if window.label() == "main" {
                 match event {
@@ -504,12 +509,12 @@ pub fn run() {
             // says so; the tray's "Quitter" really quits.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" && tray::close_to_tray(window.app_handle()) {
-                    // Kaona Player: a film does not go on playing in a hidden window.
+                    // Kaolu Player: a film does not go on playing in a hidden window.
                     video::pause_film(window.app_handle());
                     tray::hide_main(window.app_handle());
                     api.prevent_close();
                 } else if window.label() == "main" {
-                    // Kaona Player: mpv draws in this window and has to go before it.
+                    // Kaolu Player: mpv draws in this window and has to go before it.
                     video::shutdown(window.app_handle());
                     // The mini-player shows this window's songs: it goes with it.
                     if let Some(mini) = window.app_handle().get_webview_window("mini") {
@@ -528,13 +533,13 @@ pub fn run() {
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:kaona.db", migrations)
-                // Kaona Player: Kaona Video's database, a file of its own.
+                // Kaolu Player: Kaona Video's database, a file of its own.
                 .add_migrations("sqlite:kaona-video.db", video::migrations())
                 .build(),
         )
         // What the asset protocol may read (media_scope.rs): once the databases are open.
         .plugin(media_scope::plugin())
-        // Kaona Player: Kaona Video's commands, as `plugin:video|…`.
+        // Kaolu Player: Kaona Video's commands, as `plugin:video|…`.
         .plugin(video::plugin())
         .manage(watch::WatchState::default())
         .invoke_handler(tauri::generate_handler![
@@ -594,14 +599,14 @@ pub fn run() {
             embed::embed_hide
         ])
         .build(context)
-        .expect("error while building Kaona")
+        .expect("error while building Kaolu Player")
         .run(|_app, _event| {
             // The Dock icon clicked while the window is hidden.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 tray::show_main(_app);
             }
-            // Kaona Player: mpv is taken down and the screen has its frequency back (video.rs).
+            // Kaolu Player: mpv is taken down and the screen has its frequency back (video.rs).
             if let tauri::RunEvent::Exit = _event {
                 video::shutdown(_app);
             }

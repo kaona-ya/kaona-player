@@ -183,7 +183,7 @@ export function createLocalDb({ storageKey = 'kaona:db:v1', storage } = {}) {
         },
         playLog: {
             async add(e) { data.playLog.push({ id: data.seq++, ...e, counted: e.counted ? 1 : 0, synced: 0 }); if (data.playLog.length > 5000) data.playLog = data.playLog.slice(-5000); save(); },
-            // Listens read back from the Kaona ID (account-history.js): already sent, put at their time.
+            // Listens read back from the Kaolu Account (account-history.js): already sent, put at their time.
             async addMany(rows) {
                 for (const e of rows) data.playLog.push({ id: data.seq++, ...e, counted: e.counted ? 1 : 0, synced: e.synced ? 1 : 0 });
                 data.playLog.sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
@@ -201,7 +201,7 @@ export function createLocalDb({ storageKey = 'kaona:db:v1', storage } = {}) {
         },
         likes: {
             async list() { return data.likes.map(copy); },
-            // `at`: when it was liked, for a heart read back from the Kaona ID.
+            // `at`: when it was liked, for a heart read back from the Kaolu Account.
             async set(trackId, liked, at = now()) {
                 data.likes = data.likes.filter((l) => l.trackId !== trackId);
                 if (liked) data.likes.unshift({ trackId, createdAt: at, synced: false });

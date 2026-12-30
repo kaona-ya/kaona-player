@@ -37,7 +37,7 @@ private func kaonaCheckShare() {
     guard Date().timeIntervalSince1970 - at < 15 * 60 else { kaonaLog("partage : trop ancien, ignoré"); return }
     guard let json = try? JSONSerialization.data(withJSONObject: ["url": msg["url"] ?? "", "text": msg["text"] ?? ""]),
           let arg = String(data: json, encoding: .utf8) else { return }
-    // In Kaona Player the song is found and offered by the Music side: shown first (KaonaEntry.showMusic).
+    // In Kaolu Player the song is found and offered by the Music side: shown first (KaonaEntry.showMusic).
     let script = "(function go(n) { var k = window.kaona; if (k && k.share && k.library) { \(KaonaEntry.showMusic) k.share(\(arg)); } else if (n < 60) { setTimeout(function () { go(n + 1); }, 250); } })(0)"
     func find(_ view: UIView) -> WKWebView? {
         if let w = view as? WKWebView { return w }

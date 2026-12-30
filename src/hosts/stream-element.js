@@ -16,7 +16,11 @@
 // `getAttribute('src')`, `load()`, `play()` and `pause()` keep their meaning,
 // errors arrive as the element's own 'error' event.
 
+// 4. A live radio (`feed`: its addresses): fed to the element piece by piece (radio-feed.js), which plays at once
+//    where the element alone would wait for minutes of an MP3.
+
 import { t } from '../app/i18n.js';
+import { feedRadio } from './radio-feed.js';
 
 export const STREAM_PREFIX = 'kaona-stream:';
 
@@ -49,6 +53,7 @@ export function attachStreamElement(audio, {
     onResolved = () => {},                     // (stream, placeholder)
     onError = () => {},                        // (error, placeholder)
     loadHls = () => import('hls.js/light'),
+    feed = feedRadio,
     nativeHls = () => !!(audio.canPlayType && audio.canPlayType(HLS_TYPE)),
     // Does the native HLS really play this stream? Some Chromium builds answer
     // "maybe" to canPlayType and then fail. A spare element tries the first
@@ -125,6 +130,21 @@ export function attachStreamElement(audio, {
         return true;
     }
 
+    /// The radio fed to the element; false: nothing to feed, the element takes its address itself.
+    async function attachFeed(stream, mine, placeholder) {
+        // Windows' engine (bit-perfect) reads the address itself.
+        if (audio.__native) return false;
+        const made = await feed(audio, stream.feed, {
+            setSrc: (blob) => { attaching = true; try { nativeSet(blob); nativeLoad(); } finally { attaching = false; } },
+            onFail: (e) => fail(e, mine, placeholder),
+            stopped: () => mine !== job,
+        }).catch(() => null);
+        if (mine !== job) { if (made) made.destroy(); return true; }
+        if (!made) return false;
+        hls = made;
+        return true;
+    }
+
     async function useNative(stream) {
         // An engine that says it has no HLS of its own, whatever the options.
         if (audio.__native && audio.nativeHls === false) return false;
@@ -139,7 +159,9 @@ export function attachStreamElement(audio, {
             if (mine !== job) return;
             if (!stream || !stream.url) throw new Error(t('streamElement.noStream'));
             current = stream;
-            const native = !stream.hls || (await useNative(stream));
+            const fed = !!stream.feed && (await attachFeed(stream, mine, placeholder));
+            if (mine !== job) return;
+            const native = !fed && (!stream.hls || (await useNative(stream)));
             if (mine !== job) return;
             if (native) {
                 // The phone's own player (native-audio.js) gets the headers a
@@ -147,7 +169,7 @@ export function attachStreamElement(audio, {
                 if (audio.__native && typeof audio.setNextHeaders === 'function') audio.setNextHeaders(stream.headers || null);
                 nativeSet(routed(stream.url, stream));
                 nativeLoad();
-            } else if (!(await attachHls(stream, mine, placeholder))) {
+            } else if (!fed && !(await attachHls(stream, mine, placeholder))) {
                 return;
             }
             pending = false;

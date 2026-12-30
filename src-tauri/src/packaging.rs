@@ -4,7 +4,7 @@
 //! In an MSIX package the Store installs the updates: the built-in updater (update.rs) refuses before
 //! it asks kaona-api anything, and « Démarrer avec Windows » (startup.rs) is off, since the Run key
 //! would point under `WindowsApps`, a path that changes with each version.
-//! The same architecture as Kaona Frame's (kaona-darkroom 864d9a6).
+//! The same architecture as Kaolu Lab's (kaona-darkroom 864d9a6).
 
 /// Channel of an install by a direct installer.
 pub const CHANNEL_DIRECT: &str = "direct";

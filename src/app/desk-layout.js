@@ -1,45 +1,26 @@
-// The music side's layouts on a computer, inside Kaona Player (Lucas, 13 Nov.:
-// « l'interface A par défaut », as in Kaona Player for the TV). The same
-// four as the TV's (src/app/tv.js of the branch google-tv-player, maquettes in
-// Kaona Video's a-lire/maquettes-musique-tv), made for a mouse:
-//   a  the navigation as a bar at the top, like Kaona Video's, and Home opens
-//      on a poster made from the first mix (the default);
-//   b  the same bar, the poster across the whole width;
-//   c  a thin rail of icons on the left;
-//   d  the side bar as it was.
-// Only in Kaona Player's Music frame on a computer: Kaona Music alone keeps
+// The music side on a computer, inside Kaolu Player: the navigation as a bar at the top, like Kaona Video's, and Home
+// opens on a carousel of the day's mixes. One layout for everyone (`data-desk-layout='a'`).
+// Only in Kaolu Player's Music frame on a computer: Kaona Music alone keeps
 // its side bar. The bar is the side bar's own buttons, moved: what they do
-// stays app.js's. Styles: theme.css, « Kaona Player's layouts on a computer ».
+// stays app.js's. Styles: theme.css, « Kaolu Player's layouts on a computer ».
 
 import { icon as lineIcon } from './icons.js';
 import { t } from './i18n.js';
+import { mixArt, coverUrls, onMixesMade } from './mix-art.js';
 import { setupPlaylistsSidebar, syncPlaylistsSidebar } from './playlists-sidebar.js';
+import { sheetBrand, sheetUnderline, sheetSearch, playerShell, hiddenMenus, setHiddenMenus } from '../../player/sheet-bar.js';
+import { PLAYER_NAME } from './app-switch.js';
 
-export const DESK_LAYOUTS = ['a', 'b', 'c', 'd'];
-const KEY = 'kaona:deskLayout';
 
-/** Inside Kaona Player, on a computer (frame-boot.js sets data-in-player before this page's module). */
+/** Inside Kaolu Player, on a computer (frame-boot.js sets data-in-player before this page's module). */
 export function deskLayoutApplies(platform) {
     if (typeof document === 'undefined' || !document.documentElement) return false;
     const html = document.documentElement;
     return html.dataset.inPlayer === '1' && !html.classList.contains('is-tv') && !!(platform && platform.desktop && !platform.mobile);
 }
 
-export function deskLayout() {
-    try {
-        const v = localStorage.getItem(KEY);
-        return DESK_LAYOUTS.includes(v) ? v : 'a';
-    } catch {
-        return 'a';
-    }
-}
-
-export function setDeskLayout(v) {
-    if (!DESK_LAYOUTS.includes(v)) return;
-    try { localStorage.setItem(KEY, v); } catch { /* private mode */ }
-    // The bar is drawn from scratch: simplest is a fresh page, on the same screen.
-    location.reload();
-}
+/** The sheet has one layout, the bar at the top: a choice kept by an earlier version is not read. */
+export const deskLayout = () => 'a';
 
 const topBar = () => ['a', 'b'].includes(document.documentElement.dataset.deskLayout || '');
 /// The places in a bar at the top (a, b): the side bar's sub-items would go into « Plus ».
@@ -95,7 +76,7 @@ function panelButton(label, iconEl, panel, { arrow = false } = {}) {
     return btn;
 }
 
-// The avatar of the Kaona ID (settings-sync.js keeps it); each profile button drawn repaints on a change.
+// The avatar of the Kaolu Account (settings-sync.js keeps it); each profile button drawn repaints on a change.
 const avatarPainters = new Set();
 function profileAvatar() {
     try { return localStorage.getItem('kaona:profileAvatar') || ''; } catch { return ''; }
@@ -106,8 +87,8 @@ function repaintAvatars() {
     }
 }
 
-// The profile at the right end of the bar, as Kaona Video's: the initial of the Kaona ID in a round of
-// the accent, or a figure without one. It opens Général, where Kaona Player keeps the account and the
+// The profile at the right end of the bar, as Kaona Video's: the initial of the Kaolu Account in a round of
+// the accent, or a figure without one. It opens Général, where Kaolu Player keeps the account and the
 // servers of both modes (Kaona Video's leads to its sources, which send there too).
 function deskAvatar(side) {
     const name = ((side.querySelector('.account__name') || {}).textContent || '').trim();
@@ -121,7 +102,7 @@ function deskAvatar(side) {
     const dot = document.createElement('span');
     dot.className = 'desk-avatar__dot';
     dot.setAttribute('aria-hidden', 'true');
-    // The letter (or a figure), and over it the avatar chosen on Kaona OS once the account gave it (Lucas, 16 Nov.).
+    // The letter (or a figure), and over it the avatar chosen on Kaolu Suite once the account gave it (Lucas, 16 Nov.).
     const paint = () => {
         if (handle) dot.textContent = handle.charAt(0).toUpperCase();
         else dot.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.3-3.6 4.1-5.5 7.5-5.5s6.2 1.9 7.5 5.5"/></svg>';
@@ -138,7 +119,7 @@ function deskAvatar(side) {
     paint();
     avatarPainters.add(paint);
     btn.appendChild(dot);
-    // A click opens his Kaona Player profile (Lucas, 17 Nov.: « ça n'ouvre pas les paramètres, mais ça ouvre son
+    // A click opens his Kaolu Player profile (Lucas, 17 Nov.: « ça n'ouvre pas les paramètres, mais ça ouvre son
     // profil »); signed out, the account's settings. A right click: the settings, as before.
     const settings = () => {
         try {
@@ -154,20 +135,11 @@ function deskAvatar(side) {
     return btn;
 }
 
-// ----- Room for the Musique | Vidéo pill on the bar (Lucas, 29 Nov.) -----
-// The shell docks the pill on the bar's line, just left of the round buttons, only where it covers nothing
-// (shell-lib.js pillDock); in a narrow window the tabs reached it and it fell back to the middle of the title
-// bar, which Lucas finds wrong. The bar now keeps that room itself: the last tabs fold into « Plus » (never
-// « Accueil », the Playlists button, nor the tab on screen) until the pill fits.
-/** The pill on the bar (182 px in French, the widest), its gap from the round buttons (12), the room it keeps from the last tab (8), a margin. */
-export const PILL_RESERVE = 206;
-
+// ----- A window too narrow for every tab: the last ones fold into « Plus » -----
 /**
  * Which tabs go into « Plus » (their indices, in order): none when every tab fits without « Plus »; else from the
  * last one, never one of `keep`, until the tabs, the gaps and « Plus » (`plus` wide, after the last tab) fit in
  * `room`. A tab of no width (a hidden title) takes no gap. Pure.
- * 3 Dec.: « Plus » was always counted, even when nothing had to fold: in French at 1400 px the tabs needed 688 px
- * of 724 and « Hub » went into a « Plus » of its own (the retours du 1er déc. said no « Plus » at 1400 px).
  */
 export function pickFolds({ widths = [], gap = 0, room = Infinity, plus = 0, keep = [] } = {}) {
     const folded = new Set();
@@ -183,9 +155,8 @@ export function pickFolds({ widths = [], gap = 0, room = Infinity, plus = 0, kee
     return [...folded].sort((a, b) => a - b);
 }
 
-let deskBar = null; // { side, nav, more, moreBtn, tabs, plBtn }: the bar drawn last
+let deskBar = null; // { side, nav, more, moreBtn, tabs }: the bar drawn last
 let fitQueued = false;
-let fitSig = '';
 const watched = new WeakSet();
 
 function scheduleFit() {
@@ -208,83 +179,124 @@ function watchDeskBar(side) {
     } catch { /* no document.fonts */ }
 }
 
-/** The narrowest the search pill keeps its word; narrower than that it shows its icon only. */
-const SEARCH_MIN = 140;
-const SEARCH_ICON = 40;
+/** What the bar keeps between its last tab and the round buttons. */
+const TABS_GAP = 16;
 
-/**
- * Where the search pill (centered on the bar) can stand between the tabs left on the bar and the pill's room:
- * its left edge and its width, or null when it fits where it is. `lo` and `hi`: the free stretch; `from`, `w`:
- * its own place; `mid`: the bar's middle. Pure.
- */
-export function searchSpot({ lo, hi, from, w, mid }) {
-    if (from >= lo && from + w <= hi) return null;
-    const avail = Math.max(0, hi - lo);
-    const width = avail >= SEARCH_MIN ? Math.min(w, avail) : SEARCH_ICON;
-    const left = Math.min(Math.max(mid - width / 2, lo), Math.max(lo, hi - width));
-    return { left, width, compact: width < SEARCH_MIN };
-}
+// The bar's own parts, kept from one drawing to the next (sheet-bar.js): the line under the page shown, the search.
+let underline = null;
+let search = null;
 
-/** Puts the search pill back in the middle (`spot` null), or where the bar leaves it room (nav, right: the bar's tabs and round buttons). */
-function placeSearch(mid, spot) {
-    mid.classList.remove('is-compact');
-    mid.style.removeProperty('--lk-search-shift');
-    mid.style.removeProperty('--lk-search-w');
-    if (!spot || !mid.offsetParent) return;
-    const sr = spot.side.getBoundingClientRect();
-    const rtl = getComputedStyle(spot.side).direction === 'rtl';
-    const edges = [...spot.nav.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
-    const here = mid.getBoundingClientRect();
-    const middle = sr.left + sr.width / 2;
-    const lo = rtl ? spot.right.right + PILL_RESERVE : Math.max(sr.left, ...edges.map((r) => r.right)) + 12;
-    const hi = rtl ? Math.min(sr.right, ...edges.map((r) => r.left)) - 12 : spot.right.left - PILL_RESERVE;
-    const at = searchSpot({ lo, hi, from: here.left, w: here.width, mid: middle });
-    if (!at) return;
-    mid.classList.toggle('is-compact', at.compact);
-    mid.style.setProperty('--lk-search-w', Math.round(at.width) + 'px');
-    mid.style.setProperty('--lk-search-shift', Math.round(at.left + at.width / 2 - middle) + 'px');
-}
-
-/** The tabs that fit beside the round buttons and the pill's room; the others in « Plus ». */
+/** The tabs that fit before the round buttons; the others in « Plus »; the line under the page shown. */
 function fitDeskTabs() {
     const b = deskBar;
     if (!b || !b.side.isConnected || !b.nav.isConnected) return;
-    const { side, nav, more, moreBtn, tabs, plBtn } = b;
+    const { side, nav, more, moreBtn, tabs } = b;
     // Back on the bar first, all of them, each in its own place, measured as they are.
     for (const el of tabs) nav.insertBefore(el, moreBtn);
     const right = side.querySelector(':scope > .desk-right');
-    const wasHidden = moreBtn.hidden;
-    if (wasHidden) moreBtn.hidden = false; // measured with its width
+    moreBtn.hidden = false; // measured with its width
     if (right) {
         const nr = nav.getBoundingClientRect();
         const rr = right.getBoundingClientRect();
         if (rr.width > 0 && nr.width > 0) {
             const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
             const widths = tabs.map((el) => el.getBoundingClientRect().width);
-            const keep = tabs.map((el, i) => (i === 0 || el === plBtn || el.classList.contains('is-active') ? i : -1)).filter((i) => i >= 0);
-            // The room from the bar's first tab: to the right of it, to the left in a language written from right to left.
+            const keep = tabs.map((el, i) => (i === 0 || el.classList.contains('is-active') ? i : -1)).filter((i) => i >= 0);
+            // The room from the bar's first tab: to the right of it, to the left in a language written from right to
+            // left; less what the search still has to widen.
             const rtl = getComputedStyle(nav).direction === 'rtl';
-            const roomTo = (r, keepFree) => (rtl ? nr.right - r.right : r.left - nr.left) - keepFree;
-            let room = roomTo(rr, PILL_RESERVE);
-            // The Uppwind look's search pill (look-uppwind.js) sits in the middle of the bar: the tabs stop before it.
-            const mid = side.querySelector(':scope > .lk-search');
-            if (mid) placeSearch(mid, null);
-            if (mid && mid.offsetParent) room = Math.min(room, roomTo(mid.getBoundingClientRect(), 12));
+            const room = (rtl ? nr.right - rr.right : rr.left - nr.left) - TABS_GAP - (search ? search.growth() : 0);
             const out = pickFolds({ widths, gap, room, plus: moreBtn.getBoundingClientRect().width, keep });
             if (out.length) more.prepend(...out.map((i) => tabs[i]));
-            moreBtn.hidden = !more.children.length;
-            if (mid) placeSearch(mid, { side, nav, right: rr });
         }
     }
     moreBtn.hidden = !more.children.length;
-    // The pill looks for its place again at once, not at its next round (shell.js, placePill).
-    const sig = tabs.filter((el) => el.parentElement === nav).length + ':' + Math.round(window.innerWidth);
-    if (sig !== fitSig) {
-        fitSig = sig;
-        try {
-            if (window.parent !== window && window.parent.kaonaPlayer && typeof window.parent.kaonaPlayer.placePill === 'function') window.parent.kaonaPlayer.placePill();
-        } catch { /* not the player's page */ }
-    }
+    underline.place(nav, nav.querySelector(':scope > .nav__item.is-active'));
+}
+
+const onSearchPage = () => /^#\/search(?:[/?]|$)/.test(location.hash);
+// The page the search was opened from: « Fermer la recherche » goes back to it.
+let beforeSearch = '#/home';
+/** The page's own field (views.js viewSearch): the bar's words go through it, its results are the page's. */
+function sendSearch(text) {
+    const field = document.querySelector('.page--search .search');
+    if (!field) return false;
+    if (field.value !== text) { field.value = text; field.dispatchEvent(new Event('input')); }
+    return true;
+}
+function barSearch() {
+    if (search) return search;
+    search = sheetSearch({
+        label: () => t('common.search'),
+        closeLabel: () => t('desk.closeSearch'),
+        placeholder: () => t('desk.searchHint'),
+        onOpen: () => { if (!onSearchPage()) location.hash = '#/search'; },
+        onType: (text, enter) => {
+            if (!onSearchPage()) { location.hash = '#/search'; return; }
+            sendSearch(text);
+            const field = document.querySelector('.page--search .search');
+            if (enter && field) field.dispatchEvent(new Event('change'));
+        },
+        onClose: () => { if (onSearchPage()) location.hash = beforeSearch; },
+        onResize: scheduleFit,
+    });
+    // The page's field just drawn: it takes the words typed meanwhile, or gives its own (an address with a search in it,
+    // a recent search clicked, a filter added).
+    const meet = () => {
+        const field = onSearchPage() && document.querySelector('.page--search .search');
+        if (!field || field.dataset.bar) return;
+        field.dataset.bar = '1';
+        if (search.value() && !field.value) sendSearch(search.value()); else search.sync(field.value);
+        field.addEventListener('input', () => search.sync(field.value));
+    };
+    new MutationObserver(meet).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+    window.addEventListener('hashchange', (e) => {
+        const on = onSearchPage();
+        if (on && e.oldURL && !/#\/search(?:[/?]|$)/.test(e.oldURL)) beforeSearch = new URL(e.oldURL).hash || '#/home';
+        if (on !== search.isOpen()) search.page(on, { focus: on }); else search.page(on);
+    });
+    if (onSearchPage()) search.page(true);
+    return search;
+}
+
+/** The shortcut of the search (/ and ⌘F), its page on screen. */
+export function focusBarSearch() {
+    const s = barSearch();
+    s.page(true, { focus: true });
+    s.input.select();
+}
+
+// The bar's menus, first to last (null: Playlists).
+const TABS = ['/home', '/discover', null, '/albums', '/digging', '/live', '/upcoming', '/tracks'];
+// Pages that keep their address and leave the bar: the search is a button, the others are in the profile.
+const NOT_TABS = ['/search', '/artists', '/recent', '/stats', '/hub'];
+/** « Playlists » is lit on their page and on one of them. */
+const onPlaylists = () => /^#\/(?:library|playlist|server-playlist|liked)(?:[/?]|$)/.test(location.hash);
+
+function hideTabOnRightClick(el, id, label) {
+    el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // Accueil stays: there is always a way home.
+        if (id === '/home') return;
+        import('./mobile.js').then(({ openActionSheet }) => openActionSheet({
+            title: label, sub: t('desk.hideMenuSub'), className: 'asheet--plmenu', at: { x: e.clientX, y: e.clientY },
+            items: [{ iconHtml: EYE_OFF, label: t('desk.hideMenu'), onclick: () => setHiddenMenus('music', [...hiddenMenus('music'), id]) }],
+        })).catch(() => {});
+    });
+}
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 8.5 4.5 9.5 6a17 17 0 0 1-2.6 3.2M6.6 7.6A16.6 16.6 0 0 0 2.5 12c1 1.5 4.5 6 9.5 6a9.6 9.6 0 0 0 4.1-.9"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg>';
+
+/** The player's bar on the sheet: the heart right after « Suivant », before the title. The bar is drawn by the player. */
+export function heartByTitle(bar) {
+    if (!bar || !topBar()) return;
+    const place = () => {
+        const heart = bar.querySelector('.mu-np__acts > [data-mu="like-current"]');
+        const txt = heart && bar.querySelector('.mu-np > .mu-np__txt');
+        if (txt) txt.before(heart);
+    };
+    place();
+    new MutationObserver(place).observe(bar, { childList: true, subtree: true });
 }
 
 /** After each drawing of the side bar (app.js, renderSidebar). */
@@ -325,42 +337,48 @@ export function arrangeDeskSidebar(side) {
     // The left side bar shows the same rows (playlists-sidebar.js).
     syncPlaylistsSidebar(plTitle ? side.querySelector(':scope > .desk-menu--playlists') : null);
 
-    // In the bar (Lucas, 13 Nov.): Home, Discover, Playlists, Albums, Artists, Digging, then « Plus » for
-    // the rest, Tracks among them; « Recherche » a tab again, after Accueil (4 Dec., as Kaona Video's bar).
-    // The rail (c) keeps every entry, its icons only.
+    // The bar at the top: the name and its menu, the tabs, then the round buttons. The rail (c) keeps every entry,
+    // its icons only.
     if (topBar()) {
-        // Radios right of Digging (Lucas, 21 Nov.: « l'onglet radio, tu peux l'afficher à droite de Digging »).
-        // Every tab, the first ones first (29 Nov. evening, Lucas: « plus on élargit le lecteur, plus on affiche les
-        // onglets » ; « Titres » was in « Plus » on Windows and on the bar elsewhere): the bar shows as many as fit
-        // (fitDeskTabs folds the last ones into « Plus », Journal first), all of them in a wide window.
-        // 1er déc. (Lucas) : plus de « Plus » par défaut. Artistes passe dans le profil (onglet entre Journal et
-        // Statistiques), Journal et Statistiques y sont déjà : ils quittent la barre (leurs pages restent, #/artists,
-        // #/recent, #/stats). Titres devient « Fichiers locaux », avec « Ouvrir un fichier… » dans sa page : le bouton
-        // du même nom quitte « Plus ». « Plus » ne revient que dans une fenêtre trop étroite (fitDeskTabs).
-        // 4 déc. (Lucas) : Recherche redevient un onglet, entre Accueil et Découvrir comme dans la barre de Kaona Video ;
-        // à droite, sa place est à la cloche des notifications (music-bell.js), pour que les boutons ronds entre la
-        // pastille et le profil soient les mêmes dans les deux modes.
-        // 4 déc. (Lucas, suite) : « Fichiers locaux » devient « Hors-ligne », tout à droite après Hub, comme dans Kaona
-        // Video (où le même onglet tient Fichiers locaux, Téléchargés et l'Administration) ; sa page garde ses onglets
-        // Sur l'ordinateur, Téléchargés, Doublons (views.js, withTracksTabs).
-        const order = ['/home', '/search', '/discover', null, '/albums', '/digging', '/live', '/upcoming', '/hub', '/tracks'];
-        for (const path of ['/artists', '/recent', '/stats']) { const el = item(path); if (el) el.remove(); }
-        const tracksItem = item('/tracks');
-        const tracksLabel = tracksItem && tracksItem.querySelector('.nav__label');
-        if (tracksLabel) tracksLabel.textContent = t('desk.offline');
-        if (tracksItem) tracksItem.title = t('desk.offline');
-        const keep = new Set(order.filter(Boolean).map(item).filter(Boolean));
+        const brand = side.querySelector(':scope > .brand');
+        if (brand) brand.replaceWith(sheetBrand({ name: PLAYER_NAME, mode: 'music' }));
+        for (const path of NOT_TABS) { const el = item(path); if (el) el.remove(); }
+        // The files on this computer and the downloads: « Local » on the bar, the page keeps its title.
+        const rename = (path, word) => {
+            const el = item(path);
+            const span = el && el.querySelector('.nav__label');
+            if (span) { span.textContent = word; el.setAttribute('aria-label', word); }
+        };
+        rename('/tracks', t('desk.local'));
+        // Shorter on the bar, and « Radios » is the playlists' folder.
+        rename('/live', t('desk.live'));
+        rename('/upcoming', t('desk.upcoming'));
+        // Playlists: their page (they are in the bar on the left too).
+        if (plBtn) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nav__item' + (onPlaylists() ? ' is-active' : '');
+            const span = document.createElement('span');
+            span.className = 'nav__label';
+            span.textContent = t('common.playlists');
+            btn.append(span);
+            btn.addEventListener('click', () => { location.hash = '#/library?f=playlists'; });
+            plBtn = btn;
+        }
+        const off = new Set(hiddenMenus('music'));
+        const shown = [];
+        for (const path of TABS) {
+            const el = path ? item(path) : plBtn;
+            if (!el) continue;
+            if (path !== '/home' && off.has(path || 'playlists')) { el.remove(); continue; }
+            el.removeAttribute('title');
+            hideTabOnRightClick(el, path || 'playlists', el.textContent);
+            shown.push(el);
+        }
         const more = document.createElement('div');
         more.className = 'desk-menu desk-menu--more';
-        for (const el of [...nav.children]) {
-            if (keep.has(el) || el.classList.contains('nav__title')) continue;
-            more.appendChild(el);
-        }
-        // The tabs in that order (null: the Playlists button).
-        for (const path of order) {
-            const el = path ? item(path) : plBtn;
-            if (el) nav.appendChild(el);
-        }
+        for (const el of [...nav.children]) if (!shown.includes(el) && !el.classList.contains('nav__title')) more.appendChild(el);
+        nav.append(...shown);
         const open = side.querySelector(':scope > .side__open-btn');
         if (open) open.remove();
         // « Plus » is always made: a narrow window folds tabs into it (fitDeskTabs); it shows only with something in it.
@@ -368,21 +386,23 @@ export function arrangeDeskSidebar(side) {
         moreBtn.hidden = !more.children.length;
         nav.appendChild(moreBtn);
         side.appendChild(more);
-        deskBar = { side, nav, more, moreBtn, tabs: [...nav.children].filter((el) => el !== moreBtn), plBtn };
-        // At the right, as Kaona Video's: Réglages as a round button, then the profile.
+        deskBar = { side, nav, more, moreBtn, tabs: shown };
+        // At the right: the search, notifications, messages, friends, settings, the profile, all the same round button.
         const right = document.createElement('div');
         right.className = 'desk-right';
-        // Notifications, Messages, then his friends' activity, then Réglages, left to right, as Kaona Video's bar
-        // (Lucas, 21 Nov.: « Message, puis activité des amis, puis réglage, dans cet ordre-là » ; 4 Dec.: the bell
-        // left of Messages, « zéro différence » between the two modes), all as the same round button.
-        if (window.__kaonaBell && typeof window.__kaonaBell.button === 'function') right.appendChild(window.__kaonaBell.button());
-        if (window.__kaonaInbox && typeof window.__kaonaInbox.button === 'function') right.appendChild(window.__kaonaInbox.button());
-        if (window.__kaonaFriends && typeof window.__kaonaFriends.button === 'function') right.appendChild(window.__kaonaFriends.button());
+        side.appendChild(right);
+        barSearch().mount(right);
+        search.relabel();
+        for (const part of [window.__kaonaBell, window.__kaonaInbox, window.__kaonaFriends]) if (part && typeof part.button === 'function') right.appendChild(part.button());
         const foot = side.querySelector(':scope > .side__foot');
         if (foot) right.appendChild(foot);
         right.appendChild(deskAvatar(side));
-        side.appendChild(right);
+        // What is empty on the bar moves the window.
+        for (const el of [side, nav, right]) el.setAttribute('data-tauri-drag-region', '');
+        if (!underline) underline = sheetUnderline();
         watchDeskBar(side);
+        // At once: the line and the tabs are in place in the very frame that shows them.
+        fitDeskTabs();
         scheduleFit();
     } else if (plBtn) {
         nav.appendChild(plBtn);
@@ -402,7 +422,7 @@ function deskHero() {
     if (had) {
         if (had.classList.contains('desk-hero--carousel')) return;
         // Home kept (kept-pages.js): the mix's covers may have come since.
-        if (had.dataset.mix && !had.querySelector('.desk-hero__grid')) fillHeroGrid(had);
+        if (had.dataset.mix && !had.querySelector('.mix-art__img')) fillHeroGrid(had);
         return;
     }
     // Layout A: a carousel of « Pour toi » (mockup A, Lucas, 17 Nov.).
@@ -529,26 +549,18 @@ function heroCarousel(page, items) {
     hero.append(track);
     // Each poster's four covers, asked when it comes (and the next one), once.
     const asked = new Set();
+    const heard = new Set();
     const coversFor = (i) => {
         if (asked.has(i) || !items[i] || typeof items[i].loadCovers !== 'function') return;
         asked.add(i);
+        // Its mix may still be in the making: asked again when it is there (mix-art.js).
+        if (!heard.has(i)) { heard.add(i); onMixesMade(slides[i], () => { asked.delete(i); coversFor(i); }); }
         Promise.resolve().then(() => items[i].loadCovers()).then((list) => {
-            const urls = (Array.isArray(list) ? list : []).map((c) => (typeof c === 'string' ? c : c && (c.src || c.url || c.cover))).filter(Boolean);
+            const urls = coverUrls(list);
             if (!urls.length || !hero.isConnected) return;
-            const grid = document.createElement('div');
-            // Fewer than four covers: the first, whole (Lucas, 17 Nov.: « Tes soirées » had none).
-            grid.className = 'desk-hero__grid' + (urls.length < 4 ? ' desk-hero__grid--one' : '');
-            if (urls.length < 4) urls.length = 1;
-            for (const c of urls.slice(0, 4)) {
-                const im = document.createElement('img');
-                im.alt = '';
-                im.decoding = 'async';
-                im.src = c;
-                grid.appendChild(im);
-            }
             const art = slides[i].querySelector('.desk-hero__art');
             art.classList.remove('desk-hero__art--empty');
-            art.replaceChildren(grid);
+            fillArt(art, items[i].kind, urls);
         }).catch(() => { asked.delete(i); });
     };
     let at = 0;
@@ -563,7 +575,7 @@ function heroCarousel(page, items) {
         clearTimeout(offTimer);
         for (const s of slides) s.classList.remove('is-off');
         offTimer = setTimeout(() => slides.forEach((s, k) => s.classList.toggle('is-off', k !== at)), still ? 0 : 650);
-        track.style.transform = 'translateX(' + (-100 * at) + '%)';
+        track.style.transform = 'translateX(' + (getComputedStyle(track).direction === 'rtl' ? 100 : -100) * at + '%)';
         slides.forEach((s, k) => { if (k === at) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); s.inert = k !== at; });
         [...dots.children].forEach((d, k) => { d.classList.toggle('is-on', k === at); d.setAttribute('aria-current', k === at ? 'true' : 'false'); });
         coversFor(at);
@@ -628,21 +640,19 @@ function heroCarousel(page, items) {
     page.querySelectorAll('.grid--row').forEach(sideScroll);
 }
 
+// A mix's covers on its poster (mix-art.js), without a tile: the poster has its colour.
+function fillArt(box, kind, covers) {
+    const pic = mixArt(kind, covers, { cls: 'desk-hero__pic', bare: true });
+    box.classList.toggle('desk-hero__art--crate', pic.classList.contains('mix-art'));
+    box.replaceChildren(pic);
+}
+
 function fillHeroGrid(hero) {
     const artBox = hero.querySelector('.desk-hero__art');
     if (!artBox) return;
     heroCovers().then((covers) => {
-        if (!hero.isConnected || covers.length < 4 || hero.querySelector('.desk-hero__grid')) return;
-        const grid = document.createElement('div');
-        grid.className = 'desk-hero__grid';
-        for (const c of covers.slice(0, 4)) {
-            const im = document.createElement('img');
-            im.alt = '';
-            im.decoding = 'async';
-            im.src = c;
-            grid.appendChild(im);
-        }
-        artBox.replaceChildren(grid);
+        if (!hero.isConnected || !covers.length || hero.querySelector('.mix-art__img')) return;
+        fillArt(artBox, 'mix', covers);
         hero.style.setProperty('--desk-hero-img', 'url("' + String(covers[0]).replace(/"/g, '%22') + '")');
     }).catch(() => {});
 }
@@ -682,6 +692,11 @@ function sideScroll(el) {
 export function setupDeskLayout(platform) {
     if (!deskLayoutApplies(platform)) return false;
     document.documentElement.dataset.deskLayout = deskLayout();
+    // a and b: the sheet, bars that melt into the window and only the page laid on them (sheet.css, sheet-bar.css).
+    document.documentElement.classList.toggle('k-sheet', topBar());
+    // The shell's own « Musique | Vidéo » leaves: the name's menu does it here.
+    const shell = playerShell();
+    if (shell && typeof shell.placePill === 'function') shell.placePill();
     document.addEventListener('click', (e) => {
         // A folder of the playlists' panel: it stays open (the button clicked may be gone, redrawn).
         if (openPanel && (!e.target.isConnected || (e.target.closest && e.target.closest('.nav__folder')))) return;

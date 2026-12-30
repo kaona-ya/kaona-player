@@ -225,7 +225,7 @@ export function createSleepTimer({ getPlayer, toast, fadeSteps = FADE_STEPS, fad
     };
 }
 
-// Inside Kaona Player (frame-boot.js marks the page): one timer for Musique and
+// Inside Kaolu Player (frame-boot.js marks the page): one timer for Musique and
 // Vidéo, the shell's (sleep-shared.js), with the choices both modes offer.
 const inKaonaPlayer = () => typeof document !== 'undefined' && !!document.documentElement && !!document.documentElement.dataset && document.documentElement.dataset.inPlayer === '1';
 export const SHARED_SLEEP_MINUTES = [15, 30, 45, 60];

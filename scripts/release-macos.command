@@ -26,10 +26,11 @@ LOG=~/kaona-macos-release.log
   keychains=($(security list-keychains -d user | tr -d '"'))
   # Before npm ci, which runs the dependencies' install scripts.
   present=()
-  for v in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE KAONA_UPDATE_SIGNING_KEY KAONA_VIDEO_UPDATE_SIGNING_KEY; do
+  for v in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE KAONA_UPDATE_SIGNING_KEY KAONA_VIDEO_UPDATE_SIGNING_KEY \
+    TAURI_PRIVATE_KEY TAURI_KEY_PASSWORD KAONA_ANDROID_KEYSTORE_PASSWORD KAONA_ANDROID_KEYSTORE_PASSWORD_FILE; do
     [[ -n "${(P)v}" ]] && present+=$v
   done
-  unset -m 'KAONA_UPDATES_TOKEN*' 'KAONA_API_ADMIN_URL*'
+  unset -m 'KAONA_UPDATES_TOKEN*' 'KAONA_API_ADMIN_URL*' 'KAONA_ANDROID_KEY*'
   if (( ${#present} )); then
     echo "✗ construction refusée : ${present} dans l’environnement. Les retirer, puis relancer."
     echo "MACOS ECHEC"

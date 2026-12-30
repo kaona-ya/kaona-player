@@ -66,7 +66,17 @@ function rowTrack(e, library) {
     return e.row;
 }
 
-export async function viewHistory({ library, player, toast, db, kaona, platform }) {
+// A page is given at once: what takes longer than this comes in it once read.
+const FIRST_MS = 160;
+// An online source silent this long is left out of the page (said on its note), the others show.
+const SOURCE_MS = 7000;
+const timed = (source) => ({ ...source, page: (before) => {
+    let timer = 0;
+    return Promise.race([source.page(before), new Promise((r, no) => { timer = setTimeout(() => no(new Error('timeout')), SOURCE_MS); })]).finally(() => clearTimeout(timer));
+} });
+
+/** The feed of what was played: this device's, the account's, ListenBrainz's; the one of a moment ago if it still holds. */
+async function openFeed({ library, db, kaona, platform }) {
     const off = !!library.offlineNow;
     const user = await listenBrainzUser({ db, kaona, off });
     const sig = `device|${off ? '' : user}|${!off && kaona && kaona.isSignedIn() ? 'account' : ''}`;
@@ -76,13 +86,17 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
         const fetchImpl = (platform && platform.fetchImpl) || fetch.bind(window);
         const sources = [deviceSource({ db, resolve: resolver(library) })];
         // L'« Historique Kaona » du compte : les autres appareils et les imports (history-import.js).
-        if (!off && kaona && kaona.isSignedIn() && typeof kaona.historyPage === 'function') sources.push(accountSource({ kaona }));
-        if (user && !off) sources.push(listenBrainzSource({ user, fetchImpl }));
+        if (!off && kaona && kaona.isSignedIn() && typeof kaona.historyPage === 'function') sources.push(timed(accountSource({ kaona })));
+        if (user && !off) sources.push(timed(listenBrainzSource({ user, fetchImpl })));
         kept = { sig, at: Date.now(), mark: Date.now(), feed: createHistoryFeed({ sources }) };
     }
-    const feed = kept.feed;
-    const title = t('history.title');
     await loadHiddenListens(db);
+    return { feed: kept.feed, user, off };
+}
+
+export async function viewHistory({ library, player, toast, db, kaona, platform }) {
+    let feed = null;
+    const title = t('history.title');
 
     const play = (tr, i, view) => {
         if (!player) return;
@@ -131,19 +145,21 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
         }
     }
 
-    const sourcesLine = h('p', { class: 'muted hist-src' }, t('history.from', { list: feed.sources().map((s) => s.label).join(' · ') }));
+    const sourcesLine = h('p', { class: 'muted hist-src' });
+    const hint = h('p', { class: 'muted hist-hint', hidden: true }, t('history.lbHint'));
     const note = h('p', { class: 'muted hist-note' });
     const foot = h('div', { class: 'hist-foot' });
     const pageEl = h('div', { class: 'page page--history' },
         h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, title)),
         sourcesLine,
-        user || off ? null : h('p', { class: 'muted hist-hint' }, t('history.lbHint')),
+        hint,
         note, days, foot);
 
     let loading = false;
     let seen = false; // on the page once: a page left for good stops listening
     function paintFoot() {
         foot.replaceChildren();
+        if (!feed) { foot.textContent = t('history.loading'); return; }
         const fails = feed.errors();
         note.textContent = fails.length ? t('history.failed', { source: fails.map((f) => f.label).join(', ') }) : '';
         if (loading) { foot.textContent = t('history.loading'); return; }
@@ -156,7 +172,7 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
     }
     const nearEnd = () => foot.isConnected && foot.getBoundingClientRect().top < (window.innerHeight || 800) + 900;
     async function more() {
-        if (loading || feed.done) return;
+        if (loading || !feed || feed.done) return;
         loading = true;
         paintFoot();
         try {
@@ -173,10 +189,18 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
         if (!feed.done && nearEnd()) setTimeout(more, 0);
     }
 
-    // What was loaded already, then the first page if there was none.
-    add(feed.shown);
-    if (!feed.shown.length) await more();
-    else paintFoot();
+    // What was loaded already, then the first page if there was none; the page itself never waits for the network.
+    const first = openFeed({ library, db, kaona, platform }).then(async (o) => {
+        feed = o.feed;
+        sourcesLine.textContent = t('history.from', { list: feed.sources().map((s) => s.label).join(' · ') });
+        hint.hidden = !!(o.user || o.off);
+        add(feed.shown);
+        if (!feed.shown.length) await more();
+        else paintFoot();
+    });
+    first.catch((e) => { console.warn('[history]', e); foot.textContent = t('activity.failed'); });
+    paintFoot();
+    await Promise.race([first, new Promise((r) => { setTimeout(r, FIRST_MS); })]);
     if (typeof IntersectionObserver === 'function') {
         const io = new IntersectionObserver((list) => {
             if (!pageEl.isConnected && seen) { io.disconnect(); return; }
@@ -189,7 +213,7 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
     const offListen = library.onChange((what, data) => {
         if (pageEl.isConnected) seen = true;
         else { if (seen) offListen(); return; }
-        if (what !== 'listen' || !data || !data.trackId) return;
+        if (what !== 'listen' || !data || !data.trackId || !feed) return;
         (async () => {
             let tr = library.getTrackSync(data.trackId);
             if (!tr) { try { await library.playerTrack(data.trackId); tr = library.getTrackSync(data.trackId); } catch { return; } }
@@ -198,8 +222,8 @@ export async function viewHistory({ library, player, toast, db, kaona, platform 
             feed.prepend(e);
             if (kept && kept.feed === feed) kept.mark = Date.now();
             const row = rowTrack(e, library);
-            const first = sections[0];
-            const sec = first && first.day === dayKey(e.at) ? first : section({ day: dayKey(e.at), start: new Date(new Date(e.at).toDateString()).getTime() }, { top: true });
+            const top = sections[0];
+            const sec = top && top.day === dayKey(e.at) ? top : section({ day: dayKey(e.at), start: new Date(new Date(e.at).toDateString()).getTime() }, { top: true });
             sec.rows.unshift(row);
             paint(sec);
             paintFoot();

@@ -1,4 +1,4 @@
-// « Mes télés » dans la Télécommande (8 déc. 2026) : les télés du profil, rangées sur son compte Kaona ID
+// « Mes télés » dans la Télécommande (8 déc. 2026) : les télés du profil, rangées sur son compte Kaolu Account
 // (/v1/me/tv, tv-profiles-core.js). Tous les profils, pas seulement l'administrateur ; la télé du salon pilotée
 // par le lecteur réseau (tv-salon.js) reste à part. Rien n'est écrit sans un bouton : ajouter, enregistrer, supprimer
 // (confirmé). Les réglages de l'appareil (`tv:*`) ne sont jamais écrits : `deviceTv()` (app.js) donne
@@ -20,7 +20,7 @@ const FIELDS = [
 ];
 
 /**
- * La section « Mes télés » : null sans Kaona ID ou avec un client sans ces appels.
+ * La section « Mes télés » : null sans Kaolu Account ou avec un client sans ces appels.
  * `deviceTv()` : { ip, boxInput } de la télé que connaît cet appareil (lecture seule), ou rien.
  */
 export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {}, deviceTv = async () => null }) {
@@ -155,7 +155,7 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
         if (mine) mine.addEventListener('click', () => { editing = { tv: null, values: draft, note: 'Préremplie avec la télé réglée sur cet appareil. Rien n’est envoyé avant « Ajouter ».' }; paint(); });
         body.replaceChildren(
             st.error && !st.tvs.length ? h('p', { class: 'tvs__hint' }, 'Liste indisponible pour le moment.') : '', // replaceChildren écrirait « null »
-            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de votre profil, gardées sur votre compte Kaona ID : chaque profil a les siennes.') : '',
+            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de votre profil, gardées sur votre Compte Kaolu : chaque profil a les siennes.') : '',
             ...list,
             add,
             mine || ''

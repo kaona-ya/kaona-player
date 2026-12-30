@@ -161,9 +161,9 @@ export async function i18nTests(test) {
         execFileSync(process.execPath, ['--input-type=module', '-e', child], { stdio: 'inherit' });
     });
 
-    await test('Signaler un bug: beside Réglages, the shell’s under Kaona Player, both as kaona-player', async () => {
+    await test('Signaler un bug: beside Réglages, the shell’s under Kaolu Player, both as kaona-player', async () => {
         const read = (f) => fs.readFileSync(f, 'utf8');
-        // Music alone: beside the title of Réglages. Under Kaona Player: the shell's, never two.
+        // Music alone: beside the title of Réglages. Under Kaolu Player: the shell's, never two.
         assert.match(read('src/app/views.js'), /settingsPage\(bugButton\(\{ playerShell, platform \}\)/);
         const { bugButton, bugEnvelope } = await import('../src/app/bug-report.js');
         const { setServices } = await import('../src/config/services.js');
@@ -174,7 +174,9 @@ export async function i18nTests(test) {
         assert.equal(bugEnvelope({ lang: 'en' }).app, 'kaona-player');
         // The shell: beside the rubrics of Réglages (its bar on a phone, the page's own row on a computer).
         assert.match(read('player/index.html'), /id="player-rubrics"[\s\S]*?<\/div>\s*<button type="button" class="p-bug-btn" id="player-bug-btn">/);
-        assert.match(read('player/frame-boot.js'), /row\.appendChild\(group\);\s*row\.appendChild\(bug\);/);
+        assert.match(read('player/frame-boot.js'), /row\.appendChild\(group\);\s*if \(sheet\) \{[\s\S]*?\n\s+return row;\r?\n\s+\}[\s\S]*?row\.appendChild\(bug\);/);
+        // The sheet: at the end of « Général », and nowhere else.
+        assert.equal(read('src/app/views.js').split('kset__bug').length - 1, 1);
         const shellJs = read('player/shell.js');
         assert.match(shellJs, /app: 'kaona-player',/);
         assert.ok(shellJs.includes("const bugReportUrl = () => BUG_REPORT_URL;"));
@@ -211,7 +213,7 @@ export async function i18nTests(test) {
         assert.equal(p.category, 'bug');
         assert.equal(p.message.length, 2000);
         assert.ok(!/token|secret|password/i.test(JSON.stringify(p)));
-        // No webhook address in the app: reports go through Kaona Studio's relay.
+        // No webhook address in the app: reports go through Kaolu Suite's relay.
         const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(js|html|json|rs|kt|swift)$/.test(e.name) ? [path.join(d, e.name)] : []);
         for (const f of [...walk('src'), ...walk('player')]) {
             assert.ok(!/discord(app)?\.com\/api\/webhooks/i.test(fs.readFileSync(f, 'utf8')), `${f}: no webhook address`);

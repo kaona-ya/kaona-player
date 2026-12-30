@@ -14,7 +14,7 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.10, alpha: 0.96)
-        label.text = "Envoi à Kaona…"
+        label.text = "Envoi à Kaolu…"
         label.textColor = .white
         label.font = .systemFont(ofSize: 17, weight: .semibold)
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -51,7 +51,7 @@ final class ShareViewController: UIViewController {
         var link = url
         if link == nil, let t = text, let r = t.range(of: "https?://\\S+", options: .regularExpression) { link = String(t[r]) }
         guard link != nil || !(text ?? "").isEmpty, let dir = kaonaDir() else {
-            label.text = "Rien à envoyer à Kaona"
+            label.text = "Rien à envoyer à Kaolu"
             close(after: 1.2)
             return
         }
@@ -60,16 +60,16 @@ final class ShareViewController: UIViewController {
             try? data.write(to: dir.appendingPathComponent("share.json"), options: .atomic)
         }
         kaonaLog("partage : reçu \(link ?? text ?? "")")
-        label.text = "Ouverture de Kaona…"
+        label.text = "Ouverture de Kaolu…"
         openKaona()
         close(after: 0.4)
     }
 
     // A share extension cannot open its app directly: the responder chain
-    // leads to the application, which opens Kaona by its scheme: Kaona
-    // Player's own (project.yml), kaona-player:// being Kaona Music's.
+    // leads to the application, which opens Kaolu Player by its
+    // own scheme (project.yml), kaona-player:// being Kaona Music's.
     private func openKaona() {
-        guard let url = URL(string: "kaonaplayer://share") else { return }
+        guard let url = URL(string: "kaoluplayer://share") else { return }
         var r: UIResponder? = self
         while let cur = r {
             if let app = cur as? UIApplication {
@@ -78,7 +78,7 @@ final class ShareViewController: UIViewController {
             }
             r = cur.next
         }
-        kaonaLog("partage : Kaona pas ouverte (ouvre-la, le titre t'attend)")
+        kaonaLog("partage : Kaolu pas ouverte (ouvre-la, le titre t'attend)")
     }
 
     private func close(after seconds: Double) {

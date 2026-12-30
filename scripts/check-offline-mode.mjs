@@ -67,7 +67,7 @@ export async function offlineModeTests(test) {
         await library.setServerMusic('jf_v', false);
         assert.ok(library.albums().every((a) => a.serverId !== 'jf_v'), 'off again: gone from Music');
         assert.deepEqual(library.servers.map((s) => s.id), ['s1']);
-        // A Jellyfin added by hand in Music, inside Kaona Player too: its music on.
+        // A Jellyfin added by hand in Music, inside Kaolu Player too: its music on.
         const db2 = createLocalDb({ storage: memoryStorage() });
         const inPlayer = createLibrary({ db: db2, platform, kaona: { ...createKaonaClient({ db: db2 }), isSignedIn: () => false }, jellyfinMusic: false });
         await inPlayer.load();

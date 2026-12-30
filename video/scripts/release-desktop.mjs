@@ -12,8 +12,9 @@
 //
 // The build runs the code of every dependency, so it refuses to start when the updater's key or its
 // password is in the environment, and its children get no publication token. --artifact is the only step
-// that reads the key (run it in a shell of its own): it runs the tauri signer alone, and reads the token
-// just before sending. A <file>.sig already beside the file is reused (no key needed).
+// that reads the key (run it in a shell of its own): it signs with ../../scripts/update-signature.mjs (nothing
+// from node_modules, the key goes to no other process), and reads the token just before sending. A <file>.sig
+// already beside the file is checked against it, then reused (no key needed).
 //
 // Needs (environment only: a NAME_FILE variable names a file to read instead):
 //   KAONA_VIDEO_UPDATE_SIGNING_KEY      --artifact only: Kaona Video's updater key file (or TAURI_SIGNING_PRIVATE_KEY)
@@ -35,8 +36,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { guard, tagRelease } from './garde-publication.mjs';
 import { requireServersEnv } from './servers-env.mjs';
-import { targetOrExit, preflight, updaterKeyOrExit, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from '../../scripts/publish-target.mjs';
-import { signArgs, signedVersionProblem } from '../../scripts/signed-version.mjs';
+import { targetOrExit, preflight, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from '../../scripts/publish-target.mjs';
+import { updateSignatureOrExit } from '../../scripts/update-signature.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
@@ -57,8 +58,8 @@ if (!prebuilt) {
 }
 
 const env = { ...process.env };
-// La passerelle vers Kaona Player (src/app/passerelle.js, main.js) : l'appli Kaona Video publiée ici
-// n'est plus que sa dernière version, qui renvoie vers Kaona Player (28 nov.).
+// La passerelle vers Kaolu Player (src/app/passerelle.js, main.js) : l'appli Kaona Video publiée ici
+// n'est plus que sa dernière version, qui renvoie vers Kaolu Player (28 nov.).
 env.VITE_KAONA_PASSERELLE = '1';
 // The node and npm running this script, for tauri's beforeBuildCommand (npm run
 // build), and rustup's cargo, which tauri builds with: found even when they are
@@ -102,27 +103,18 @@ if (!prebuilt) {
 }
 
 const exe = path.resolve(prebuilt);
-const sig = exe + '.sig';
 if (path.basename(exe) !== `${conf.productName}_${version}_x64-setup.exe`) fail(`${path.basename(exe)} : attendu ${conf.productName}_${version}_x64-setup.exe`);
 if (!fs.existsSync(exe)) fail(`installeur introuvable : ${prebuilt}`);
-console.log(`  SHA-256 ${sha256(exe)}`);
-// The only step that reads the key, given to the signer alone.
-if (fs.existsSync(sig)) console.log(`→ signature déjà là, réutilisée (${path.basename(sig)})`);
-else {
-    const keyed = { ...env };
-    // Kaona Video's key has a password: an empty one only when said so (TAURI_SIGNING_PRIVATE_KEY_PASSWORD="").
-    const passwordSaid = env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD !== undefined || !!String(env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE || '').trim();
-    updaterKeyOrExit(keyed, 'KAONA_VIDEO_UPDATE_SIGNING_KEY');
-    if (!passwordSaid) fail('mot de passe de la clé absent (TAURI_SIGNING_PRIVATE_KEY_PASSWORD ou TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)');
-    const signerEnv = { ...childEnv, TAURI_SIGNING_PRIVATE_KEY: keyed.TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: keyed.TAURI_SIGNING_PRIVATE_KEY_PASSWORD };
-    const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), ...signArgs(exe, version)], { cwd: root, env: signerEnv, stdio: ['ignore', 'ignore', 'inherit'] });
-    if (r.status !== 0 || !fs.existsSync(sig)) fail('signature impossible de ' + path.basename(exe));
-}
+const data = fs.readFileSync(exe);
+console.log(`  SHA-256 ${crypto.createHash('sha256').update(data).digest('hex')}`);
+// Kaona Video's key has a password: an empty one only when said so (TAURI_SIGNING_PRIVATE_KEY_PASSWORD="").
+const passwordSaid = env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD !== undefined || !!String(env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE || '').trim();
+if (!fs.existsSync(exe + '.sig') && !passwordSaid) fail('mot de passe de la clé absent (TAURI_SIGNING_PRIVATE_KEY_PASSWORD ou TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE)');
+// The only step that reads the key.
+const signature = updateSignatureOrExit({ file: exe, bytes: data, version, pubkey: conf.plugins.updater.pubkey, env, keyVar: 'KAONA_VIDEO_UPDATE_SIGNING_KEY' });
 
 // A name without spaces, unique per version and platform.
 const name = `KaonaVideo_${version}_windows-x86_64.exe`;
-const signature = fs.readFileSync(sig, 'utf8').trim();
-{ const p = signedVersionProblem(signature, version); if (p) fail(p); }
 let notes = env.RELEASE_NOTES || '';
 if (!notes) {
     try {
@@ -132,7 +124,7 @@ if (!notes) {
     }
 }
 
-console.log(`→ ${path.basename(exe)} (${(fs.statSync(exe).size / 1e6).toFixed(1)} Mo) → ${api}/v1/updates/video/files/${name}`);
+console.log(`→ ${path.basename(exe)} (${(data.length / 1e6).toFixed(1)} Mo) → ${api}/v1/updates/video/files/${name}`);
 console.log(`  nouveautés : ${notes || '(aucune)'}`);
 if (args.has('--dry-run')) {
     console.log('(essai : rien n’est envoyé)');
@@ -146,7 +138,7 @@ async function put(pathname, body, type) {
     if (!res.ok) fail(`${pathname} : HTTP ${res.status} ${text}`);
     return text;
 }
-await put(`/v1/updates/video/files/${encodeURIComponent(name)}`, fs.readFileSync(exe), 'application/octet-stream');
+await put(`/v1/updates/video/files/${encodeURIComponent(name)}`, data, 'application/octet-stream');
 const platforms = { 'windows-x86_64': { file: name, signature } };
 await put('/v1/updates/video/manifest', JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }), 'application/json');
 console.log(`✓ Kaona Video ${version} publié pour windows-x86_64. Les applis installées le proposeront au prochain lancement.`);

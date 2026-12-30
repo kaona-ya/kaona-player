@@ -97,7 +97,7 @@ setVideoAccessHook(null);
     assert.equal(alone.kaona.me().id, ZOE.id);
 }
 
-// Le code d'appareil est demandé au nom de Kaona Player, le seul que kaona-api connaisse pour Vidéo.
+// Le code d'appareil est demandé au nom de Kaolu Player, le seul que kaona-api connaisse pour Vidéo.
 {
     let asked = null;
     const db = { settings: { get: async (k, d) => d, set: async () => {} } };

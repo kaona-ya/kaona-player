@@ -1,6 +1,6 @@
 // Between the modules that keep a choice on the device (localStorage, or a
 // setting of this device) and account-prefs.js, which makes it follow the
-// Kaona ID: a module says « I wrote this » (localChanged), account-prefs.js
+// Kaolu Account: a module says « I wrote this » (localChanged), account-prefs.js
 // says « this came from the account » (accountApplied) and the module shows
 // it. No module knows the account, and account-prefs.js knows no screen.
 //

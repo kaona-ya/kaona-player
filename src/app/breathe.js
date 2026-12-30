@@ -1,4 +1,4 @@
-// A long piece of work gives the thread back for a moment now and then. In Kaona Player the shell
+// A long piece of work gives the thread back for a moment now and then. In Kaolu Player the shell
 // and both frames (Musique, Vidéo) share one JavaScript thread: while one works, a touch on the tab
 // bar waits (Lucas, 15 Nov. 2026: « ça rebascule sur l'accueil »). A message to oneself rather than a
 // timer: a hidden frame's timers may be slowed down by WebKit, a message is not. In Node (the

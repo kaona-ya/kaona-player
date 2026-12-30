@@ -9,7 +9,9 @@
 // Kaona's one way into the page is its #fragment (embed_select, Digging in
 // the side bar): an album, a playlist, the liked songs, the page's root or a
 // Kaona playlist's list, and Kaona's playlists as tiles (`lists=`), built
-// here from checked parts. No other script is ever run there.
+// here from checked parts. The only other script run there is SOFT_SCROLL, a
+// constant with nothing from Kaona in it: the page's scroll bar shows while it
+// scrolls and hides after, as everywhere else in the app.
 //
 // The page's one way back: a click on a Kaona tile navigates to
 // /mydiscover/kaona-open/liked or /mydiscover/kaona-open/p/<id>; that
@@ -29,6 +31,31 @@ const THIRD_HOSTS: &[&str] = &["accounts.spotify.com", "challenge.spotify.com"];
 // page's host. Left empty, no address is accepted: the page cannot be shown.
 #[cfg(desktop)]
 const SITE_HOSTS_RAW: Option<&str> = option_env!("KAONA_EMBED_HOSTS");
+
+/// The page's scroll bar: see-through at rest, shown while something scrolls; no room kept for
+/// it on a page that fits. Fixed text: no value of Kaona's, nothing
+/// read from the page, nothing sent back.
+#[cfg(desktop)]
+const SOFT_SCROLL: &str = r#"(() => {
+  const root = document.documentElement;
+  if (!root || root.dataset.softScroll) return;
+  root.dataset.softScroll = 'off';
+  const css = document.createElement('style');
+  css.textContent = `
+    html[data-soft-scroll] { overflow-y: auto !important; }
+    html[data-soft-scroll]::-webkit-scrollbar, html[data-soft-scroll] *::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+    html[data-soft-scroll]::-webkit-scrollbar-track, html[data-soft-scroll] *::-webkit-scrollbar-track { background: transparent !important; }
+    html[data-soft-scroll]::-webkit-scrollbar-thumb, html[data-soft-scroll] *::-webkit-scrollbar-thumb { background: transparent !important; border-radius: 8px !important; }
+    html[data-soft-scroll='on']::-webkit-scrollbar-thumb, html[data-soft-scroll='on'] *::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .28) !important; }
+    html[data-soft-scroll]::-webkit-scrollbar-thumb:hover, html[data-soft-scroll] *::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .42) !important; }`;
+  document.head.append(css);
+  let timer = 0;
+  addEventListener('scroll', () => {
+    root.dataset.softScroll = 'on';
+    clearTimeout(timer);
+    timer = setTimeout(() => { root.dataset.softScroll = 'off'; }, 900);
+  }, { capture: true, passive: true });
+})()"#;
 
 #[cfg(desktop)]
 fn site_hosts() -> Vec<&'static str> {
@@ -80,8 +107,43 @@ fn lay(app: &tauri::AppHandle, view: &tauri::Webview, pos: LogicalPosition<f64>,
     {
         let _ = app;
         view.set_position(pos).map_err(|e| e.to_string())?;
-        view.set_size(size).map_err(|e| e.to_string())
+        view.set_size(size).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        round_corners(view, size);
+        Ok(())
     }
+}
+
+/// The page's corners, in CSS pixels: those of the sheet it is laid on (20), less the 6 px it is laid in.
+#[cfg(windows)]
+const CORNER: f64 = 14.0;
+
+/// Windows: the page's own window cut to round corners, whatever the page paints. A page that cannot be cut stays
+/// square: nothing to report.
+#[cfg(windows)]
+fn round_corners(view: &tauri::Webview, size: LogicalSize<f64>) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+    let scale = view.window().scale_factor().unwrap_or(1.0);
+    let (w, h, d) = corner_box(size.width, size.height, scale);
+    let _ = view.with_webview(move |page| unsafe {
+        let mut host = Default::default();
+        if page.controller().ParentWindow(&mut host).is_err() || host.0.is_null() {
+            return;
+        }
+        let region = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+        // The window owns the region once it is set.
+        if !region.is_invalid() && SetWindowRgn(HWND(host.0), Some(region), true) == 0 {
+            let _ = DeleteObject(region.into());
+        }
+    });
+}
+
+/// The width, the height and the corners' diameter in the screen's pixels.
+#[cfg(windows)]
+fn corner_box(width: f64, height: f64, scale: f64) -> (i32, i32, i32) {
+    let px = |v: f64| (v * scale).round().max(0.0) as i32;
+    (px(width), px(height), px(CORNER * 2.0))
 }
 
 /// Linux: Tauri packs a second webview in the window's vertical box, under
@@ -143,8 +205,14 @@ pub async fn embed_show(app: tauri::AppHandle, url: String, x: f64, y: f64, widt
                 let _ = handle.opener().open_url(u.as_str(), None::<&str>);
             }
             inside
+        }).on_page_load(|view, load| {
+            if load.event() == tauri::webview::PageLoadEvent::Finished && on_mydiscover(load.url()) {
+                let _ = view.eval(SOFT_SCROLL);
+            }
         });
-        window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+        let _view = window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        round_corners(&_view, size);
         #[cfg(target_os = "linux")]
         overlay::lay(&window, pos, size)?;
         Ok(true)
@@ -292,6 +360,13 @@ pub fn embed_hide(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_corners_follow_the_screen_scale() {
+        assert_eq!(corner_box(1000.0, 600.0, 1.0), (1000, 600, 28));
+        assert_eq!(corner_box(1000.4, 600.0, 1.5), (1501, 900, 42));
+    }
 
     // Test hosts: the real ones come from the build's KAONA_EMBED_HOSTS.
     #[cfg(desktop)]

@@ -111,7 +111,7 @@ export function setupDragToPlaylist({ library, toast, root = document.body }) {
             if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
             drag.moved = true;
             const tr = library.getTrackSync(drag.trackId);
-            chip = h('div', { class: 'song-chip' }, tr ? `${tr.title}${tr.artist ? ' — ' + tr.artist : ''}` : t('dragToPlaylist.oneSong'));
+            chip = h('div', { class: 'song-chip' }, tr ? `${tr.title}${tr.artist ? ' - ' + tr.artist : ''}` : t('dragToPlaylist.oneSong'));
             root.append(chip);
             document.body.classList.add('is-dragging-song');
         }

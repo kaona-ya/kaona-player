@@ -13,6 +13,8 @@ import {
     resolveEffectiveTheme,
     resolveAccentColors,
     createThemeManager,
+    lookPartsShown,
+    LOOK_PARTS,
     NEW_INSTALL_KEY,
     NEW_INSTALL_MODE,
 } from '../src/app/themes.js';
@@ -20,7 +22,11 @@ import {
 export async function themesTests(test) {
     await test('themes & living cover: palette extraction, colour lifting and theme manager persistence', async () => {
         assert.deepEqual(THEMES.map(([id]) => id), ['dark', 'light', 'oled', 'warm', 'violet', 'glass', 'dynamic', 'uppwind']);
-        assert.equal(ACCENT_PALETTE.length, 9);
+        assert.equal(ACCENT_PALETTE.length, 8);
+        assert.ok(!ACCENT_PALETTE.some((a) => a.id === 'purple'), 'the second lavender is no longer offered');
+        assert.equal(resolveAccentColors('purple').hex, '#9b8cff', 'kept by whoever had it');
+        assert.deepEqual(lookPartsShown(true), LOOK_PARTS.filter((p) => !['rail', 'topbar', 'pane'].includes(p)), 'the sheet has its own bars');
+        assert.deepEqual(lookPartsShown(false), LOOK_PARTS);
         assert.deepEqual(hexToRgb('#0a84ff'), [10, 132, 255]);
         assert.equal(rgbToHex([10, 132, 255]), '#0a84ff');
 

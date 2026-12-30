@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kaona Player's finished AppImage, read in the build image (scripts/linux-player.mjs --build release): the
+# Kaolu Player's finished AppImage, read in the build image (scripts/linux-player.mjs --build release): the
 # GStreamer plugins the pages need are in it, every library they ask for is found, and its FFmpeg is the LGPL
 # build of scripts/linux/Dockerfile, with its sources named. Stops the build otherwise.
 set -eu

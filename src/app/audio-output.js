@@ -2,7 +2,7 @@
 // (headphones, speakers, a USB DAC…) and a ten-band equalizer. Both are
 // settings of this computer, kept in localStorage, never synced: another
 // device has other outputs and other ears. Only the presets one saved under a
-// name follow the Kaona ID (account-prefs.js copies them, by name): which one
+// name follow the Kaolu Account (account-prefs.js copies them, by name): which one
 // is on, and whether the equalizer is, stay this device's.
 //
 // The output is the element's setSinkId, or the AudioContext's once the
@@ -33,6 +33,7 @@
 // « Afficher les noms » asks once, stops the microphone at once, and the
 // names stay known (WebView2 keeps the permission).
 
+import { createFmStage } from './fm-stage.js';
 import { directOnly } from './live-radios.js';
 import { t } from './i18n.js';
 import { localChanged, onAccountApplied } from './prefs-bus.js';
@@ -121,7 +122,9 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
     let inp = null;          // generated audio's way in (before the equalizer)
     let tail = null;         // the direct level, after the preamp
     let meter = null;        // what reaches the output, for level()
-    let glueNodes = null;    // { drive, comp, trim, sat, mk, wired, timer } when Glue is used
+    let glueNodes = null;    // { input, output, comp, mk, wired, timer } when Glue is used
+    let fmStage = null;      // fm-stage.js, when FM is used
+    let stages = [];         // what stands between the preamp and the tail: Glue, FM
     let ab = false;          // A/B flat comparison toggle (session only)
     let out = platform.systemOutputs ? { id: '', label: '' } : read(OUT_KEY, { id: '', label: '' });
     const storedEq = read(EQ_KEY, {});
@@ -130,6 +133,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
         preset: 'flat',
         gains: EQ_PRESETS.flat.gains.slice(),
         glue: false,
+        fm: false,
         mode: 'draw',
         curve: null,
         nodes: null,
@@ -137,6 +141,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
     };
     eq.gains = EQ_BANDS.map((_, i) => clampDb(eq.gains && eq.gains[i]));
     eq.glue = !!eq.glue;
+    eq.fm = !!eq.fm;
     eq.mode = eq.mode === 'nodes' || eq.mode === 'sliders' ? eq.mode : 'draw';
     if (!Array.isArray(eq.curve) || eq.curve.length !== FREQ_COUNT) {
         eq.curve = SIGNATURE_CURVES[eq.preset]
@@ -381,29 +386,34 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
             comp.connect(trim);
             trim.connect(sat);
             sat.connect(mk);
-            glueNodes = { drive, comp, trim, sat, mk, wired: false, curMk: 1.08, timer: null };
+            glueNodes = { input: drive, output: mk, comp, mk, wired: false, curMk: 1.08, timer: null };
         }
-        if (!glueNodes) return;
-        if (wantGlue && !glueNodes.wired) {
-            try { preamp.disconnect(tail); } catch { /* ignore */ }
-            preamp.connect(glueNodes.drive);
-            glueNodes.mk.connect(tail);
-            glueNodes.wired = true;
-            if (!glueNodes.timer && typeof setInterval === 'function') {
-                glueNodes.timer = setInterval(() => {
-                    if (!glueNodes || !glueNodes.wired || !ctx) return;
-                    const gr = typeof glueNodes.comp.reduction === 'number' ? glueNodes.comp.reduction : 0;
-                    glueNodes.curMk = glueStep(glueNodes.curMk, gr);
-                    glueNodes.mk.gain.setTargetAtTime(glueNodes.curMk, ctx.currentTime, 0.06);
-                }, 100);
-            }
-        } else if (!wantGlue && glueNodes.wired) {
-            if (glueNodes.timer) { clearInterval(glueNodes.timer); glueNodes.timer = null; }
-            try { preamp.disconnect(glueNodes.drive); } catch { /* ignore */ }
-            try { glueNodes.mk.disconnect(tail); } catch { /* ignore */ }
-            preamp.connect(tail);
-            glueNodes.wired = false;
+        const wantFm = !!(eq.on && eq.fm && !ab && typeof ctx.createDynamicsCompressor === 'function' && typeof ctx.createWaveShaper === 'function');
+        if (wantFm && !fmStage) fmStage = createFmStage(ctx);
+        wire([wantGlue ? glueNodes : null, wantFm ? fmStage : null].filter(Boolean));
+        if (wantGlue && !glueNodes.timer && typeof setInterval === 'function') {
+            glueNodes.timer = setInterval(() => {
+                if (!glueNodes || !glueNodes.wired || !ctx) return;
+                const gr = typeof glueNodes.comp.reduction === 'number' ? glueNodes.comp.reduction : 0;
+                glueNodes.curMk = glueStep(glueNodes.curMk, gr);
+                glueNodes.mk.gain.setTargetAtTime(glueNodes.curMk, ctx.currentTime, 0.06);
+            }, 100);
+        } else if (!wantGlue && glueNodes && glueNodes.timer) {
+            clearInterval(glueNodes.timer);
+            glueNodes.timer = null;
         }
+        if (glueNodes) glueNodes.wired = wantGlue;
+        if (fmStage) { if (wantFm) fmStage.start(); else fmStage.stop(); }
+    }
+
+    // preamp → the stages asked for, in order → tail. The preamp's other listeners (reverb.js) stay.
+    function wire(next) {
+        if (next.length === stages.length && next.every((s, i) => s === stages[i])) return;
+        const path = (list) => [preamp, ...list.flatMap((s) => [s.input, s.output]), tail];
+        const links = (list) => { const p = path(list); return p.filter((_, i) => i % 2 === 0).map((from, i) => [from, p[i * 2 + 1]]); };
+        for (const [from, to] of links(stages)) { try { from.disconnect(to); } catch { /* not joined */ } }
+        for (const [from, to] of links(next)) from.connect(to);
+        stages = next;
     }
 
     function applyEq() {
@@ -426,6 +436,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
         eq = { ...eq, ...next };
         delete eq.ab;
         eq.glue = !!eq.glue;
+        eq.fm = !!eq.fm;
         if (eq.mode !== 'nodes' && eq.mode !== 'sliders') eq.mode = 'draw';
         if (next.curve && Array.isArray(next.curve)) {
             eq.curve = next.curve.slice(0, FREQ_COUNT);
@@ -471,6 +482,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
             gains: eq.gains.slice(),
             curve: Array.isArray(eq.curve) ? eq.curve.slice() : curveFromGains(eq.gains, EQ_BANDS),
             glue: !!eq.glue,
+            fm: !!eq.fm,
         };
         userPresets = [...userPresets.filter((p) => p.name.toLowerCase() !== cleanName.toLowerCase()), item];
         write(EQ_PRESETS_KEY, userPresets);
@@ -501,6 +513,7 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
             gains: p.gains.slice(),
             curve: Array.isArray(p.curve) ? p.curve.slice() : curveFromGains(p.gains, EQ_BANDS),
             glue: !!p.glue,
+            fm: !!p.fm,
         });
         return true;
     }
@@ -542,8 +555,8 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
         },
         get userPresets() { return userPresets.map((p) => ({ ...p, gains: p.gains.slice(), curve: (p.curve || []).slice() })); },
         // `glue`: the bus compressor is Web Audio's (applyGlueStage); the phones'
-        // native engines have the ten bands only, so its button is not shown there.
-        get supports() { return { output: canOutput(), eq: canEq(), graph: canGraph(), glue: canGraph() }; },
+        // native engines have the ten bands only, so its button is not shown there. `fm`: the same.
+        get supports() { return { output: canOutput(), eq: canEq(), graph: canGraph(), glue: canGraph(), fm: canGraph() }; },
         get inGraph() { return !!ctx; },
         /// The graph's sample rate (what the system mixer runs at), null without a graph.
         sampleRate() { return ctx && Number.isFinite(ctx.sampleRate) ? ctx.sampleRate : null; },
@@ -602,6 +615,8 @@ export function createAudioOutput({ platform, library, toast = () => {}, AudioCt
             }
             return outBins;
         },
+        /// What FM's middle band holds back now, in dB (0 when it is off).
+        fmReductionDb: () => (fmStage && stages.includes(fmStage) ? fmStage.reductionDb() : 0),
         /// Current Glue compressor gain reduction in dB (0 when Glue is inactive).
         glueReductionDb() {
             if (!glueNodes || !glueNodes.wired || !glueNodes.comp) return 0;

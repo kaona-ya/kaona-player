@@ -2,10 +2,10 @@
 // Vidéo, à côté de l'activité des amis). La boîte vit dans Kaona Music (src/app/inbox.js de kaona-app) : ce bouton
 // en montre la pastille (le même compte, par `onCount`).
 // Lucas, 25 nov. : « le bouton Messages me renvoie en Musique ». Cliqué, il ouvre maintenant la même boîte ici, sans
-// changer de mode : les deux cadres de Kaona Player sont de la même origine, et la boîte de Musique se dessine dans
+// changer de mode : les deux cadres de Kaolu Player sont de la même origine, et la boîte de Musique se dessine dans
 // un élément de cette page (inbox-host.js de kaona-app : une racine d'ombre qui porte l'allure de Musique, les
-// couleurs de Vidéo). Le Hub de Musique aussi, sur #/hub (`hubPage`).
-// Hors de Kaona Player, ou sans la boîte de Musique : pas de bouton, pas de Hub.
+// couleurs de Vidéo).
+// Hors de Kaolu Player, ou sans la boîte de Musique : pas de bouton.
 
 import { L } from './i18n.js';
 
@@ -13,7 +13,7 @@ import { L } from './i18n.js';
 
 const MESSAGE_D = '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17h0A2.5 2.5 0 0 1 4 14.5z"/>';
 
-/** Kaona Player (la coquille) et la boîte de Musique, ou null. */
+/** Kaolu Player (la coquille) et la boîte de Musique, ou null. */
 function musicInbox() {
     try {
         const kp = window.parent !== window ? window.parent.kaonaPlayer : null;
@@ -48,7 +48,7 @@ export function setupVideoInbox({ toast = null } = {}) {
 
     const available = () => document.documentElement.dataset.inPlayer === '1' && !document.documentElement.classList.contains('is-tv') && !!musicInbox();
 
-    // L'élément de cette page où Musique dessine sa boîte (et une fiche ouverte depuis le Hub) : sur <body>, pas
+    // L'élément de cette page où Musique dessine sa boîte : sur <body>, pas
     // dans la barre, redessinée à chaque écran.
     function holderEl() {
         if (holder && holder.isConnected) return holder;
@@ -66,7 +66,7 @@ export function setupVideoInbox({ toast = null } = {}) {
         if (typeof m.inbox.hub === 'function') {
             try { m.inbox.toggle(undefined, { win: window, holder: holderEl(), anchor, toast: say }); return; } catch { /* comme avant, ci-dessous */ }
         }
-        // Une Musique plus ancienne (sans `hub`) : comme avant, Kaona Player passe en Musique, boîte ouverte.
+        // Une Musique plus ancienne (sans `hub`) : comme avant, Kaolu Player passe en Musique, boîte ouverte.
         if (m.kp.mode !== 'music' && typeof m.kp.setMode === 'function') m.kp.setMode('music');
         setTimeout(() => { try { m.inbox.toggle(true); } catch { /* rien */ } }, 60);
     }
@@ -89,28 +89,13 @@ export function setupVideoInbox({ toast = null } = {}) {
         return b;
     }
 
-    // ----- le Hub (Lucas, 25 nov.) : la page de Musique (membres Kaona, amis Last.fm, suivre) sur #/hub -----
-
-    /** Le Hub est-il là (Kaona Player, une Musique qui le prête, un Kaona ID) ? */
-    const hubAvailable = () => {
-        if (!available()) return false;
-        const m = musicInbox();
-        try { return !!(m && typeof m.inbox.hub === 'function' && (typeof m.inbox.real !== 'function' || m.inbox.real())); } catch { return false; }
-    };
-    /** Son nom, dans la langue de Musique. */
-    function hubLabel() {
-        const m = musicInbox();
-        try { const v = m && typeof m.inbox.t === 'function' ? m.inbox.t('hub.title') : ''; return v && v !== 'hub.title' ? v : 'Hub'; } catch { return 'Hub'; }
-    }
-    /** La page #/hub : un élément que Musique remplit (sa page, son allure). */
-    function hubPage() {
-        const page = document.createElement('div');
-        page.className = 'vhub-host';
-        const m = musicInbox();
-        if (!m || typeof m.inbox.hub !== 'function') return page;
-        try { m.inbox.hub({ win: window, holder: page, portal: holderEl(), toast: say }); } catch { /* vide */ }
-        return page;
+    /** L'onglet Amis du profil, dans Musique : les membres à suivre, les Blends, les amis. */
+    function openFriends() {
+        try {
+            const kp = window.parent !== window ? window.parent.kaonaPlayer : null;
+            return !!(kp && typeof kp.openIn === 'function' && kp.openIn('music', '#/profile?tab=friends'));
+        } catch { return false; }
     }
 
-    return { available, button, open, hubAvailable, hubLabel, hubPage };
+    return { available, button, open, openFriends };
 }

@@ -85,6 +85,13 @@ export function markItem(el, key, label) {
     return el;
 }
 
+/** The playlist a card opens, from its route ('/liked' too); '' for anything else. */
+export function playlistIdOf(route) {
+    if (route === '/liked') return 'liked';
+    const m = /^\/(?:server-)?playlist\/([^/?]+)$/.exec(String(route || ''));
+    try { return m ? decodeURIComponent(m[1]) : ''; } catch { return m[1]; }
+}
+
 /** Takes out of `page` the sections and cards hidden. */
 export function applyHomeHidden(page, hidden) {
     if (!page || !hidden || typeof page.querySelectorAll !== 'function') return page;
@@ -95,10 +102,11 @@ export function applyHomeHidden(page, hidden) {
 
 /**
  * The right click on Home (and Android's long press, which sends it): on a card marked, « Masquer de l'accueil »
- * for it and for its section; elsewhere in a section, for the section. A card with a menu of its own (it prevented
- * the default) keeps it. `openMenu({ x, y }, items)`: the app's menu at the pointer (items: { label, onclick }).
+ * for it and for its section (after `cardItems(card)`, what is its own); elsewhere in a section, for the section. A card with a menu of its own (it prevented
+ * the default) keeps it. A playlist has the side bar's menu with those two added: `playlistMenu(id, at, items)`.
+ * `openMenu({ x, y }, items)`: the app's menu at the pointer (items: { label, onclick }).
  */
-export function homeHideMenu(page, { db, rerender = null, openMenu, labels }) {
+export function homeHideMenu(page, { db, rerender = null, openMenu, labels, playlistMenu = null, cardItems = null }) {
     if (!page || typeof page.addEventListener !== 'function' || typeof openMenu !== 'function') return page;
     const done = () => { if (rerender) rerender(); };
     const menuFor = (target) => {
@@ -106,6 +114,7 @@ export function homeHideMenu(page, { db, rerender = null, openMenu, labels }) {
         const section = target.closest && target.closest('[data-home-key]');
         const items = [];
         if (card && page.contains(card)) {
+            if (cardItems) items.push(...cardItems(card));
             items.push({ label: labels.hideItem(card.dataset.homeLabel), onclick: () => hideOnHome(db, 'items', card.dataset.homeItem, card.dataset.homeLabel).then(done) });
         }
         if (section && page.contains(section)) {
@@ -119,7 +128,10 @@ export function homeHideMenu(page, { db, rerender = null, openMenu, labels }) {
         const items = menuFor(e.target);
         if (!items.length) return;
         e.preventDefault();
-        openMenu({ x: e.clientX, y: e.clientY }, items);
+        const card = e.target.closest('[data-home-item]');
+        const id = playlistMenu && card && page.contains(card) ? playlistIdOf(card.dataset.homeItem) : '';
+        if (id) playlistMenu(id, { x: e.clientX, y: e.clientY }, items);
+        else openMenu({ x: e.clientX, y: e.clientY }, items);
     });
     return page;
 }

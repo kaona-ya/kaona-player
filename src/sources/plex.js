@@ -14,8 +14,9 @@
 import { t } from '../app/i18n.js';
 import { answeredBy } from '../../player/own-host.js';
 import { answering, ANSWER_MS, movedError, pageFetch, presence } from './answering.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
-export const PLEX_PRODUCT = 'Kaona Player';
+export const PLEX_PRODUCT = PLAYER_NAME;
 export const PLEX_VERSION = '1.0';
 const PLEX_TV = 'https://plex.tv';
 const ID = 'com.plexapp.plugins.library';

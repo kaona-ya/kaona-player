@@ -7,7 +7,7 @@
 //     note (280 characters at most), firstListen ('YYYY-MM-DD'),
 //     createdAt, updatedAt, deleted }
 //
-// Kept on the device (setting `journal:albums`) and on the Kaona ID
+// Kept on the device (setting `journal:albums`) and on the Kaolu Account
 // (kaona-api GET/PUT /v1/me/journal): the newest change wins, entry by
 // entry; a removed entry stays as a tombstone so the other devices drop it
 // too. Signed out, or before the server knows the route, the device's copy

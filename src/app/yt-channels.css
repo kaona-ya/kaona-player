@@ -70,3 +70,22 @@
     .ytch__open { display: none; }
     .ytch__btn { padding: 6px 10px; }
 }
+
+/* « Ajouter une chaîne YouTube », the window (openYtChannels). */
+.ytch-sheet { width: min(440px, calc(100vw - 32px)); }
+.ytch-sheet__head { padding: 14px 12px 6px 18px; }
+.ytch-sheet__head > .ic, .ytch-sheet__head > svg:first-child { color: var(--k-accent); flex: none; }
+.ytch-sheet__x { display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--k-muted, #b9b8c6); cursor: pointer; transition: background .15s, color .15s; }
+.ytch-sheet__x:hover, .ytch-sheet__x:focus-visible { background: color-mix(in srgb, var(--k-fg, #f2f2f5) 9%, transparent); color: var(--k-fg); outline: none; }
+.ytch--popup { padding: 0 18px 18px; }
+.ytch--popup .ytch__intro { margin: 0 0 14px; line-height: 18px; }
+.ytch--popup .ytch__add { margin: 0; }
+.ytch--popup .ytch__label { display: none; }
+.ytch--popup .ytch__addrow .ytch__input { height: 38px; padding: 0 14px; max-width: none; }
+.ytch--popup .ytch__addrow .ytch__btn { height: 38px; padding: 0 16px; border-radius: 12px; font-size: 13px; font-weight: 550; }
+.ytch--popup .ytch__msg { min-height: 0; line-height: 16px; }
+.ytch--popup .ytch__msg:empty { display: none; }
+.ytch--popup .ytch__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; }
+.ytch--popup :is(.ytch__foot, .ytch__list)[hidden] { display: none; }
+.ytch--popup .ytch__list { max-height: 264px; }
+.ytch-sheet__head > :first-child { display: grid; place-items: center; line-height: 0; }

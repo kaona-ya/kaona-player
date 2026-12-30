@@ -9,7 +9,7 @@
         banner.className = 'update-banner';
         banner.setAttribute('role', 'status');
         const text = d.createElement('span');
-        text.textContent = 'Kaona Player 0.2.53-9 est disponible.';
+        text.textContent = 'Kaolu Player 0.2.53-9 est disponible.';
         const install = d.createElement('button');
         install.className = 'btn btn--primary';
         install.textContent = 'Installer et relancer';

@@ -14,7 +14,7 @@
 //            fixed (and out of sight while closed), .kaona__main is as wide
 //            as the screen;
 //   desktop  the sidebar and the content side by side.
-// Then the foot of an iPhone with a notch (414 × 896), under the native tab bar of Kaona Player (IPHONE, footProblems):
+// Then the foot of an iPhone with a notch (414 × 896), under the native tab bar of Kaolu Player (IPHONE, footProblems):
 //   one player bar, above the tab bar whatever height that one reported, with a local song, a Spotify song (its logo
 //   makes the bar taller) and another device's, for an ordinary account (data-sp-strict) and the administrator's;
 //   the notices float above the player bar; « en cours » opens without an exception.

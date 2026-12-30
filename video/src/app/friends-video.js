@@ -1,5 +1,5 @@
 // Les films des amis (Lucas, 20 nov., sur la 0.2.53-44 : en mode Vidéo, le bouton de l'activité des amis
-// disparaissait). Dans Kaona Player, le bouton reste dans la barre du haut, à droite de Réglages comme dans
+// disparaissait). Dans Kaolu Player, le bouton reste dans la barre du haut, à droite de Réglages comme dans
 // Kaona Music, et ouvre ce panneau : pour chaque personne qu'il suit sur Kaona, le dernier film de son journal
 // (vu ou noté, Letterboxd ou Kaona : kaona-api profiles.js feed, qui n'envoie que ce que chacun laisse voir).
 // Les mêmes rangées de verre que le panneau de Kaona Music (src/app/friends-panel.js de kaona-app) ; un clic
@@ -15,7 +15,7 @@ import { icon } from './icons.js';
 import { starsLabel } from './journal.js';
 
 const KEY = 'kaona:videoFriendsPanel';
-// La largeur choisie, la même que celle du panneau de Kaona Music (même stockage dans Kaona Player).
+// La largeur choisie, la même que celle du panneau de Kaona Music (même stockage dans Kaolu Player).
 const WIDTH_KEY = 'kaona:friendsPanelWidth';
 const REFRESH_MS = 60 * 1000;
 
@@ -44,7 +44,7 @@ function stillImg(url, letter, size = 80) {
     return canvas;
 }
 
-// Kaona Music, dans Kaona Player (son profil, ses amis) : rien hors de Kaona Player.
+// Kaona Music, dans Kaolu Player (son profil, ses amis) : rien hors de Kaolu Player.
 function openInMusic(hash) {
     try {
         const kp = window.parent && window.parent !== window ? window.parent.kaonaPlayer : null;
@@ -54,8 +54,8 @@ function openInMusic(hash) {
     }
 }
 
-// Kaona Music a une session (Kaona Player) : celle de Kaona Vidéo va suivre (la coquille la lui passe, ou son
-// propre profil s'ouvre : shell-lib.js, la règle 4 du Kaona ID retire la copie au démarrage, au plus toutes les 6 h,
+// Kaona Music a une session (Kaolu Player) : celle de Kaona Vidéo va suivre (la coquille la lui passe, ou son
+// propre profil s'ouvre : shell-lib.js, la règle 4 du Kaolu Account retire la copie au démarrage, au plus toutes les 6 h,
 // et Kaona Vidéo reste sans session une vingtaine de secondes).
 function musicSignedIn() {
     try {
@@ -69,11 +69,11 @@ function musicSignedIn() {
 }
 
 /**
- * `getKaona` : le client Kaona ID du moment (app.js le refait parfois) ; `go` : la navigation de Kaona Video.
+ * `getKaona` : le client Kaolu Account du moment (app.js le refait parfois) ; `go` : la navigation de Kaona Video.
  * Rend { button, toggle, refresh, available }.
  */
-// `ready()` : la session de Kaona ID est lue (kaona.load(), au démarrage de l'appli). Avant, le panneau ne dit pas
-// « Connecte ton Kaona ID » : il attend, et l'appli le relit dès qu'elle est lue (Lucas, 26 nov., sur la 0.2.54-17 :
+// `ready()` : la session de Kaolu Account est lue (kaona.load(), au démarrage de l'appli). Avant, le panneau ne dit pas
+// « Connecte ton Kaolu Account » : il attend, et l'appli le relit dès qu'elle est lue (Lucas, 26 nov., sur la 0.2.54-17 :
 // en passant sur l'onglet Vidéo, le panneau lui demandait de se connecter alors qu'il l'était).
 export function setupVideoFriends({ getKaona, go, ready = () => true }) {
     let panel = null;
@@ -82,7 +82,7 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
     const buttons = new Set();
     const isOpen = () => !!(panel && panel.classList.contains('is-open'));
     const root = document.documentElement;
-    // Dans Kaona Player seulement (son profil et ses amis sont dans Kaona Music), pas sur la box.
+    // Dans Kaolu Player seulement (son profil et ses amis sont dans Kaona Music), pas sur la box.
     const available = () => root.dataset.inPlayer === '1' && !root.classList.contains('is-tv');
 
     function setWidth(px) {
@@ -220,14 +220,14 @@ export function setupVideoFriends({ getKaona, go, ready = () => true }) {
                 if (!body.querySelector('.vfp__glass')) body.replaceChildren(h('p', { class: 'vfp__empty vfp__loading' }, 'Chargement des films de tes amis…'));
                 return;
             }
-            // Pas de session : son profil (le serveur Jellyfin) ou celle de Kaona Music (Kaona Player) peut arriver
+            // Pas de session : son profil (le serveur Jellyfin) ou celle de Kaona Music (Kaolu Player) peut arriver
             // dans les secondes qui suivent. Relu toutes les 5 s, une minute au plus ; Kaona Music connectée, le
             // panneau attend au lieu de demander de se connecter.
             const coming = musicSignedIn();
-            if (!coming) body.replaceChildren(h('p', { class: 'vfp__empty' }, 'Connecte ton Kaona ID pour voir les derniers films de tes amis.'));
+            if (!coming) body.replaceChildren(h('p', { class: 'vfp__empty' }, 'Connecte ton Compte Kaolu pour voir les derniers films de tes amis.'));
             else if (!body.querySelector('.vfp__glass')) body.replaceChildren(h('p', { class: 'vfp__empty vfp__loading' }, 'Chargement des films de tes amis…'));
             if (signTries < 12) { signTries += 1; signTimer = setTimeout(() => { if (seq === refreshSeq) refresh(); }, 5000); }
-            else if (coming) body.replaceChildren(h('p', { class: 'vfp__empty' }, 'Connecte ton Kaona ID pour voir les derniers films de tes amis.'));
+            else if (coming) body.replaceChildren(h('p', { class: 'vfp__empty' }, 'Connecte ton Compte Kaolu pour voir les derniers films de tes amis.'));
             return;
         }
         signTries = 0;

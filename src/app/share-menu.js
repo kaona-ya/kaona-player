@@ -1,5 +1,5 @@
 // « Partager » (Lucas, 20 Nov.): the small glass menu of a page's share button (share-hook.js), with « Copier le
-// lien » (a public page of kaona-api, /k/<code>, read without Kaona, that opens Kaona Player where it is) and
+// lien » (a public page of kaona-api, /k/<code>, read without Kaona, that opens Kaolu Player where it is) and
 // « Envoyer à un ami » (one of the people he follows, a short word if he likes: a message with the card, kaona-api
 // messages.js). Nothing dimmed or blurred behind it; it closes on a click outside or Échap.
 

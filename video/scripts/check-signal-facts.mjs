@@ -41,7 +41,7 @@ export async function signalFactsTests() {
     assert.ok(!/st\.width \|\| \d|st\.height \|\| \d|refreshHz \|\| \d|refreshHz: [1-9]/.test(app), 'aucune valeur par défaut présentée comme mesurée');
     const facts = readFileSync(new URL('../src/app/signal-facts.js', import.meta.url), 'utf8');
     for (const src of [app, facts]) assert.ok(!/st\.(videoCodec|videoFormat|hwdec|colormatrix|primaries|gamma) \|\| '/.test(src), 'aucun format d’image supposé');
-    // Le natif : une fréquence d'écran vient de l'écran, jamais du code. (Dans Kaona Player, le téléphone aussi.)
+    // Le natif : une fréquence d'écran vient de l'écran, jamais du code. (Dans Kaolu Player, le téléphone aussi.)
     const player = new URL('../../src-tauri/src/', import.meta.url);
     const natives = [new URL('../src-tauri/src/mpv.rs', import.meta.url), ...['video.rs', 'linux_render.rs'].map((f) => new URL(f, player))].filter((u) => existsSync(u));
     for (const file of natives) {
@@ -75,7 +75,7 @@ async function signalRowsTests() {
         ['Conversion HDR', 'Pass-through HDMI matériel direct vers le téléviseur (sans conversion)'],
         ['Écran / Sortie HDMI', 'Dolby Vision HDMI actif (12 bits) · 24 Hz (2160p) · Images perdues : 2'],
         ['Audio', 'TRUEHD · 8 canaux'],
-        ['Charge de la box', 'Processeur 12 % · Kaona 5 % · fréquence 80 % (1800 MHz) · mémoire 700 / 2000 Mo libres'],
+        ['Charge de la box', 'Processeur 12 % · Kaolu 5 % · fréquence 80 % (1800 MHz) · mémoire 700 / 2000 Mo libres'],
         ['Réserve', '12.3 s de vidéo chargée d’avance · Images perdues : 2'],
         ['Sous-titres', 'Désactivés'],
     ]);

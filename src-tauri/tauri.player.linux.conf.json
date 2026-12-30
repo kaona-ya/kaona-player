@@ -1,10 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "mainBinaryName": "kaona-player",
+  "mainBinaryName": "kaolu-player",
   "app": {
     "windows": [
       {
-        "title": "Kaona Player",
+        "title": "Kaolu Player",
         "width": 1280,
         "height": 820,
         "minWidth": 920,
@@ -21,6 +21,8 @@
     "deep-link": {
       "desktop": {
         "schemes": [
+          "kaoluplayer",
+          "kaoplayer",
           "kaona"
         ]
       }
@@ -113,7 +115,23 @@
     ],
     "linux": {
       "deb": {
-        "desktopTemplate": "linux/kaona-player.desktop",
+        "desktopTemplate": "linux/kaolu-player.desktop",
+        "provides": [
+          "kao-player",
+          "kaona-player"
+        ],
+        "conflicts": [
+          "kao-player",
+          "kaona-player"
+        ],
+        "replaces": [
+          "kao-player",
+          "kaona-player"
+        ],
+        "files": {
+          "/usr/bin/kao-player": "linux/kaona-player",
+          "/usr/bin/kaona-player": "linux/kaona-player"
+        },
         "recommends": [
           "gstreamer1.0-libav",
           "gstreamer1.0-plugins-bad",

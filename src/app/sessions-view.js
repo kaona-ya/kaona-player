@@ -1,8 +1,8 @@
-// Réglages › Kaona ID › « Appareils connectés » (kaona-api GET/DELETE /v1/me/sessions) :
-// chaque appareil où le Kaona ID est ouvert, le fermer, ou tous les autres
+// Réglages › Kaolu Account › « Appareils connectés » (kaona-api GET/DELETE /v1/me/sessions) :
+// chaque appareil où le Kaolu Account est ouvert, le fermer, ou tous les autres
 // d'un coup (un téléphone perdu, un jeton resté dans un fichier). Jamais un jeton : seulement l'id de la
 // session, son nom d'appareil et ses dates. Le style est celui des personnes bloquées (share.css).
-// The list is Kaona Player's own devices; the other apps' sessions stand folded under one line with their count,
+// The list is Kaolu Player's own devices; the other apps' sessions stand folded under one line with their count,
 // opened there and closed the same way.
 
 import { h, clear } from './dom.js';
@@ -10,6 +10,7 @@ import { icon } from './icons.js';
 import { t, dateLocale } from './i18n.js';
 import { askConfirm } from './dialog.js';
 import { HIDDEN_CHARS } from '../kaona-client/index.js';
+import { BRAND, FORMER_BRANDS, todaysName } from '../config/brand.js';
 
 const LABEL_MAX = 60;
 const HIDDEN_ALL = new RegExp(HIDDEN_CHARS.source, 'gu');
@@ -48,26 +49,27 @@ export function sessionGroups(list) {
     return groups;
 }
 
-// The names Kaona Player gives its devices (views.js deviceName, Kaona Video's kaonaDevice).
-const PLAYER_NAME = /^Kaona (?:bureau|mobile|web|TV|Video|Vidéo|Player|Music)(?![\p{L}\p{N}])/iu;
+// The names Kaolu Player gives its devices (views.js deviceName, Kaona Video's kaonaDevice).
+const PLAYER_DEVICE = new RegExp(`^(?:${[BRAND, ...FORMER_BRANDS].join('|')}) (?:bureau|mobile|web|TV|Video|Vidéo|Player|Music)(?![\\p{L}\\p{N}])`, 'iu');
 
-/** A session of Kaona Player: this one, one that says so, or one without an app whose name is Kaona Player's. */
+/** A session of Kaolu Player: this one, one that says so, or one without an app whose name is Kaolu Player's. */
 export function isPlayerSession(s) {
     if (!s) return false;
     if (s.current || s.app === 'kaona-player') return true;
-    return !s.app && PLAYER_NAME.test(deviceLabel(s.device));
+    return !s.app && PLAYER_DEVICE.test(deviceLabel(s.device));
 }
 
-/** The two lists of the section: Kaona Player's devices, and the other apps'. No session is in neither. */
+/** The two lists of the section: Kaolu Player's devices, and the other apps'. No session is in neither. */
 export function sessionLists(list) {
     const rows = sessionRows(list);
     return { player: sessionGroups(rows.filter(isPlayerSession)), others: sessionGroups(rows.filter((s) => !isPlayerSession(s))) };
 }
 
-/** A device's name as shown: « Kaona bureau · Windows », the name sent to the server, reads « Kaona Player · Windows ». */
-export const shownName = (label) => String(label || '')
-    .replace(/^Kaona (?:bureau|mobile)(?= ·|$)/, 'Kaona Player')
-    .replace(/^Kaona web(?= ·|$)/, 'Kaona Player (web)');
+/** A device's name as shown: « Kaona bureau · Windows », the name sent to the server, reads « Kaolu Player · Windows ». */
+export const shownName = todaysName;
+
+/** A device's drawing, by its name. */
+export const deviceIcon = (label) => (/iphone|ipad|android|mobile|phone/i.test(label || '') ? 'phone' : /\btv\b/i.test(label || '') ? 'devices' : 'laptop');
 
 /** How many sessions « Déconnecter partout ailleurs » would close. */
 export const othersCount = (list) => sessionRows(list).filter((s) => !s.current).length;
@@ -114,7 +116,8 @@ export function connectedDevicesSection({ kaona, toast = () => {} }) {
                     repaintAll();
                 } catch (e) { btn.disabled = false; repaintAll(); failed(e); }
             } }, t('views.settings.sessionsClose'));
-            return h('div', { class: 'kinbox-blocked__row', 'data-session': g.sessions[0].id },
+            return h('div', { class: 'kinbox-blocked__row' + (g.current ? ' is-here' : ''), 'data-session': g.sessions[0].id },
+                h('span', { class: 'ksessions__ico', 'aria-hidden': 'true' }, icon(deviceIcon(g.label), { size: 18 })),
                 h('span', { class: 'kshare-person__txt' }, h('b', { title: name }, name), h('small', null, sub.join(' · '))),
                 btn);
         };
@@ -145,7 +148,7 @@ export function connectedDevicesSection({ kaona, toast = () => {} }) {
     }
     painters.add(paint);
     paint();
-    return h('div', { class: 'kinbox-blocked' },
+    return h('div', { class: 'kinbox-blocked ksessions' },
         h('h3', { class: 'kinbox-blocked__title' }, t('views.settings.sessionsTitle')),
         h('p', { class: 'muted ksessions__note' }, t('views.settings.sessionsNote')),
         list,

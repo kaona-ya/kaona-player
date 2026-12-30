@@ -25,7 +25,7 @@ export function shareButton(getCard, { cls = 'btn kshare-hero' } = {}) {
 }
 
 // The messages' pieces shown outside their panel (inbox.js sets them): a profile's « Message » and « ⋯ »
-// (profile-view.js), Réglages › Kaona ID's blocked people (views.js). Nothing set: nothing shown.
+// (profile-view.js), Réglages › Kaolu Account's blocked people (views.js). Nothing set: nothing shown.
 let inbox = null;
 export function setInboxHooks(hooks) { inbox = hooks && typeof hooks === 'object' ? hooks : null; }
 export function profileMessageActions(person, opts) { try { return inbox && inbox.profileActions ? inbox.profileActions(person, opts) : []; } catch { return []; } }

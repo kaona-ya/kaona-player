@@ -1,14 +1,14 @@
-# kaona:// and the audio files (Lucas, 14 Nov.: « Oui, comme Windows »). The installed Kaona Player takes them
+# kaona:// and the audio files (Lucas, 14 Nov.: « Oui, comme Windows »). The installed Kaolu Player takes them
 # at its start (linux.rs, take_kaona_types) from Kaona Music, never from another player; then a link and a
-# song opened reach the Kaona Player already open (single-instance) and bring its Music mode. The song is
+# song opened reach the Kaolu Player already open (single-instance) and bring its Music mode. The song is
 # never read: Kaona asks first to add its folder (drop.js), and nothing answers.
 # Run with: node scripts/linux-player.mjs --run defaults --deb (after --build deb-test).
-waitlog 90 x-scheme-handler/kaona : ouvert par Kaona Player
+waitlog 90 x-scheme-handler/kaona : ouvert par Kaolu Player
 wait 8
 run for t in x-scheme-handler/kaona audio/flac audio/mpeg audio/ogg; do echo "après : $t -> $(gio mime $t | head -1)"; done
 run echo "déjà vus :"; cat "$HOME/.config/fr.lucasmoreau.kaonaplayer/default-types"
 run echo "mimeapps.list :"; cat "$HOME/.config/mimeapps.list"
-run grep -E "^(Exec|MimeType)=" "/usr/share/applications/Kaona Player.desktop"
+run grep -E "^(Exec|MimeType)=" "/usr/share/applications/Kaolu Player.desktop"
 js video-mode.js
 wait 2
 js mode.js
@@ -28,9 +28,9 @@ js dialog.js
 waitlog 10 [essai] fichier :
 shot 3-fichier
 # An audio type is taken once: FLAC and kaona:// given back to Kaona Music by the user; at the next start
-# Kaona Player takes kaona:// again (each start, as on the Mac) and leaves FLAC as chosen.
+# Kaolu Player takes kaona:// again (each start, as on the Mac) and leaves FLAC as chosen.
 run music=$(ls /usr/share/applications | grep -i '^kaona' | grep -v 'Player' | head -1); gio mime audio/flac "$music" >/dev/null; gio mime x-scheme-handler/kaona "$music" >/dev/null; echo "rendus à $music"
 restart
-waitlog 90 x-scheme-handler/kaona : ouvert par Kaona Player
+waitlog 90 x-scheme-handler/kaona : ouvert par Kaolu Player
 wait 5
 run for t in x-scheme-handler/kaona audio/flac audio/mpeg; do echo "après relance : $t -> $(gio mime $t | head -1)"; done

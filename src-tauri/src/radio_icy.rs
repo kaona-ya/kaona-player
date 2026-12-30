@@ -34,7 +34,7 @@ pub async fn radio_icy(url: String) -> Result<String, String> {
     }
     // Never a link-local address, by number, name or redirection (net_guard.rs).
     if !crate::net_guard::may_fetch(&u) {
-        return Err("adresse refusée par Kaona (lien local)".into());
+        return Err("adresse refusée par Kaolu Player (lien local)".into());
     }
     let client = crate::net_guard::builder()
         .user_agent("Kaona")

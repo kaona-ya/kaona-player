@@ -8,6 +8,7 @@
 
 import { h, thumb } from './dom.js';
 import { t, onLangChange } from './i18n.js';
+import { withoutBrand } from '../config/brand.js';
 
 const SVG = {
     prev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>',
@@ -18,7 +19,7 @@ const SVG = {
 };
 // « Kaona mobile · iOS » → « iPhone », « Kaona bureau · Windows » → « bureau · Windows »,
 // « Kaona bureau · MacBook » → « MacBook ».
-const shortName = (name) => String(name || '').replace(/^Kaona\s+/i, '').replace(/^mobile · iOS$/i, 'iPhone').replace(/^mobile · Android$/i, 'Android').replace(/^bureau · (MacBook|Mac)$/i, '$1');
+const shortName = (name) => withoutBrand(name).replace(/^mobile · iOS$/i, 'iPhone').replace(/^mobile · Android$/i, 'Android').replace(/^bureau · (MacBook|Mac)$/i, '$1');
 const clock = (ms) => { const t = Math.max(0, Math.round((ms || 0) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
 export function setupRemoteBar({ bar, connect, getPlayer, toast }) {

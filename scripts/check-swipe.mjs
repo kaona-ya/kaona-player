@@ -797,6 +797,7 @@ export async function swipeTests(test) {
         assert.match(css, /\.sw-seek__bar \{[^}]*touch-action: none/, 'the bar is never a swipe nor a scroll');
         assert.match(view, /addEventListener\('pointercancel'/, 'a pointer the browser takes springs back');
         assert.match(view, /addEventListener\('touchmove', \(e\) => \{[\s\S]{0,300}e\.cancelable\) e\.preventDefault\(\);\s*\}, \{ passive: false \}\)/, 'touchmove non-passive, prevented only once locked');
+        assert.doesNotMatch(view + css, /sw-seek__t(?:imes)?\b/, 'no time written over the buttons');
         assert.match(view, /fromControl[\s\S]{0,120}\.sw-seek/, 'a press on the bar or a button is not a drag');
         assert.doesNotMatch(css, /backdrop-filter/, 'no blur over what is behind');
         assert.doesNotMatch(src('mobile.js'), /sw-peek-wrap/, 'the edge swipe spares the card, not the old window');
@@ -810,7 +811,7 @@ export async function swipeTests(test) {
         const ok = { deskLayout: 'a', pageWidth: 1348, hasHero: true, hasTiles: true };
         assert.equal(SIDE_MIN_PAGE_WIDTH, 900);
         assert.equal(sideMode(ok), true);
-        // 3 Dec.: the page's width, not the window's. Kaona Player opens at 1280 px (page 1228), the playlists' bar
+        // 3 Dec.: the page's width, not the window's. Kaolu Player opens at 1280 px (page 1228), the playlists' bar
         // pinned leaves 924: both beside the carousel; with the friends' panel too at 1400 px (772): its own section.
         assert.equal(sideMode({ ...ok, pageWidth: 1228 }), true, 'the 1280 px window the app opens with');
         assert.equal(sideMode({ ...ok, pageWidth: 924 }), true, '1280 px with the playlists bar pinned');
@@ -820,6 +821,8 @@ export async function swipeTests(test) {
         assert.equal(sideMode({ ...ok, width: 1440, pageWidth: undefined }), false, 'the window width alone decides nothing any more');
         for (const l of ['b', 'c', '', undefined]) assert.equal(sideMode({ ...ok, deskLayout: l }), false, 'layout ' + l);
         assert.equal(sideMode({ ...ok, hasHero: false }), false, 'no carousel to stand beside');
+        assert.equal(sideMode({ ...ok, sheet: true, hasTiles: false, pageWidth: SIDE_MIN_PAGE_WIDTH - 1 }), true, 'on the sheet: the carousel and the card alone, in a narrower page');
+        assert.equal(sideMode({ ...ok, sheet: true, hasHero: false }), false);
         assert.equal(sideMode({ ...ok, hasTiles: false }), false, 'no shortcut column: the carousel is full width');
         assert.equal(sideMode(), false);
     });
@@ -924,6 +927,36 @@ export async function swipeTests(test) {
         await run();
         assert.equal(await r, false, 'replaced: it stops');
         assert.deepEqual(seeks, [120, 118], 'and never moves the song');
+        // A copy found elsewhere (another id), and a click while the song loads: `same` says it is still this song, the
+        // point asked for is reached once it plays, and the song put back to its start is moved again.
+        seeks.length = 0;
+        const ctx = { key: 'swipe:dz:1' };
+        const same = (s) => !!s.ctx && s.ctx.key === ctx.key;
+        r = seekWhenReady({ player, id: 'sub:1:d', p: 0.5, wait, same });
+        st = { track: 'sub:1:d', ctx, duration: 200, loading: true, playing: true, time: 0 };
+        timers.shift()();
+        assert.deepEqual(seeks, [], 'its length known, nothing plays yet');
+        st = { track: 'web:other', ctx, duration: 210, loading: false, playing: true, time: 0.3 };
+        timers.shift()();
+        assert.deepEqual(seeks, [105], 'the copy is this song');
+        st = { ...st, time: 105.4 };
+        timers.shift()();
+        assert.equal(await r, true);
+        r = seekWhenReady({ player, id: 'sub:1:d', p: 0.2, wait, same });
+        st = { ...st, time: 42.2 };
+        timers.shift()();
+        assert.equal(await r, true, 'already there: not moved twice');
+        assert.deepEqual(seeks, [105]);
+        r = seekWhenReady({ player, id: 'sub:1:d', p: 0, wait, same });
+        timers.shift()();
+        assert.deepEqual(seeks, [105, 0], 'back to the start of a song that goes on');
+        st = { ...st, time: 0.4 };
+        timers.shift()();
+        assert.equal(await r, true);
+        r = seekWhenReady({ player, id: 'sub:1:d', p: 0.5, wait, same });
+        st = { track: 'sub:1:z', ctx: { key: 'album:1' }, duration: 200, loading: false, playing: true, time: 3 };
+        timers.shift()();
+        assert.equal(await r, false, 'something else plays: left alone');
         // handOver: the preview stops, the main player is not given back what it played (it plays the song now).
         FakeAudio.made.length = 0;
         const log = [];
@@ -947,10 +980,12 @@ export async function swipeTests(test) {
         // 4 déc. (Lucas : le curseur revenait au début, plusieurs clics, une lecture qu'il ne pouvait plus arrêter) :
         // le titre déjà dans le lecteur est déplacé, pas relancé ; la barre suit le lecteur ; ▶ le met en pause ;
         // un départ plus ancien s'efface ; les chiffres seuls sur la pochette.
-        assert.match(view, /if \(w && w\.d > 0\) \{\s*handing\+\+;[^\n]*\n\s*try \{ player\.seek\(/);
+        assert.match(view, /if \(w\) \{\s*const mine = \+\+handing;[^\n]*\n\s*if \(w\.d > 0\) \{ try \{ player\.seek\([\s\S]*?settle\(c, w\.id, p, mine\);\s*return;/, 'in the player already, loaded or not: never started again');
+        assert.match(view, /if \(pending && pending\.card === c\.id && pending\.looking\) \{ pending\.p = p; repaint\(\); return; \}/, 'a click during the search only changes the point');
         assert.match(view, /st\.ctx\.key !== \('swipe:' \+ card\.id\)\.slice\(0, 200\)/);
         assert.match(view, /if \(whole\) \{ try \{ if \(whole\.playing\) player\.pause\(\); else player\.play\(\); \}/);
-        assert.match(view, /seekWhenReady\(\{ player, id, p, alive: \(\) => mine === handing \}\);/);
+        assert.match(view, /seekWhenReady\(\{ player, id, p, alive: \(\) => mine === handing, same: /);
+        assert.match(view, /c\._noWhole = true;/, 'not found: the bar is the preview’s own');
         assert.doesNotMatch(view, /t\('swipe\.previewAt'/, 'the figures only, no « Extrait »');
         assert.match(view, /id = await songId\(deps\.library, c\);/);
         assert.match(view, /ctl\.handOver\(\);\s*try \{ return player\.playTracks\(\[id\], 0,/);

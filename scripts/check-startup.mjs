@@ -1,4 +1,4 @@
-// What froze Kaona Player's start on the iPhone (15 Nov. 2026): the library's albums sorted again at
+// What froze Kaolu Player's start on the iPhone (15 Nov. 2026): the library's albums sorted again at
 // each call of albums(), and once more for each artist or album looked up by id (Home's « Tes
 // artistes », the iPhone's widgets and Siri: minutes of a frozen page with thousands of albums).
 // The lists are kept until what they come from changes: the same answers as before, without the

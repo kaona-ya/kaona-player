@@ -48,7 +48,7 @@ export async function libraryPlaylistsTests(test) {
         const entries = all.filter((e) => !e.liked);
         assert.equal(entries.length, 5);
         assert.equal(entries.find((e) => e.id === 'splaylist:sp:b'), undefined);
-        assert.deepEqual(entries.find((e) => e.id === 'p1').source, { key: 'kaona', kind: 'kaona', name: 'Kaona' });
+        assert.deepEqual(entries.find((e) => e.id === 'p1').source, { key: 'kaona', kind: 'kaona', name: 'Kaolu' });
         assert.equal(entries.find((e) => e.id === 'p1').route, '/playlist/p1');
         assert.equal(entries.find((e) => e.id === 'splaylist:sp:a').route, '/server-playlist/splaylist%3Asp%3Aa');
 

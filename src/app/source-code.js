@@ -1,6 +1,6 @@
 // Where the source code and the licences of the libraries are (the GPL 3 asks for both; NOTICE gives the same address).
 
-export const SOURCE_URL = 'https://github.com/kaonaya-studio/kaona-player';
+export const SOURCE_URL = 'https://github.com/kaona-ya/kaona-player';
 
 // The web version's own copy, written next to its page by scripts/web-notices.mjs.
 export const WEB_NOTICES = 'notices/index.html';

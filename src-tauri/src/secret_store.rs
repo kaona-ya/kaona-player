@@ -3,7 +3,7 @@
 //! (GNOME Keyring, KWallet, KeePassXC), and on Android preferences sealed with a
 //! key of the Android Keystore (SecretVault.kt, reached by KaonaPlugin).
 //!
-//!   the Kaona ID token   two fixed names (ALLOWED). The page keeps the rest of
+//!   the Kaolu Account token   two fixed names (ALLOWED). The page keeps the rest of
 //!                        the session (who, until when) in its settings and the
 //!                        token here (player/shell-lib.js secureSessionStore:
 //!                        the migration and the fallback).
@@ -11,7 +11,7 @@
 //!                        (server_entry) from parts that are checked. The rules
 //!                        are in player/server-secrets.js.
 //!
-//! One entry per app identifier (Kaona Player, Kaona Music, a test build with
+//! One entry per app identifier (Kaolu Player, Kaona Music, a test build with
 //! an identifier of its own), as for its data folder: a build under test with
 //! its own identifier never reads nor writes the token of the installed app.
 //! The page reaches no other name.
@@ -290,7 +290,7 @@ fn found(answer: &serde_json::Value) -> Result<Option<String>, String> {
     }
 }
 
-/// Kaona Video's Kaona ID token inside Kaona Player: an entry of its own, next to
+/// Kaona Video's Kaolu Account token inside Kaolu Player: an entry of its own, next to
 /// Music's. Video's frame reaches it through the plugin `video` (its commands say « plugin:video|… », frame-boot.js)
 /// with the session_secret_* commands below, which take no name: they can reach this entry only.
 pub const VIDEO_SESSION: &str = "kaona-video-session-token";

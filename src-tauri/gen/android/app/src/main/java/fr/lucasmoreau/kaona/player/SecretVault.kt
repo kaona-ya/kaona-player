@@ -8,7 +8,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * What the app keeps sealed on Android (src-tauri/src/secret_store.rs): the Kaona ID tokens and the servers'. The
+ * What the app keeps sealed on Android (src-tauri/src/secret_store.rs): the Kaolu Account tokens and the servers'. The
  * key is made in the Android Keystore and never leaves it; the sealed texts are in preferences of their own. Read
  * with the phone locked too: the app plays and starts there.
  *

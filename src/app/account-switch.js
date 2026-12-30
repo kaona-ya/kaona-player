@@ -53,7 +53,7 @@ export const KEPT_LOCAL = new Set(['kaona:db:v1', CHANGED_KEY,
     // the network's allowance, the updates
     'kaona:data-cap-mb', 'kaona:data-reset-day', 'kaona:data-pinched', 'kaona:data-warned', 'kaona:soundcloud-usage', 'kaona:discover-spend',
     'kaona:updateWaiting', 'kaona:updateInstall', 'kaona:connect-simulator']);
-// Kaona Player's shell and Kaona Video keep their own (the queue, kaona:player:v1, is Music's).
+// Kaolu Player's shell and Kaona Video keep their own (the queue, kaona:player:v1, is Music's).
 const OTHERS = ['kaona:player:', 'kaona:video', 'kaona:prepare60:'];
 const QUEUE_KEY = 'kaona:player:v1';
 export const keepsLocal = (key) => !String(key).startsWith('kaona:') || KEPT_LOCAL.has(key)
@@ -195,7 +195,7 @@ async function bringBack({ db, storage, who }) {
 }
 
 /**
- * Kaona Player's shell around this page (player/shell.js), once it is up: { settled(), clear() }. Null on the web.
+ * Kaolu Player's shell around this page (player/shell.js), once it is up: { settled(), clear() }. Null on the web.
  * This page may start before the shell's own script has run. It rejects when that shell never comes: what the last
  * person left in Kaona Video would stay.
  */
@@ -205,7 +205,7 @@ export async function shellAccount({ win = typeof window !== 'undefined' ? windo
     if (!shell) return null;
     for (let t = 0; ; t += everyMs) {
         if (shell.kaonaPlayer && shell.kaonaPlayer.account) return shell.kaonaPlayer.account;
-        if (t >= timeoutMs) throw new Error('Kaona Player ne répond pas');
+        if (t >= timeoutMs) throw new Error('Kaolu Player ne répond pas');
         await new Promise((resolve) => setTimeout(resolve, everyMs));
     }
 }

@@ -100,7 +100,7 @@ class KaonaRemoteService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm?.getNotificationChannel(CHANNEL) == null) {
             nm?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Kaona toujours prêt", NotificationManager.IMPORTANCE_MIN).apply {
+                NotificationChannel(CHANNEL, "Kaolu toujours prêt", NotificationManager.IMPORTANCE_MIN).apply {
                     description = "La box reste pilotable depuis le PC et le téléphone."
                     setShowBadge(false)
                 }
@@ -108,7 +108,7 @@ class KaonaRemoteService : Service() {
         }
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Kaona Player est prêt")
+            .setContentTitle("Kaolu Player est prêt")
             .setContentText("Pilotable depuis le PC et le téléphone")
             .setOngoing(true)
             .build()

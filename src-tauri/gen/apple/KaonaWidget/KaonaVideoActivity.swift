@@ -1,4 +1,4 @@
-// Kaona Player : vue des activités en direct vidéo (téléchargement hors-ligne et lecture TV) dans KaonaWidget.
+// Kaolu Player : vue des activités en direct vidéo (téléchargement hors-ligne et lecture TV) dans KaonaWidget.
 import ActivityKit
 import SwiftUI
 import WidgetKit

@@ -1284,7 +1284,7 @@ export async function spotifyAppTests(test) {
                 'spotify : appareil « iPhone de Noé » (Smartphone), titre reconnu',
                 'spotify : App Remote dit : lecture, titre affiché, aucun son d’une autre app',
                 'spotify : App Remote dit : pause, titre affiché, aucun son d’une autre app',
-                'spotify : play demandé dans Kaona',
+                'spotify : play demandé dans Kaolu',
                 'spotify : App Remote dit : lecture, titre affiché, son d’une autre app',
             ]);
             assert.ok(!said.some((l) => /One More Time|Digital Love|spotify:track/.test(l)), 'no title, no address');

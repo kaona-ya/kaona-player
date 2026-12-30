@@ -36,7 +36,7 @@
 //   hideArtistPhoto(name), resetArtistPhoto(name)
 //                                  « Masquer l'image » (his cover or the
 //                                  silhouette everywhere: a choice of its own in
-//                                  CHOICE_KEY, so it follows the Kaona ID too)
+//                                  CHOICE_KEY, so it follows the Kaolu Account too)
 //                                  and « Réinitialiser l'image » (choice, mask
 //                                  and cache forgotten, looked for again)
 //   namedCover(q), knownCover(q), fillCover(el, q)
@@ -208,7 +208,8 @@ const deezerPicture = (a) => { const u = a && (a.picture_big || a.picture_medium
 // Deezer allows 50 requests per 5 seconds: its calls spaced, and once more after a pause on its quota answer.
 const DEEZER_GAP_MS = 130;
 let deezerNext = 0;
-async function deezerTurn() {
+/** Waits its turn: every Deezer request of the pictures goes through here, under its quota. */
+export async function deezerTurn() {
     const now = Date.now();
     const at = Math.max(now, deezerNext);
     deezerNext = at + DEEZER_GAP_MS;
@@ -458,7 +459,7 @@ export const hasChosenArtistPhoto = (name) => { const c = choices()[fold(name)];
 export const isArtistPhotoHidden = (name) => choices()[fold(name)] === HIDDEN_PHOTO;
 
 /// « Masquer l'image » (8 Dec.): no photo of him anywhere, his cover or the silhouette instead; it follows the
-/// Kaona ID as a photo chosen by hand does.
+/// Kaolu Account as a photo chosen by hand does.
 export function hideArtistPhoto(name) {
     const k = fold(name);
     if (!k) return;

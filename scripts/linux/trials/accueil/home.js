@@ -11,7 +11,7 @@
         console.log('[trial] accueil ' + JSON.stringify({
             layout: d.documentElement.dataset.deskLayout,
             titres: w.kaona.library.tracks?.length,
-            hero: r(d.querySelector('.desk-hero')), heroGrid: !!d.querySelector('.desk-hero__grid'),
+            hero: r(d.querySelector('.desk-hero')), heroGrid: !!d.querySelector('.desk-hero .mix-art__img'),
             tuiles: tiles ? tiles.children.length : 0, tuilesBoite: r(tiles), tuilesDefile: tiles ? tiles.scrollWidth > tiles.clientWidth : null,
             tuile: r(d.querySelector('.page--home > .tiles .tile')), pochettes: arts,
             etageres: shelves, toutVoir: d.querySelectorAll('.home__shelf-all').length,

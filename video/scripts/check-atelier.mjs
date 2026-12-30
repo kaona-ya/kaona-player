@@ -26,7 +26,7 @@ const { atelierPage, mediaInfoStatusLabel, isAtelierVideo, staffView, canUseNasA
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // Ce que dit la page du MediaInfo de l'appareil.
-assert.equal(mediaInfoStatusLabel({ mediainfo: { path: 'C:\\K\\lib\\mediainfo.exe', version: '26.10', bundled: true } }), 'MediaInfo 26.10, livré avec Kaona Player.');
+assert.equal(mediaInfoStatusLabel({ mediainfo: { path: 'C:\\K\\lib\\mediainfo.exe', version: '26.10', bundled: true } }), 'MediaInfo 26.10, livré avec Kaolu Player.');
 assert.equal(mediaInfoStatusLabel({ mediainfo: { path: 'mediainfo', version: '24.06', bundled: false } }), 'MediaInfo 24.06, installé sur cet ordinateur.');
 assert.match(mediaInfoStatusLabel({ mediainfo: null }), /Pas de MediaInfo/);
 assert.match(mediaInfoStatusLabel(null), /Pas de MediaInfo/);
@@ -47,7 +47,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
     });
     await tick();
     const t = page.text();
-    assert.ok(t.includes('Atelier') && t.includes('Infos techniques') && t.includes('MediaInfo 26.10, livré avec Kaona Player.'), t);
+    assert.ok(t.includes('Atelier') && t.includes('Infos techniques') && t.includes('MediaInfo 26.10, livré avec Kaolu Player.'), t);
     assert.ok(t.includes('Assembler un film') && t.includes('Assembler…') && !t.includes('Bientôt'), 'Assembler un film ouvert');
     assert.ok(t.includes('jamais modifiés'), 'L’original n’est jamais touché, la page le dit');
     const choose = page.all().find((n) => n.tagName === 'button' && n.text().includes('Choisir un fichier'));
@@ -62,7 +62,7 @@ assert.ok(!isAtelierVideo('C:\\x\\film.srt') && !isAtelierVideo('C:\\x\\affiche.
 {
     const page = atelierPage({ platform: {}, localVideos: [], openInfo() {}, pickFile: async () => null, toast() {} });
     const t = page.text();
-    assert.ok(t.includes('que dans l’application Kaona Player') && t.includes('Aucun dossier vidéo'), t);
+    assert.ok(t.includes('que dans l’application Kaolu Player') && t.includes('Aucun dossier vidéo'), t);
 }
 
 // L'Atelier du lecteur réseau, « VIP Only » : caché au grand public, montré au VIP et à l'admin, caché à l'admin en aperçu.

@@ -114,6 +114,17 @@ export function createKnown({ library, kaona, db }) {
         nopes = [{ a, s, k, at: Date.now() }, ...nopes.filter((x) => x.s !== s && !(k === 'artist' && x.k === 'artist' && x.a === a))].slice(0, NOPE_MAX);
         await db.settings.set(NOPE, nopes);
     }
+    /// The song may come again; whether it was set aside (an artist set aside stays so).
+    async function unnope(track) {
+        if (!track || !track.artist) return false;
+        if (!nopesRead) await readNopes();
+        const s = songKey(track.artist, track.title);
+        const next = nopes.filter((x) => x.s !== s || x.k === 'artist');
+        if (next.length === nopes.length) return false;
+        nopes = next;
+        await db.settings.set(NOPE, nopes);
+        return true;
+    }
     // The settings can change from another device: read again at each mix.
     // A song set aside: never. An artist set aside: about one song in four still passes, not the same
     // ones each day. An older choice (before 17 nov., no `k`) counts for its song only.
@@ -127,5 +138,5 @@ export function createKnown({ library, kaona, db }) {
     const artist = (name) => { const k = artistKey(name); return !!k && (artists.has(k) || library.artists().some((a) => artistKey(a.name) === k)); };
     const song = (a, title) => { const k = songKey(a, title); return songs.has(k); };
 
-    return { load, push, artist, song, nope, isNope, refreshNopes: readNopes, artistKey, songKey, get size() { return { artists: artists.size, songs: songs.size, at }; } };
+    return { load, push, artist, song, nope, unnope, isNope, refreshNopes: readNopes, artistKey, songKey, get size() { return { artists: artists.size, songs: songs.size, at }; } };
 }

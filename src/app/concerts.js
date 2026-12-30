@@ -4,7 +4,7 @@
 // month, the quarter and all time, then this device's plays), the ones of his
 // liked songs, then the library's biggest; 40 at most, « Pas pour moi » left
 // out. The place: a city he types, found by Open-Meteo's geocoding (free, no
-// key), and a radius of 50, 100, 200 or 500 km, both following the Kaona ID
+// key), and a radius of 50, 100, 200 or 500 km, both following the Kaolu Account
 // (settings-sync.js). kaona-api looks them up (POST /v1/me/concerts:
 // Ticketmaster, and Bandsintown when its app_id is set): only the artists'
 // names and the place's coordinates leave the device.

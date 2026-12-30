@@ -1,4 +1,4 @@
-// The settings that follow the Kaona ID (kaona-api /v1/me/settings). Only the
+// The settings that follow the Kaolu Account (kaona-api /v1/me/settings). Only the
 // keys listed here travel; the device keeps its id, its session, its update
 // settings and its caches. Discord's application and the personal YouTube key
 // travel too, set once for the account: the
@@ -33,11 +33,15 @@ export const SHARED_SETTINGS = [
     'playlist:descriptions',
     'albums:sort', 'artists:sort', 'tracks:sort',
     // The library's playlists (library-playlists.js): pinned on top, their order.
-    'library:pinned', 'library:sort', 'library:kaonaOrder', 'library:playlistOrder', 'search:hiddenArtists', 'albums:liked', 'albums:favFirst', 'artists:followed', 'profile:bio', 'profile:favFilms', 'profile:favAlbums', 'profile:privacy', 'history:hidden', 'home:hidden', 'library:hidden',
+    'library:pinned', 'library:sort', 'library:kaonaOrder', 'library:playlistOrder', 'search:hiddenArtists', 'albums:liked', 'albums:favFirst', 'artists:followed', 'profile:bio', 'profile:favFilms', 'profile:favAlbums', 'profile:privacy', 'history:hidden', 'home:hidden', 'home:artistMixes', 'library:hidden',
     // The order of each source's playlists in the sidebar (library.js setServerPlaylistOrder).
     'library:serverOrder',
     // The side bar's folders: their order and the names he gave them (app.js, 21 Nov.).
     'library:folderOrder', 'library:folderNames', 'albums:edits', 'albums:hidden',
+    // The playlists placed in « Radios » (radio-shelf.js).
+    'radios:playlists',
+    // The folders he made inside the side bar's folders (side-folders.js).
+    'library:subfolders',
     // Home's « récents » grid, the same on every device (recent-contexts.js).
     'home:recent',
     // « Pas pour moi » (known.js): left out of radios and discoveries everywhere.
@@ -82,6 +86,7 @@ const mergeMap = mergeFit(15000);
 export const MERGES = {
     'radio:feedback': mergeFeedback, 'spotify:mirrors': mergeMirrors,
     'eq:presets': mergeMap, 'artists:photo': mergeMap, 'lyrics:offsets': mergeMap, 'fallback:choices': mergeMap, 'radios:list': mergeMap,
+    'radios:playlists': mergeMap, 'library:subfolders': mergeMap,
 };
 const STAMPS_KEY = 'settings:sync';
 // kaona-api reads 64 KB a request (its MAX_BODY) and a value may weigh 16 KB:
@@ -153,8 +158,8 @@ export function createSettingsSync({ db, kaona, keys = SHARED_SETTINGS, merges =
         if (!usable()) return { taken: [], sent: [] };
         await loadStamps();
         const remote = ((await kaona.getSettings()) || {}).values || {};
-        // The avatar chosen on Kaona OS (the Kaona OS site writes profile:avatar to the account): the
-        // profile button of Kaona Player's bar wears it, in both modes (desk-layout.js, frame-boot.js).
+        // The avatar chosen on Kaolu Suite (the Kaolu Suite site writes profile:avatar to the account): the
+        // profile button of Kaolu Player's bar wears it, in both modes (desk-layout.js, frame-boot.js).
         try { keepProfileAvatar(remote['profile:avatar']); } catch { /* no storage */ }
         const taken = [];
         const send = {};
@@ -229,7 +234,7 @@ export function createSettingsSync({ db, kaona, keys = SHARED_SETTINGS, merges =
     return { sync, schedule, adopt, keys };
 }
 
-// The avatar of the Kaona ID, as Kaona OS keeps it in the account (profile:avatar: { v: its address }),
+// The avatar of the Kaolu Account, as Kaolu Suite keeps it in the account (profile:avatar: { v: its address }),
 // kept for the bar's profile button (desk-layout.js; frame-boot.js gives it to Kaona Video's): an https
 // address only. An event tells this page; the other frame hears the storage change.
 export const PROFILE_AVATAR_KEY = 'kaona:profileAvatar';

@@ -784,7 +784,7 @@ export async function accountSwitchTests(test) {
         assert.match(main, /left: async \(\) => .*library\.unsentLikes\(\)/);
     });
 
-    await test('account switch: a clearing that did not go through is said on the screen; Kaona Video’s part is named inside Kaona Player', () => {
+    await test('account switch: a clearing that did not go through is said on the screen; Kaona Video’s part is named inside Kaolu Player', () => {
         const main = fs.readFileSync(path.join('src', 'main.js'), 'utf8');
         assert.match(main, /if \(settled\.failed\) app\.toast\(t\('accountSwitch\.failed'\)/);
         assert.match(main, /createAccountQuestion\(\{[^\n]*note: clearedNote/);
@@ -801,7 +801,7 @@ export async function accountSwitchTests(test) {
         }
     });
 
-    await test('account switch: the page waits for Kaona Player’s shell, and says when it never comes', async () => {
+    await test('account switch: the page waits for Kaolu Player’s shell, and says when it never comes', async () => {
         const framed = (parent) => ({ parent });
         const doc = (yes) => ({ documentElement: { hasAttribute: () => yes } });
         const top = {}; top.parent = top;

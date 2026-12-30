@@ -3,6 +3,8 @@
 // celui du kit (vendor/kaona-kit/1.3.0/kaona-sons-reglages.js, KaonaSons.reglages) ; ici seulement les libellés (i18n,
 // 15 langues, l'anglais en repli), les types montrés et la place dans la page.
 //
+// - Sur ordinateur, les collections de Kaolu Player (kaona-kit.js activateSoundCollections) ajoutent au bloc le volume, la
+//   collection et chaque son un par un (couper, changer, importer le sien) ; leurs textes viennent du kit.
 // - Pas de ligne « Hover » sur un téléphone ni sur la TV (pas de souris) : `groupes` sans 'hover'.
 // - Google TV : de vraies cases à cocher (la télécommande les connaît), comme le reste des réglages (kit-gestures.js
 //   enhanceSwitches) : les interrupteurs du kit posés par le bloc sont retirés aussitôt (`destroy` de toggle.enhance).
@@ -11,8 +13,9 @@
 // - Les règles de Lucas restent (kaona-kit.js) : 0,5 au plus, rien pendant une lecture, jamais sur lecture / pause ni le
 //   volume. Le filtre des types est celui du kit (dans KaonaSons.jouer) : aucun filtre maison ici.
 
-import { t } from './i18n.js';
+import { getLang, t } from './i18n.js';
 import { isAndroidTv } from './tv.js';
+import { brandSoundTexts } from '../config/brand.js';
 
 export const SOUND_TYPES = ['hover', 'click', 'toggles', 'notify', 'feedback', 'windows'];
 
@@ -41,6 +44,7 @@ let current = null;
 export function soundsSettings({ platform = null } = {}) {
     const S = typeof globalThis !== 'undefined' ? globalThis.KaonaSons : null;
     if (typeof document === 'undefined' || !S || typeof S.reglages !== 'function') return null;
+    brandSoundTexts(S);
     if (current) { try { current.destroy(); } catch { /* déjà parti */ } current = null; }
     const tv = isAndroidTv();
     const host = document.createElement('div');
@@ -48,6 +52,7 @@ export function soundsSettings({ platform = null } = {}) {
     const bloc = S.reglages(host, {
         labels: soundLabels(),
         groupes: shownSoundTypes({ mobile: !!(platform && platform.mobile), tv, finePointer: finePointer() }),
+        langue: getLang(),
     });
     if (!bloc) return null;
     if (tv) for (const input of host.querySelectorAll('input[type="checkbox"]')) if (input._ktoggle) input._ktoggle.destroy();

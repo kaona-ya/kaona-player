@@ -695,9 +695,9 @@ class KaonaHome : Activity() {
                 }
             }
         }
-        heading("Kaona Player")
+        heading("Kaolu Player")
         for ((label, route) in listOf("Films" to "#/movies", "Séries" to "#/series", "Animés" to "#/animes", "Mes favoris" to "#/favorites", "Prochainement" to "#/hebdo", "Recherche" to "#/search")) {
-            option(Shortcut("kaona", route, label, "Kaona Player"))
+            option(Shortcut("kaona", route, label, "Kaolu Player"))
         }
         heading("Paramètres de la box")
         for ((label, action) in listOf(
@@ -884,7 +884,7 @@ class KaonaHome : Activity() {
                 u
             }.shuffled()
             photoCredits = credits
-            if (photos.isEmpty()) photoCredit.apply { text = "Les photos Unsplash arrivent à la prochaine ouverture de Kaona Video."; visibility = View.VISIBLE }
+            if (photos.isEmpty()) photoCredit.apply { text = "Les photos Unsplash arrivent à la prochaine ouverture de Kaolu Player."; visibility = View.VISIBLE }
             return showPhoto()
         }
         io.execute {
@@ -1082,7 +1082,7 @@ class KaonaHome : Activity() {
             row(label, { dots(level(key, def)) }) { d -> prefs.edit().putInt(key, (level(key, def) + d).coerceIn(0, 10)).apply() }
         }
         heading("Démarrage")
-        row("Le bouton Accueil ouvre", { if (prefs.getBoolean("open_video", false)) "Kaona Player" else "l’Accueil Kaona" }) {
+        row("Le bouton Accueil ouvre", { if (prefs.getBoolean("open_video", false)) "Kaolu Player" else "l’Accueil Kaolu" }) {
             prefs.edit().putBoolean("open_video", !prefs.getBoolean("open_video", false)).apply()
         }
         heading("Taille")
@@ -1143,7 +1143,7 @@ class KaonaHome : Activity() {
             }
         }
         handler.postDelayed(tick, 1500L)
-        heading("Kaona Player")
+        heading("Kaolu Player")
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
         row("Version", { version.orEmpty() }) {}
         row("Rechercher une mise à jour", { "" }) { closePanel(); openKaona("#/maj") }
@@ -1315,7 +1315,7 @@ class KaonaHome : Activity() {
 
         // Les rangées, dans l'ordre ; chacune se cache dans les réglages de l'accueil.
         private val SECTIONS = listOf(
-            "resume" to "Reprendre sur Kaona",
+            "resume" to "Reprendre sur Kaolu",
             "apps" to "Applications",
             "movies" to "Films récemment ajoutés",
             "series" to "Séries récemment ajoutées",

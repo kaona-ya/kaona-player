@@ -4,11 +4,12 @@
 // with ?embed=kaona, the site leaves out its own side bar and footer. Not
 // drawn here: the page is a webview of its own laid over the content area
 // (embed.rs), a top-level page, so its Spotify sign-in works and stays (the
-// site's cookies, in Kaona's profile). For the administrator's Kaona ID only,
+// site's cookies, in Kaona's profile). For the administrator's Kaolu Account only,
 // on the desktop (Windows, macOS, Linux), and only when the build has the page's address.
 
 import { h } from './dom.js';
 import { serviceUrl } from '../config/services.js';
+import { watchLayers } from './overlay-signal.js';
 
 /// The page's address from the build's configuration ('' when none is set up).
 export const mydiscoverUrl = () => serviceUrl('mydiscover');
@@ -20,20 +21,25 @@ export function canMyDiscover(platform, kaona) {
     return admin && !!mydiscoverUrl() && !!platform && typeof platform.embedShow === 'function';
 }
 
+const SHEET_INSET = 6;
+const onSheet = () => typeof document !== 'undefined' && !!document.documentElement && !!document.documentElement.classList && document.documentElement.classList.contains('k-sheet');
+
 let shown = false;
 let watching = null;
+let layers = null; // what lies over its place (overlay-signal.js)
 
 /// Hidden when another screen shows (kept: back at once, still signed in).
 export function hideMyDiscover(platform) {
     if (!shown) return;
     shown = false;
     if (watching) { watching.disconnect(); watching = null; }
+    if (layers) { layers.end(); layers = null; }
     window.removeEventListener('resize', onResize);
     if (platform && platform.embedHide) platform.embedHide().catch(() => {});
 }
 
 let place = () => null;
-function onResize() { const r = place(); if (r && plat) plat.embedBounds(r).catch(() => {}); }
+function onResize() { const r = place(); if (r && plat) plat.embedBounds(r).catch(() => {}); if (layers) layers.look(); }
 let plat = null;
 
 // The pick the page is asked for ({ kind: album|playlist|liked|home, id }),
@@ -112,7 +118,10 @@ export function viewMyDiscover({ platform, main, select = null, lists = null }) 
         const bar = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('.k-winbar') : null;
         const shownBar = bar && (typeof getComputedStyle !== 'function' || getComputedStyle(bar).display !== 'none');
         const top = Math.max(r.top, shownBar ? bar.getBoundingClientRect().bottom : 0);
-        return { x: r.left, y: top, width: r.width, height: Math.max(1, r.bottom - top) };
+        // On Kaolu Player's sheet the content has round corners: laid this far in, a square fits inside them (a radius
+        // of 20 px leaves 5.9 px at each corner).
+        const in_ = onSheet() ? SHEET_INSET : 0;
+        return { x: r.left + in_, y: top + in_, width: Math.max(1, r.width - 2 * in_), height: Math.max(1, r.bottom - top - 2 * in_) };
     };
     // Once on screen: the webview at the content area's place, following its size.
     requestAnimationFrame(() => {
@@ -122,7 +131,9 @@ export function viewMyDiscover({ platform, main, select = null, lists = null }) 
         // Pochette vivante on: the page drops its own background, the webview
         // is see-through (embed.rs) and the living cover shows behind it.
         const root = document.documentElement;
-        const living = root && root.dataset && root.dataset.living === 'on' ? '&living=1' : '';
+        // The same on the sheet where a webview can be see-through: the sheet itself is the page's background.
+        const clear = (root && root.dataset && root.dataset.living === 'on') || (onSheet() && platform.os === 'windows');
+        const living = clear ? '&living=1' : '';
         const t = tiles;
         const pick = sel.kind !== 'home' && !pending(sel);
         const hash = pick ? fragmentOf(sel) + (t ? '&lists=' + t.data : '') : t ? 'lists=' + t.data : '';
@@ -134,6 +145,17 @@ export function viewMyDiscover({ platform, main, select = null, lists = null }) 
         if (typeof ResizeObserver === 'function') { watching = new ResizeObserver(onResize); watching.observe(main || host); }
         window.removeEventListener('resize', onResize);
         window.addEventListener('resize', onResize);
+        // The webview is above everything Kaolu draws: it steps aside while a menu or a dialog is over its
+        // place, and comes back as it was.
+        if (layers) layers.end();
+        layers = watchLayers({
+            place: () => place(),
+            said: (over) => {
+                if (!shown) return;
+                const p = over ? platform.embedHide() : platform.embedShow({ url, ...place() });
+                Promise.resolve(p).catch((e) => console.warn('[mydiscover]', e));
+            },
+        });
     });
     return host;
 }

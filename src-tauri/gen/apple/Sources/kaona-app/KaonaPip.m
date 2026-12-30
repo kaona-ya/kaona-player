@@ -1,4 +1,4 @@
-// Kaona Player (iOS) : image dans l'image automatique, marges sûres (safe-area) et journal partagé.
+// Kaolu Player (iOS) : image dans l'image automatique, marges sûres (safe-area) et journal partagé.
 // Cherche la vidéo en lecture aussi bien dans la page racine que dans le cadre #frame-video (/video/).
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>

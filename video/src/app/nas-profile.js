@@ -1,4 +1,4 @@
-// Le profil de Kaona Video : le compte Jellyfin d'un serveur ouvre son Kaona ID. Le serveur des comptes ne connaît
+// Le profil de Kaona Video : le compte Jellyfin d'un serveur ouvre son Kaolu Account. Le serveur des comptes ne connaît
 // qu'un Jellyfin ; chaque serveur lui est d'abord présenté par son seul identifiant, avec un jeton inventé
 // (nas-probe.js, la même question que l'écoute à plusieurs de Kaona musique). Le vrai jeton ne part que pour le
 // serveur reconnu, retenu ensuite sur l'appareil : la question n'est plus posée. Un autre serveur, ou une question
@@ -15,7 +15,7 @@ function localDevice() {
 }
 
 /**
- * `getKaona()` : le client Kaona ID ; `probe(url)` : /System/Info/Public du serveur, ou null ; `deviceName()` : le nom
+ * `getKaona()` : le client Kaolu Account ; `probe(url)` : /System/Info/Public du serveur, ou null ; `deviceName()` : le nom
  * de l'appareil pour la session ; `device` : où retenir le serveur reconnu (localStorage).
  */
 export function createNasProfile({ getKaona, probe, deviceName = () => 'Kaona Video', device = localDevice() }) {
@@ -60,7 +60,7 @@ export function createNasProfile({ getKaona, probe, deviceName = () => 'Kaona Vi
             return false;
         },
 
-        /** Relie le compte Jellyfin de `srv` au Kaona ID connecté ; `serverId` vient de recognize(). */
+        /** Relie le compte Jellyfin de `srv` au Kaolu Account connecté ; `serverId` vient de recognize(). */
         link: (srv, serverId) => present(serverId, () => getKaona().linkJellyfin({ serverId, token: srv.token, localServerId: srv.id })),
     };
 }

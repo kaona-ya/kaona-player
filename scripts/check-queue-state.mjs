@@ -9,7 +9,7 @@ const memoryStorage = (first = {}) => { const m = new Map(Object.entries(first))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const host = { getTrackSync: (id) => ({ id, title: id, artist: 'Artiste inventé', streamUrl: `https://music.example.com/${id}.mp3` }) };
 
-// What Kaona Player 0.3.11 keeps, as it wrote it: an album of six songs, the second one playing, the third and the fifth
+// What Kaolu Player 0.3.11 keeps, as it wrote it: an album of six songs, the second one playing, the third and the fifth
 // taken out of « À suivre », two songs queued by hand.
 const KEPT_0_3_11 = '{"v":1,"items":["sub:s1:a1","sub:s1:a2","sub:s1:a3","sub:s1:a4","sub:s1:a5","sub:s1:a6"],"order":[0,1,3,5],"pos":1,"queue":["local:u1","local:u2"],"ctx":{"key":"album:x","name":"Un album"},"cur":{"id":"sub:s1:a2","from":"ctx"},"time":42.5,"vol":0.6,"mute":false,"shuffle":false,"repeat":"off","source":"tracks"}';
 

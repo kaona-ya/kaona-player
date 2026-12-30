@@ -7,7 +7,8 @@
 //   - Radio Nova: the « currentTrack » of its own radios list;
 //   - KEXP: its documented plays API (song, artist, album, cover);
 //   - the others, and a station he added: the title the stream sends itself (Icecast's StreamTitle, read by the
-//     app on a computer: radio_icy.rs). Radio Meuh and Rinse FM send none: nothing is shown.
+//     app on a computer: radio_icy.rs);
+//   - Rinse FM, Rinse France, Kool and SWU: the schedule of Rinse's site (the show on air: no song is given).
 // Nothing is read from a web page. Pure but for `createLiveNow` (its fetch and invoke are given).
 
 /** Where each station of the list says what it plays (live-radios.js ids). Anything else: its stream's title. */
@@ -25,7 +26,10 @@ export const NOW_SOURCES = {
     nts2: { kind: 'nts', channel: '2' },
     nova: { kind: 'nova', code: 'radio-nova' },
     kexp: { kind: 'kexp' },
-    rinse: { kind: 'none' },
+    rinse: { kind: 'rinse', channel: 'uk' },
+    rinsefr: { kind: 'rinse', channel: 'france' },
+    kool: { kind: 'rinse', channel: 'kool' },
+    swu: { kind: 'rinse', channel: 'swu' },
     // 22 Nov. 2026 (Lucas: « garde le même principe […] le titre du morceau […] ainsi que l'artwork »): the feeds
     // the radios' own players read, found then (scratchpad now-sources.md of that session). A station not here
     // keeps its stream's title.
@@ -111,6 +115,51 @@ export function parseNts(json, channel) {
         cover: media.picture_medium || media.picture_large || '',
         until: Date.parse(now.end_timestamp) || 0,
     });
+}
+
+const RINSE_URL = 'https://www.rinse.fm/api/query/v1/schedule';
+const RINSE_ZONES = { uk: 'Europe/London', france: 'Europe/Paris', kool: 'Europe/London', swu: 'Europe/London' };
+const DAY_MIN = 1440;
+/** The clock of a time zone, in minutes since 1970 as its walls show it (no zone in it). */
+function wallMinutes(nowMs, timeZone) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(nowMs)).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 60000;
+}
+/**
+ * Rinse's schedule, its four stations' shows and nothing else: { channel, start, length, title }, `start` in the
+ * station's own clock (wallMinutes). An episode's day is its date, its hour the time of day of `episodeTime`, whose
+ * own date and zone mean nothing.
+ */
+export function readRinse(json) {
+    const out = [];
+    for (const e of (json && Array.isArray(json.episodes) ? json.episodes : [])) {
+        const day = Date.parse(String((e && e.episodeDate) || '').slice(0, 10) + 'T00:00:00Z');
+        const at = /T(\d\d):(\d\d)/.exec(String((e && e.episodeTime) || ''));
+        const channel = dig(e, 'channel.0.slug');
+        if (!Number.isFinite(day) || !at || !RINSE_ZONES[channel]) continue;
+        // « Miley Serious - 29/12/2026 - 20:00 »: the show's own name when there is one, else this without its date.
+        const show = text(dig(e, 'parentShow.0.title') || String(e.title || '').replace(/\s+-\s+\d\d\/\d\d\/\d{4}.*$/, ''));
+        const more = [e.artistTitle, e.displayTitle].map(text).filter(Boolean).join(' · ');
+        if (!show) continue;
+        // « invite FEL », « presents … » go on from the name; a title of its own is set apart.
+        out.push({ channel, start: day / 60000 + Number(at[1]) * 60 + Number(at[2]), length: Number(e.episodeLength) || 0, title: !more ? show : show + (/^\p{Ll}/u.test(more) ? ' ' : ' · ') + more });
+    }
+    return out.sort((a, b) => a.start - b.start);
+}
+/** The show on air on one of Rinse's stations: the last one begun and not over; null in a hole of the schedule. */
+export function rinseNow(shows, channel, nowMs = Date.now()) {
+    const mine = (shows || []).filter((s) => s.channel === channel);
+    const now = wallMinutes(nowMs, RINSE_ZONES[channel] || 'Europe/London');
+    const next = mine.find((s) => s.start > now);
+    // No length given: until the next one, a day at most.
+    const endOf = (s) => (s.length ? s.start + s.length : Math.min(s.start + DAY_MIN, (mine.find((x) => x.start > s.start) || { start: s.start + 60 }).start));
+    const on = mine.filter((s) => s.start <= now && now < endOf(s));
+    if (!on.length) return null;
+    const latest = on[on.length - 1].start;
+    const cur = on.find((s) => s.start === latest);
+    const end = Math.min(endOf(cur), next ? next.start : Infinity);
+    return song({ title: cur.title, until: Math.floor(nowMs / 60000) * 60000 + (end - now) * 60000 });
 }
 
 /** Radio Nova's radios list: its station's current track. */
@@ -257,12 +306,23 @@ export function createLiveNow({ fetchJson, icy = null, nowMs = () => Date.now() 
         if (shared.size > 40) shared.delete(shared.keys().next().value);
         return p;
     };
+    // Rinse's schedule is long and holds the days to come: one reading for its four stations, kept three hours; one that
+    // failed is asked again a minute later.
+    let rinse = null;
+    const rinseShows = () => {
+        if (rinse && nowMs() - rinse.at < (rinse.empty ? 60000 : 3 * 3600000)) return rinse.p;
+        const mine = { at: nowMs(), empty: false, p: null };
+        mine.p = Promise.resolve().then(() => fetchJson(RINSE_URL)).catch(() => null).then((j) => { const list = readRinse(j); mine.empty = !list.length; return list; });
+        rinse = mine;
+        return mine.p;
+    };
     async function readNow(st) {
         if (!st) return null;
         const src = st.custom ? { kind: 'icy' } : sourceOf(st.id);
         try {
             if (src.kind === 'radiofrance') return parseRadioFrance(await once(`https://api.radiofrance.fr/livemeta/pull/${src.station}`), nowMs());
             if (src.kind === 'nts') return parseNts(await once('https://www.nts.live/api/v2/live'), src.channel);
+            if (src.kind === 'rinse') return rinseNow(await rinseShows(), src.channel, nowMs());
             if (src.kind === 'nova') return parseNova(await once('https://www.nova.fr/radios-data/www.nova.fr/all.json'), src.code);
             if (src.kind === 'kexp') return parseKexp(await once('https://api.kexp.org/v2/plays/?format=json&limit=1&ordering=-airdate'));
             const P = { meuh: parseMeuh, airtime: parseAirtime, radiocult: parseRadiocult, radioking: parseRadioking, lautfm: parseLautfm,

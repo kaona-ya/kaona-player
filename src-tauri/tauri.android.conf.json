@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Kaona Player",
+  "productName": "Kaolu Player",
   "identifier": "fr.lucasmoreau.kaona.player",
   "bundle": {
     "android": {

@@ -1,5 +1,5 @@
 // SoundCloud as a source: the liked tracks and the playlists of the account
-// linked to the Kaona ID. kaona-api holds the OAuth link (client secret and
+// linked to the Kaolu Account. kaona-api holds the OAuth link (client secret and
 // refresh token never reach a device) and hands out a fresh access token;
 // this client calls api.soundcloud.com with it, `Authorization: OAuth <token>`.
 //
@@ -517,7 +517,7 @@ export function createSoundCloud({ getToken, apiBase = '', fetchImpl, pageSize =
             return { song: likedSongs(), album: [], artist: [] };
         },
         /// A new playlist of his on SoundCloud (Lucas, 22 Nov.: « créer des playlists Soundcloud […] directement
-        /// depuis Kaona Player »), private, empty. -> its urn.
+        /// depuis Kaolu Player »), private, empty. -> its urn.
         async createPlaylist(name) {
             const p = await call('/playlists', { method: 'POST', body: { playlist: { title: String(name), sharing: 'private' } } });
             if (!p) throw new Error(t('soundcloud.notFound'));

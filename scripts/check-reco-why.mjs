@@ -621,21 +621,13 @@ export async function recoWhyTests(test) {
         assert.match(info[0], /\.np-ctx\.is-why \.np-ctx__k::after$/);
     });
 
-    await test('Creuser / Dig (30 nov.): DigDeeper opened on the song, its own page first, else artist and title; no Comparer any more', async () => {
-        const { digDeeperUrl } = await import('../src/app/dig.js');
-        const q = (u) => decodeURIComponent(new URL(u).searchParams.get('q'));
-        assert.equal(q(digDeeperUrl({ title: 'Fly', artist: 'Uppermost' })), 'Uppermost Fly');
-        assert.equal(new URL(digDeeperUrl({ title: 'Fly', artist: 'Uppermost' })).origin + new URL(digDeeperUrl({ title: 'Fly', artist: 'Uppermost' })).pathname, 'https://digdeeper.fm/similar');
-        assert.equal(q(digDeeperUrl({ title: 'Fly', artist: 'Uppermost, Lemaitre', permalink: 'https://soundcloud.com/uppermost/fly' })), 'https://soundcloud.com/uppermost/fly', 'the very song');
-        assert.equal(q(digDeeperUrl({ title: 'Kerala (Edit)', artist: 'Bonobo feat. X', pageUrl: 'https://open.spotify.com/track/1' })), 'Bonobo Kerala (Edit)', 'a Spotify page is not read by DigDeeper; the first artist');
-        assert.equal(q(digDeeperUrl({ title: 'Yesterday (Remastered 2009)', artist: 'The Beatles' })), 'The Beatles Yesterday');
-        assert.equal(digDeeperUrl({ artist: 'Nobody' }), null);
-        assert.equal(digDeeperUrl(null), null);
+    await test('no song is sent to another site to find the ones like it: the app’s own page does', () => {
         const root = new URL('../', import.meta.url);
-        assert.ok(!existsSync(new URL('src/app/compare-view.js', root)), 'the Comparer page is gone');
+        for (const f of ['src/app/dig.js', 'src/app/compare-view.js']) assert.ok(!existsSync(new URL(f, root)), f);
         const mobile = readFileSync(new URL('src/app/mobile.js', root), 'utf8');
-        assert.equal((mobile.match(/tr\('dig\.title'\)/g) || []).length, 2, 'in the song sheet and the now-playing sheet');
-        assert.ok(!/compare\./.test(mobile) && !/'\/compare/.test(readFileSync(new URL('src/app/app.js', root), 'utf8')));
+        assert.equal((mobile.match(/tr\('mobile\.sheet\.similar'\)/g) || []).length, 2, 'in the song sheet and the now-playing sheet');
+        assert.equal((mobile.match(/\.\.\.voteItems\(t, a\)/g) || []).length, 2, 'the two thumbs, in both too');
+        assert.ok(!/digdeeper/i.test(mobile) && !/'\/compare/.test(readFileSync(new URL('src/app/app.js', root), 'utf8')));
     });
 
     setLangSetting(lang);

@@ -1,4 +1,4 @@
-/* La passerelle (passerelle.js) : un seul écran, par-dessus l'appli, qui renvoie vers Kaona Player. */
+/* La passerelle (passerelle.js) : un seul écran, par-dessus l'appli, qui renvoie vers Kaolu Player. */
 .kv-passerelle-open,
 .kv-passerelle-open body {
     overflow: hidden;

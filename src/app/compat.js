@@ -5,6 +5,7 @@
 // (GET /v1/compat/:handle, /v1/compat/lastfm/:name) three at a time, each person once while the app is open
 // (social-a-core.js createCompatAsker). Nothing in common, nothing to compare, a server without the route: no pill.
 
+import { LASTFM_LINK } from './lastfm-link.js';
 import { h } from './dom.js';
 import { t } from './i18n.js';
 // profile-view.js imports this file too: its helpers are used inside functions only (no cycle at load).
@@ -76,7 +77,7 @@ export function openCompatSheet(who, c, { go = () => {}, library = null, platfor
     };
     const artists = a.hidden ? note(t('compat.hiddenStats', { name }))
         : a.shared.length ? h('div', { class: 'sa-sheet__artists' }, a.shared.map(bubble))
-            : !a.mine ? note(t('compat.needLastfm'))
+            : !a.mine ? note(t(LASTFM_LINK ? 'compat.needLastfm' : 'compat.noArtists'))
                 : !a.theirs ? note(t('compat.theirNone', { name }))
                     : note(t('compat.noArtists'));
 

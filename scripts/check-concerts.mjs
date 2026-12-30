@@ -190,7 +190,7 @@ export async function concertsTests(test) {
         assert.deepEqual(JSON.parse(sent[0].init.body), { lat: 48.85, lng: 2.35, radiusKm: 200, artists: ['Justice'] });
         await kaona.signOut().catch(() => {});
         await assert.rejects(() => kaona.concerts({ lat: 1, lng: 2, artists: [] }));
-        // The place and the radius follow the Kaona ID; no secret goes with them.
+        // The place and the radius follow the Kaolu Account; no secret goes with them.
         assert.ok(SHARED_SETTINGS.includes('concerts:place') && SHARED_SETTINGS.includes('concerts:radius'));
         assert.ok(!SHARED_SETTINGS.includes('concerts:seen') && !SHARED_SETTINGS.includes('concerts:kept'), 'what this device saw stays on it');
     });

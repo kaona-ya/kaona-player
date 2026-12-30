@@ -21,6 +21,7 @@ export const isMac = (platform) => !!platform && platform.os === 'macos';
  *  text, not keys); « + » only joins them. A phrase without those separators is one piece. */
 export function keyParts(text) {
     const out = [];
+    if (String(text || '').trim() === '/') return [{ key: '/' }];
     for (const piece of String(text || '').split(/\s\+\s|(\s[/–]\s)/)) {
         if (piece === undefined || piece === '') continue;
         const sep = piece.trim();
@@ -34,8 +35,14 @@ export function keyElements(text) {
     return keyParts(text).map((p) => (p.key ? h('kbd', null, p.key) : h('span', { class: 'keys__sep' }, p.text)));
 }
 
+/** Ctrl and Shift, written the way this language's keyboards do. */
+export function keyWords() {
+    const [ctrl = 'Ctrl', shift = 'Shift'] = String(t('shortcutsHelp.miniKeys')).split(' + ');
+    return { ctrl, shift };
+}
+
 export function shortcutList({ desktop, mac = false }) {
-    const mod = mac ? '⌘' : 'Ctrl';
+    const mod = mac ? '⌘' : keyWords().ctrl;
     return [
         [t('shortcutsHelp.space'), t('shortcutsHelp.playPause')],
         ['← / →', t('shortcutsHelp.seek')],
@@ -98,9 +105,18 @@ export function handleYoutubeSeekKey(p, key, { shiftKey = false, memory = null }
     return false;
 }
 
+/** The level « M » gives back, shared by every way to mute. */
+export const volumeMemory = { lastVolume: 0.8 };
+/** The volume, a step louder or softer, with the kit's square that shows it. */
+export function stepVolume(p, by) {
+    const v = Number(p.state().volume);
+    const next = Math.max(0, Math.min(1, Math.round(((Number.isFinite(v) ? v : 1) + by) * 10) / 10));
+    p.setVolume(next);
+    volumeHud(next);
+}
+
 export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
     let veil = null;
-    const volMemory = { lastVolume: 0.8 };
     let prevFocus = null;
     const close = () => {
         if (!veil) return;
@@ -145,7 +161,7 @@ export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
         const interactive = tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || (e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button');
         if (e.key === ' ' && !mod && !interactive) { e.preventDefault(); p.toggle(); return; }
         if (!mod) {
-            if (handleYoutubeSeekKey(p, e.key, { shiftKey: e.shiftKey, memory: volMemory })) {
+            if (handleYoutubeSeekKey(p, e.key, { shiftKey: e.shiftKey, memory: volumeMemory })) {
                 e.preventDefault();
             }
             return;
@@ -154,12 +170,7 @@ export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
         else if (e.key === 'ArrowLeft') { e.preventDefault(); p.prev(); }
         else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
-            const v = Number(p.state().volume);
-            const now = Number.isFinite(v) ? v : 1;
-            const next = Math.max(0, Math.min(1, Math.round((now + (e.key === 'ArrowUp' ? 0.1 : -0.1)) * 10) / 10));
-            p.setVolume(next);
-            // Kaona Kit 1.2.0 (s6·b2): the glass square, no sound.
-            volumeHud(next);
+            stepVolume(p, e.key === 'ArrowUp' ? 0.1 : -0.1);
         }
     });
 }

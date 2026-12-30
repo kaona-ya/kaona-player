@@ -54,7 +54,7 @@ function originVideoProblem(item) {
  * - 'hls' : préparé par le serveur (Jellyfin, à 10 fois le temps réel au plus : le reste, TrueHD, DTS, une
  *   qualité réduite, Dolby Vision 5 et 7…).
  * `item` : ce que dit inspectMediaStreams ; `audio` : la piste choisie ; `convert` : l'appareil sait refaire le
- * fichier (Kaona Player sur iPhone). Rend la piste gardée (`audio`) : une autre de la même langue en Dolby
+ * fichier (Kaolu Player sur iPhone). Rend la piste gardée (`audio`) : une autre de la même langue en Dolby
  * Digital quand la choisie ne se lit pas (`swappedFrom` : la choisie), et pourquoi (`reason`, pour le journal).
  */
 export function offlineRoute(item, { quality = 'original', audio = null, convert = true } = {}) {

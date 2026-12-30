@@ -1,0 +1,397 @@
+/* Kaolu Player on a computer: one sheet (html.k-sheet, desk-layout.js; the bar at the top and the measures it shares with
+   Video are in player/sheet-bar.css). The bars at the top and on both sides melt into the window; only the page and the
+   player's bar are laid on it. Radii: 20 px for what is laid, 16 px for a card, 12 px for what is pressed.
+   Imported last: `:not(#_)` only weighs, so that each rule comes over the look and the theme chosen. */
+html.k-sheet {
+    --ks-side: 216px;
+    --ks-pan: var(--fpanel-w, 296px);
+    /* The player's bar: 76 px, 8 px from the window's edge. */
+    --k-bar-h: 84px;
+    --fpanel-top: var(--ks-top);
+}
+@media (max-width: 1330px) { html.k-sheet { --ks-side: 188px; --ks-pan: var(--fpanel-w, 280px); } }
+
+/* ── The three rows and the page ─────────────────────────────────────────────────────────────────── */
+html.k-sheet:not(#_) .kaona { grid-template-rows: var(--ks-top) minmax(0, 1fr) auto; }
+html.k-sheet:not(#_) .kaona .kaona__main {
+    margin: 0 8px 8px; padding: 24px; border-radius: 20px; background: rgba(var(--ks-ink), .035); box-shadow: var(--ks-rim);
+    transition: margin .32s var(--ks-ease);
+}
+/* The page's scroll bar stops before the rounded corners. No scrollbar-width here: theme.css draws the bar. */
+html.k-sheet:not(#_) .kaona .kaona__main::-webkit-scrollbar-track { margin: 18px 0; }
+html.k-sheet[data-theme="light"]:not(#_) .kaona .kaona__main { background: rgba(255, 255, 255, .55); }
+html.k-sheet.has-plpanel:not(.is-settings-route):not(#_) .kaona .kaona__main { margin-inline-start: calc(var(--ks-side) + 16px); }
+html.k-sheet.has-fpanel:not(.is-settings-route):not(#_) .kaona .kaona__main { margin-inline-end: calc(var(--ks-pan) + 16px); }
+html.k-sheet:is(.is-side-resizing, .is-fpanel-resizing):not(#_) .kaona .kaona__main { transition: none; }
+html.k-sheet:not(#_) .page__title { font-size: 26px; font-weight: 650; line-height: 38px; letter-spacing: -.015em; }
+html.k-sheet:not(#_) .page__head { align-items: center; }
+
+/* ── The bar at the top ──────────────────────────────────────────────────────────────────────────── */
+html.k-sheet:not(#_) .kaona__side {
+    height: 52px; margin: 8px 8px 0; gap: 8px; padding: 0; padding-inline: 12px calc(var(--ks-win, 0px) + 12px);
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0;
+}
+/* Its strip along the window's edge moves the window too. */
+html.k-sheet:not(#_) .kaona__side > .nav { position: relative; flex: 1 1 auto; gap: 0; height: 38px; margin: 0; padding: 0; overflow: visible; }
+html.k-sheet:not(#_) .kaona__side > .nav > .nav__item {
+    height: 38px; width: auto; padding: 0 13px; border-radius: 10px; font-size: 14px; font-weight: 550; line-height: 38px; letter-spacing: 0;
+    color: var(--ks-muted); background: none; box-shadow: none; transition: color .18s;
+}
+html.k-sheet:not(#_) .kaona__side > .nav > .nav__item:is(:hover, :focus-visible, .is-active, [aria-expanded="true"]) { color: var(--ks-fg); background: none; }
+html.k-sheet:not(#_) .kaona__side > .nav > .nav__item::after { content: none; }
+html.k-sheet:not(#_) .kaona__side > .nav > .nav__item .nav__label { flex: none; overflow: visible; }
+html.k-sheet:not(#_) .desk-caret { margin-inline-start: -4px; }
+html.k-sheet:not(#_) .desk-right { gap: 8px; height: 38px; margin-inline-start: auto; }
+html.k-sheet:not(#_) .desk-right .side__foot { width: 34px; height: 34px; }
+html.k-sheet:not(#_) .desk-right .side__foot .nav__icon { display: block; width: 16px; height: 16px; filter: none; }
+html.k-sheet:not(#_) .desk-menu.is-open {
+    width: 220px; padding: 5px; border: 0; border-radius: 14px; background: var(--ks-menu);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .08), 0 18px 40px -14px rgba(0, 0, 0, .6);
+}
+html.k-sheet:not(#_) .desk-menu.is-open .nav__item { height: 34px; padding: 0 10px; border-radius: 10px; }
+html.k-sheet:not(#_) .update-banner { top: calc(var(--ks-top) + 8px); }
+@media (max-width: 1330px) {
+    html.k-sheet:not(#_) .kaona__side { gap: 6px; }
+    html.k-sheet:not(#_) .kaona__side > .nav > .nav__item { padding: 0 8px; font-size: 13.5px; }
+    html.k-sheet .ks-brand { margin-inline-end: 8px; }
+    html.k-sheet .ks-search.is-open { width: 200px; }
+}
+@media (max-width: 1230px) {
+    html.k-sheet .ks-brand { gap: 8px; }
+    html.k-sheet .ks-brand__name { display: none; }
+    html.k-sheet .ks-brand__chev { margin-inline-start: 0; }
+}
+
+/* ── The bar on the left: the playlists, in folders ───────────────────────────────────────────────── */
+html.k-sheet:not(#_) .plpanel {
+    top: var(--ks-top); inset-inline-start: 8px; bottom: calc(var(--k-bar-h) + 8px); width: var(--ks-side); z-index: 28; gap: 2px; padding: 0 0 8px;
+    border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; transition: width .32s var(--ks-ease);
+}
+html.k-sheet.is-side-resizing:not(#_) .plpanel { transition: none; }
+html.k-sheet.is-settings-route:not(#_) .plpanel { visibility: hidden; }
+/* Its two sides, on the line of the right panel's tabs and drawn as they are (.fpanel__tabs below). */
+html.k-sheet:not(#_) .plpanel > .plpanel__tabs.plpanel__tabs { flex: none; grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr); width: auto; margin: 0 8px 12px; }
+html.k-sheet:not(#_) .plpanel__tabs > button[hidden] { display: none; }
+html.k-sheet:not(#_) .plpanel > .plpanel__tabs.plpanel__tabs.is-alone { display: block; padding: 0 10px; background: none; box-shadow: none; text-align: start; }
+html.k-sheet:not(#_) .plpanel__tabs.is-alone > .k-seg__th { display: none; }
+html.k-sheet:not(#_) .plpanel__tabs > button.is-drop-in { color: var(--ks-fg); background: color-mix(in srgb, var(--ks-acc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 55%, transparent); }
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="playlists"] .nav__fold[data-fold-key="radios"],
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="radios"] :is(.nav__fold:not([data-fold-key="radios"]), .nav__demo, .plpanel__frow, .nav__folder) { display: none; }
+html.k-sheet:not(#_) .plpanel__body { padding: 0 8px; scrollbar-width: none; }
+html.k-sheet:not(#_) .plpanel__body::-webkit-scrollbar { display: none; }
+html.k-sheet:not(#_) .plpanel__list { gap: 2px; overflow: visible !important; }
+html.k-sheet:not(#_) .plpanel .nav__folds { display: flex; flex-direction: column; gap: 2px; }
+html.k-sheet:not(#_) .plpanel .nav__chev { display: none; }
+html.k-sheet:not(#_) .plpanel__frow { gap: 0; border-radius: 12px; }
+html.k-sheet:not(#_) .plpanel__frow:is(:hover, :focus-within) { background: rgba(var(--ks-ink), .045); }
+html.k-sheet:not(#_) .plpanel .nav__folder {
+    flex: 1 1 auto; width: 100%; min-width: 0; height: 36px; gap: 10px; padding: 0 10px; border-radius: 12px;
+    color: var(--ks-muted); font-size: 14px; font-weight: 500; line-height: 20px; transition: color .18s, background .18s;
+}
+html.k-sheet:not(#_) .plpanel .nav__folder:hover { color: var(--ks-fg); }
+html.k-sheet:not(#_) .plpanel .nav__folder .nav__count { color: var(--ks-dim); font-size: 12px; font-weight: 400; transition: opacity .18s; }
+/* « + » takes the place of the count under the pointer, above it: once faded, the count is a layer of its own, and took the click. */
+html.k-sheet:not(#_) .plpanel__plus { width: 24px; height: 24px; margin-inline: -34px 10px; border: 0; background: none; position: relative; z-index: 1; }
+html.k-sheet:not(#_) .plpanel__plus:hover { background: var(--ks-glass-on); }
+html.k-sheet:not(#_) .plpanel__plus svg { width: 14px; height: 14px; }
+html.k-sheet:not(#_) .plpanel__frow:is(:hover, :focus-within) .nav__count { opacity: 0; }
+
+/* The marks: 24 px each, one quiet grey, clearer when the folder is open. Spotify's and SoundCloud's logos are never
+   greyed: white on a dark page, black on a light one (attribution.css). */
+html.k-sheet:not(#_) .plpanel .nav__folder > .nav__mark {
+    width: 24px; height: 24px; display: grid; grid-template: 24px / 24px; place-items: center; color: color-mix(in srgb, var(--ks-fg) 58%, transparent); transition: color .18s;
+}
+html.k-sheet:not(#_) .plpanel .nav__folder:is(:hover, .is-open) > .nav__mark { color: color-mix(in srgb, var(--ks-fg) 82%, transparent); }
+html.k-sheet:not(#_) .plpanel .nav__folder > .nav__mark svg { display: block; width: 20px; height: 20px; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .sp-mark { color: #fff; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .sp-mark svg { width: auto; height: 21px; transform: translateY(.5px); }
+html.k-sheet:not(#_) .plpanel .nav__folder > .sc-mark { color: #fff; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .sc-mark svg { width: 30px; height: 13.5px; }
+html.k-sheet[data-theme="light"]:not(#_) .plpanel .nav__folder > :is(.sp-mark, .sc-mark) { color: #000; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .jf-mark svg { width: 24px; height: 24px; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .jf-mark [fill^="url"] { fill: currentColor; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .jf-mark [stroke^="url"] { stroke: currentColor; }
+html.k-sheet:not(#_) .plpanel .nav__folder > .nav__mark--orb::before {
+    content: ""; width: 26px; height: 26px; margin: -1px; background: currentColor;
+    -webkit-mask: url("../orb.png") center / contain no-repeat; mask: url("../orb.png") center / contain no-repeat;
+}
+html.k-sheet:not(#_) .plpanel .nav__folder > .nav__mark--orb { background: none; }
+
+/* What a folder holds: a thin line from under its mark down to its last row, the rows a step after it. A folder inside
+   a folder does the same one step further: its icon (or its chevron) stands 46 px in, 24 px of step, the line 22 px in. */
+html.k-sheet:not(#_) .plpanel .nav__group { position: relative; margin: 0; padding: 0; border: 0; gap: 0; }
+html.k-sheet:not(#_) .plpanel .nav__group:not(.nav__group--shelf)::before {
+    content: ""; position: absolute; inset-inline-start: 21.5px; top: 1px; bottom: 5px; width: 1px; border-radius: 1px; background: rgba(var(--ks-ink), .15); pointer-events: none;
+}
+html.k-sheet:not(#_) .plpanel :is(.nav__group--tree, .nav__group--radios) { margin-inline-start: 24px; }
+html.k-sheet:not(#_) .plpanel .nav__item {
+    height: 32px; gap: 8px; padding-block: 0; padding-inline: 38px 10px; border-radius: 12px; color: var(--ks-muted); font-size: 13.5px; font-weight: 450; line-height: 20px; transition: color .18s, background .18s;
+}
+html.k-sheet:not(#_) .plpanel .nav__item:is(:hover, :focus-visible) { background: rgba(var(--ks-ink), .045); color: var(--ks-fg); }
+html.k-sheet:not(#_) .plpanel .nav__item[data-path="/liked"] { background: none; box-shadow: none; }
+html.k-sheet:not(#_) .plpanel .nav__item[data-path="/liked"]:hover { background: rgba(var(--ks-ink), .045); }
+html.k-sheet:not(#_) .plpanel .nav__item.is-active { background: rgba(var(--ks-ink), .075); color: var(--ks-fg); }
+html.k-sheet:not(#_) .plpanel .nav__item--sub:not(.nav__radio) > :is(.nav__mark, .nav__icon) { display: none; }
+html.k-sheet:not(#_) .plpanel .nav__tfold { gap: 8px; }
+html.k-sheet:not(#_) .plpanel .nav__tfold > small { color: var(--ks-dim); font-size: 12px; font-weight: 400; }
+html.k-sheet:not(#_) .plpanel .nav__subfold .nav__chev { display: block; width: 6px; height: 6px; margin: 0 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); font-size: 0; }
+html.k-sheet:not(#_) .plpanel .nav__subfold.is-open .nav__chev { transform: translateY(-1px) rotate(45deg); }
+html.k-sheet:not(#_) .plpanel .nav__radio { height: 40px; }
+/* The radios' side: each kind of music is a folder of the bar itself, its icon where the other side has its marks. */
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="radios"] [data-fold-key="radios"] > .nav__group::before { display: none; }
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="radios"] :is(.nav__subfoldbox > .nav__subfold, .nav__group--shelf > .nav__item, .plpanel__addone) { height: 36px; gap: 14px; padding-inline-start: 14px; font-weight: 500; }
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="radios"] .nav__group--shelf > .nav__item { gap: 12px; padding-inline-start: 12px; }
+html.k-sheet:not(#_):not(.k-rail) .plpanel[data-side="radios"] .nav__group--radios { margin-inline-start: 0; }
+html.k-sheet:not(#_) .plpanel .plpanel__addone { color: var(--ks-dim); }
+html.k-sheet:not(#_) .plpanel .plpanel__addone > .icon { flex: none; display: grid; line-height: 0; }
+/* A narrow bar: the station's name first, its style is the folder's anyway. */
+html.k-sheet:not(#_) .plpanel__list { container: k-side / inline-size; }
+@container k-side (max-width: 239px) { html.k-sheet:not(#_) .plpanel .nav__radiogenre { display: none; } }
+html.k-sheet:not(#_) .plpanel .nav__demo .nav__item { padding-inline-start: 10px; }
+
+html.k-sheet:not(#_) .plpanel__grip { position: absolute; inset-inline-end: -8px; top: 14px; bottom: 14px; width: 9px; cursor: col-resize; touch-action: none; outline: 0; }
+html.k-sheet:not(#_) .plpanel__grip:is(:hover, :focus-visible) { background: linear-gradient(var(--ks-acc), var(--ks-acc)) center / 1px 100% no-repeat; opacity: .6; }
+html.k-sheet.is-side-resizing, html.k-sheet.is-side-resizing * { cursor: col-resize !important; user-select: none; }
+
+/* Folded: a rail of the marks, 38 px each, the name beside them under the pointer. */
+html.k-sheet.k-rail:not(#_) .plpanel > .plpanel__tabs, html.k-sheet.k-rail:not(#_) .plpanel .nav__folder > :is(.nav__label, .nav__count),
+html.k-sheet.k-rail:not(#_) .plpanel :is(.nav__group, .nav__subfoldbox, .nav__add, .nav__demo) { display: none; }
+html.k-sheet.k-rail:not(#_) .plpanel .nav__folder { width: 38px; height: 38px; padding: 0; justify-content: center; }
+html.k-sheet.k-rail:not(#_) .plpanel .nav__folder:hover { background: rgba(var(--ks-ink), .075); }
+
+/* ── The player's bar: its own look, inset like the page ──────────────────────────────────────────── */
+html.k-sheet:not(#_) .kaona__bar { margin: 0 8px 8px; padding-bottom: 0; border-top: 0; border-radius: 20px; }
+html.k-sheet:not(#_) .kaona__bar.mu-bar { min-height: 76px; }
+html.k-sheet[data-look="kaona"]:not(#_) .kaona__bar { background: rgba(var(--ks-ink), .042); box-shadow: var(--ks-rim); }
+
+@media (max-width: 860px) {
+    html.k-sheet.has-plpanel:not(#_) .kaona .kaona__main { margin-inline-start: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { html.k-sheet:not(#_) :is(.plpanel, .kaona .kaona__main), html.k-sheet:not(#_) .sw--side :is(.sw-card__words, .sw-acts, .sw-card__play, .sw-undo), html.k-sheet:not(#_) .sw--side .sw-card::before { transition: none !important; } }
+html.kaona-calm.k-sheet:not(#_) :is(.plpanel, .kaona .kaona__main) { transition: none; }
+
+/* ── Home: the carousel and the day's card on one row, then what was played lately ─────────────────── */
+html.k-sheet:not(#_) .page--home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 16px; }
+html.k-sheet:not(#_) .page--home > * { grid-column: 1 / -1; margin: 0; }
+html.k-sheet:not(#_) .page--home:has(> .desk-hero):has(> .sw.sw--side:not([hidden])) { grid-template-columns: minmax(0, 1fr) 262px; }
+html.k-sheet:not(#_) .page--home:has(> .sw.sw--side:not([hidden])) > .desk-hero { grid-column: 1; grid-row: 1; }
+html.k-sheet:not(#_) .page--home:has(> .desk-hero) > .sw.sw--side:not([hidden]) { grid-column: 2; grid-row: 1; }
+/* Wide enough (views.js recentShelf): what was played lately in a small grid beside them, its title for screen readers. */
+html.k-sheet:not(#_) .page--home.is-beside { grid-template-columns: minmax(0, 1fr) clamp(340px, 32%, 520px); }
+html.k-sheet:not(#_) .page--home.is-beside:has(> .sw.sw--side:not([hidden])) { grid-template-columns: minmax(0, 1fr) 262px clamp(340px, 32%, 520px); }
+html.k-sheet:not(#_) .page--home.is-beside > .desk-hero { grid-column: 1; grid-row: 1; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent { grid-column: -2; grid-row: 1; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent > .section__title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent > .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; height: 262px; overflow: visible; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile { height: auto; min-height: 0; gap: 11px; padding: 0; padding-inline-end: 10px; border: 0; border-radius: 12px; background: rgba(var(--ks-ink), .045); box-shadow: none; container-type: normal; transition: background .15s; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile[hidden] { display: none; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile:is(:hover, :focus-visible) { background: rgba(var(--ks-ink), .085); }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile__art { flex: none; display: grid; place-items: center; width: 59.5px; height: 100%; aspect-ratio: auto; margin: 0; border-radius: 0; font-size: 18px; object-fit: cover; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile__txt { flex: 1 1 0; min-width: 0; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent :is(.tile__title, .tile__sub) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile__title { font-size: 13px; font-weight: 600; line-height: 18px; }
+html.k-sheet:not(#_) .page--home.is-beside > .home__recent .tile__sub { color: var(--ks-dim); font-size: 12px; font-weight: 400; line-height: 16px; }
+html.k-sheet:not(#_) .page--home .section__title { margin: 0; color: var(--ks-fg); font-size: 15px; font-weight: 600; line-height: 22px; letter-spacing: 0; }
+html.k-sheet:not(#_) .page--home > * > .section__title { margin-bottom: 12px; }
+html.k-sheet:not(#_) .page--home .home__shelf-head { align-items: center; margin-bottom: 12px; }
+
+html.k-sheet[data-desk-layout='a']:not(#_) .page--home > .desk-hero { height: 262px; min-height: 0; padding: 0; border-radius: 16px; }
+html.k-sheet[data-desk-layout='a']:not(#_) .page--home > .desk-hero:not(.desk-hero--carousel) { align-items: center; padding: 0 32px; }
+html.k-sheet:not(#_) .desk-hero--carousel :is(.desk-hero__track) { height: 100%; min-height: 0; }
+/* The words and the covers in the middle of the height; the dots, at the foot, do not count in it. */
+/* 54 px at each side: as much between a chevron (18 px wide, 18 px from the edge) and the words as before it. */
+html.k-sheet:not(#_) .desk-hero__arrow { width: 34px; height: 64px; margin-top: -32px; border: 0; border-radius: 10px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: rgba(255, 255, 255, .5); transition: color .15s, opacity .18s; }
+html.k-sheet:not(#_) .desk-hero__arrow:is(:hover, :focus-visible) { background: none; color: #fff; }
+html.k-sheet:not(#_) .desk-hero__arrow svg { width: 18px; height: 18px; stroke-width: 1.6; }
+html.k-sheet:not(#_) .desk-hero__slide { align-items: center; gap: 24px; padding: 0 54px; }
+html.k-sheet:not(#_) .desk-hero__txt small { color: rgba(255, 255, 255, .78); font-size: 12px; font-weight: 400; letter-spacing: 0; line-height: 18px; text-transform: none; }
+html.k-sheet:not(#_) .desk-hero__txt h1 { margin: 4px 0; font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+html.k-sheet:not(#_) .desk-hero__txt p { margin-bottom: 18px; color: rgba(255, 255, 255, .84); font-size: 14px; line-height: 20px; }
+html.k-sheet:not(#_) .desk-hero__acts { gap: 8px; }
+html.k-sheet:not(#_) :is(.desk-hero__go, .desk-hero__see) {
+    display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 15px; border: 0; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 500;
+    background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13), inset 0 1px 0 rgba(255, 255, 255, .14); transition: background .18s;
+}
+html.k-sheet:not(#_) :is(.desk-hero__go, .desk-hero__see):hover { background: rgba(255, 255, 255, .2); }
+html.k-sheet:not(#_) .desk-hero__art { width: 166px; height: 166px; border-radius: 16px; box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .55); }
+html.k-sheet:not(#_) .desk-hero__art.desk-hero__art--crate { width: 244px; height: 244px; border-radius: 0; box-shadow: none; }
+/* A narrow poster (a small window, the bar on the right open): a smaller picture, then its words alone. */
+html.k-sheet:not(#_) .desk-hero--carousel { container: k-hero / inline-size; }
+@container k-hero (max-width: 690px) {
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__slide { gap: 14px; }
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__art { width: 140px; height: 140px; }
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__art--crate { width: 186px; height: 186px; }
+}
+@container k-hero (max-width: 540px) {
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__slide { gap: 10px; padding: 0 42px; }
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__art { width: 110px; height: 110px; }
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__art--crate { width: 142px; height: 142px; }
+    html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__txt h1 { font-size: 22px; }
+    html.k-sheet:not(#_) .desk-hero--carousel :is(.desk-hero__go, .desk-hero__see) { gap: 7px; padding: 0 12px; }
+}
+@container k-hero (max-width: 450px) { html.k-sheet:not(#_) .desk-hero--carousel .desk-hero__art { display: none; } }
+html.k-sheet:not(#_) .desk-hero__dots { left: 0; right: 0; bottom: 14px; justify-content: center; }
+
+/* The day's card, as tall as the carousel; its buttons in a row at its foot. */
+html.k-sheet:not(#_) .sw--side :is(.sw-one, .sw-pile, .sw-done) { height: 262px; aspect-ratio: auto; }
+html.k-sheet:not(#_) .sw--side .sw-card__words { top: 12px; left: 14px; max-width: calc(100% - 28px); }
+html.k-sheet:not(#_) .sw--side .has-undo .sw-card__words { max-width: calc(100% - 80px); }
+html.k-sheet:not(#_) .sw--side .sw-card__title { font-weight: 650; line-height: 20px; }
+html.k-sheet:not(#_) .sw--side .sw-acts { left: calc(50% - 111px); right: auto; bottom: 34px; gap: 8px; }
+/* « Annuler », on the play button's column, the same size and the same glass. */
+html.k-sheet:not(#_) .sw--side .sw-undo { position: absolute; top: 12px; right: auto; left: calc(50% + 73px); padding: 0; }
+html.k-sheet:not(#_) .sw--side .sw-card__play { left: calc(50% + 73px); right: auto; bottom: 34px; }
+html.k-sheet:not(#_) .sw--side :is(.sw-mini, .sw-card__play, .sw-undo) {
+    width: 38px; height: 38px; overflow: hidden; border: 0; border-radius: 12px; color: #fff; background: rgba(18, 18, 26, .5); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .45);
+}
+html.k-sheet:not(#_) .sw--side :is(.sw-mini, .sw-card__play, .sw-undo)::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: rgba(18, 18, 26, .46); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 1px 0 rgba(255, 255, 255, .2); transition: background .18s;
+}
+html.k-sheet:not(#_) .sw--side :is(.sw-mini, .sw-card__play, .sw-undo):hover::before { background: rgba(18, 18, 26, .32); }
+html.k-sheet:not(#_) .sw--side :is(.sw-mini, .sw-card__play, .sw-undo) .sw-ico { position: relative; z-index: 2; width: 16px; height: 16px; filter: none; }
+html.k-sheet:not(#_) .sw--side .sw-ring { display: none; }
+/* The bar has its own line under the buttons, clear of them and of the card's round corners. */
+html.k-sheet:not(#_) .sw--side .sw-seek { left: calc(50% - 111px); right: calc(50% - 111px); bottom: 9px; height: 16px; }
+html.k-sheet:not(#_) .sw--side .sw-seek__bar { height: 16px; }
+html.k-sheet:not(#_) .sw--side .sw-say { bottom: 82px; }
+.sw-frost { position: absolute; max-width: none; pointer-events: none; }
+/* The cover alone until the pointer (or the keyboard) is on it. */
+@media (hover: hover) {
+    html.k-sheet:not(#_) .sw--side :is(.sw-card__words, .sw-acts, .sw-card__play, .sw-undo), html.k-sheet:not(#_) .sw--side .sw-card::before { transition: opacity .2s; }
+    html.k-sheet:not(#_) .sw--side:not(:hover, :focus-within) :is(.sw-card__words, .sw-acts, .sw-card__play, .sw-undo, .sw-seek), html.k-sheet:not(#_) .sw--side:not(:hover, :focus-within) .sw-card::before { opacity: 0; }
+}
+html:not(.k-sheet) .sw-frost, .sw:not(.sw--side) .sw-frost { display: none; }
+
+/* What was played lately: covers, their name, who plays it. */
+html.k-sheet:not(#_) .tiles.tiles--covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); grid-template-rows: none; gap: 16px; overflow: visible; }
+html.k-sheet:not(#_) .tiles--covers > .tile {
+    display: block; height: auto; min-width: 0; padding: 0; overflow: visible; border: 0; border-radius: 12px; background: none; box-shadow: none; text-align: start; container-type: normal;
+}
+html.k-sheet:not(#_) .tiles--covers > .tile[hidden] { display: none; }
+html.k-sheet:not(#_) .tiles--covers .tile__art { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 1; margin: 0 0 9px; border-radius: 12px; font-size: 30px; transition: filter .18s; }
+html.k-sheet:not(#_) .tiles--covers > .tile:hover img.tile__art { filter: brightness(1.08); }
+html.k-sheet:not(#_) .tiles--covers .tile__txt { display: block; padding: 0; min-width: 0; }
+html.k-sheet:not(#_) .tiles--covers :is(.tile__title, .tile__sub) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; }
+html.k-sheet:not(#_) .tiles--covers .tile__title { font-weight: 600; }
+html.k-sheet:not(#_) .tiles--covers .tile__sub { color: var(--ks-dim); font-weight: 400; }
+
+/* Every shelf's cards the same way: no box around a cover. */
+html.k-sheet:not(#_) .page--home .home__shelf .card { padding: 0; border: 0; background: none; box-shadow: none; }
+html.k-sheet:not(#_) .page--home .home__shelf .card .card__title { margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 20px; }
+html.k-sheet:not(#_) .page--home .home__shelf .card .card__sub { color: var(--ks-dim); font-size: 13px; line-height: 18px; }
+html.k-sheet:not(#_) .page--home .home__shelf .card .card__art { border-radius: 12px; }
+html.k-sheet:not(#_) .page--home .grid { gap: 16px; }
+
+/* ── The bar on the right: the queue, the history, the friends ────────────────────────────────────── */
+html.k-sheet:not(#_) .fpanel {
+    top: var(--ks-top); inset-inline-end: 8px; bottom: calc(var(--k-bar-h) + 8px); width: var(--ks-pan); z-index: 28; gap: 0; padding: 0; border: 0; border-radius: 0;
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; overflow: hidden;
+}
+html.k-sheet:not(#_) .fpanel__head { flex: none; height: 36px; margin: 0 8px 14px; padding: 0; }
+html.k-sheet:not(#_) .fpanel__x { display: none; }
+html.k-sheet:not(#_) :is(.fpanel__tabs.fpanel__tabs, .plpanel__tabs.plpanel__tabs) {
+    position: relative; display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); flex: 1; gap: 0; box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 4px;
+    border: 0; border-radius: 14px; background: rgba(var(--ks-ink), .045); box-shadow: inset 0 0 0 1px var(--ks-line); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.k-sheet:not(#_) :is(.fpanel__tabs, .plpanel__tabs) > button { min-width: 0; height: 28px; padding: 0 4px; border-radius: 10px; color: var(--ks-muted); font-size: 12.5px; font-weight: 500; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.k-sheet:not(#_) :is(.fpanel__tabs, .plpanel__tabs) > button:is(:hover, .is-on) { color: var(--ks-fg); }
+html.k-sheet:not(#_) :is(.fpanel__tabs, .plpanel__tabs) > .k-seg__th { top: 4px; height: 28px; background: var(--ks-glass); box-shadow: var(--ks-edge); border-radius: 10px; }
+html.k-sheet:not(#_) .fpanel__body { padding: 0 8px 8px; scrollbar-width: none; scrollbar-gutter: auto; }
+html.k-sheet:not(#_) .fpanel__body::-webkit-scrollbar { display: none; }
+/* A group's name, then its lines of 52 px. */
+html.k-sheet:not(#_) .fpanel :is(.qlabel, .fpanel__sec, .hist-day__head, .ppl-title, .section__title) {
+    display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 6px 8px; color: var(--ks-dim); font-size: 12px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-transform: none;
+}
+html.k-sheet:not(#_) .fpanel .qlabel--src { margin-top: 8px; }
+/* The history in the panel: the day over its lines, each one the cover, the title and the time it was played. */
+html.k-sheet:not(#_) .fpanel :is(.hist-hint, .hist-note:empty) { display: none; }
+html.k-sheet:not(#_) .fpanel .hist-day { margin: 0; }
+html.k-sheet:not(#_) .fpanel .hist-day + .hist-day { margin-top: 10px; }
+html.k-sheet:not(#_) .fpanel .hist-day__head > .section__title { padding: 0; }
+html.k-sheet:not(#_) .fpanel .hist-day__n { font-size: 12px; line-height: 18px; opacity: .8; }
+html.k-sheet:not(#_) .fpanel .hist-foot { padding: 14px 0 18px; font-size: 12px; }
+html.k-sheet:not(#_) .fpanel__pane--history .row { display: flex; align-items: center; }
+html.k-sheet:not(#_) .fpanel__pane--history .row > .row__n { display: none; }
+html.k-sheet:not(#_) .fpanel__pane--history .row > .row__title { flex: 1 1 0; min-width: 0; }
+html.k-sheet:not(#_) .fpanel__pane--history .row > .row__time { flex: none; order: 9; min-width: 36px; font-size: 12px; text-align: end; font-variant-numeric: tabular-nums; }
+html.k-sheet:not(#_) .fpanel__pane--history .row > .row__like { flex: none; display: none; }
+html.k-sheet:not(#_) .fpanel__pane--history .row:is(:hover, :focus-within) > .row__like { display: grid; }
+/* The members to follow, folded or not from their own heading. */
+html.k-sheet:not(#_) .fpanel .ppl-title { margin-top: 12px; }
+html.k-sheet:not(#_) .fpanel .ppl-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; transition: color .15s; }
+html.k-sheet:not(#_) .fpanel .ppl-fold:hover { color: var(--ks-fg); }
+html.k-sheet:not(#_) .fpanel .ppl-fold svg { display: block; width: 12px; height: 12px; margin-inline-start: auto; transition: transform .18s; }
+html.k-sheet:not(#_) .fpanel .ppl-fold[aria-expanded='false'] svg { transform: rotate(-90deg); }
+html.k-sheet[dir='rtl']:not(#_) .fpanel .ppl-fold[aria-expanded='false'] svg { transform: rotate(90deg); }
+/* « Choisir la suite »: the name of the one playing, then one line of small marks. */
+html.k-sheet:not(#_) .reco-lanes { display: block; margin: 0; padding: 0 6px 8px; }
+html.k-sheet:not(#_) .reco-lanes__title { margin: 0; overflow: hidden; color: var(--ks-dim); font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+html.k-sheet:not(#_) .reco-lanes__chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; margin-inline-start: -6px; }
+html.k-sheet:not(#_) .reco-lane { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ks-dim); line-height: 0; transition: color .15s, background .15s; }
+html.k-sheet:not(#_) .reco-lane:hover { background: rgba(var(--ks-ink), .06); color: var(--ks-fg); }
+html.k-sheet:not(#_) .reco-lane.is-on { background: rgba(var(--ks-ink), .09); color: var(--ks-fg); }
+html.k-sheet:not(#_) .reco-lane svg { display: block; width: 16px; height: 16px; }
+html.k-sheet:not(#_) .reco-lanes__wait { margin: 2px 0 0; font-size: 12px; line-height: 18px; }
+html.k-sheet:not(#_) .fpanel .qlabel__src { color: var(--ks-dim); font-size: 12px; font-weight: 400; }
+html.k-sheet:not(#_) .qlabel__clear { flex: none; margin-inline-start: auto; padding: 4px 2px; border: 0; background: none; color: var(--ks-muted); font: inherit; font-weight: 500; line-height: 18px; cursor: pointer; }
+html.k-sheet:not(#_) .qlabel__clear:hover { color: var(--ks-fg); }
+html.k-sheet:not(#_) .fpanel .list { gap: 0; }
+html.k-sheet:not(#_) .fpanel .row { height: 52px; min-height: 52px; padding: 0 6px; gap: 11px; border: 0; border-radius: 12px; background: none; box-shadow: none; }
+html.k-sheet:not(#_) .fpanel .row:is(:hover, :focus-visible, .is-selected) { background: rgba(var(--ks-ink), .045); }
+html.k-sheet:not(#_) .fpanel .row__art { width: 38px; height: 38px; border-radius: 9px; }
+html.k-sheet:not(#_) .fpanel .row__title--art { gap: 11px; }
+html.k-sheet:not(#_) .fpanel .row__tt { line-height: 18px; }
+html.k-sheet:not(#_) .fpanel :is(.row__t, .row__name-t) { font-size: 13.5px; font-weight: 550; line-height: 18px; }
+html.k-sheet:not(#_) .fpanel .row.is-now .row__t { color: var(--ks-acc); }
+html.k-sheet:not(#_) .fpanel .row__title small { margin-top: 1px; color: var(--ks-dim); font-size: 12px; line-height: 16px; }
+html.k-sheet:not(#_) .fpanel__pane--queue .row__x { opacity: 0; transition: opacity .15s; }
+html.k-sheet:not(#_) .fpanel__pane--queue .row:is(:hover, :focus-within) .row__x { opacity: 1; }
+
+/* ── Digging: its page is laid inside the sheet, a hair in from the edge, so that nothing passes its round corners ── */
+html.k-sheet[data-theme="light"]:not(#_) .embed-host { background: #14121c; box-shadow: 0 0 0 24px #14121c; }
+
+/* ── « Fichiers locaux » ──────────────────────────────────────────────────────────────────────────── */
+html.k-sheet:not(#_) .page--local > .page__head { min-height: 38px; margin: 0; }
+html.k-sheet:not(#_) .page--local > .page__head .page__actions { display: flex; gap: 8px; margin-inline-start: auto; }
+html.k-sheet:not(#_) .page--local .btn.btn--ico, html.k-sheet:not(#_) .local-drop .btn {
+    display: inline-flex; align-items: center; gap: 9px; height: 38px; min-height: 38px; padding: 0 15px; border: 0; border-radius: 12px; color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge);
+    -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 13.5px; font-weight: 550; line-height: 20px;
+}
+html.k-sheet:not(#_) .page--local .btn.btn--ico:hover { background: var(--ks-glass-on); }
+html.k-sheet:not(#_) .page--local .btn.btn--ico :is(svg, .icon) { display: block; flex: none; margin: 0; }
+html.k-sheet:not(#_) .chips.tracks-tabs { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; width: 100%; height: 34px; margin: 14px 0 20px; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+html.k-sheet:not(#_) .tracks-tabs > .btn { height: 34px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 12px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ks-muted); font-size: 13.5px; font-weight: 550; line-height: 34px; }
+html.k-sheet:not(#_) .tracks-tabs > .btn:is(:hover, .is-on) { color: var(--ks-fg); }
+html.k-sheet:not(#_) .tracks-tabs > .btn.is-on { background: var(--ks-glass); box-shadow: var(--ks-edge); }
+html.k-sheet:not(#_) .tracks-tabs > :is(.kpill, .k-seg__th) { display: none; }
+.local-sort { margin-inline-start: auto; }
+html.k-sheet:not(#_) .local-list .row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) auto 76px 52px 28px 28px; gap: 14px; height: 56px; padding: 0 10px; border-radius: 0; contain-intrinsic-size: auto 56px; }
+html.k-sheet:not(#_) .local-list .row + .row { border-top: 1px solid var(--ks-line); }
+html.k-sheet:not(#_) .local-list .row > * { grid-row: 1; grid-column: auto; }
+html.k-sheet:not(#_) .local-list .row > .row__n { display: none; }
+html.k-sheet:not(#_) .local-list .row__art { width: 40px; height: 40px; border-radius: 9px; }
+html.k-sheet:not(#_) .local-list .row__title--art { gap: 14px; }
+html.k-sheet:not(#_) .local-list .row__tt small { display: none; }
+html.k-sheet:not(#_) .local-list .row__name-t { font-size: 14px; font-weight: 550; }
+html.k-sheet:not(#_) .local-list :is(.row__sub, .row__note, .row__time) { color: var(--ks-muted); font-family: inherit; font-size: 13.5px; }
+.row__note { white-space: nowrap; }
+html.k-sheet:not(#_) .local-list .row > .row__more { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; padding: 5px 0 0; border: 0; border-radius: 50%; background: none; color: var(--ks-dim); }
+html.k-sheet:not(#_) .local-list .row > .row__more:is(:hover, :focus-visible) { background: var(--ks-glass); color: var(--ks-fg); }
+html.k-sheet:not(#_) .plpanel .nav__subfold .nav__chev::before { content: none; }
+html.k-sheet:not(#_) .page--home .home__shelf-head .section__title { margin-inline-end: auto; }
+
+/* ── The player's bar: the heart between « Suivant » and the title (desk-layout.js, heartByTitle) ─────────── */
+html[data-look="uppwind"]:not([data-look-off~="ribbon"]).k-sheet:not(#_) .kaona__bar:not(.is-remote-desk) .mu-np > [data-mu="like-current"] {
+    grid-column: 5; grid-row: 1; place-self: center start; width: 32px; height: 32px; margin: 0; margin-inline-start: 10px;
+}
+html[data-look="uppwind"]:not([data-look-off~="ribbon"]).k-sheet:not(#_) .kaona__bar:not(.is-remote-desk) .mu-np > [data-mu="like-current"]:not([hidden]) + .mu-np__txt { margin-inline-start: 52px; }
+/* Without the ribbon: the picture, the heart, the title, the rest. */
+html.k-sheet:not(#_):is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar:not(.is-remote-desk) .mu-np { grid-template-columns: 56px auto minmax(72px, max-content) auto; }
+html.k-sheet:not(#_):is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar:not(.is-remote-desk) .mu-np > .mu-np__art { grid-column: 1; }
+html.k-sheet:not(#_):is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar:not(.is-remote-desk) .mu-np > [data-mu="like-current"] { grid-column: 2; grid-row: 1; align-self: center; width: 32px; height: 32px; margin: 0; }
+html.k-sheet:not(#_):is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar:not(.is-remote-desk) .mu-np > .mu-np__txt { grid-column: 3; }
+html.k-sheet:not(#_):is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar:not(.is-remote-desk) .mu-np > .mu-np__acts { grid-column: 4; }
+/* The menus at the pointer: the same drawn icons as everywhere, one height for every line. */
+html.k-sheet:not(#_) .asheet--menu .asheet__icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; line-height: 0; }
+html.k-sheet:not(#_) .asheet--menu .asheet__icon svg { display: block; width: 18px; height: 18px; }

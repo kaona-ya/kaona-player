@@ -1,4 +1,4 @@
-// Hearts and listens back from the Kaona ID. The app has always sent them
+// Hearts and listens back from the Kaolu Account. The app has always sent them
 // (library.js setLike → PUT /v1/me/likes/track/:id, syncPending → POST
 // /v1/ingest/listens) and never read them: installed again, « Titres likés »
 // lost the hearts no platform keeps (the Uppwind catalogue, a file) and the

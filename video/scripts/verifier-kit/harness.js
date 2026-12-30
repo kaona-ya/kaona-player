@@ -1,5 +1,7 @@
 // Le banc des gestes 1.2.0 et 1.3.0 du module Vidéo : les mêmes fonctions que l'appli (kaona-gestes.js, towatch-video.js).
 import '/vendor/kaona-kit/1.3.0/kaona-sons.js';
+import '/vendor/kaona-kit/1.3.0/kaona-sons-collections.js';
+import '/vendor/kaona-kit/1.3.0/kaona-sons-textes.js';
 import * as kg from '/src/app/kaona-gestes.js';
 import '/vendor/kaona-kit/1.3.0/kaona-motion.js';
 import { toWatchButton, toWatchSection } from '/src/app/towatch-video.js';
@@ -23,7 +25,7 @@ await import('/vendor/kaona-kit/1.3.0/kaona-sons-reglages.js');
 kg.soundsBlock(document.getElementById('sounds'), {
     tv: qs.has('tv'),
     mobile: qs.has('phone'),
-    labels: { title: 'Interface sounds', desc: 'A soft drop when you add a favourite. Never during a video.', types: 'Sound types',
+    labels: { title: 'Interface sounds', desc: 'A soft sound when you add a favourite. Never during a video.', types: 'Sound types',
         groups: { hover: 'Hover (mouse over)', click: 'Clicks', toggles: 'Switches on / off', notify: 'Notifications and messages', feedback: 'Done, copy, cancel, error', windows: 'Windows, drops, capture' } },
 });
 

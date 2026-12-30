@@ -1,7 +1,7 @@
 // Historique (src/app/history.js) and the album journal (src/app/album-journal.js),
 // Lucas's requests of 13 Nov.: the listens merged and grouped by day, a page
 // at a time, nothing shown twice; the journal's entries, kept on the device,
-// synced through the Kaona ID (the demo form, and the HTTP one's routes),
+// synced through the Kaolu Account (the demo form, and the HTTP one's routes),
 // and the watcher of an album heard whole. Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
@@ -129,7 +129,7 @@ export async function historyTests(test) {
         assert.deepEqual(journalOrder({ 1: { ...e, key: '1', firstListen: '2026-01-02', rating: 5 }, 2: { ...e, key: '2', firstListen: '2026-03-01', rating: 2 } }, 'rating').map((x) => x.key), ['1', '2']);
     });
 
-    await test('album journal: kept signed out, then the same on two devices through the Kaona ID (demo form)', async () => {
+    await test('album journal: kept signed out, then the same on two devices through the Kaolu Account (demo form)', async () => {
         const shared = {};
         const accountStore = { get: async () => JSON.parse(JSON.stringify(shared)), set: async (v) => { for (const k of Object.keys(shared)) delete shared[k]; Object.assign(shared, JSON.parse(JSON.stringify(v))); } };
         const device = async (name) => {

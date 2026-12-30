@@ -2,7 +2,7 @@
 // on vérifie qu'on publie bien un commit propre et testé.
 //  - le dossier ne contient aucun fichier modifié ou nouveau (hors a-lire/ et docs/, qui ne sont pas
 //    dans l'appli) : rien d'une autre session ou d'un essai en cours ne part avec la version ;
-//  - on est sur kaona-player (depuis le 28 nov., Kaona Video est le dossier video/ de Kaona Player ;
+//  - on est sur kaona-player (depuis le 28 nov., Kaona Video est le dossier video/ de Kaolu Player ;
 //    ces publications de l'appli Video seule ne servent plus qu'à la dernière version « passerelle ») ;
 //  - le même numéro de version est écrit partout (package.json, tauri.conf.json, Cargo.toml) ;
 //  - les vérifications passent (scripts/check.mjs).
@@ -42,7 +42,7 @@ export function guard({ label = 'Kaona Video' } = {}) {
     const branch = git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
     if (branch !== 'kaona-player') fail(`on est sur la branche « ${branch} », pas sur kaona-player`);
 
-    // Les chemins de `git status` partent de la racine du dépôt (Kaona Player) : on retire video/.
+    // Les chemins de `git status` partent de la racine du dépôt (Kaolu Player) : on retire video/.
     const prefix = git('rev-parse', '--show-prefix').stdout.trim();
     const status = git('status', '--porcelain', '--untracked-files=all', '--', '.').stdout.split('\n').filter(Boolean);
     const dirty = status

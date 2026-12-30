@@ -59,7 +59,7 @@ export function openCoverZoom(source) {
         pic = h('div', { class: 'k-czoom__img k-czoom__mosaic art-mosaic', 'aria-hidden': 'true' },
             ...[...source.children].map((c) => (c.tagName === 'IMG' ? bigImg(c, 'art-mosaic__cell') : c.cloneNode(true))));
     } else {
-        // A drawn cover (a mix's colours and its name): the same, with its own classes.
+        // A drawn cover (a mix's sleeves): the same, with its own classes.
         pic = source.cloneNode(true);
         pic.classList.remove('hero__art', 'hero__art--mix', 'hero__art--sm');
         pic.classList.add('k-czoom__img', 'k-czoom__drawn');

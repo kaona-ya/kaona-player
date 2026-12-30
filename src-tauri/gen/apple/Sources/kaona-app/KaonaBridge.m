@@ -1,4 +1,4 @@
-// Kaona Player (iOS) : pont natif unifié (barre d'onglets Liquid Glass UITabBar partagée
+// Kaolu Player (iOS) : pont natif unifié (barre d'onglets Liquid Glass UITabBar partagée
 // entre Musique et Vidéo, rotation paysage réservée aux films, retour haptique et activités en direct).
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>

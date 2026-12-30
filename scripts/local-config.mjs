@@ -28,7 +28,7 @@ export function localConfigArgs(root, kind = 'base') {
 }
 
 /**
- * Where a released Kaona Player asks for its updates: the local file's addresses, else the committed ones.
+ * Where a released Kaolu Player asks for its updates: the local file's addresses, else the committed ones.
  * The committed address is an example: an app built with it never finds an update, so a release refuses it.
  */
 export function playerUpdateEndpoints(root) {
@@ -37,7 +37,7 @@ export function playerUpdateEndpoints(root) {
         return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).plugins?.updater?.endpoints : null;
     };
     const endpoints = read('tauri.player.local.conf.json') || read('tauri.player.conf.json') || [];
-    if (!endpoints.length) throw new Error('aucune adresse de mise à jour dans la configuration de Kaona Player');
+    if (!endpoints.length) throw new Error('aucune adresse de mise à jour dans la configuration de Kaolu Player');
     for (const endpoint of endpoints) {
         if (/^https?:\/\/(?:[^/]*\.)?example\.(?:com|net|org)(?:[:/]|$)/i.test(endpoint)) {
             throw new Error('l’adresse de mise à jour est celle d’exemple : poser src-tauri/tauri.player.local.conf.json dans ce dossier avant de publier');

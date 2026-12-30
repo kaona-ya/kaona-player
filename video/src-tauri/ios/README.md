@@ -6,7 +6,7 @@ régénération est rangé ici, puis recopié par `apply-ios.py` avant chaque bu
 | Fichier | Rôle |
 |---|---|
 | `KaonaPip.m` | Session audio « lecture » (le son continue hors de l'appli), marges de l'écran transmises à la page (`env(safe-area-inset-*)`), journal `Documents/kaona-pip.log` |
-| `apply-ios.py` | Recopie `KaonaPip.m` et les icônes, et complète `project.yml` : caméra (QR du Kaona ID), son en arrière-plan, icône, AVFoundation |
+| `apply-ios.py` | Recopie `KaonaPip.m` et les icônes, et complète `project.yml` : caméra (QR du Kaolu Account), son en arrière-plan, icône, AVFoundation |
 | `../icons/ios/` | Icônes de l'appli : l'orbe bleu-violet de Kaona Video |
 
 ## Build iPhone (sur le Mac)

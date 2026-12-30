@@ -1,7 +1,7 @@
 // Le réveil radio (Lucas, 22 nov.) : une radio choisie, à une heure choisie, les jours choisis, le volume qui monte
 // doucement depuis le silence. Une cloche dans la barre du lecteur, juste après la lune du minuteur d'arrêt
 // (bar-sleep.js), ouvre son réglage dans une petite fenêtre de verre.
-// Il sonne tant que Kaona Player est ouvert, ou rangé dans la zone de notification (la fermeture y range l'app :
+// Il sonne tant que Kaolu Player est ouvert, ou rangé dans la zone de notification (la fermeture y range l'app :
 // tray.rs), et que le PC est allumé : un PC en veille ne se réveille pas (il faudrait toucher aux réglages de
 // Windows). Sorti de veille dans le quart d'heure, il sonne encore ; plus tard, il attend le jour suivant.
 // Le réglage reste sur cet appareil (`radio:alarm`) : deux ordinateurs ne sonnent pas ensemble.

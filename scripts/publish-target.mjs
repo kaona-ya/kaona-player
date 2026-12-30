@@ -40,7 +40,7 @@ export function envValueOrExit(name, env = process.env) {
 }
 
 /**
- * The updater's signing key for tauri: TAURI_SIGNING_PRIVATE_KEY as given (tauri reads a key or a path there), else
+ * The updater's signing key: TAURI_SIGNING_PRIVATE_KEY as given (the key or a path, update-signature.mjs), else
  * the key file named by `keyVar` (KAONA_UPDATE_SIGNING_KEY; Kaona Video's own key: KAONA_VIDEO_UPDATE_SIGNING_KEY).
  * Its password: TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty allowed), else TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE.
  * Written into `env`; returns the name the key came from, or '' when there is none.
@@ -59,14 +59,6 @@ export function loadUpdaterKey(env, { keyVar = 'KAONA_UPDATE_SIGNING_KEY', readF
     if (env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD == null) {
         env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = envValue('TAURI_SIGNING_PRIVATE_KEY_PASSWORD', { env, readFile });
     }
-    return from;
-}
-
-/** For the scripts: loadUpdaterKey, or the reason on stderr and exit 1. */
-export function updaterKeyOrExit(env, keyVar = 'KAONA_UPDATE_SIGNING_KEY') {
-    let from = '';
-    try { from = loadUpdaterKey(env, { keyVar }); } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
-    if (!from) { console.error('✗ ' + missingKeyMessage(keyVar)); process.exit(1); }
     return from;
 }
 
@@ -98,9 +90,12 @@ export function checkBaseUrl(raw, name) {
 
 export const checkAdminUrl = (raw) => checkBaseUrl(raw, 'KAONA_API_ADMIN_URL');
 
-/** Everything that gives access to an updater key: the key, its password, or a file that holds them. */
+/** Everything that gives access to a release key: the updater's (also by Tauri 1's names), its password, the Android keystore's. */
 export const SIGNING_KEY_VARS = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
-    'TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE', 'KAONA_UPDATE_SIGNING_KEY', 'KAONA_VIDEO_UPDATE_SIGNING_KEY'];
+    'TAURI_SIGNING_PRIVATE_KEY_PASSWORD_FILE', 'KAONA_UPDATE_SIGNING_KEY', 'KAONA_VIDEO_UPDATE_SIGNING_KEY',
+    'TAURI_PRIVATE_KEY', 'TAURI_KEY_PASSWORD', 'KAONA_ANDROID_KEYSTORE_PASSWORD', 'KAONA_ANDROID_KEYSTORE_PASSWORD_FILE'];
+// Never given to a child either: publication tokens, the admin address, the keystore's place and alias.
+const PRIVATE_PREFIXES = ['KAONA_UPDATES_TOKEN', 'KAONA_API_ADMIN_URL', 'KAONA_ANDROID_KEY'];
 
 // Names are compared in capitals: Windows reads them that way, a copy of the environment does not.
 /** The names (never the values) of the key variables set in `env`. A build refuses to start when there is one. */
@@ -112,12 +107,18 @@ export function buildKeyMessage(names) {
     return `construction refusée : ${names.join(', ')} dans l’environnement (ou .env.local). Construire sans la clé ni son mot de passe, puis signer le fichier fini avec --artifact=<fichier>.`;
 }
 
-/** A copy of `env` for a child that signs nothing and sends nothing: no key, no publication token, no admin address. */
+/** A copy of `env` for a child: no key, no publication token, no admin address. */
 export function withoutPublishSecrets(env) {
     return Object.fromEntries(Object.entries(env).filter(([k]) => {
         const name = k.toUpperCase();
-        return !SIGNING_KEY_VARS.includes(name) && !name.startsWith('KAONA_UPDATES_TOKEN') && !name.startsWith('KAONA_API_ADMIN_URL');
+        return !SIGNING_KEY_VARS.includes(name) && !PRIVATE_PREFIXES.some((p) => name.startsWith(p));
     }));
+}
+
+/** Removes the same from `env` itself (process.env): a child started without an `env` of its own gets none either. */
+export function dropPublishSecrets(env = process.env) {
+    const kept = withoutPublishSecrets(env);
+    for (const k of Object.keys(env)) if (!(k in kept)) delete env[k];
 }
 
 /** One channel's publication token: its own (NAME or NAME_FILE), else the shared one, else ''. */

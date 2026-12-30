@@ -1,6 +1,6 @@
 /* Les textes des autorisations en français (App Store, 30 nov. 2026) ; l'anglais est dans project.yml. */
-"NSLocalNetworkUsageDescription" = "Kaona Player se connecte à tes propres serveurs de musique et de vidéo sur le réseau local.";
-"NSMicrophoneUsageDescription" = "Kaona Player écoute ta voix quand tu utilises la recherche vocale.";
-"NSSpeechRecognitionUsageDescription" = "Kaona Player transforme ta voix en texte pour chercher un titre, un album ou un film.";
-"NSCameraUsageDescription" = "Kaona Player lit le QR code affiché sur ta TV ou un autre appareil pour le connecter.";
-"NSMotionUsageDescription" = "Kaona Player lit ta cadence de course pour accorder le tempo de la musique à ta foulée.";
+"NSLocalNetworkUsageDescription" = "Kaolu Player se connecte à tes propres serveurs de musique et de vidéo sur le réseau local.";
+"NSMicrophoneUsageDescription" = "Kaolu Player écoute ta voix quand tu utilises la recherche vocale.";
+"NSSpeechRecognitionUsageDescription" = "Kaolu Player transforme ta voix en texte pour chercher un titre, un album ou un film.";
+"NSCameraUsageDescription" = "Kaolu Player lit le QR code affiché sur ta TV ou un autre appareil pour le connecter.";
+"NSMotionUsageDescription" = "Kaolu Player lit ta cadence de course pour accorder le tempo de la musique à ta foulée.";

@@ -311,7 +311,7 @@ function showPrompt({ album, tracks, journal, db, toast }) {
     timer = setTimeout(closePrompt, 60000);
 }
 
-/// app.js: the journal, its sync with the Kaona ID and the end-of-album card.
+/// app.js: the journal, its sync with the Kaolu Account and the end-of-album card.
 export function setupAlbumJournal({ library, db, kaona, toast }) {
     const journal = createAlbumJournal({ db, kaona });
     const watcher = createAlbumWatcher({

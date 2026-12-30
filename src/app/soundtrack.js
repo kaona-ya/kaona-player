@@ -1,5 +1,5 @@
 // The soundtrack of a film (Lucas's brainstorms, 13–14 Nov.: both had it; « au générique de fin, Écouter la
-// bande originale »). Kaona Player's Video mode names a film (its title, its year: frame-boot.js puts the
+// bande originale »). Kaolu Player's Video mode names a film (its title, its year: frame-boot.js puts the
 // button on the film's page), its Music mode looks for the album: in the library first, then in the
 // catalogues (Spotify, SoundCloud). Pure: what to ask, and which album is that film's soundtrack.
 

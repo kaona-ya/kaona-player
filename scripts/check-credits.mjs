@@ -360,7 +360,7 @@ export async function creditsTests(test) {
         assert.equal(localDay(new Date(2026, 0, 5, 23, 30).getTime()), '2026-01-05');
     });
 
-    await test('upcoming: the artists watched, a few of each source in turn (followed first), each once, at most 60', () => {
+    await test('upcoming: the artists watched, a few of each source in turn (followed first), each once, at most 240', () => {
         const sources = [
             { source: 'soundcloud', artists: [{ name: 'Fred again..' }, { name: 'Overmono' }, { name: 'Bicep' }] },
             { source: 'lastfm', artists: [{ name: 'Bicep', mbid: 'bicep-id' }, { name: 'Daft Punk' }, { name: 'Artiste inconnu' }] },
@@ -370,7 +370,7 @@ export async function creditsTests(test) {
         assert.deepEqual(all.map((a) => [a.name, a.source]), [['Fred again..', 'soundcloud'], ['Bicep', 'lastfm'], ['overmono', 'library'], ['Daft Punk', 'lastfm'], ['Justice', 'library']]);
         assert.equal(all.find((a) => a.name === 'Bicep').mbid, 'bicep-id');
         assert.deepEqual(seedArtists(sources, 2).map((a) => a.name), ['Fred again..', 'Bicep']);
-        assert.equal(seedArtists(Array.from({ length: 3 }, (_, i) => ({ source: 's' + i, artists: Array.from({ length: 50 }, (_, j) => `A${i}-${j}`) }))).length, 60);
+        assert.equal(seedArtists(Array.from({ length: 3 }, (_, i) => ({ source: 's' + i, artists: Array.from({ length: 100 }, (_, j) => `A${i}-${j}`) }))).length, 240);
         assert.equal(releaseGroupsQuery([{ name: 'Daft "Punk"' }, { name: 'Bicep', mbid: 'b-1' }], '2026-10-15'), '(artistname:"Daft Punk" OR arid:b-1) AND firstreleasedate:[2026-10-15 TO *]');
     });
 

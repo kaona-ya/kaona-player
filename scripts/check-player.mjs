@@ -1,4 +1,4 @@
-// Kaona Player's web half (player/, scripts/build-player.mjs,
+// Kaolu Player's web half (player/, scripts/build-player.mjs,
 // src-tauri/tauri.player.conf.json), without a browser:
 //   - the pure parts of the shell (player/shell-lib.js): Home routes, the pill,
 //     where each native name goes, Kaona Video's commands as « plugin:video|… »;
@@ -7,7 +7,7 @@
 //     be replaced), and its copy of the command renaming against shell-lib's;
 //   - the shell's page: no inline script nor style, the frames as agreed;
 //   - what the two databases share (shell-lib.js runSharedSync), run on two
-//     made-up stores: the Kaona ID session, the Jellyfin servers, the theme;
+//     made-up stores: the Kaolu Account session, the Jellyfin servers, the theme;
 //   - frame-boot.js's history, run with two made-up frames on one history;
 //   - who holds the lock screen (createYieldMachine); « Signaler un bug »;
 //   - the one sleep timer of both modes (createSleepClock) and what one mode
@@ -235,7 +235,7 @@ function webkitFrame({ mode = 'music', mac = true, desk = true, alias = false, t
 }
 
 export async function playerTests(test) {
-    await test('Kaona Player: Kaona Video’s own commands go to the plugin « video », a plugin’s are left alone', () => {
+    await test('Kaolu Player: Kaona Video’s own commands go to the plugin « video », a plugin’s are left alone', () => {
         assert.equal(videoCommand('platform_info'), 'plugin:video|platform_info');
         assert.equal(videoCommand('save_text_file'), 'plugin:video|save_text_file');
         assert.equal(videoCommand('plugin:sql|load'), 'plugin:sql|load');
@@ -245,7 +245,7 @@ export async function playerTests(test) {
         assert.equal(videoCommand(42), 42);
     });
 
-    await test('Kaona Player: frame-boot.js renames as shell-lib.js does (two copies, one rule)', () => {
+    await test('Kaolu Player: frame-boot.js renames as shell-lib.js does (two copies, one rule)', () => {
         const text = read('player/frame-boot.js');
         const cut = /\/\/ <video-command>[^\n]*\n([\s\S]*?)\/\/ <\/video-command>/.exec(text);
         assert.ok(cut, 'the copy is between its two marks');
@@ -257,7 +257,7 @@ export async function playerTests(test) {
         assert.ok(!/^\s*(import|export)\b/m.test(text), 'a classic script: no import, no export');
     });
 
-    await test('Kaona Player: a frame in a browser, or the page on its own, is left as it is', () => {
+    await test('Kaolu Player: a frame in a browser, or the page on its own, is left as it is', () => {
         const alone = runFrameBoot({ pathname: '/music/index.html' });
         assert.deepEqual({ ...alone.__kaonaFrameBoot }, { mode: 'music', tauri: false });
         assert.ok(!('__TAURI_INTERNALS__' in alone));
@@ -276,7 +276,7 @@ export async function playerTests(test) {
         assert.deepEqual({ ...shown.__kaonaFrameBoot }, { mode: 'music', tauri: false });
     });
 
-    await test('Kaona Player: on the iPhone a frame takes its parent’s bridge; the video frame’s commands are renamed', async () => {
+    await test('Kaolu Player: on the iPhone a frame takes its parent’s bridge; the video frame’s commands are renamed', async () => {
         const m = tauriParent();
         const music = runFrameBoot({ pathname: '/music/index.html', parent: m.parent });
         assert.deepEqual({ ...music.__kaonaFrameBoot }, { mode: 'music', tauri: true });
@@ -305,7 +305,7 @@ export async function playerTests(test) {
         assert.equal(v.base.invoke('x') instanceof Promise, true);
     });
 
-    await test('Kaona Player: Windows and Android, a frame’s own bridge cannot be replaced, and frame-boot says so', () => {
+    await test('Kaolu Player: Windows and Android, a frame’s own bridge cannot be replaced, and frame-boot says so', () => {
         const m = tauriParent();
         const own = { plugins: {} };
         const win = runFrameBoot({ pathname: '/music/index.html', parent: m.parent, own });
@@ -315,7 +315,7 @@ export async function playerTests(test) {
         assert.ok(!('__TAURI_EVENT_PLUGIN_INTERNALS__' in win), 'nothing half done');
     });
 
-    await test('Kaona Player: a frame that starts before the shell’s module still knows it is in the player', () => {
+    await test('Kaolu Player: a frame that starts before the shell’s module still knows it is in the player', () => {
         assert.match(read('player/index.html'), /<html\b[^>]*\bdata-kaona-player\b/, 'the shell’s page says what it is');
         // The shell as its first frame finds it on Windows: the page is there, kaonaPlayer is not yet.
         const early = { document: { documentElement: { hasAttribute: (name) => name === 'data-kaona-player' } } };
@@ -430,7 +430,7 @@ export async function playerTests(test) {
         assert.match(read('scripts/release-player-macos-build.mjs'), /checkMacLibraries\(libFrom\)/, 'the macOS release checks what it copies');
     });
 
-    await test('Kaona Player: once MyDiscover’s page is in the main window, a film, the media controls and the window’s place still find that window', () => {
+    await test('Kaolu Player: once MyDiscover’s page is in the main window, a film, the media controls and the window’s place still find that window', () => {
         // Tauri's get_webview_window gives nothing for a window that holds a second webview (embed.rs).
         const src = path.join(ROOT, 'src-tauri/src');
         // lib.rs: Linux at start, before any second webview, and it needs the page; essai.rs: the Mac's trial build only.
@@ -441,12 +441,12 @@ export async function playerTests(test) {
         }
         assert.ok(!/get_webview_window\(&?label\)/.test(read('src-tauri/src/window_places.rs')), 'window_places.rs: a window by its name');
         // The film engine is Kaona Video's file, adapted by vendor-video.mjs, which stops if the line has moved.
-        assert.match(read('scripts/vendor-video.mjs'), /mpv = mpv\.replace\(mainWindow, '\.get_window\("main"\)'\)/, 'mpv.rs, as Kaona Player compiles it');
+        assert.match(read('scripts/vendor-video.mjs'), /mpv = mpv\.replace\(mainWindow, '\.get_window\("main"\)'\)/, 'mpv.rs, as Kaolu Player compiles it');
         // What Rust refuses is a sentence, not an Error: said as it is.
         assert.match(read('video/src/app/app.js'), /n’a pas pu lire ce fichier : \{e\}', \{ e: \(err && err\.message\) \|\| String\(err\) \}/, 'the reason of a refused film');
     });
 
-    await test('Kaona Player on Windows: Kaona Video’s own player serves the same commands, and a film of mpv’s keeps to the one-sound rule', () => {
+    await test('Kaolu Player on Windows: Kaona Video’s own player serves the same commands, and a film of mpv’s keeps to the one-sound rule', () => {
         const rust = read('src-tauri/src/video.rs');
         const lists = [...rust.matchAll(/generate_handler!\[\s*#!\[plugin\(video\)\]([\s\S]*?)\]\)/g)].map((m) => m[1].split(',').map((x) => x.trim().split('::').pop()).filter(Boolean).sort());
         assert.equal(lists.length, 2, 'one handler for a computer (Windows, the Mac), one for a phone');
@@ -455,11 +455,11 @@ export async function playerTests(test) {
         const acl = read('src-tauri/build.rs');
         for (const name of lists[0]) assert.ok(acl.includes(`"${name}"`), `${name}: in build.rs's VIDEO_COMMANDS`);
         for (const name of ['local_tools_status', 'atelier_identify', 'atelier_merge', 'atelier_cancel']) assert.ok(lists[0].includes(name), `the Atelier: ${name}`);
-        // The Video mode's « Rechercher une mise à jour » asks Kaona Player's own updater, on a computer and on Android;
+        // The Video mode's « Rechercher une mise à jour » asks Kaolu Player's own updater, on a computer and on Android;
         // only an iPhone answers « nothing ».
-        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_check\([^)]*\)[^{]*\{\s*crate::update::update_check\(app\)\.await/, 'video update_check → Kaona Player’s updater');
+        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_check\([^)]*\)[^{]*\{\s*crate::update::update_check\(app\)\.await/, 'video update_check → Kaolu Player’s updater');
         assert.match(rust, /#\[cfg\(target_os = "ios"\)\]\s*#\[tauri::command\]\s*fn update_check\(\)/, 'nothing on an iPhone');
-        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_install\([^)]*\)[^{]*\{\s*crate::update::update_install\(app\)\.await/, 'video update_install → Kaona Player’s updater');
+        assert.match(rust, /#\[cfg\(any\(desktop, target_os = "android"\)\)\]\s*#\[tauri::command\]\s*async fn update_install\([^)]*\)[^{]*\{\s*crate::update::update_install\(app\)\.await/, 'video update_install → Kaolu Player’s updater');
         assert.match(rust, /#\[cfg\(target_os = "ios"\)\]\s*#\[tauri::command\]\s*fn update_install\(\)/, 'nothing on an iPhone');
         // Both pages can ask for the install: one runs, the other ends with it; a download that goes quiet stops (tested in update.rs).
         const upd = read('src-tauri/src/update.rs').split('#[cfg(test)]')[0];
@@ -476,13 +476,13 @@ export async function playerTests(test) {
         assert.ok(lib.includes('video::pause_film(') && lib.includes('video::shutdown(_app)'), 'a hidden window pauses the film; mpv goes before the app');
         const vendor = read('scripts/vendor-video.mjs');
         for (const name of ['mpv.rs', 'screen_sync.rs', 'winmove.rs', 'lgtv.rs', 'libmpv-2.dll']) assert.ok(vendor.includes(name), `vendored: ${name}`);
-        // The television's watcher is Kaona Player's since 13 Nov. (Lucas): its own « Run » value,
+        // The television's watcher is Kaolu Player's since 13 Nov. (Lucas): its own « Run » value,
         // Kaona Video's configuration and lock (one watcher at a time), never from a test build.
-        assert.match(vendor, /files\.set\('veille\.rs', veille\.replace\(run, 'pub const RUN_VALUE: &str = "Kaona Player \(veille de la TV\)";'\)\)/, 'the watcher, under a « Run » value of Kaona Player’s');
+        assert.match(vendor, /files\.set\('veille\.rs', veille\.replace\(run, 'pub const RUN_VALUE: &str = "Kaolu Player \(veille de la TV\)";'\)\)/, 'the watcher, under a « Run » value of Kaolu Player’s');
         const videoRs = read('src-tauri/src/video.rs');
         assert.match(videoRs, /const PLAYER_ID: &str = "fr\.lucasmoreau\.kaonaplayer";/);
-        assert.match(videoRs, /fn lg_watch_configure\(app: tauri::AppHandle,[^)]*\)[^{]*\{\s*if app\.config\(\)\.identifier != PLAYER_ID \{\s*return Ok\(\(\)\);/, 'only the installed Kaona Player writes the watcher’s settings');
-        assert.match(videoRs, /pub fn take_over_watcher\(app: &tauri::AppHandle\) \{\s*(?:\/\/[^\n]*\n\s*)*if app\.config\(\)\.identifier != PLAYER_ID(?: \|\| crate::packaging::is_msix_packaged\(\))? \{\s*return;/, 'only the installed Kaona Player takes the watcher over (not the Store package either)');
+        assert.match(videoRs, /fn lg_watch_configure\(app: tauri::AppHandle,[^)]*\)[^{]*\{\s*if app\.config\(\)\.identifier != PLAYER_ID \{\s*return Ok\(\(\)\);/, 'only the installed Kaolu Player writes the watcher’s settings');
+        assert.match(videoRs, /pub fn take_over_watcher\(app: &tauri::AppHandle\) \{\s*(?:\/\/[^\n]*\n\s*)*if app\.config\(\)\.identifier != PLAYER_ID(?: \|\| crate::packaging::is_msix_packaged\(\))? \{\s*return;/, 'only the installed Kaolu Player takes the watcher over (not the Store package either)');
         assert.match(lib, /if video::watcher_asked\(\) \{\s*video::run_watcher\(\);\s*return;\s*\}/, '--veille-lg: the watcher alone, before Tauri');
         assert.ok(lib.indexOf('video::watcher_asked()') < lib.indexOf('tauri::generate_context!()'), 'the watcher starts before any window');
         assert.ok(lib.includes('video::take_over_watcher(app.handle());'), 'taken over at each start');
@@ -495,9 +495,9 @@ export async function playerTests(test) {
         assert.equal(conf.app.windows[0].transparent, true, 'mpv draws under the page');
         assert.deepEqual(conf.bundle.resources, { 'lib/*': 'lib/', '../THIRD-PARTY-NOTICES.md': 'THIRD-PARTY-NOTICES.md', '../NOTICE': 'NOTICE', '../licenses/*': 'licenses/' }, 'lib/ beside the exe (mpv.rs), the notices and licence texts installed too');
         for (const f of ['THIRD-PARTY-NOTICES.md', 'NOTICE', 'licenses/LGPL-2.1.txt', 'licenses/LGPL-3.0.txt', 'licenses/GPL-3.0.txt', 'licenses/MPL-2.0.txt', 'licenses/OFL-1.1-Inter.txt']) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f}, installed with the app`);
-        // Kaona Player is the main player (Lucas, 13 Nov.): « Écouter ensemble » links and the audio files
+        // Kaolu Player is the main player (Lucas, 13 Nov.): « Écouter ensemble » links and the audio files
         // open it, under a file type of its own (Kaona Music's, KaonaMusic.Audio, comes back if it goes).
-        assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaona'], 'kaona:// opens Kaona Player');
+        assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaoluplayer', 'kaoplayer', 'kaona'], 'kaoluplayer:// and the older two open Kaolu Player');
         assert.deepEqual(conf.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates, not Kaona Music’s');
         {
             // A release never carries the committed example address: without the local file, every release script stops.
@@ -528,16 +528,28 @@ export async function playerTests(test) {
         assert.equal(conf.bundle.windows.nsis.displayLanguageSelector, false, 'no language window in the installer (hand-over note 25)');
         const hook = read('src-tauri/windows/player-installer-hooks.nsh');
         const hookCode = hook.split(/\r?\n/).filter((l) => !l.trim().startsWith(';')).join('\n');
-        assert.match(hookCode, /^!define MUI_FINISHPAGE_RUN_NOTCHECKED$/m, '« Run Kaona Player » is not ticked on the last page');
+        assert.match(hookCode, /^!define MUI_FINISHPAGE_RUN_NOTCHECKED$/m, '« Run Kaolu Player » is not ticked on the last page');
         assert.match(hookCode, /!macro NSIS_HOOK_POSTINSTALL\s+\$\{If\} \$\{Silent\}\s+StrCpy \$CMDLINE ""\s+\$\{EndIf\}\s+!macroend/, 'a silent install never starts the app, even with /R');
-        assert.ok(!/uninstall\.exe|ExecWait|Exec |ExecShell|RunAsUser/.test(hookCode), 'the hook starts and removes nothing');
+        // A copy under a former name of the app: its shortcuts lead to the new program before it is uninstalled, as an
+        // update (/UPDATE: the data and the startup entry stay), and nothing else is started.
+        assert.match(hookCode, /!macro NSIS_HOOK_PREINSTALL\n\s*!insertmacro KAOLU_TAKE_FORMER "Kao Player" "kao-player"\n\s*!insertmacro KAOLU_TAKE_FORMER "Kaona Player" "kaona-player"\n!macroend/, 'each former name, the latest first');
+        const pre = /!macro KAOLU_TAKE_FORMER former program\n([\s\S]*?)\n!macroend/.exec(hookCode)[1];
+        assert.match(pre, /ReadRegStr \$R0 HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\\$\{former\}" "InstallLocation"/);
+        assert.match(pre, /\$\{AndIf\} \$R0 != \$INSTDIR\s+\$\{AndIf\} \$\{FileExists\} "\$R0\\uninstall\.exe"/, 'only a former copy, somewhere else');
+        assert.deepEqual(hookCode.match(/^\s*(?:Exec|ExecWait|ExecShell|RunAsUser)\b.*$/gm).map((l) => l.trim()), [`ExecWait '"$R0\\uninstall.exe" /S /UPDATE _?=$R0'`], 'its uninstaller alone, as an update');
+        assert.ok(pre.lastIndexOf('KAOLU_TAKE_') > 0 && pre.lastIndexOf('KAOLU_TAKE_') < pre.indexOf('ExecWait'), 'the shortcuts first');
+        for (const place of ['KAOLU_TAKE_SHORTCUT "$SMPROGRAMS" "${former}" "${program}"', 'KAOLU_TAKE_SHORTCUT "$DESKTOP" "${former}" "${program}"']) assert.ok(pre.includes(place), place);
+        // A pin keeps its file's name: one made under the first name may lead to the second's program.
+        for (const pin of ['Kao Player', 'Kaona Player']) assert.ok(pre.includes(`\\User Pinned\\TaskBar" "${pin}" "\${program}"`), `pin ${pin}`);
+        assert.match(hookCode, /SetPath\} \$0 '\(w "\$INSTDIR\\\$\{MAINBINARYNAME\}\.exe"\)'\s+\$\{IShellLink::SetWorkingDirectory\} \$0 '\(w "\$INSTDIR"\)'/, 'the program and its folder');
+        assert.ok(!/RMDir \/r|fr\.lucasmoreau/.test(hookCode), 'no folder emptied, the data never touched');
         // Kaona Music's installer (its own hook, which also uninstalls an older « Kaona »): the same two rules.
         assert.equal(JSON.parse(read('src-tauri/tauri.windows.conf.json')).bundle.windows.nsis.installerHooks, './windows/installer-hooks.nsh');
         const musicHook = read('src-tauri/windows/installer-hooks.nsh').split(/\r?\n/).filter((l) => !l.trim().startsWith(';')).join('\n');
         assert.match(musicHook, /^!define MUI_FINISHPAGE_RUN_NOTCHECKED$/m, 'Kaona Music: « Run » not ticked either');
         assert.match(musicHook, /!macro NSIS_HOOK_POSTINSTALL\s+\$\{If\} \$\{Silent\}\s+StrCpy \$CMDLINE ""\s+\$\{EndIf\}\s+!macroend/, 'Kaona Music: a silent install never starts the app');
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).plugins.updater.windows.installMode, 'passive', 'the update is passive (/P /R): a quiet one (/S) would not bring the app back');
-        assert.equal(conf.mainBinaryName, 'kaona-player');
+        assert.equal(conf.mainBinaryName, 'kaolu-player');
         // hand-over note 25 §3.11: the phone app starts nothing at boot. WorkManager's RECEIVE_BOOT_COMPLETED is taken
         // out of the merged manifest, and the app's own manifest never asks for it.
         const manifest = read('src-tauri/gen/android/app/src/main/AndroidManifest.xml');
@@ -547,12 +559,69 @@ export async function playerTests(test) {
         // 2 Dec. 2026: the databases and the preferences hold tokens; they stay out of Google's backup.
         assert.match(manifest, /<application\s+android:allowBackup="false"/, 'no Google backup of the app’s data');
         // The video player's state is read by any frame of the page (addJavascriptInterface): the address it
-        // names never carries a key or a token, in both copies of the Kotlin (Kaona Player's and Kaona Video's).
+        // names never carries a key or a token, in both copies of the Kotlin (Kaolu Player's and Kaona Video's).
         for (const tree of ['src-tauri/gen/android', 'video/src-tauri/gen/android']) {
             const kt = read(tree + '/app/src/main/java/fr/lucasmoreau/kaona/video/android/KaonaVideoPlayer.kt');
             const names = kt.match(/\.put\("filename", [^\n]*/g) || [];
             assert.ok(names.length >= 2 && names.every((l) => /\.put\("filename", (""|redactUrl\(currentUrl\)\.)/.test(l)), tree + ': filename through redactUrl');
         }
+    });
+
+    await test('the app’s name changed, not what the installed copies hang on: identifiers, update channel and key, links, file type; what bears the name is taken over', () => {
+        const json = (f) => JSON.parse(read(f));
+        const base = json('src-tauri/tauri.player.conf.json');
+        assert.equal(base.productName, 'Kaolu Player');
+        // The settings, the databases, the keychain and the login item follow the identifier: it never changes.
+        assert.equal(base.identifier, 'fr.lucasmoreau.kaonaplayer');
+        assert.match(read('src-tauri/gen/android/app/build.gradle.kts'), /applicationId = "fr\.lucasmoreau\.kaona\.player"/);
+        const yml = read('src-tauri/gen/apple/project.yml');
+        for (const id of ['fr.lucasmoreau.kaonaplayer', 'group.fr.lucasmoreau.kaonaplayer']) assert.ok(yml.includes(id), id);
+        assert.match(yml, /CFBundleDisplayName: Kaolu Player/);
+        for (const f of ['kaona-app_iOS', 'KaonaShare', 'KaonaWidget']) assert.match(read(`src-tauri/gen/apple/${f}/Info.plist`), /<key>CFBundleDisplayName<\/key>\s*<string>Kaolu Player<\/string>/, f);
+        assert.match(read('src-tauri/gen/android/app/src/main/res/values/strings.xml'), /<string name="app_name">Kaolu Player<\/string>/);
+        for (const os of ['windows', 'macos', 'linux']) {
+            const c = json(`src-tauri/tauri.player.${os}.conf.json`);
+            assert.equal(c.app.windows[0].title, 'Kaolu Player', os);
+            assert.equal(c.mainBinaryName, 'kaolu-player', os);
+            assert.deepEqual(c.plugins['deep-link'].desktop.schemes, ['kaoluplayer', 'kaoplayer', 'kaona'], os);
+            assert.deepEqual(c.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], os);
+        }
+        assert.match(json('src-tauri/tauri.conf.json').plugins.updater.pubkey, /^dW50cnVzdGVk/);
+        // The .deb takes the place of the former packages, and the former programs' names still start the app.
+        const deb = json('src-tauri/tauri.player.linux.conf.json').bundle.linux.deb;
+        for (const k of ['provides', 'conflicts', 'replaces']) assert.deepEqual(deb[k], ['kao-player', 'kaona-player'], k);
+        assert.deepEqual(deb.files, { '/usr/bin/kao-player': 'linux/kaona-player', '/usr/bin/kaona-player': 'linux/kaona-player' });
+        const wrapper = fs.readFileSync(path.join(ROOT, 'src-tauri/linux/kaona-player'), 'utf8');
+        assert.ok(wrapper.startsWith('#!/bin/sh\n') && !wrapper.includes('\r'), 'a shell script, in LF');
+        assert.match(wrapper, /^exec \/usr\/bin\/kaolu-player "\$@"$/m);
+        // Started with the session: the entries of the former name, before the watcher looks for its own.
+        const lib = read('src-tauri/src/lib.rs');
+        assert.ok(lib.indexOf('startup::take_new_name(app.handle());') > 0 && lib.indexOf('startup::take_new_name(app.handle());') < lib.indexOf('video::take_over_watcher(app.handle());'));
+        const startup = read('src-tauri/src/startup.rs');
+        assert.match(startup, /if app\.config\(\)\.identifier != "fr\.lucasmoreau\.kaonaplayer" \|\| crate::packaging::is_msix_packaged\(\) \{\s*return;/);
+        assert.ok(['pair("Kaona Player (veille de la TV)", "Kaolu Player (veille de la TV)")', 'pair("Kao Player (veille de la TV)", "Kaolu Player (veille de la TV)")', 'crate::brand::FORMER'].every((x) => startup.includes(x)) && read('scripts/vendor-video.mjs').includes('"Kaolu Player (veille de la TV)"'), 'the watcher’s entry under one name');
+        assert.match(read('src-tauri/src/macos.rs'), /"fr\.lucasmoreau\.kaonaplayer" => Some\("Kaolu Player\.app"\)/);
+        // The files of a release: the new name to send, both read.
+        const release = read('scripts/release-player.mjs');
+        assert.match(release, /const name = `KaoluPlayer_\$\{version\}_/);
+        assert.match(release, /\[`\$\{product\}_`, 'KaoluPlayer_', 'Kao Player_', 'KaoPlayer_', 'Kaona Player_', 'KaonaPlayer_'\]/);
+    });
+
+    await test('no text of the app still bears a former name of the suite, in the 15 languages', async () => {
+        const dirs = ['src/app/strings', 'video/src/app/strings'];
+        const left = [];
+        // « Kaona Video », the separate app that sends its users here, keeps its name; « Kaonaya » and the
+        // folder of the converted films (already on the disks) too.
+        const kept = /Kaona Video|Kaona 60 i-s|Kaonay?ia|Kaonaya/g;
+        for (const f of [...dirs.flatMap((d) => fs.readdirSync(path.join(ROOT, d)).map((n) => `${d}/${n}`)), 'player/shell-lib.js']) {
+            read(f).split(/\r?\n/).forEach((line, i) => {
+                if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+                if (/^src\/app\/strings\//.test(f) && /spotify/i.test(line)) return; // these keep « Kaona »: check-brand.mjs
+                if (/(?<![A-Za-z.])Kaona(?![A-Z])/.test(line.replace(kept, ''))) left.push(`${f}:${i + 1}`);
+                if (/\bKaos\b/.test(line)) left.push(`${f}:${i + 1} (Kaos)`);
+            });
+        }
+        assert.deepEqual(left, []);
     });
 
     await test('Kaona Video on Android: the Kaona home screen opens from the app, or from Android through its alias', () => {
@@ -587,8 +656,8 @@ export async function playerTests(test) {
             assert.ok(update.indexOf('instanceFollowRedirects = false') > 0 && update.indexOf('instanceFollowRedirects = false') < update.indexOf('conn.responseCode'), tree + ': no redirect followed');
             assert.equal((kt.match(/ApkCheck\.refusal\(act, apk\)/g) || []).length, 2, tree + ': at the download and at the resumed install');
         }
-        // Kaona Video's copy judges as Kaona Player's: only the package, the app's name and the comment differ.
-        const rules = (file) => read(file).replace(/\r/g, '').replace(/^package .*$/m, '').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/Kaona (Player|Vidéo)/g, 'Kaona');
+        // Kaona Video's copy judges as Kaolu Player's: only the package, the app's name and the comment differ.
+        const rules = (file) => read(file).replace(/\r/g, '').replace(/^package .*$/m, '').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/Kaona Vidéo|Kaolu Player/g, 'Kaona');
         for (const name of ['ApkRules.kt', 'ApkCheck.kt']) {
             assert.equal(rules('video/src-tauri/gen/android/' + at + 'video/android/' + name), rules('src-tauri/gen/android/' + at + 'player/' + name), name);
         }
@@ -641,7 +710,7 @@ export async function playerTests(test) {
         assert.equal(read('src-tauri/gen/android' + at + 'HomeResume.kt'), read('video/src-tauri/gen/android' + at + 'HomeResume.kt'), 'HomeResume, the same in both apps');
     });
 
-    await test('Kaona Player on the iPhone: a clearing of the account leaves nothing of it outside the page', () => {
+    await test('Kaolu Player on the iPhone: a clearing of the account leaves nothing of it outside the page', () => {
         const app = 'src-tauri/gen/apple/Sources/kaona-app/';
         const body = (text, from, to) => { const i = text.indexOf(from); assert.ok(i >= 0, from); return text.slice(i, text.indexOf(to, i)); };
         const order = body(read(app + 'KaonaAudio.swift'), 'case "account-clear":', 'return');
@@ -656,7 +725,7 @@ export async function playerTests(test) {
         for (const kind of ['KaonaActivityAttributes', 'KaonaNowPlayingAttributes']) assert.ok(ended.includes(`Activity<${kind}>.activities`), kind);
     });
 
-    await test('Kaona Player on Android: the tokens go to SecretVault, by commands Rust and Kotlin both name', () => {
+    await test('Kaolu Player on Android: the tokens go to SecretVault, by commands Rust and Kotlin both name', () => {
         const kt = read('src-tauri/gen/android/app/src/main/java/fr/lucasmoreau/kaona/player/KaonaPlugin.kt');
         const rust = read('src-tauri/src/secret_store.rs');
         for (const name of ['secretAvailable', 'secretGet', 'secretSet', 'secretDelete']) {
@@ -667,7 +736,7 @@ export async function playerTests(test) {
         assert.ok(vault.includes('"AndroidKeyStore"') && !/\bLog\.|println/.test(vault), 'the key in the Keystore, nothing in the journal');
     });
 
-    await test('Kaona Player on a WebKit computer (the Mac): a frame’s title bar moves the window as Tauri’s drag.js does', () => {
+    await test('Kaolu Player on a WebKit computer (the Mac): a frame’s title bar moves the window as Tauri’s drag.js does', () => {
         const f = webkitFrame({ mode: 'music' });
         assert.equal(f.win.__kaonaFrameBoot.tauri, true, 'the shell’s bridge, as on the iPhone');
         assert.equal(f.win.__kaonaFrameBoot.titlebar, true, 'the build marks the Mac (TITLEBAR_PLATFORMS)');
@@ -705,7 +774,7 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player on a WebKit computer (the Mac): the media keys reach a film on screen before the music', () => {
+    await test('Kaolu Player on a WebKit computer (the Mac): the media keys reach a film on screen before the music', () => {
         const f = webkitFrame({ mode: 'music' });
         assert.equal(f.win.__kaonaFrameBoot.mediaKeys, true);
         const heard = [];
@@ -734,7 +803,7 @@ export async function playerTests(test) {
         assert.equal(webkitFrame({ mode: 'music', alias: true }).win.__kaonaFrameBoot.mediaKeys, undefined);
     });
 
-    await test('Kaona Player: a media key changes episode in a series, moves by 10 s in a film', async () => {
+    await test('Kaolu Player: a media key changes episode in a series, moves by 10 s in a film', async () => {
         const { mediaToFilm } = await import('../player/shell-lib.js');
         const sent = [];
         const mpv = (cmd, args) => sent.push([cmd, ...Object.values(args).flat()].join(' '));
@@ -770,7 +839,7 @@ export async function playerTests(test) {
         assert.equal(press('toggle', film, { mpv: null, video: () => null }), false);
     });
 
-    await test('Kaona Player on a WebKit computer (the Mac): the Video mode has the window buttons Kaona Video draws on Windows', () => {
+    await test('Kaolu Player on a WebKit computer (the Mac): the Video mode has the window buttons Kaona Video draws on Windows', () => {
         const f = webkitFrame({ mode: 'video' });
         const group = f.winbar.children.find((c) => /k-winbar__ctl/.test(c.className));
         assert.ok(group, 'the buttons in Kaona Video’s own bar');
@@ -796,15 +865,15 @@ export async function playerTests(test) {
         assert.equal(webkitFrame({ mode: 'video', alias: true }).winbar.children.length, 0);
     });
 
-    await test('Kaona Player on a computer: a film’s page starts at the top of the window, its « Retour » over the poster', () => {
+    await test('Kaolu Player on a computer: a film’s page starts at the top of the window, its « Retour » over the poster', () => {
         const text = read('player/frame-boot.js');
         assert.match(text, /html\[data-kp-desk="1"\] \.kaona__main \.detail-back:has\(\+ \.detail-hero\) \{ position: absolute; top: 112px; left: 26px;/);
         // Kaona Video pulls its poster up by the bar’s height: what stood above it made the band.
         assert.match(text, /\.detail-back:has\(\+ \.detail-hero\) \.btn \{ background: rgba\(11, 12, 16, 0\.5\)/);
     });
 
-    await test('Kaona Player on a computer: Kaona Music’s update banner stays clear of the pill, the bar and the window’s buttons', async () => {
-        // Linux, 14 Nov.: « Kaona Player … est disponible », at the top right of the Music frame, went under the pill
+    await test('Kaolu Player on a computer: Kaona Music’s update banner stays clear of the pill, the bar and the window’s buttons', async () => {
+        // Linux, 14 Nov.: « Kaolu Player … est disponible », at the top right of the Music frame, went under the pill
         // the shell lays over the frame on the bar's line (dockPill), which hid most of « Installer et relancer ».
         const bare = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '');
         const rulesIn = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: squash(m[1]), body: squash(m[2]) }));
@@ -816,17 +885,17 @@ export async function playerTests(test) {
         // Kaona Music alone: its banner where it was.
         const own = one(theme, '.update-banner');
         assert.deepEqual([prop(own, 'position'), prop(own, 'top'), prop(own, 'right')], ['fixed', '14px', '14px']);
-        // Every other rule that places the banner is under data-desk-layout, which only Kaona Player's Music frame
+        // Every other rule that places the banner is under data-desk-layout, which only Kaolu Player's Music frame
         // on a computer has (desk-layout.js: frame-boot.js's data-in-player first).
         const placing = theme.filter((r) => r.sel !== '.update-banner' && r.sel.split(/\s*,\s*/).some((s) => /\.update-banner$/.test(s)));
-        assert.ok(placing.length >= 2, 'the banner has its own place in Kaona Player');
+        assert.ok(placing.length >= 2, 'the banner has its own place in Kaolu Player');
         for (const r of placing) for (const s of r.sel.split(/\s*,\s*/)) assert.match(s, /^html\[data-desk-layout(?:='[abcd]')?\] \.update-banner$/, s);
         const { deskLayoutApplies } = await import('../src/app/desk-layout.js');
         const saved = globalThis.document;
         try {
             const page = (inPlayer) => ({ documentElement: { dataset: inPlayer ? { inPlayer: '1' } : {}, classList: { contains: () => false } } });
             globalThis.document = page(true);
-            assert.equal(deskLayoutApplies({ desktop: true, mobile: false }), true, 'Kaona Player on a computer');
+            assert.equal(deskLayoutApplies({ desktop: true, mobile: false }), true, 'Kaolu Player on a computer');
             globalThis.document = page(false);
             assert.equal(deskLayoutApplies({ desktop: true, mobile: false }), false, 'Kaona Music alone');
         } finally {
@@ -967,15 +1036,15 @@ export async function playerTests(test) {
         assert.ok(read('player/frame-boot.js').includes(`'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona[data-nav="barre"] > .kaona__side { visibility: hidden; }'`));
     });
 
-    await test('Kaona Player: Réglages opened from Music and left there gives Video back the screen it was on', async () => {
+    await test('Kaolu Player: Réglages opened from Music and left there gives Video back the screen it was on', async () => {
         const lib = await import('../player/shell-lib.js');
-        const start = ({ video, ready = true }) => {
+        const start = ({ video, ready = true, sheet = false }) => {
             const frames = { music: { location: { hash: '#/home' } }, video: { location: { hash: video } } };
             const up = { music: true, video: ready };
             const nothing = () => {};
             const withTimeout = () => ({ catch: () => ({ then: (f) => f() }) });
-            const names = { ...lib, withTimeout, frames, up, nothing };
-            const code = ['openSettings', 'leaveSettings', 'giveMusicBack', 'giveVideoBack', 'goSettingsRoute', 'setMode'].map(shellFunction).join('');
+            const names = { ...lib, withTimeout, frames, up, nothing, sheet };
+            const code = ['openSettings', 'leaveSettings', 'giveMusicBack', 'giveVideoBack', 'goSettingsRoute', 'setMode', 'dropVideoRubric'].map(shellFunction).join('');
             const shell = new Function(...Object.keys(names), `
                 let mode = 'music', modeSeq = 0, settingsOrigin = null, settingsRubric = '', settingsTicket = 0, settingsComing = null;
                 let borrowedMusicPrevHash = null, borrowedVideoPrevHash = null, droppedVideoHash = '';
@@ -984,6 +1053,8 @@ export async function playerTests(test) {
                 const syncSharedState = () => Promise.resolve();
                 const frameReady = (m) => up[m], frameWindow = (m) => (up[m] ? frames[m] : null), frameHash = (m) => (up[m] ? frames[m].location.hash : '');
                 const showFrame = (m) => { mode = m; };
+                const appUp = frameReady, warmVideoSettings = nothing;
+                const laid = false, layHead = nothing, sheetUp = () => sheet;
                 const revealSettings = (rubric) => { goSettingsRoute(rubric); showFrame(settingsFrame(rubric)); };
                 ${code}
                 return { openSettings, setMode, leave: (hash) => { frames.music.location.hash = hash; leaveSettings(); }, mode: () => mode };
@@ -1018,14 +1089,24 @@ export async function playerTests(test) {
         own.frames.video.location.hash = '#/series';
         own.leave('#/home');
         assert.equal(own.frames.video.location.hash, '#/series');
+        // A computer's sheet: under « Vidéo », Music's page is on that rubric too, and never left on it.
+        const over = start({ video: '#/movies', sheet: true });
+        over.openSettings('general');
+        over.openSettings('video');
+        assert.equal(over.frames.music.location.hash, '#/settings?tab=video');
+        assert.equal(over.frames.video.location.hash, '#/settings');
+        over.openSettings('music');
+        assert.equal(over.frames.music.location.hash, '#/settings');
+        over.openSettings('video');
+        over.setMode('video');
+        assert.equal(over.frames.music.location.hash, '#/settings?tab=general', 'not left on an empty page');
+        assert.equal(over.frames.video.location.hash, '#/movies');
         // The iPhone's bar leaves Réglages by itself: the same there.
         assert.match(read('player/shell.js'), /settingsOrigin = null;\s*if \(targetMode === 'music'\) giveVideoBack\(\); else borrowedVideoPrevHash = null;\s*if \(mode !== targetMode\) showFrame\(targetMode\);/);
     });
 
-    await test('Kaona Player on a computer: a narrow Music bar folds its last tabs into « Plus » so that the pill keeps its place beside the buttons', async () => {
-        const { pickFolds, PILL_RESERVE } = await import('../src/app/desk-layout.js');
-        const { PILL_GAP, PILL_ROOM } = await import('../player/shell-lib.js');
-        assert.ok(PILL_RESERVE >= 182 + PILL_GAP + PILL_ROOM, `the reserve holds the widest pill (182 px, French) with its gaps: ${PILL_RESERVE}`);
+    await test('Kaolu Player on a computer: a narrow Music bar folds its last tabs into « Plus », the search open or not', async () => {
+        const { pickFolds } = await import('../src/app/desk-layout.js');
         // Seven tabs of 80 px, 4 px apart: 7 * 80 + 6 * 4 = 584 without « Plus » (70 px); with it and six tabs, 574.
         const widths = Array(7).fill(80);
         assert.deepEqual(pickFolds({ widths, gap: 4, room: 700, plus: 70 }), [], 'room enough: nothing folded');
@@ -1038,39 +1119,63 @@ export async function playerTests(test) {
         assert.deepEqual(pickFolds({ widths, gap: 4, room: 400, plus: 70, keep: [0, 2, 5] }), [1, 3, 4, 6], 'never the tabs kept (Accueil, Playlists, the one on screen)');
         assert.deepEqual(pickFolds({ widths, gap: 4, room: 10, plus: 70, keep: [0, 1] }), [2, 3, 4, 5, 6], 'all it may, when nothing is enough');
         assert.deepEqual(pickFolds({}), [], 'no tabs');
-        // The bar keeps the pill's room and tells the shell to place it again; « Plus » is always made.
-        // The Uppwind search pill, centered on the bar: where it fits it stays; else it moves and narrows between the tabs and the pill's room.
-        const { searchSpot } = await import('../src/app/desk-layout.js');
-        assert.equal(searchSpot({ lo: 300, hi: 900, from: 517, w: 326, mid: 680 }), null, 'room: it stays in the middle');
-        assert.deepEqual(searchSpot({ lo: 600, hi: 892, from: 517, w: 326, mid: 680 }), { left: 600, width: 292, compact: false }, 'tabs too far right: pushed right, narrowed');
-        assert.deepEqual(searchSpot({ lo: 600, hi: 700, from: 517, w: 326, mid: 680 }), { left: 660, width: 40, compact: true }, 'almost no room: the icon alone, as near the middle as it can');
-        assert.deepEqual(searchSpot({ lo: 300, hi: 760, from: 517, w: 326, mid: 680 }), { left: 434, width: 326, compact: false }, 'the pill\'s room reaches it: moved left')
+        // The room is measured to the round buttons, less what the search still has to grow; « Plus » is always made.
         const desk = read('src/app/desk-layout.js');
-        assert.match(desk, /let room = roomTo\(rr, PILL_RESERVE\);/, 'the room before the round buttons, less the pill');
-        assert.match(desk, /\(rtl \? nr\.right - r\.right : r\.left - nr\.left\) - keepFree/, 'from the bar\'s first tab, on the left or on the right as the language is written');
-        assert.match(desk, /window\.parent\.kaonaPlayer\.placePill\(\)/, 'the shell places the pill at once');
+        assert.match(desk, /const room = \(rtl \? nr\.right - rr\.right : rr\.left - nr\.left\) - TABS_GAP - \(search \? search\.growth\(\) : 0\);/);
+        assert.match(desk, /shell\.placePill\(\)/, 'the shell is told: the pill leaves once the bar says the page');
+        assert.match(read('player/shell.js'), /&& !modeInBar\(\) && pillVisible\(/, 'no pill over the sheet, in either mode');
         assert.match(desk, /moreBtn\.hidden = !more\.children\.length;/, '« Plus » shows only with something in it');
         assert.match(desk, /document\.fonts\.ready\.then\(\(\) => scheduleFit\(\)\)/, 'measured again once the fonts are in (4 déc. : premier calcul avec la police de secours, pilule hors de la barre à 1400 px)');
-        assert.match(read('player/shell.js'), /placePill\(\) \{ if \(pill && !pill\.hidden\) dockPill\(\); \}/, 'the shell offers placePill');
+        assert.match(read('player/shell.js'), /placePill: refreshPill,/, 'the shell offers placePill');
         assert.match(read('src/theme.css'), /\.desk-menu__btn\[hidden\] \{ display: none !important; \}/, 'the hidden « Plus » is hidden');
     });
 
-    await test('Kaona Player on a computer (1er et 4 déc.): Recherche a tab after Accueil, the bell left of Messages, no « Plus » by default, Artistes in the profile, Titres is « Fichiers locaux »', async () => {
+    await test('Kaolu Player on a computer: the same bar in both modes, the search a round button, « Local » last, a menu hidden comes back', async () => {
         const desk = read('src/app/desk-layout.js');
-        assert.match(desk, /tabs: \[\.\.\.nav\.children\]\.filter\(\(el\) => el !== moreBtn\)/, 'every tab, Recherche among them, folds as the others');
-        assert.match(desk, /const order = \['\/home', '\/search', '\/discover', null, '\/albums', '\/digging', '\/live', '\/upcoming', '\/hub', '\/tracks'\];/, 'the bar’s tabs: Recherche between Accueil and Découvrir, « Hors-ligne » last, as Kaona Video’s');
-        assert.doesNotMatch(desk, /desk-search/, 'Recherche is no round button any more');
-        assert.match(desk, /__kaonaBell\.button\(\)\);\s*if \(window\.__kaonaInbox/, 'the bell just left of Messages');
-        assert.match(desk, /for \(const path of \['\/artists', '\/recent', '\/stats'\]\) \{ const el = item\(path\); if \(el\) el\.remove\(\); \}/, 'Artistes, Journal, Statistiques off the bar (their pages stay)');
+        assert.match(desk, /const TABS = \['\/home', '\/discover', null, '\/albums', '\/digging', '\/live', '\/upcoming', '\/tracks'\];/, 'the bar’s tabs, « Local » last');
+        assert.match(desk, /const NOT_TABS = \['\/search', '\/artists', '\/recent', '\/stats', '\/hub'\];/, 'no tab of these (their pages stay)');
+        assert.match(desk, /\[window\.__kaonaBell, window\.__kaonaInbox, window\.__kaonaFriends\]/, 'the bell just left of Messages');
         assert.match(desk, /if \(open\) open\.remove\(\);/, '« Ouvrir un fichier » is on the Local files page, not in « Plus »');
-        assert.match(desk, /tracksLabel\.textContent = t\('desk\.offline'\);/, 'Fichiers locaux and Téléchargés under one « Hors-ligne » tab (4 déc.)');
-        // Kaona Video's bar in Kaona Player: the same order, its « Hors-ligne » last (local, offline, admin under it).
+        // Kaona Video's bar: the same order, « Local » last (local, offline, admin under it).
         const vapp = read('video/src/app/app.js');
         const vstart = vapp.indexOf('if (playerBar()) {', vapp.indexOf('function deskNavEntries()'));
-        const ventries = vapp.slice(vstart, vapp.indexOf('].filter(Boolean);', vstart));
+        const ventries = vapp.slice(vstart, vapp.indexOf('].filter(', vstart));
         const at = (hash) => ventries.indexOf(`entry('${hash}'`);
-        assert.ok(at('#/') < at('#/search') && at('#/search') < at('#/decouvrir') && at('#/decouvrir') < at('#/movies'), 'Video: Accueil, Recherche, Découvrir first');
-        assert.ok(at('#/hub') < at('#/local') && !ventries.includes("'#/demandes'") && !ventries.includes("'#/offline'") && !ventries.includes("'#/admin'"), 'Video: « Hors-ligne » last, no Mes demandes tab');
+        assert.ok(at('#/') >= 0 && at('#/') < at('#/decouvrir') && at('#/decouvrir') < at('#/movies') && at('#/movies') < at('#/local'), 'Video: Accueil, Découvrir, Films… Local');
+        assert.match(ventries, /sheetBar\(\) \? null : entry\('#\/search'/, 'a tab in a browser only: the sheet has its round button');
+        for (const gone of ['#/hub', '#/demandes', '#/offline', '#/admin']) assert.equal(at(gone), -1, `${gone} is no tab`);
+        // The shared bar's own rules.
+        const { underlineMove, hiddenMenus, setHiddenMenus, modeWords } = await import('../player/sheet-bar.js');
+        assert.equal(underlineMove({ left: 10, width: 50 }, { left: 90, width: 40 }), 'end', 'to the right, the right edge leaves first');
+        assert.equal(underlineMove({ left: 90, width: 40 }, { left: 10, width: 50 }), 'start');
+        assert.equal(underlineMove({ left: 10, width: 50 }, { left: 10.4, width: 50 }), 'none');
+        assert.equal(underlineMove(null, { left: 10, width: 50 }), 'none', 'nothing to slide from');
+        assert.equal(typeof modeWords, 'function');
+        const kept = new Map();
+        const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+        assert.deepEqual(hiddenMenus('music', store), []);
+        setHiddenMenus('music', ['/live', '/live', '/upcoming'], store);
+        assert.deepEqual(hiddenMenus('music', store), ['/live', '/upcoming']);
+        assert.deepEqual(hiddenMenus('video', store), [], 'each mode its own');
+        setHiddenMenus('music', [], store);
+        assert.equal(kept.size, 0);
+        for (const bad of ['{', '{"a":1}', '[1,null]']) assert.deepEqual(hiddenMenus('music', { getItem: () => bad }), []);
+        // The playlists' bar: dragged narrow, it folds.
+        const { sidebarAt } = await import('../src/app/playlists-sidebar.js');
+        assert.deepEqual(sidebarAt(90), { rail: true, width: 0 });
+        assert.equal(sidebarAt(240).width, 240);
+        assert.ok(sidebarAt(2000).width < 600 && sidebarAt(140).width >= 140, 'within its bounds');
+        // Réglages: the wheel and the lines.
+        const { typedChoice, openTop } = await import('../src/app/wheel.js');
+        const langs = [{ name: 'Deutsch', alt: 'Allemand' }, { name: 'Español', alt: 'Espagnol' }, { name: 'Italiano', alt: 'Italien' }];
+        assert.equal(typedChoice(langs, 'esp'), 1);
+        assert.equal(typedChoice(langs, 'all'), 0, 'by the name in the language on screen too');
+        assert.equal(typedChoice(langs, ''), -1);
+        assert.equal(typedChoice(langs, 'zz'), -1);
+        assert.ok(openTop({ top: 20, height: 40 }, { top: 0, bottom: 900 }) + 20 >= 10, 'near the top, the open wheel stays in the page');
+        const { nameAndNote } = await import('../src/app/settings-sheet.js');
+        assert.deepEqual(nameAndNote('Ouvrir au démarrage (réduit dans la barre)'), ['Ouvrir au démarrage', 'Réduit dans la barre']);
+        assert.deepEqual(nameAndNote('Ouvrir au démarrage'), ['Ouvrir au démarrage', '']);
         const views = read('src/app/views.js');
         assert.match(views, /export async function viewLocalDuplicates\(args\)/);
         assert.match(read('src/app/app.js'), /case 'tracks': return arg === 'duplicates' \? views\.viewLocalDuplicates\(ctx\) : views\.viewTracks\(ctx\);/);
@@ -1083,7 +1188,7 @@ export async function playerTests(test) {
         const video = read('video/src/app/prepare60.js');
         const path = (src) => (/const BELL_D = '([^']+)'/.exec(src) || [])[1];
         assert.ok(path(bell) && path(bell) === path(video), 'the same bell as Kaona Video');
-        assert.match(bell, /width="18" height="18" fill="none" stroke="currentColor" stroke-width="1\.7"/, 'its size and stroke, as Video’s in Kaona Player');
+        assert.match(bell, /width="18" height="18" fill="none" stroke="currentColor" stroke-width="1\.7"/, 'its size and stroke, as Video’s in Kaolu Player');
         const { addReleases, unseenCount, BELL_MAX } = await import('../src/app/music-bell.js');
         let rows = addReleases([], [{ id: 'a', artist: 'Bicep', title: 'Apricots', createdAt: 5 }], 100);
         rows = addReleases(rows, [{ id: 'a', artist: 'Bicep', title: 'Apricots', createdAt: 5 }, { id: 'b', artist: 'Floating Points', title: 'Vocoder', createdAt: 9 }], 200);
@@ -1093,7 +1198,7 @@ export async function playerTests(test) {
         const many = addReleases([], Array.from({ length: 50 }, (_, i) => ({ id: String(i), artist: 'X', title: 'T' + i })), 1);
         assert.equal(many.length, BELL_MAX, 'kept to BELL_MAX');
         const css = read('src/theme.css');
-        // Kaona Video's round buttons as Kaona Player draws them (frame-boot.js), the same in Music's bar.
+        // Kaona Video's round buttons as Kaolu Player draws them (frame-boot.js), the same in Music's bar.
         const boot = read('player/frame-boot.js');
         // Music's muted white, by the theme's variable: written in full, the icons were white on the light theme.
         assert.match(boot, /\.nav-actions \.nav-icon \{ color: var\(--k-muted, rgba\(243,244,248,0\.72\)\); \}/);
@@ -1112,7 +1217,7 @@ export async function playerTests(test) {
         assert.doesNotMatch(css, /\.desk-right \.desk-icon \.kinbox__dot \{ top: 3px/, 'the Messages bubble where Video puts it');
     });
 
-    await test('Kaona Player on a computer: the pill sits on the bar only where it covers nothing; a narrow window closes the bar up in both modes', async () => {
+    await test('Kaolu Player on a computer: the pill sits on the bar only where it covers nothing; a narrow window closes the bar up in both modes', async () => {
         const { pillDock, PILL_GAP, PILL_ROOM } = await import('../player/shell-lib.js');
         // Boxes measured in the Windows test app (WebView2), Music's layout a, French: the bar is 94 px high, its
         // tabs, its cog and its profile are centred on y = 62, the pill is 182 px wide on the bar.
@@ -1192,7 +1297,7 @@ export async function playerTests(test) {
             const body = squash(own[1]);
             for (const decl of ['gap: 12px;', 'padding-left: 20px;', 'padding-right: 20px;', 'display: none;', 'padding: 8px 9px;', 'font-size: 14px;']) assert.ok(body.includes(decl), `Kaona Video: ${decl}`);
         }
-        // Kaona Player's window is never narrower than Kaona Video's least: at 900 px Video left its bar for its phone
+        // Kaolu Player's window is never narrower than Kaona Video's least: at 900 px Video left its bar for its phone
         // layout (tabs at the bottom, no window buttons; its bar is from 901 px).
         let least = 920;
         const videoConf = path.join(VIDEO_DIR, 'src-tauri/tauri.conf.json');
@@ -1204,7 +1309,7 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player: the « null » Kaona Video writes for the phone’s missing bars leaves its player (« nullnullnull »)', () => {
+    await test('Kaolu Player: the « null » Kaona Video writes for the phone’s missing bars leaves its player (« nullnullnull »)', () => {
         const kids = [];
         const node = (props) => Object.assign({ get nextSibling() { return kids[kids.indexOf(this) + 1] || null; } }, props);
         const theater = { get firstChild() { return kids[0] || null; }, removeChild(c) { kids.splice(kids.indexOf(c), 1); } };
@@ -1219,14 +1324,14 @@ export async function playerTests(test) {
         assert.equal(webkitFrame({ mode: 'music', theater }).win.__kaonaFrameBoot.nullText, undefined);
     });
 
-    await test('Kaona Player on the Mac: its own configuration, Kaona Video’s player and the test build’s folder', () => {
+    await test('Kaolu Player on the Mac: its own configuration, Kaona Video’s player and the test build’s folder', () => {
         const conf = JSON.parse(read('src-tauri/tauri.player.macos.conf.json'));
         const player = JSON.parse(read('src-tauri/tauri.player.conf.json'));
         const music = JSON.parse(read('src-tauri/tauri.macos.conf.json'));
         const win = conf.app.windows[0];
-        assert.equal(win.title, 'Kaona Player');
+        assert.equal(win.title, 'Kaolu Player');
         // The rights holder, one name everywhere: « Lucas Moreau (Kaonaya) », in the Mac's
-        // NSHumanReadableCopyright in both Mac configs (tauri.macos.conf.json is merged first, Kaona Player's own over
+        // NSHumanReadableCopyright in both Mac configs (tauri.macos.conf.json is merged first, Kaolu Player's own over
         // it) and the Linux .deb's Maintainer, which tauri-bundler takes from Cargo.toml's authors before the
         // publisher. The Windows publisher stays Kaonaya: the NSIS installer keeps its registry key under it.
         assert.equal(conf.bundle.copyright, '© Lucas Moreau (Kaonaya)');
@@ -1239,7 +1344,7 @@ export async function playerTests(test) {
         assert.equal(win.titleBarStyle, 'Overlay', 'the page’s own bar, as Kaona Music on the Mac');
         assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).app.macOSPrivateApi, true, 'a transparent window on the Mac needs it, in the base config (tauri-build checks it against Cargo.toml)');
         assert.match(read('src-tauri/Cargo.toml'), /^tauri = \{[^\n]*"macos-private-api"/m, 'and its feature');
-        assert.equal(conf.mainBinaryName, 'kaona-player', 'not Kaona Music’s kaona-app');
+        assert.equal(conf.mainBinaryName, 'kaolu-player', 'not Kaona Music’s kaona-app');
         assert.deepEqual(conf.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
         assert.ok(conf.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
         assert.ok(conf.bundle.icon.includes('icons-player/icon.icns'));
@@ -1255,7 +1360,7 @@ export async function playerTests(test) {
         const vendor = read('scripts/vendor-video.mjs');
         for (const name of ['load-scripts', 'load-auto-profiles', 'load-select', 'load-osd-console', 'load-stats-overlay', 'ytdl']) assert.ok(vendor.includes(`'${name}'`), `mpv on the Mac: ${name}=no`);
         const rust = read('src-tauri/src/video.rs');
-        assert.match(rust, /#\[cfg\(target_os = "macos"\)\]\s*#\[path = "mac_film\.rs"\]\s*mod mac_render;/, 'mpv draws in a view under the page, Kaona Player’s own');
+        assert.match(rust, /#\[cfg\(target_os = "macos"\)\]\s*#\[path = "mac_film\.rs"\]\s*mod mac_render;/, 'mpv draws in a view under the page, Kaolu Player’s own');
         for (const name of ['lgtv', 'mpv', 'screen_sync', 'winmove']) assert.match(rust, new RegExp('#\\[cfg\\(any\\(windows, target_os = "macos", target_os = "linux"\\)\\)\\]\\s*#\\[path = "\\.\\./video-src/' + name + '\\.rs"\\]\\s*mod ' + name + ';'), `${name}: a computer’s (Windows, the Mac, Linux)`);
         assert.match(rust, /#\[cfg\(windows\)\]\s*#\[path = "\.\.\/video-src\/veille\.rs"\]/, 'the television’s watcher stays Windows’');
         assert.match(read('scripts/vendor-video.mjs'), /\['screen_sync\.rs', 'winmove\.rs', 'lgtv\.rs'\]/, 'vendored, without Kaona Video’s mac_render.rs');
@@ -1278,17 +1383,17 @@ export async function playerTests(test) {
         // The test build's folder: debug builds only, a test identifier only.
         assert.match(lib, /#\[cfg\(all\(target_os = "macos", debug_assertions\)\)\]\s*mod essai;/);
         const essai = read('src-tauri/src/essai.rs');
-        assert.match(essai, /if !app\.config\(\)\.identifier\.ends_with\("\.essai"\) \{\s*return;/, 'never the installed Kaona Player');
-        // Kaona Player is the main player (Lucas, 13 Nov.): the installed app takes kaona:// on the Mac too, a test
+        assert.match(essai, /if !app\.config\(\)\.identifier\.ends_with\("\.essai"\) \{\s*return;/, 'never the installed Kaolu Player');
+        // Kaolu Player is the main player (Lucas, 13 Nov.): the installed app takes kaona:// on the Mac too, a test
         // build never; the audio files are only offered.
         assert.match(rust, /pub fn take_links\(app: &tauri::AppHandle\) \{[\s\S]{0,200}if app\.config\(\)\.identifier != "fr\.lucasmoreau\.kaonaplayer" \{\s*return;/);
         assert.match(lib, /#\[cfg\(target_os = "macos"\)\]\s*video::take_links\(app\.handle\(\)\);/);
-        assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaona']);
+        assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['kaoluplayer', 'kaoplayer', 'kaona']);
         // The Mac's icon on Apple's grid (make-mac-icon.py player), from the Windows icon's source.
         assert.ok(fs.existsSync(path.join(ROOT, 'src-tauri/icons-player/app-icon.png')));
     });
 
-    await test('Kaona Player: Tauri’s page globals are renamed by one rule, in shell-lib.js and in frame-boot.js', () => {
+    await test('Kaolu Player: Tauri’s page globals are renamed by one rule, in shell-lib.js and in frame-boot.js', () => {
         assert.equal(tauriAlias('window.__TAURI_INTERNALS__.invoke'), 'window.__KP_TAURI_INTERNALS__.invoke');
         assert.equal(tauriAlias('"__TAURI_EVENT_PLUGIN_INTERNALS__"in window'), '"__KP_TAURI_EVENT_PLUGIN_INTERNALS__"in window');
         for (const kept of ['__TAURI_TO_IPC_KEY__', '__TAURI__', '__TAURI_INVOKE_KEY__', 'isTauri', '__TAURI_INTERNALS_', 'TAURI_INTERNALS__']) assert.equal(tauriAlias(kept), kept, `${kept} stays`);
@@ -1302,7 +1407,7 @@ export async function playerTests(test) {
         assert.deepEqual(TAURI_ALIAS_PLATFORMS, ['windows', 'android']);
     });
 
-    await test('Kaona Player: on Windows the frame’s app asks for the renamed globals and finds the shell’s bridge there', async () => {
+    await test('Kaolu Player: on Windows the frame’s app asks for the renamed globals and finds the shell’s bridge there', async () => {
         const m = tauriParent();
         const own = { plugins: {} };
         const music = runFrameBoot({ pathname: '/music/index.html', parent: m.parent, own, alias: true });
@@ -1330,7 +1435,7 @@ export async function playerTests(test) {
         assert.ok(!('__KP_TAURI_INTERNALS__' in web));
     });
 
-    await test('Kaona Player’s AppImage carries what plays sound: GStreamer’s modules, and an FFmpeg without its GPL parts', async () => {
+    await test('Kaolu Player’s AppImage carries what plays sound: GStreamer’s modules, and an FFmpeg without its GPL parts', async () => {
         const linux = JSON.parse(read('src-tauri/tauri.player.linux.conf.json')).bundle.linux;
         assert.equal(linux.appimage.bundleMediaFramework, true, 'without the modules, a song opened freezes the pages');
         assert.equal(linux.appimage.files['/usr/share/doc/kaona-sound/SOURCE.txt'], '/opt/kaona-sound/SOURCE.txt', 'the sources of its FFmpeg, named inside');
@@ -1346,29 +1451,29 @@ export async function playerTests(test) {
         assert.match(read('THIRD-PARTY-NOTICES.md'), /^## Son de l'AppImage Linux — GStreamer/m);
     });
 
-    await test('Kaona Player on Linux: frame-boot.js does the work of Tauri’s title-bar script in each frame, and gives Video its window buttons and edges', async () => {
+    await test('Kaolu Player on Linux: frame-boot.js does the work of Tauri’s title-bar script in each frame, and gives Video its window buttons and edges', async () => {
         assert.deepEqual(TITLEBAR_PLATFORMS, ['linux', 'macos']);
         assert.equal(bootTag(), '<script src="/frame-boot.js"></script>');
         assert.equal(bootTag({ alias: true }), '<script src="/frame-boot.js" data-tauri-alias></script>');
         assert.equal(bootTag({ titlebar: true }), '<script src="/frame-boot.js" data-kp-titlebar></script>');
         const linux = JSON.parse(read('src-tauri/tauri.player.linux.conf.json'));
-        assert.equal(linux.mainBinaryName, 'kaona-player', 'its own program, beside Kaona Music’s kaona-app');
+        assert.equal(linux.mainBinaryName, 'kaolu-player', 'its own program, beside Kaona Music’s kaona-app');
         assert.deepEqual(linux.bundle.resources, { '../THIRD-PARTY-NOTICES.md': 'THIRD-PARTY-NOTICES.md', '../NOTICE': 'NOTICE', '../licenses/*': 'licenses/' }, 'the notices installed (libmpv is the system’s)');
         assert.equal(linux.app.windows[0].decorations, false, 'no title bar of the system’s, as Kaona Music on Linux');
-        assert.equal(linux.bundle.linux.deb.desktopTemplate, 'linux/kaona-player.desktop', 'its own desktop entry, not Kaona Music’s');
-        assert.match(read('src-tauri/linux/kaona-player.desktop'), /^Name=Kaona Player$/m);
-        // Kaona Player is the main player on Linux too (Lucas, 14 Nov.: « Oui, comme Windows »): its desktop entry
+        assert.equal(linux.bundle.linux.deb.desktopTemplate, 'linux/kaolu-player.desktop', 'its own desktop entry, not Kaona Music’s');
+        assert.match(read('src-tauri/linux/kaolu-player.desktop'), /^Name=Kaolu Player$/m);
+        // Kaolu Player is the main player on Linux too (Lucas, 14 Nov.: « Oui, comme Windows »): its desktop entry
         // declares kaona:// and the audio files Kaona Music opens, and the installed app takes them at its start.
-        assert.deepEqual(linux.plugins['deep-link'].desktop.schemes, ['kaona'], 'kaona:// opens Kaona Player');
+        assert.deepEqual(linux.plugins['deep-link'].desktop.schemes, ['kaoluplayer', 'kaoplayer', 'kaona'], 'kaoluplayer:// and the older two open Kaolu Player');
         const musicLinux = JSON.parse(read('src-tauri/tauri.linux.conf.json'));
         assert.deepEqual(linux.bundle.fileAssociations, musicLinux.bundle.fileAssociations, 'the audio files Kaona Music opens, by their MIME types');
-        assert.match(read('src-tauri/linux/kaona-player.desktop'), /^Exec=\{\{exec\}\} %U$/m, 'a link or the songs opened, as arguments');
-        assert.match(read('src-tauri/linux/kaona-player.desktop'), /^\{\{#if mime_type\}\}\r?\nMimeType=\{\{mime_type\}\}\r?\n\{\{\/if\}\}$/m, 'the types in the entry');
+        assert.match(read('src-tauri/linux/kaolu-player.desktop'), /^Exec=\{\{exec\}\} %U$/m, 'a link or the songs opened, as arguments');
+        assert.match(read('src-tauri/linux/kaolu-player.desktop'), /^\{\{#if mime_type\}\}\r?\nMimeType=\{\{mime_type\}\}\r?\n\{\{\/if\}\}$/m, 'the types in the entry');
         const linuxRs = read('src-tauri/src/linux.rs');
         assert.match(linuxRs, /pub fn take_kaona_types\(config_dir: std::path::PathBuf\)/);
-        assert.match(linuxRs, /if launched\.is_none\(\) \|\| launched != std::env::current_exe\(\)/, 'the installed Kaona Player only, never a build beside it');
-        assert.match(linuxRs, /current\.map_or\(true, \|id\| id\.to_ascii_lowercase\(\)\.starts_with\("kaona"\)\)/, 'taken from Kaona Music or nothing, never from another player');
-        assert.match(linuxRs, /if takes\(current\.as_deref\(\)\) && !\(scheme && mine\) \{/, 'an audio type written even when the desktop picks Kaona Player by itself');
+        assert.match(linuxRs, /if launched\.is_none\(\) \|\| launched != std::env::current_exe\(\)/, 'the installed Kaolu Player only, never a build beside it');
+        assert.match(linuxRs, /\["kaona", "kaolu player", "kaolu-player", "kao player", "kao-player"\]\.iter\(\)\.any\(\|ours\| id\.starts_with\(ours\)\)/, 'taken from Kaona Music, from itself or nothing, never from another player');
+        assert.match(linuxRs, /if takes\(current\.as_deref\(\)\) && !\(scheme && mine\) \{/, 'an audio type written even when the desktop picks Kaolu Player by itself');
         assert.match(read('src-tauri/src/lib.rs'), /if linux::is_player\(\) \{[\s\S]{0,400}linux::take_kaona_types\(dir\);/);
         assert.ok(linux.bundle.icon.every((p) => p.startsWith('icons-player/')), 'its own icon');
         assert.deepEqual(linux.plugins.updater.endpoints, ['https://updates.example.com/v1/updates/player/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}'], 'its own updates');
@@ -1485,7 +1590,7 @@ export async function playerTests(test) {
         assert.equal(plain.bar.children.length, 0);
     });
 
-    await test('Kaona Player: the Home of each mode, as each app’s router reads its hash', () => {
+    await test('Kaolu Player: the Home of each mode, as each app’s router reads its hash', () => {
         for (const hash of ['', '#', '#/', '#/home', '#/home?', '#/home?k=', '#/home?x=1']) assert.equal(isMusicHome(hash), true, `music home: « ${hash} »`);
         for (const hash of ['#/home?k=album', '#/home?x=1&k=artist', '#/library', '#/library?f=album', '#/album/12', '#/settings', '#/queue', '#/home/extra', '#/sources?spotify=retour']) assert.equal(isMusicHome(hash), false, `not music home: « ${hash} »`);
         for (const hash of ['', '#', '#/', undefined, null]) assert.equal(isVideoHome(hash), true, `video home: « ${hash} »`);
@@ -1495,7 +1600,7 @@ export async function playerTests(test) {
         assert.equal(isHome('music', '#/item/s/1'), false);
     });
 
-    await test('Kaona Player: « Bande originale » is offered when a film was seen to its end, never for an episode', () => {
+    await test('Kaolu Player: « Bande originale » is offered when a film was seen to its end, never for an episode', () => {
         const film = { title: 'Drive', subtitle: '2011', duration: 6000, position: 5700 };
         assert.equal(soundtrackOffer(film), 'Drive');
         assert.equal(soundtrackOffer({ ...film, position: 3000 }), null, 'closed halfway');
@@ -1508,7 +1613,7 @@ export async function playerTests(test) {
         assert.match(shellJs, /const title = soundtrackOffer\(nativeSeen\);\s*nativeSeen = null;\s*if \(title\) offerSoundtrack\(\{ title \}\);/, 'asked when the film closes');
     });
 
-    await test('Kaona Player: the pill shows on the Home of the mode on screen, never over a film', () => {
+    await test('Kaolu Player: the pill shows on the Home of the mode on screen, never over a film', () => {
         assert.equal(pillVisible({ mode: 'music', hash: '#/home' }), true);
         assert.equal(pillVisible({ mode: 'music', hash: '#/home?k=album' }), false);
         assert.equal(pillVisible({ mode: 'music', hash: '#/album/3' }), false);
@@ -1525,12 +1630,12 @@ export async function playerTests(test) {
         assert.equal(pillVisible({ mode: 'music', hash: '#/home', covered: true }), false, 'a sheet, the player or the drawer over Home');
         assert.equal(pillVisible({ mode: 'music', hash: '#/home', covered: false }), true, 'and it comes back');
         assert.equal(pillVisible({ mode: 'music', hash: '#/album/3', covered: false }), false);
-        assert.deepEqual(pillLabels('fr-FR'), { music: 'Musique', video: 'Vidéo', group: 'Mode de Kaona Player' });
+        assert.deepEqual(pillLabels('fr-FR'), { music: 'Musique', video: 'Vidéo', group: 'Mode de Kaolu Player' });
         assert.deepEqual(pillLabels('fr'), pillLabels('FR-ca'));
         for (const lang of ['en-US', 'de', 'fro', '', undefined]) assert.deepEqual({ ...pillLabels(lang), group: 0 }, { music: 'Music', video: 'Video', group: 0 }, `« ${lang} »`);
     });
 
-    await test('Kaona Player: each native name goes to its frame, __kaonaCast to the mode on screen', () => {
+    await test('Kaolu Player: each native name goes to its frame, __kaonaCast to the mode on screen', () => {
         assert.deepEqual(MODES, ['music', 'video']);
         assert.equal(MODE_KEY, 'kaona:player:mode');
         assert.equal(SELFTEST_KEY, 'kaona:player:selftest');
@@ -1557,7 +1662,7 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player: the self-test’s helpers (asked by ?selftest=1 or the stored switch, never hanging)', async () => {
+    await test('Kaolu Player: the self-test’s helpers (asked by ?selftest=1 or the stored switch, never hanging)', async () => {
         assert.equal(wantsSelfTest('?selftest=1', null), true);
         assert.equal(wantsSelfTest('?a=b&selftest=1', null), true);
         assert.equal(wantsSelfTest('?selftest=0', null), false);
@@ -1583,7 +1688,7 @@ export async function playerTests(test) {
         assert.equal(typeof plain(loop), 'string');
     });
 
-    await test('Kaona Player: the shell’s page has no inline script nor style, and its frames are as agreed', () => {
+    await test('Kaolu Player: the shell’s page has no inline script nor style, and its frames are as agreed', () => {
         const html = read('player/index.html');
         assert.ok(html.includes('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">'));
         assert.ok(!/<style\b/i.test(html) && !/\sstyle\s*=/i.test(html), 'no inline style (style-src \'self\')');
@@ -1616,7 +1721,7 @@ export async function playerTests(test) {
         assert.match(css, /html, body \{[^}]*margin: 0;/);
     });
 
-    await test('Kaona Player: inside the player, Kaona Music leaves out its own « Musique | Vidéo » (iPhone and Windows)', () => {
+    await test('Kaolu Player: inside the player, Kaona Music leaves out its own « Musique | Vidéo » (iPhone and Windows)', () => {
         const host = read('src/hosts/host-tauri.js');
         assert.match(host, /const inPlayer = \(\(\) => \{ try \{ return window\.parent !== window && !!window\.parent\.kaonaPlayer; \} catch \{ return false; \} \}\)\(\);/);
         assert.match(host, /\.\.\.\(!inPlayer && info\.os === 'windows' && !info\.mobile \? \{\s*appSwitch: \{/);
@@ -1625,7 +1730,7 @@ export async function playerTests(test) {
         assert.match(read('.gitignore'), /^dist-player\/\r?$/m);
     });
 
-    await test('Kaona Player: Réglages is one page in one language over the two frames (Lucas, 25 Nov.)', () => {
+    await test('Kaolu Player: Réglages is one page in one language over the two frames (Lucas, 25 Nov.)', () => {
         // The language chosen (kaona:locale, Music's i18n.js) before the last one Music said, before the system's.
         assert.equal(SUITE_LOCALE_KEY, 'kaona:locale');
         assert.equal(startLocale({ setting: 'fr', cached: 'en', system: 'en-US' }), 'fr');
@@ -1646,6 +1751,8 @@ export async function playerTests(test) {
         assert.equal(settingsDrawn({ rubric: 'general', hash: '#/settings', head: 'music', desk: true }), false, '« Musique » is not « Général »');
         assert.equal(settingsDrawn({ rubric: 'general', hash: '#/settings?tab=general', head: 'general', desk: true }), true);
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings?tab=general', head: 'general', desk: true }), false);
+        assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings?tab=video', head: 'video', desk: true }), false, '« Vidéo » is not « Musique »');
+        assert.equal(musicSettingsRubric('#/settings?tab=video'), 'video');
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings', title: true }), true, 'a phone: its title drawn');
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings', title: false }), false);
         // A frame loaded again: never Video while it shows Réglages, nor under a film; Music never on screen.
@@ -1668,7 +1775,7 @@ export async function playerTests(test) {
         assert.match(boot, /var retitleVideoSettings = function \(title\)/);
     });
 
-    await test('Kaona Player: the shell’s words are in Kaona Music’s languages, and it follows Music’s (no language of its own)', () => {
+    await test('Kaolu Player: the shell’s words are in Kaona Music’s languages, and it follows Music’s (no language of its own)', () => {
         assert.deepEqual([...SHELL_LOCALES].sort(), [...LANGS].sort(), 'the shell’s languages are Kaona Music’s');
         const keys = Object.keys(shellStrings('en'));
         for (const loc of SHELL_LOCALES) {
@@ -1715,7 +1822,7 @@ export async function playerTests(test) {
         assert.equal(musicSettingsRubric('#/home'), null);
     });
 
-    await test('Kaona Player (iOS): a notification touched opens Video on its screen; the background check is declared', () => {
+    await test('Kaolu Player (iOS): a notification touched opens Video on its screen; the background check is declared', () => {
         // The screen a notification asks for: a route of Kaona Video's router, nothing else.
         for (const ok of ['#/item/nas/abc123', '#/film/603', '#/serie/1396', '#/demandes', '#/', '#/item/jf-1.2/0a1b-2c3d']) assert.equal(videoRoute(ok), ok, ok);
         for (const bad of ['', null, undefined, 42, 'item/nas/abc', '#item', '/video/index.html#/x', 'https://ailleurs.example/#/x', '#//ailleurs.example/x', '#/a b', '#/a"b', "#/a'b", '#/<x>', 'javascript:alert(1)', '#/' + 'x'.repeat(301)]) assert.equal(videoRoute(bad), '', String(bad));
@@ -1749,7 +1856,7 @@ export async function playerTests(test) {
         assert.ok(!/content\.sound/.test(notif), 'silent');
     });
 
-    await test('Kaona Player: Réglages opens on « Général » from every button, and is left for the mode it was opened from', () => {
+    await test('Kaolu Player: Réglages opens on « Général » from every button, and is left for the mode it was opened from', async () => {
         // Opened from Video, « Général » is Music's page: Home or a back returns to Video, a page chosen there stays.
         assert.equal(leavesForVideo({ origin: 'video', hash: '#/home', before: '#/albums' }), true);
         assert.equal(leavesForVideo({ origin: 'video', hash: '#/albums', before: '#/albums' }), true, 'a back');
@@ -1760,8 +1867,38 @@ export async function playerTests(test) {
         const shellJs = read('player/shell.js');
         for (const ev of ['hashchange', 'popstate']) assert.ok(shellJs.includes(`w.addEventListener('${ev}', routeChanged[m]);`), ev);
         assert.match(shellJs, /const routeChanged = \{ music: \(\) => onFrameRouteChange\('music'\), video: \(\) => onFrameRouteChange\('video'\) \};/);
-        assert.match(shellJs, /function onFrameRouteChange\(from = mode\) \{\r?\n\s+if \(from !== mode\) \{ refreshChrome\(\); return; \}/, 'the hidden frame leaves nothing');
+        assert.match(shellJs, /function onFrameRouteChange\(from = mode\) \{[\s\S]{0,1100}?\n    if \(from !== mode\) \{ refreshChrome\(\); return; \}/, 'the hidden frame leaves nothing');
         assert.match(shellJs, /detail\.id === 'settings' \|\| \(targetMode === 'video' && detail\.id === 'sources'\)\) \{\r?\n\s+openSettings\('general'\);/, 'the iPhone’s bar');
+        // From one rubric to another nothing empties: Music's cards stay under « Vidéo » till Video's are laid over them,
+        // and Video's till Music has drawn the rubric asked for.
+        const viewsJs = fs.readFileSync(new URL('../src/app/views.js', import.meta.url), 'utf8');
+        const swapRubric = new Function(`${viewsJs.match(/export (function swapRubric[\s\S]*?\n\})/)[1]}\nreturn swapRubric;`)();
+        const sheet = (rubric) => { const p = { dataset: { rubric }, kset: null, querySelector: () => p.kset }; p.kset = { replaceWith: (n) => { p.kset = n; } }; return p; };
+        const [page, films, general] = [sheet('music'), sheet('video'), sheet('general')];
+        const cards = page.kset;
+        assert.equal(swapRubric(page, films), true);
+        assert.deepEqual([page.dataset.rubric, page.kset === cards], ['video', true], 'the cards stay');
+        assert.equal(swapRubric(page, general), true);
+        assert.deepEqual([page.dataset.rubric, page.kset === general.kset], ['general', true]);
+        assert.match(shellJs, /if \(sheet && sheet\.dataset\.rubric !== rubric\) return false;/, 'the cards drawn, not only their tab');
+        assert.match(shellJs, /if \(mode === 'video'\) settingsComing = r;\r?\n\s+goSettingsRoute\(r\);/, 'chosen, never taken for a « back »');
+        // One layout on the sheet, whatever an earlier version kept.
+        const { deskLayout } = await import('../src/app/desk-layout.js');
+        assert.equal(deskLayout(), 'a');
+        // « Back » from « Vidéo » laid over Music's page: Music's own rubric, Video's frame off the screen.
+        assert.match(shellJs, /laid && !settingsComing && musicSettingsRubric\(frameHash\('music'\)\) !== 'video'\) \{[\s\S]{0,260}?showFrame\('music'\);/);
+        // Light with Music, whatever theme Video had, and its own again after.
+        const el = (v) => ({ v, getAttribute() { return this.v; }, setAttribute(_, x) { this.v = x; }, removeAttribute() { this.v = null; } });
+        const src = shellJs.slice(shellJs.indexOf('let themeSaved'), shellJs.indexOf('function copyAccent()'));
+        const copyLight = new Function(`${src}\nreturn copyLight;`)();
+        for (const own of [null, 'dynamic']) {
+            const [music, films] = [el('light'), el(own)];
+            copyLight(music, films);
+            assert.equal(films.v, 'light');
+            music.v = null;
+            copyLight(music, films);
+            assert.equal(films.v, own);
+        }
         // Kaona Video's buttons: none goes to its own settings by itself but through goNav (the TV, and Video alone).
         const video = read('video/src/app/app.js');
         assert.match(video, /if \(hash === '#\/settings' && !platform\.tv\) \{[\s\S]{0,260}?shell\.openSettings\('general'\)/);
@@ -1770,7 +1907,7 @@ export async function playerTests(test) {
         assert.match(video, /if \(nativeTabHashes\[id\]\) goNav\(nativeTabHashes\[id\]\);/);
     });
 
-    await test('Kaona Player: Kaona Music alone keeps its tabs as they were (the native bar and its rules are the player’s)', () => {
+    await test('Kaolu Player: Kaona Music alone keeps its tabs as they were (the native bar and its rules are the player’s)', () => {
         const appJs = read('src/app/app.js');
         assert.match(appJs, /const inPlayer = \(\(\) => \{ try \{ return window\.parent !== window && !!window\.parent\.kaonaPlayer; \} catch \{ return false; \} \}\)\(\);/);
         assert.match(appJs, /if \(inPlayer && key === 'settings' && route\.raw !== '\/settings\?tab=general'\) \{ openGeneralSettings\(\); return; \}/);
@@ -1780,7 +1917,7 @@ export async function playerTests(test) {
         assert.ok(!/setLang:/.test(read('src/main.js')), 'main.js as before');
     });
 
-    await test('Kaona Player: a server’s row from one database to the other (example values)', () => {
+    await test('Kaolu Player: a server’s row from one database to the other (example values)', () => {
         const mSrv = musicServer({ id: 'jf-1', url: JF_PUBLIC + '/' });
         const vMapped = musicServerToVideo(mSrv, JF_LAN + '/');
         assert.equal(vMapped.url, JF_PUBLIC);
@@ -1801,7 +1938,7 @@ export async function playerTests(test) {
         assert.equal(tokenMark(''), '');
     });
 
-    await test('Kaona Player sync, Kaona ID: a sign-out in Music sticks; Video’s own profile is never touched nor copied', async () => {
+    await test('Kaolu Player sync, Kaolu Account: a sign-out in Music sticks; Video’s own profile is never touched nor copied', async () => {
         const mine = { token: 'T1', user: { id: 'u1', email: 'a@example.com' }, expiresAt: 1, signedInAt: 1 };
         // Signed in in Music, Video has no Jellyfin server: the session reaches Video.
         const w = fakeWorld({ music: { settings: { [SESSION]: mine } } });
@@ -1859,7 +1996,7 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player sync, Kaona ID: Video with a Jellyfin server opens its own profile first; Music’s session only when it cannot', async () => {
+    await test('Kaolu Player sync, Kaolu Account: Video with a Jellyfin server opens its own profile first; Music’s session only when it cannot', async () => {
         const mine = { token: 'T1', user: { id: 'u1' } };
         const w = fakeWorld({ music: { settings: { [SESSION]: mine }, servers: [musicServer()] } });
         // The app starts: the server goes to Video, the session waits for Video’s own attempt.
@@ -1894,7 +2031,7 @@ export async function playerTests(test) {
         assert.equal(w.video.settings[SESSION].jellyfin.admin, true);
     });
 
-    await test('Kaona Player, Video: an address that leads elsewhere is put right in Music’s Sources; a sign-in made in Video all the same is a row of its own, and stays', async () => {
+    await test('Kaolu Player, Video: an address that leads elsewhere is put right in Music’s Sources; a sign-in made in Video all the same is a row of its own, and stays', async () => {
         // The whole of Video (video/scripts/server-refusal-hour.mjs): its card, its button, its form.
         const video = (way) => {
             const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('../video/scripts/server-refusal-hour.mjs', import.meta.url)), way, 'player'], { encoding: 'utf8', timeout: 60000 });
@@ -1935,7 +2072,7 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player sync, servers: by id, the address is Music’s (in place), the user is Video’s; a union at first run', async () => {
+    await test('Kaolu Player sync, servers: by id, the address is Music’s (in place), the user is Video’s; a union at first run', async () => {
         const w = fakeWorld({ music: { servers: [musicServer()] } });
         await w.run({ boot: true });
         assert.deepEqual(w.video.servers.map((s) => [s.id, s.url, s.token, s.user_id]), [['s1', JF_LAN, 'jf-token-1', 'uid-42']]);
@@ -2016,7 +2153,7 @@ export async function playerTests(test) {
         assert.equal(d.video.servers.find((s) => s.id === 'jf_abc').token, 'jf-token-v');
     });
 
-    await test('Kaona Player sync: a server Video gives Music comes with its music off; Music’s own rows keep theirs', async () => {
+    await test('Kaolu Player sync: a server Video gives Music comes with its music off; Music’s own rows keep theirs', async () => {
         const w = fakeWorld({ music: { servers: [musicServer({ id: 'm1', url: 'https://a.example.net' })], settings: { 'servers:musicOff': ['old'] } }, video: { servers: [videoServer({ id: 'jf_b', url: 'https://b.example.net' })] } });
         await w.run({ boot: true });
         assert.deepEqual(w.music.servers.map((s) => s.id).sort(), ['jf_b', 'm1']);
@@ -2033,7 +2170,7 @@ export async function playerTests(test) {
         assert.equal(q.music.settings['servers:musicOff'], undefined);
     });
 
-    await test('Kaona Player sync: a server removed in Music leaves Video and is not offered back; a read that fails changes nothing', async () => {
+    await test('Kaolu Player sync: a server removed in Music leaves Video and is not offered back; a read that fails changes nothing', async () => {
         const w = fakeWorld({ music: { servers: [musicServer()] } });
         await w.run();
         await w.settle();
@@ -2095,7 +2232,7 @@ export async function playerTests(test) {
         assert.ok(!/prefer/.test(shellJs));
     });
 
-    await test('Kaona Player history: each frame its own stack on the shared history; back at the bottom goes Home; the frames never rewind each other', () => {
+    await test('Kaolu Player history: each frame its own stack on the shared history; back at the bottom goes Home; the frames never rewind each other', () => {
         const { joint, make } = fakeFrames();
         const music = make('music');
         const video = make('video');
@@ -2164,7 +2301,7 @@ export async function playerTests(test) {
         assert.equal(m.hash, '#/album/9');
     });
 
-    await test('Kaona Player, native words kept while an app starts: the last of each type, always before a newer one', () => {
+    await test('Kaolu Player, native words kept while an app starts: the last of each type, always before a newer one', () => {
         const heard = [];
         const up = { music: false, video: false };
         const held = createHeldNative({ up: (m) => up[m], dispatch: (m, d) => heard.push(`${m} ${d.type} ${d.height ?? ''}`.trim()) });
@@ -2185,7 +2322,7 @@ export async function playerTests(test) {
         assert.deepEqual(take(), ['video tabbar-height 83']);
     });
 
-    await test('Kaona Player lock screen: a video takes it, and the music has it back when the video pauses, ends, leaves, or the page starts again', () => {
+    await test('Kaolu Player lock screen: a video takes it, and the music has it back when the video pauses, ends, leaves, or the page starts again', () => {
         const calls = [];
         const m = createYieldMachine({ setYield: (on) => calls.push('yield ' + on), setFilm: (on) => calls.push('film ' + on), pauseMusic: () => calls.push('pause-music') });
         const take = () => calls.splice(0, calls.length);
@@ -2246,13 +2383,13 @@ export async function playerTests(test) {
         assert.equal(shellJs.match(/location\.reload\(\)/g).length, 2);
         // The rules of when: reloadNow (shell-lib.js), never under a film, Music never on screen nor playing.
         assert.match(shellJs, /else if \(reloadNow\('video', \{ mode, settingsOpen: !!settingsOrigin, film: filmShowing\(\) \}\)\) \{/);
-        assert.match(shellJs, /else if \(reloadNow\('music', \{ mode, sounding: musicSounding\(\) \}\)\) \{/);
+        assert.match(shellJs, /else if \(reloadNow\('music', \{ mode: laid \? 'music' : mode, sounding: musicSounding\(\) \}\)\) \{/);
         assert.equal(reloadNow('video', { mode: 'music', film: true }), false);
         assert.equal(reloadNow('music', { mode: 'music' }), false);
         assert.match(shellJs, /if \(seq !== modeSeq\) return;/);
     });
 
-    await test('Kaona Player, Music asked for under a film (a link, something shared): the film is closed first, Music waits until it has left the page', async () => {
+    await test('Kaolu Player, Music asked for under a film (a link, something shared): the film is closed first, Music waits until it has left the page', async () => {
         // Kaona Video's closePlayback: the film stops at once, its screen goes a little later.
         const film = { open: true, onPage: true, closed: 0 };
         const close = () => { film.closed += 1; film.open = false; return new Promise((done) => setTimeout(() => { film.onPage = false; done(); }, 30)); };
@@ -2284,7 +2421,7 @@ export async function playerTests(test) {
         assert.match(read('src-tauri/gen/apple/Sources/kaona-app/KaonaAudio.swift'), /static let showMusic = "[^"]*window\.kaonaPlayer\.setMode\('music'\);"/);
     });
 
-    await test('Kaona Player: the shared thread watched, a freeze over 1.5 s told once, a sleeping page never', () => {
+    await test('Kaolu Player: the shared thread watched, a freeze over 1.5 s told once, a sleeping page never', () => {
         assert.equal(STALL_TICK_MS, 250);
         assert.equal(STALL_MIN_MS, 1500);
         let now = 1000;
@@ -2344,7 +2481,7 @@ export async function playerTests(test) {
         assert.match(shellJs, /\[document, 'visibilitychange'\], \[window, 'pagehide'\], \[window, 'pageshow'\]/);
     });
 
-    await test('Kaona Player (iPhone): a tab touched while the page is busy stays selected until the page takes it, the last one touched wins', () => {
+    await test('Kaolu Player (iPhone): a tab touched while the page is busy stays selected until the page takes it, the last one touched wins', () => {
         const m = squash(read('src-tauri/gen/apple/Sources/kaona-app/KaonaBridge.m'));
         assert.match(m, /static const NSTimeInterval KaonaTapGrace = 1\.5;/);
         // The touch: remembered with its mode and a number (the last one touched wins), sent with « heard ».
@@ -2360,7 +2497,7 @@ export async function playerTests(test) {
         assert.match(m, /self\.activeByMode\[m\] = msg\[@"active"\]; \/\/ The page is on the tab touched: nothing held any more\. if \(self\.tappedId && \[self\.tappedMode isEqualToString:m\] && \[msg\[@"active"\] isEqualToString:self\.tappedId\]\) self\.tappedId = nil;/);
     });
 
-    await test('Kaona Player sleep timer: one for both modes, on the wall clock; each app ends its own way; « the end » is the first one’s', () => {
+    await test('Kaolu Player sleep timer: one for both modes, on the wall clock; each app ends its own way; « the end » is the first one’s', () => {
         let now = 1_700_000_000_000;
         const timers = new Map();
         let seq = 0;
@@ -2478,7 +2615,7 @@ export async function playerTests(test) {
         assert.equal(SLEEP_KEY, 'kaona:player:sleep');
     });
 
-    await test('Kaona Player cross desk: one mode asks the other; answers are kept a time, and stand in while the other app is not loaded', async () => {
+    await test('Kaolu Player cross desk: one mode asks the other; answers are kept a time, and stand in while the other app is not loaded', async () => {
         let now = 5_000_000;
         let kept = null;
         const make = (opts = {}) => createCrossDesk({ now: () => now, read: () => kept, write: (v) => { kept = v; }, askMs: 60, ...opts });
@@ -2566,7 +2703,7 @@ export async function playerTests(test) {
         assert.equal(CROSS_KEY, 'kaona:player:cross');
     });
 
-    await test('Kaona Player « Signaler un bug »: the form shows what is sent; screens can be left out; the request gives up', () => {
+    await test('Kaolu Player « Signaler un bug »: the form shows what is sent; screens can be left out; the request gives up', () => {
         const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
         const build = { date: '2026-11-12T19:15:09.481Z', platform: 'ios', music: { commit: 'c582ad32ef1563d9', version: '0.2.51', dirty: true }, video: { commit: '8615ce82b4b2ccf5', version: '0.3.52' } };
         const d = bugReportDetails({ mode: 'video', musicHash: '#/search?q=my+words', videoHash: '#/item/s1/42?autoplay=1', build, userAgent: ua });
@@ -2611,7 +2748,7 @@ export async function playerTests(test) {
         assert.ok(/allow_dirs\(&app, &folders\)/.test(read('src-tauri/src/scan.rs')) && /allow_dirs\(&app, &folders\)/.test(read('src-tauri/src/watch.rs')), 'scan and watch open their folders');
     });
 
-    await test('Kaona ID token: into the keychain, migrated from the row, never a silent sign-out (secureSessionStore)', async () => {
+    await test('Kaolu Account token: into the keychain, migrated from the row, never a silent sign-out (secureSessionStore)', async () => {
         const FAKE = 'faux-jeton-essai-0000';
         const make = ({ available = true, failGet = false, failSet = false, kept = null } = {}) => {
             const box = { row: undefined, secret: kept, warns: [] };
@@ -2677,7 +2814,7 @@ export async function playerTests(test) {
 
     // Video's session and the shell's copy of Music's (planSharedSync's hand) go through the same
     // secureSessionStore, with Video's own keychain entry, never in clear in kaona-video.db.
-    await test('Kaona ID token of Video: the shell’s copy and Video’s own sign-in go to the keychain, an old clear row is moved', async () => {
+    await test('Kaolu Account token of Video: the shell’s copy and Video’s own sign-in go to the keychain, an old clear row is moved', async () => {
         const FAKE = 'faux-jeton-video-0000';
         const vault = { video: null, music: null };
         const keyed = (base, name) => {
@@ -2722,9 +2859,9 @@ export async function playerTests(test) {
         }
     });
 
-    await test('Kaona Player: the Tauri config names the app, takes dist-player/ as it is, and allows what both apps allow', () => {
+    await test('Kaolu Player: the Tauri config names the app, takes dist-player/ as it is, and allows what both apps allow', () => {
         const conf = JSON.parse(read('src-tauri/tauri.player.conf.json'));
-        assert.equal(conf.productName, 'Kaona Player');
+        assert.equal(conf.productName, 'Kaolu Player');
         assert.equal(conf.identifier, 'fr.lucasmoreau.kaonaplayer');
         assert.deepEqual(conf.build, { frontendDist: '../dist-player', beforeBuildCommand: '' });
         // tauri.ios.conf.json is merged before a --config file: all it sets is set again here.
@@ -2749,7 +2886,7 @@ export async function playerTests(test) {
             }
         }
         // Nothing more than the union, but 'self' for the frames, and `kaonafilm:` for the films
-        // kept offline: Kaona Player's own protocol (video.rs), served with the iPhone's Kaona Video
+        // kept offline: Kaolu Player's own protocol (video.rs), served with the iPhone's Kaona Video
         // (its branch `kaona-player`, whose CSP has it too) and unused with Kaona Video's main.
         const ours = { 'frame-src': ["'self'"], 'img-src': ['kaonafilm:', 'http://kaonafilm.localhost'], 'media-src': ['kaonafilm:', 'http://kaonafilm.localhost'] };
         if (sources.length === 2) {
@@ -2765,7 +2902,7 @@ export async function playerTests(test) {
         console.log('  (dist-player/ absent : node scripts/build-player.mjs, puis relancer pour vérifier le build)');
         return;
     }
-    await test('Kaona Player, built: the shell’s files are the sources, both apps are there with their commits', () => {
+    await test('Kaolu Player, built: the shell’s files are the sources, both apps are there with their commits', () => {
         for (const f of ['index.html', 'shell.js', 'shell-lib.js', 'shell.css', 'frame-boot.js']) {
             assert.ok(fs.existsSync(path.join(dist, f)), `dist-player/${f}`);
             assert.ok(fs.readFileSync(path.join(dist, f)).equals(fs.readFileSync(path.join(ROOT, 'player', f))), `dist-player/${f} is player/${f} (build again)`);
@@ -2777,7 +2914,7 @@ export async function playerTests(test) {
         assert.match(build.music.version, /^\d+\.\d+\.\d+/);
         assert.match(build.video.version, /^\d+\.\d+\.\d+/);
     });
-    await test('Kaona Player, built: frame-boot.js is before each app’s module, every address is under its folder and exists', () => {
+    await test('Kaolu Player, built: frame-boot.js is before each app’s module, every address is under its folder and exists', () => {
         // A Windows build renamed Tauri's globals and says so on the tag (build-player.mjs); a Linux
         // build says that frame-boot.js does the title bar's work.
         const built = JSON.parse(fs.readFileSync(path.join(dist, 'player-build.json'), 'utf8'));

@@ -1,4 +1,4 @@
-// What lived on the device only and now follows the Kaona ID (Lucas, 13 Nov.
+// What lived on the device only and now follows the Kaolu Account (Lucas, 13 Nov.
 // 2026: the app removed, installed again and signed in, « il retrouve tous
 // ses paramètres »). The modules keep reading and writing where they always
 // did (localStorage, or a setting of this device); this file copies each of
@@ -111,6 +111,7 @@ const photos = {
 export function eqPresetOf(p) {
     if (!p || typeof p.name !== 'string' || !p.name.trim() || !Array.isArray(p.gains)) return null;
     const out = { id: text(p.id || '', 40), name: p.name.trim().slice(0, 40), gains: p.gains.slice(0, 10).map(round2), glue: !!p.glue };
+    if (p.fm) out.fm = true;
     if (Array.isArray(p.curve) && p.curve.length === 61) out.curve = p.curve.map(round2);
     return out;
 }

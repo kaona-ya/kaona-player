@@ -11,18 +11,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutPublishSecrets } from './publish-target.mjs';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rapide = process.argv.includes('--rapide');
 
 const CHAINES = [
     [['tests du lecteur', 'npm run check']],
-    [['tests de Kaona Player', 'npm run check:player']],
+    [['tests de Kaolu Player', 'npm run check:player']],
     [['tests de l’onglet Vidéo', 'npm run check:video']],
 ];
 
+// Les tests lancent le code des paquets npm : ni clé ni jeton de publication pour eux.
 // Un guillemet orphelin dans le PATH de Windows empêche cmd.exe de trouver node.
-const env = { ...process.env };
+const env = withoutPublishSecrets(process.env);
 for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') env[k] = env[k].replace(/"/g, '');
 
 const git = (...args) => spawnSync('git', args, { cwd: racine, env, encoding: 'utf8' });

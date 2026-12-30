@@ -450,7 +450,7 @@ export function createJellyfin({ url, fallbackUrl = '', token = '', userId = '',
         // UpdatePlaylistDto), deleted (the account needs the right to).
         renamePlaylist: (id, name) => (emby ? Promise.reject(new Error('Emby : renommer une playlist n’est pas géré')) : call('POST', `/Playlists/${id}`, { body: { Name: name } })),
         // A new playlist of his on the server (Lucas, 22 Nov.: « créer des playlists Jellyfin, directement depuis
-        // Kaona Player »), empty, private. -> its id.
+        // Kaolu Player »), empty, private. -> its id.
         async createPlaylist(name) {
             const r = emby
                 ? await call('POST', '/Playlists', { query: { Name: String(name), UserId: session.userId, MediaType: 'Audio' } })

@@ -116,10 +116,7 @@
     transition: opacity .15s, transform .15s, left .25s linear; pointer-events: none;
 }
 .sw-seek__bar:hover .sw-seek__knob, .sw-seek.is-seeking .sw-seek__knob, .sw-seek__bar:focus-visible .sw-seek__knob { opacity: 1; transform: none; }
-/* The whole song's bar (30 Nov.): its length on the right, the preview's time or the point dragged to on the left. */
-.sw-seek__times { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 0 1px 1px;
-    font-size: 10.5px; line-height: 1.2; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .82); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); pointer-events: none; }
-.sw-seek:not(.is-full) .sw-seek__times { display: none; }
+/* The whole song's bar. */
 .sw-seek.is-full .sw-seek__track { background: rgba(255, 255, 255, .26); }
 .sw-seek.is-full .sw-seek__bar:hover .sw-seek__track { height: 5px; }
 .sw-seek.is-seeking .sw-seek__fill, .sw-seek.is-seeking .sw-seek__knob { transition: none; }
@@ -173,7 +170,7 @@
    for the words and the buttons on a pale cover (the card never has a blur).
    3 Dec.: no media query any more. The class .sw--side is the one gate (sideMode: the page's own width, 900 px at
    least), so the grid and the card's cover styles always go together; a card of 220 px and shortcuts of 260 px at
-   least let it hold in the 1280 px window Kaona Player opens with. */
+   least let it hold in the 1280 px window Kaolu Player opens with. */
 html[data-desk-layout='a'] .page--home:has(> .desk-hero):has(> .sw.sw--side:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) clamp(220px, 17vw, 290px) clamp(260px, 24%, 420px);
 }
@@ -214,8 +211,5 @@ html[data-desk-layout='a'] .page--home:has(> .sw.sw--side:not([hidden])) > .tile
 /* The preview's bar along the cover's foot, under the buttons. */
 .sw--side .sw-seek { position: absolute; left: 10px; right: 10px; bottom: 0; width: auto; height: 12px; margin: 0; }
 .sw--side .sw-seek__bar { height: 12px; }
-/* On the cover, the buttons hold the foot's right: the whole song's times both on the left (« Extrait 0:12 / 0:30 · 3:41 »). */
-.sw--side .sw-seek__times { justify-content: flex-start; gap: 0; left: 2px; right: auto; max-width: 45%; white-space: nowrap; overflow: hidden; }
-.sw--side .sw-seek__t:first-child:not(:empty) + .sw-seek__t::before { content: '\00a0· '; }
 .sw--side .sw-say { top: auto; bottom: 54px; }
 .sw--side .sw-done { width: 100%; min-height: 0; aspect-ratio: 1; box-sizing: border-box; }

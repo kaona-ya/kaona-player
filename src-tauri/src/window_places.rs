@@ -7,6 +7,8 @@
 //! (maximized is remembered, with the place it goes back to). Never its
 //! visibility: started with the session, the window stays in the tray.
 //! A screen unplugged since: the window stays where the system puts it.
+//!
+//! Opened for the first time, the main window takes its size from the screen (`first_size`).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -16,7 +18,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::plugin::{Builder, TauriPlugin};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, Runtime, Window, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, Runtime, Window, WindowEvent};
 
 const WINDOWS: [&str; 2] = ["main", "mini"];
 const FILE: &str = "window-places.json";
@@ -73,9 +75,51 @@ fn on_a_screen<R: Runtime>(w: &Window<R>, p: &Place) -> bool {
     })
 }
 
+/// Width over height of the window opened for the first time.
+const RATIO: f64 = 1.633;
+const BAR_WIDTH: f64 = 1040.0;
+
+/// The size of the main window the first time it opens, from the height of the screen and its `free` part (logical
+/// pixels): 61 % of the height, so a large screen keeps room around it; 800 px at least when the free part has them,
+/// since a smaller window would not show a page whole; the same proportions, a little wider on a small screen, where the
+/// player's bar needs `BAR_WIDTH` for all its buttons; never against the edges.
+fn first_size(height: f64, free: (f64, f64)) -> (f64, f64) {
+    let tall = (height * 0.614).max(800.0).min(free.1 * 0.84);
+    let wide = (tall * RATIO).max(BAR_WIDTH).min(free.0 * 0.92);
+    (wide.round(), tall.min(wide / RATIO).max(tall.min(600.0)).round())
+}
+
+fn open_first<R: Runtime>(w: &Window<R>) {
+    let screen = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+    let Some(m) = screen else { return };
+    let free = m.work_area().size.to_logical::<f64>(m.scale_factor());
+    let tall = m.size().to_logical::<f64>(m.scale_factor()).height;
+    let (width, height) = first_size(tall, (free.width, free.height));
+    let _ = w.set_size(LogicalSize::new(width, height));
+    // On Linux the window has no size yet here: center() would put its corner in the middle of the screen.
+    if cfg!(target_os = "linux") {
+        let area = m.work_area();
+        let size = LogicalSize::new(width, height).to_physical::<u32>(m.scale_factor());
+        let _ = w.set_position(middle((area.position.x, area.position.y), (area.size.width, area.size.height), (size.width, size.height)));
+    } else {
+        let _ = w.center();
+    }
+}
+
+/// The top-left corner of a window of this `size` in the middle of the free part of the screen (physical pixels).
+fn middle(at: (i32, i32), free: (u32, u32), size: (u32, u32)) -> PhysicalPosition<i32> {
+    PhysicalPosition::new(at.0 + free.0.saturating_sub(size.0) as i32 / 2, at.1 + free.1.saturating_sub(size.1) as i32 / 2)
+}
+
 /// As the window is made, before its page: a Window, not yet a WebviewWindow.
 fn restore<R: Runtime>(w: &Window<R>) {
-    let Some(p) = w.state::<Places>().map.lock().unwrap().get(w.label()).copied() else { return };
+    let kept = w.state::<Places>().map.lock().unwrap().get(w.label()).copied();
+    let Some(p) = kept else {
+        if w.label() == "main" {
+            open_first(w);
+        }
+        return;
+    };
     let place = on_a_screen(w, &p).then(|| PhysicalPosition::new(p.x, p.y));
     // Placed first, then sized, then placed again: on Windows, a window made on
     // a screen of another scale is resized and moved by the system on its way.
@@ -181,6 +225,27 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_window_opens_in_the_middle() {
+        assert_eq!(middle((0, 0), (1920, 1040), (1306, 800)), PhysicalPosition::new(307, 120));
+        assert_eq!(middle((1920, 32), (1920, 1048), (1306, 800)), PhysicalPosition::new(2227, 156));
+        assert_eq!(middle((0, 0), (1000, 500), (1040, 612)), PhysicalPosition::new(0, 0));
+    }
+
+    /// The same proportions on every screen, the window always inside it.
+    #[test]
+    fn the_first_window_follows_the_screen() {
+        assert_eq!(first_size(2160.0, (3840.0, 2160.0)), (2166.0, 1326.0));
+        assert_eq!(first_size(2160.0, (3840.0, 2112.0)), (2166.0, 1326.0));
+        assert_eq!(first_size(1440.0, (2560.0, 1400.0)), (1444.0, 884.0));
+        assert_eq!(first_size(1080.0, (1920.0, 1040.0)), (1306.0, 800.0));
+        assert_eq!(first_size(768.0, (1366.0, 728.0)), (1040.0, 612.0));
+        for (w, h) in [(5120.0, 1400.0), (1440.0, 860.0), (1080.0, 1880.0), (1280.0, 680.0)] {
+            let (a, b) = first_size(h + 40.0, (w, h));
+            assert!(a <= w && b <= h && b >= 571.0 && (1.6..1.83).contains(&(a / b)), "{w}x{h}: {a}x{b}");
+        }
+    }
 
     /// A drag of 500 moves over two windows: one save for both, by the one thread, then the next move apart.
     #[test]

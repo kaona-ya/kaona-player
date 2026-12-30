@@ -55,7 +55,7 @@ export const keptLabel = (session, kept, say = L) =>
 export function loadLabel(load, say = L) {
     const parts = [];
     if (typeof load.cpu === 'number') parts.push(say('Processeur {n} %', { n: load.cpu }));
-    if (typeof load.app === 'number') parts.push(say('Kaona {n} %', { n: load.app }));
+    if (typeof load.app === 'number') parts.push(say('Kaolu {n} %', { n: load.app }));
     if (typeof load.freq === 'number') parts.push(say('fréquence {n} % ({mhz} MHz)', { n: load.freq, mhz: load.freqMhz }));
     if (typeof load.memFree === 'number') parts.push(say('mémoire {free} / {total} Mo libres', { free: load.memFree, total: load.memTotal }));
     return parts.join(' · ') || say('Mesure en cours…');

@@ -30,6 +30,7 @@ import { t as tr } from './i18n.js';
 import { albumInFamily, familyOf } from './genre-mixes.js';
 import { localChanged } from './prefs-bus.js';
 import { strictTrack } from './spotify-strict.js';
+import { repeatIds, songsBy } from './more-mixes.js';
 
 const day = () => Math.floor(Date.now() / 86400000);
 
@@ -647,12 +648,14 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
     // Last.fm named them; the results put together in a fixed order, so the same seed gives the same radio.
     // `seedKey`: another draw (« Radio » asked again on the same playlist: library-playlists-ui.js radioPlaylist).
     async function makePlaylistRadio(id, { seedKey = '' } = {}) {
+        // « Loved » is the likes, not a playlist.
+        const loved = id === 'liked';
         const own = library.playlistById(id);
         const sp = !own && library.serverPlaylistById ? library.serverPlaylistById(id) : null;
-        const title = (own || sp || {}).title || 'Playlist';
+        const title = loved ? tr('common.liked') : (own || sp || {}).title || 'Playlist';
         const key = 'radio:pl:' + id;
         let songs = [];
-        try { songs = (own ? await library.playlistTracks(id) : await library.serverPlaylistTracks(id)).filter((t) => t && !t.unavailable); } catch { songs = []; }
+        try { songs = (loved ? await (library.likedEverywhere ? library.likedEverywhere() : library.likedTracks()) : own ? await library.playlistTracks(id) : await library.serverPlaylistTracks(id)).filter((t) => t && !t.unavailable); } catch { songs = []; }
         if (!songs.length) return { ids: [], key, title: tr('radio.title', { title }) };
         // Strict Spotify: its songs name no artist, genre nor seed of the radio (they only count among what is known).
         const seedSongs = songs.filter((t) => !strictTrack(t));
@@ -784,6 +787,31 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
         return once(key, () => makeGenreMix(slug).then((r) => { if (r.ids.length) cache.set(key, r); return r; }))();
     }
 
+    // ----- A mix of one of his artists, and what he plays on repeat (more-mixes.js) ------------------
+    async function makeArtistMix(name) {
+        const title = tr('genre.mix', { genre: name });
+        const seed = `${day()}:${fold(name)}`;
+        const own = ownArtist(name);
+        const heard = [...(typeof library.likedTracks === 'function' ? library.likedTracks() : []), ...(await library.recentPlays(2500).catch(() => [])).map((p) => p.track && library.getTrackSync(p.track.id))];
+        const his = songsBy(name, heard).filter((t) => !t.unavailable && t.access !== 'blocked' && short(t) && !strictTrack(t) && !(feedback && feedback.disliked(t.id)));
+        const mayPlay = (ids) => ids.filter((id) => !strictTrack(library.getTrackSync(id)));
+        const theirs = [...new Set([...(own ? mayPlay(await songsOf(own, 14, seed)) : []), ...seeded(his, seed).slice(0, 14).map((t) => t.id)])].slice(0, 22);
+        const near = (await similarOf(name)).map((s) => ownArtist(s.name)).filter((a) => a && a !== own);
+        const like = (await pool([...new Set(near)].slice(0, 10).map((a) => () => songsOf(a, 2, seed + a.name)))).flat();
+        // Few songs of his own: more of the artist from SoundCloud, as the day's mix does.
+        if (theirs.length + like.length < 25) theirs.push(...await soundcloudOf(name, 12));
+        return { ids: [...new Set(seeded([...theirs, ...mayPlay(like)], seed))].slice(0, 50), key: 'artistmix:' + fold(name), title };
+    }
+    function artistMix(name) {
+        const key = `artist-${fold(name)}:${day()}`;
+        if (cache.has(key)) return Promise.resolve(cache.get(key));
+        return once(key, () => makeArtistMix(name).then((r) => { if (r.ids.length) cache.set(key, r); return r; }))();
+    }
+    async function repeatMix() {
+        const ok = (id) => { const t = library.getTrackSync(id); return !!t && !t.unavailable && t.access !== 'blocked' && !strictTrack(t) && !(feedback && feedback.disliked(id)); };
+        return { ids: repeatIds(await library.recentPlays(2500).catch(() => []), { ok }), key: 'repeatmix', title: tr('mixMore.repeat') };
+    }
+
     // Asked twice at once (made in the background, then a tap): one making.
     const inflight = new Map();
     const once = (key, fn) => () => {
@@ -810,7 +838,7 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
     // A song's radio kept in the library (« Radios »): its seed, its songs and
     // their snapshots, on the device (`radios:saved`, newest first). Opened
     // again, the same songs; « Renouveler » makes it anew. Which radios are
-    // kept follows the Kaona ID (account-prefs.js, by seed song): one that
+    // kept follows the Kaolu Account (account-prefs.js, by seed song): one that
     // comes from another device has no songs yet and is drawn when opened.
     const RADIOS = 'radios:saved';
     const MAX_RADIOS = 40;
@@ -851,7 +879,7 @@ export function createRadio({ library, kaona, db = null, known = null, feedback 
     }
     const forgetRadio = (id) => writeRadios((all) => all.filter((e) => e.id !== id));
 
-    const api = { trackRadio, savedRadios, radioSeed, forgetRadio, radio: sift(radio), playlistRadio: sift(playlistRadio), genreMix: sift((slug) => genreMix(slug)), dailyMix: sift(once('mix', dailyMix)), rerollDaily: sift(rerollDaily), discoveries: sift(once('discover', discoveries)), hourMix: sift(once('hour', makeHourMix)), hourSlot, seedArtists, peek, keeps, quick: (kind) => quick(kind).then((r) => (r ? sift(async () => r)().then((s) => ({ ...r, ids: s.ids })) : null)) };
+    const api = { trackRadio, savedRadios, radioSeed, forgetRadio, radio: sift(radio), playlistRadio: sift(playlistRadio), genreMix: sift((slug) => genreMix(slug)), artistMix: sift((name) => artistMix(name)), repeatMix: sift(repeatMix), dailyMix: sift(once('mix', dailyMix)), rerollDaily: sift(rerollDaily), discoveries: sift(once('discover', discoveries)), hourMix: sift(once('hour', makeHourMix)), hourSlot, seedArtists, peek, keeps, quick: (kind) => quick(kind).then((r) => (r ? sift(async () => r)().then((s) => ({ ...r, ids: s.ids })) : null)) };
     lastMade = api;
     return api;
 }

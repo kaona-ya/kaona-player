@@ -1,7 +1,11 @@
 name: checks
 
-# Contrôles légers à chaque pull request : aucune construction, aucune publication, aucun secret.
+# Contrôles légers à chaque pull request, et à chaque version envoyée au dépôt public : aucune construction,
+# aucune publication, aucun secret. Dans un dépôt privé, un envoi sur main ne lance rien (minutes comptées) :
+# « npm run verify » fait les mêmes contrôles sur sa machine.
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,6 +20,7 @@ concurrency:
 jobs:
   checks:
     name: contrôles
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

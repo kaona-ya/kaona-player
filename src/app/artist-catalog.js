@@ -273,6 +273,28 @@ export async function deezerNumbers(artistName, doFetch) {
     return got && got.fans ? { fans: got.fans, albums: got.albumCount || 0 } : null;
 }
 
+/// The covers of an artist's latest releases, the newest first, each release and each picture once: what an artist's
+/// mix wears. From the catalogue kept 7 days on this device, else asked, one request at a time (`turn`).
+export async function recentCovers(artistName, doFetch, { max = 3, turn = null, now = Date.now() } = {}) {
+    if (!doFetch || !fold(artistName)) return [];
+    const paced = turn ? async (...a) => { await turn(); return doFetch(...a); } : doFetch;
+    const got = await publicCatalog('deezer', artistName, paced);
+    const picture = (u) => (/\/images\/cover\/([0-9a-f]{16,})\//.exec(u) || [])[1] || u;
+    const titles = new Set();
+    const pictures = new Set();
+    const out = [];
+    const list = ((got && got.releases) || []).filter((r) => r.cover && !/\/images\/cover\/\//.test(r.cover) && r.recordType !== 'compile' && (r.createdAt || 0) <= now);
+    for (const r of list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))) {
+        const name = normTitle(String(r.title || '').replace(/\s*[([].*$/, '')) || normTitle(r.title);
+        if (titles.has(name) || pictures.has(picture(r.cover))) continue;
+        titles.add(name);
+        pictures.add(picture(r.cover));
+        out.push(r.cover);
+        if (out.length >= max) break;
+    }
+    return out;
+}
+
 async function fetchDeezerArtistCatalog(artistName, doFetch) {
     const q = encodeURIComponent(artistName);
     const searchRes = await doFetch(`https://api.deezer.com/search/artist?limit=8&q=${q}`, { headers: { Accept: 'application/json' } });

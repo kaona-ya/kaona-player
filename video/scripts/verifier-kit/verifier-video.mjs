@@ -127,7 +127,8 @@ async function geste(mode, nom, faire, { attente = 0, etat = null } = {}) {
     console.log(`${bon ? 'OK ' : 'NON'} [${mode}] ${nom} : au geste ${auGeste}, 2 s après ${apres}, rAF ${raf}, état ${ok ? 'oui' : 'NON'}${liste.length ? ' ' + J(liste) : ''}${listeGeste.length ? ' au geste : ' + J(listeGeste) : ''}`);
 }
 
-const MODES = ['normal', 'reduced', 'calm', 'lite', 'perf', 'rtl'];
+// KIT_MODES : une partie des modes seulement (plusieurs passages en parallèle, chacun sur ses ports).
+const MODES = (process.env.KIT_MODES || 'normal,reduced,calm,lite,perf,rtl').split(',');
 async function poserMode(mode) {
     await cdp.envoyer('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: mode === 'reduced' ? 'reduce' : 'no-preference' }] });
 }
@@ -162,6 +163,8 @@ for (const mode of process.env.KV_APP_ONLY ? [] : MODES) {
     await geste(mode, 'Accent (onde de la nouvelle couleur)', () => cliquer('#accent'), { etat: `window.__accent === '#1fb6a6'` });
     await geste(mode, 'Sons : couper « Clicks »', () => cliquer('#sounds .ksons__ligne[data-groupe="click"] .ktoggle'), { etat: `JSON.parse(localStorage.getItem('kaona:sons:off') || '[]').includes('click') && !document.querySelector('#sounds .ksons__ligne[data-groupe="click"] input').checked` });
     await geste(mode, 'Sons : couper « Windows, drops » (la goutte se tait)', () => cliquer('#sounds .ksons__ligne[data-groupe="windows"] .ktoggle'), { etat: `JSON.parse(localStorage.getItem('kaona:sons:off') || '[]').includes('windows') && KaonaSons.jouer('drop') === false` });
+    await geste(mode, 'Sons : couper les sons de Kaolu Player (le j’aime se tait)', () => cliquer('#sounds .ksons__ligne[data-groupe="app"] .ktoggle'), { etat: `JSON.parse(localStorage.getItem('kaona:sons:off') || '[]').includes('app') && KaonaSons.jouer('like') === false` });
+    await geste(mode, 'Sons : les rallumer', () => cliquer('#sounds .ksons__ligne[data-groupe="app"] .ktoggle'), { etat: `!JSON.parse(localStorage.getItem('kaona:sons:off') || '[]').includes('app')` });
     await geste(mode, 'Sons : tout couper (la liste se cache)', () => cliquer('#sounds .ksons__ligne--general .ktoggle'), { etat: `localStorage.getItem('kaona:sons') === 'off' && document.querySelector('#sounds .ksons__types').hidden` });
     await geste(mode, 'Sons : tout rallumer (les types gardent leur état)', () => cliquer('#sounds .ksons__ligne--general .ktoggle'), { etat: `localStorage.getItem('kaona:sons') === null && !document.querySelector('#sounds .ksons__types').hidden && JSON.parse(localStorage.getItem('kaona:sons:off')).join() === 'click,windows'` });
     await geste(mode, 'Sons : rallumer « Windows, drops »', () => cliquer('#sounds .ksons__ligne[data-groupe="windows"] .ktoggle'), { etat: `!JSON.parse(localStorage.getItem('kaona:sons:off') || '[]').includes('windows')` });
@@ -173,8 +176,8 @@ for (const mode of process.env.KV_APP_ONLY ? [] : MODES) {
     }
     const sons = await ev('window.__played');
     console.log(`    sons [${mode}] : ${J(sons)}`);
-    // Seule la goutte part ; les sons d'essai du bloc (toggle-on, le premier son d'un type) sont arrêtés par la garde.
-    resultats.push({ mode, nom: 'sons', sons, bon: sons.filter((s) => s.endsWith(':true')).every((s) => /^drop:/.test(s)) && sons.some((s) => s === 'drop:true') });
+    // Seuls le j'aime et l'ajout partent (les sons de Kaolu Player, sur ordinateur) ; les sons d'essai du bloc (toggle-on, le premier son d'un type) sont arrêtés par la garde.
+    resultats.push({ mode, nom: 'sons', sons, bon: sons.filter((s) => s.endsWith(':true')).every((s) => /^(like|add):/.test(s)) && sons.includes('like:true') && sons.includes('add:true') });
     // Pendant une vidéo : ni son, quoi qu'on aime.
     await ev(`window.__played = []; window.__playing = true`);
     await cliquer('#fav'); await dormir(800); await cliquer('#fav');
@@ -249,7 +252,7 @@ for (const mode of ['normal', 'reduced']) {
     const ver = await ev(`globalThis.KaonaMotion && KaonaMotion.version`);
     const gate = await ev(`!!(globalThis.KaonaSons && KaonaSons.__kaonaVideoGate)`);
     const sver = await ev(`globalThis.KaonaSons && KaonaSons.version`);
-    resultats.push({ mode, nom: `appli : kit ${ver}, sons ${sver}, garde des sons posée`, bon: ver === '1.3.0' && sver === '1.1.0' && gate });
+    resultats.push({ mode, nom: `appli : kit ${ver}, sons ${sver}, garde des sons posée`, bon: ver === '1.3.0' && sver === '1.2.0' && gate });
     await dormir(500);
     await cdp.envoyer('Page.captureScreenshot', { format: 'png' }).then((r) => fs.writeFileSync(path.join(SORTIE, `appli-recherche-${mode}.png`), Buffer.from(r.data, 'base64')));
 }

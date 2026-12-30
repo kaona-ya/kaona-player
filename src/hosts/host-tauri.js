@@ -19,13 +19,14 @@ import { releasingFetch } from '../../player/native-fetch.js';
 import { ownHostFetch } from '../../player/own-host.js';
 import { addressMoved } from '../sources/answering.js';
 import { MINI_STATE, MINI_CMD } from '../mini-events.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
 // Where the built app sits: at the root (Kaona Music), or under /music/ in
-// Kaona Player's shell. A window opened by name (the mini-player) is asked
+// Kaolu Player's shell. A window opened by name (the mini-player) is asked
 // for from the root.
 const APP_BASE = ((import.meta.env && import.meta.env.BASE_URL) || '/').replace(/^\/+/, '');
 
-// The Kaona ID token in the system's keychain (secret_store.rs): one entry, the
+// The Kaolu Account token in the system's keychain (secret_store.rs): one entry, the
 // session's. `available`: what the Rust side answers.
 // `call`: how it is reached (openDb).
 export async function keychainSecret(name = SESSION_SECRET, call = invoke) {
@@ -90,7 +91,7 @@ const BIT_PERFECT_KEY = 'kaona:bit-perfect';
 const BIT_PERFECT_DEVICE_KEY = 'kaona:bit-perfect-device';
 const readDevice = () => { try { return localStorage.getItem(BIT_PERFECT_DEVICE_KEY) || ''; } catch { return ''; } };
 // The Google Play build of the Android app (MainActivity's KaonaTv.store(), from -PkaonaPlay=true): Play updates
-// it, so it has no updater of its own. The bridge is in every frame of the page (Kaona Player's shell too).
+// it, so it has no updater of its own. The bridge is in every frame of the page (Kaolu Player's shell too).
 export const playStore = (w = typeof window !== 'undefined' ? window : null) => {
     try { return !!(w && w.KaonaTv && typeof w.KaonaTv.store === 'function' && w.KaonaTv.store() === 'play'); } catch { return false; }
 };
@@ -132,7 +133,7 @@ export async function createTauriPlatform() {
     // no watcher and no save dialog; servers, the catalogue and the account
     // work the same.
     const info = await platformInfo();
-    // Kaona Player (branch kaona-player, player/shell.js): this page is one of
+    // Kaolu Player (branch kaona-player, player/shell.js): this page is one of
     // the two frames of one app, whose shell has its own « Musique | Vidéo ».
     // No button here to open a separate Kaona Video.
     const inPlayer = (() => { try { return window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } })();
@@ -433,7 +434,7 @@ export async function createTauriPlatform() {
             const existing = await WebviewWindow.getByLabel('mini');
             if (existing) { await existing.show(); await existing.setFocus(); return true; }
             const w = new WebviewWindow('mini', {
-                url: `${APP_BASE}mini.html`, title: 'Kaona · mini', width: 420, height: 92,
+                url: `${APP_BASE}mini.html`, title: PLAYER_NAME, width: 420, height: 92,
                 resizable: true, decorations: false, alwaysOnTop: true, skipTaskbar: false, transparent: false, theme: 'Dark', backgroundColor: '#0c0b12',
             });
             await new Promise((res, rej) => { w.once('tauri://created', res); w.once('tauri://error', (e) => rej(new Error(String(e.payload || 'mini')))); });
@@ -495,7 +496,7 @@ export async function createTauriPlatform() {
         },
         async onMediaAction(cb) {
             if (info.mobile) return () => {};
-            // Inside Kaona Player (player/shell.js): a film on screen takes the keys first.
+            // Inside Kaolu Player (player/shell.js): a film on screen takes the keys first.
             const take = (action, from) => {
                 try {
                     const shell = window.parent !== window ? window.parent.kaonaPlayer : null;
@@ -553,11 +554,11 @@ export async function createTauriPlatform() {
                 try {
                     // Linux: notify-rust itself (linux_notify.rs), with the desktop entry and « no sound », and an
                     // error when no notification server took it (the plugin answered « shown » all the same).
-                    if (info.os === 'linux') { await invoke('linux_notify', { title: String(title || 'Kaona'), body: String(body || '') }); return true; }
+                    if (info.os === 'linux') { await invoke('linux_notify', { title: String(title || PLAYER_NAME), body: String(body || '') }); return true; }
                     let granted = await invoke('plugin:notification|is_permission_granted');
                     if (granted !== true) granted = (await invoke('plugin:notification|request_permission')) === 'granted';
                     if (!granted) return false;
-                    await invoke('plugin:notification|notify', { options: { title: String(title || 'Kaona'), body: String(body || ''), silent: true } });
+                    await invoke('plugin:notification|notify', { options: { title: String(title || PLAYER_NAME), body: String(body || ''), silent: true } });
                     return true;
                 } catch (e) {
                     console.warn('[notify]', (e && e.message) || e);

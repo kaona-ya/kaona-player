@@ -2,7 +2,7 @@
 # a 1024 canvas, an 824 rounded square centred, corners ~185, soft shadow.
 #
 #   python scripts/make-mac-icon.py          Kaona Music (src-tauri/icons)
-#   python scripts/make-mac-icon.py player   Kaona Player (src-tauri/icons-player): its app-icon.png is
+#   python scripts/make-mac-icon.py player   Kaolu Player (src-tauri/icons-player): its app-icon.png is
 #                                            already a rounded tile with a margin (the Windows icon), so
 #                                            its inside is taken, then laid on Apple's grid the same way.
 from PIL import Image, ImageDraw, ImageFilter

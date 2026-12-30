@@ -31,7 +31,7 @@ export async function journalTests(test) {
         assert.equal(shown.length, 1);
         assert.match(journalLines().at(-1), /avert\. \[offline\] Error: le serveur répond 500$/);
         const text = journalText({ version: '0.2.11', plateforme: 'tauri · mobile · android', vide: '' });
-        assert.match(text, /^Journal de Kaona Player\nversion : 0\.2\.11\nplateforme : tauri · mobile · android\ncopié le /);
+        assert.match(text, /^Journal de Kaolu Player\nversion : 0\.2\.11\nplateforme : tauri · mobile · android\ncopié le /);
         assert.doesNotMatch(text, /vide :/);
     });
 }

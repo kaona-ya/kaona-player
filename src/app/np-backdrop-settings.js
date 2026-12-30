@@ -7,7 +7,7 @@
 // Read and written on the device (localStorage, one JSON object). Every change
 // is announced by the window event 'kaona:npbg', which the screens and the
 // pickers listen to, and account-prefs.js too: since 13 Nov. 2026 the choice
-// follows the Kaona ID (setting `np:backdrop`, the latest change wins), so the
+// follows the Kaolu Account (setting `np:backdrop`, the latest change wins), so the
 // app installed again and signed in finds it (Lucas: « tous ses paramètres »).
 
 export const NPBG_KEY = 'kaona:npbg';

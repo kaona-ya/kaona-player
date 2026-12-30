@@ -258,7 +258,7 @@ export function groupBilingualSynced(synced, { romanize = true } = {}) {
     return grouped;
 }
 
-// The offsets (by song) and the romanisation follow the Kaona ID: account-prefs.js
+// The offsets (by song) and the romanisation follow the Kaolu Account: account-prefs.js
 // copies them from here, told by localChanged. The lyrics typed by hand stay on
 // the device: a text of several KB a song does not fit the account's settings.
 const OFFSETS_KEY = 'kaona:lyrics:offsets';

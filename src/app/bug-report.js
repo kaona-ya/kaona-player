@@ -1,9 +1,9 @@
 // « Signaler un bug / Report a Bug » for Kaona Music alone (an Android phone, the
-// web): Kaona Player's shell has its own (player/shell.js), and this one sends the
+// web): Kaolu Player's shell has its own (player/shell.js), and this one sends the
 // same envelope to the same relay. Its words are the shell's (player/shell-lib.js,
 // the 15 languages), so the two never say it differently.
 //
-// The report goes to Kaona Studio's public relay, which posts it in a private
+// The report goes to Kaolu Suite's public relay, which posts it in a private
 // channel: the app never holds a webhook address. It carries the user's words, a
 // category, an optional contact, and what the app is (name, version, platform,
 // language, the screen's address without its query). No journal, no server
@@ -41,7 +41,7 @@ export function bugPayload(envelope, { category = 'bug', message = '', contact =
     };
 }
 
-/** The discreet button beside « Réglages »; null under Kaona Player (its shell has one). */
+/** The discreet button beside « Réglages »; null under Kaolu Player (its shell has one). */
 export function bugButton(ctx) {
     if (ctx.playerShell || !bugReportUrl()) return null;
     const s = shellStrings(getLang());

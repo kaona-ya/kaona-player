@@ -6,6 +6,8 @@
 // Its look is in theme.css (no CSS import: desk-layout.js is loaded by the tests in Node).
 // A right click on one of its playlists (Lucas, 20 Nov.): that playlist's menu in light glass (Lire, Aléatoire,
 // file, Modifier, Épingler, Radio, Supprimer: library-playlists-ui.js openPlaylistMenu).
+// On the sheet, two sides: « Playlists » and « Radios », a glass switch at the top. The radios' side
+// shows its kinds of music as folders, without the « Radios » folder around them.
 // A « + » beside the « Kaona » folder's name (Lucas, 20 Nov.: the « + Nouvelle playlist » at the foot of the
 // folder was not where he looked): it makes a Kaona playlist at once, as that row did (gone from this bar).
 // Shown only while the pointer is on the folder's line, right after the word (21 Nov.).
@@ -13,7 +15,8 @@
 import { h } from './dom.js';
 import { t, onLangChange } from './i18n.js';
 import { icon } from './icons.js';
-import { makeNavSortable, makeFolderSortable } from './nav-sort.js';
+import { makeNavSortable, makeFolderSortable, makeTreeSortable } from './nav-sort.js';
+import { bindEdgeResize, mirrored } from './side-resize.js';
 // Loaded on its own: library-playlists-ui.js brings CSS with it, and this file is also read under Node
 // by the tests (desk-layout.js).
 let plUi = null;
@@ -32,6 +35,150 @@ let hideTimer = 0;
 let pinned = false;
 
 const isOpen = () => !!(panel && panel.classList.contains('is-open'));
+
+// ----- On the sheet (html.k-sheet, sheet.css): the bar is always there -----
+// Its edge drags it from 176 to 320 px; under 130 px it folds into a rail of the folders' marks, and dragged back out
+// it opens again. No pin, no close, no tab on the window's edge.
+const SHEET_W = 'kaona:sidebarWidth';
+const SHEET_RAIL = 'kaona:sidebarRail';
+export const RAIL_W = 54;
+const SIDE_MIN = 176;
+const SIDE_MAX = 320;
+const FOLD_AT = 130;
+const onSheet = () => typeof document !== 'undefined' && document.documentElement.classList.contains('k-sheet');
+let rail = false;
+let sideW = 0; // 0: the sheet's own (sheet.css), narrower in a narrow window
+/** What a width asked by the edge gives: the rail under 130 px, else a width within the bounds. Pure. */
+export function sidebarAt(px) {
+    return px < FOLD_AT ? { rail: true, width: 0 } : { rail: false, width: Math.max(SIDE_MIN, Math.min(SIDE_MAX, Math.round(px))) };
+}
+function setSide(px, { keep = false } = {}) {
+    const at = sidebarAt(px);
+    if (!at.rail) sideW = at.width;
+    setRail(at.rail);
+    if (keep) try { if (sideW) localStorage.setItem(SHEET_W, String(sideW)); localStorage.setItem(SHEET_RAIL, rail ? '1' : '0'); } catch { /* no storage */ }
+}
+function setRail(on) {
+    const html = document.documentElement;
+    const was = rail;
+    rail = !!on;
+    html.classList.toggle('k-rail', rail);
+    if (rail) html.style.setProperty('--ks-side', RAIL_W + 'px');
+    else if (sideW) html.style.setProperty('--ks-side', sideW + 'px');
+    else html.style.removeProperty('--ks-side');
+    if (was !== rail && body) copyRows();
+}
+function sheetGrip() {
+    const grip = h('div', { class: 'plpanel__grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('sideResize.label') });
+    onLangChange(() => grip.setAttribute('aria-label', t('sideResize.label')));
+    try { sideW = Number(localStorage.getItem(SHEET_W)) || 0; rail = localStorage.getItem(SHEET_RAIL) === '1'; } catch { /* no storage */ }
+    if (sideW) sideW = sidebarAt(Math.max(FOLD_AT, sideW)).width;
+    bindEdgeResize(grip, {
+        limits: () => ({ min: RAIL_W, max: SIDE_MAX }),
+        grows: () => (mirrored() ? -1 : 1),
+        apply: (w) => setSide(w),
+        keep: (w) => setSide(w, { keep: true }),
+        reset: () => { sideW = 0; setRail(false); try { localStorage.removeItem(SHEET_W); localStorage.removeItem(SHEET_RAIL); } catch { /* no storage */ } },
+        current: () => panel.getBoundingClientRect().width,
+        remember: () => {},
+        activeClass: 'is-side-resizing',
+        host: document.documentElement,
+    });
+    // From the keyboard, one step folds the bar and one step opens it (its widths in between fold it).
+    grip.addEventListener('keydown', (e) => {
+        const out = mirrored() ? 'ArrowLeft' : 'ArrowRight';
+        const into = mirrored() ? 'ArrowRight' : 'ArrowLeft';
+        const w = panel.getBoundingClientRect().width;
+        if ((rail && e.key === out) || (!rail && e.key === into && w <= SIDE_MIN)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            setSide(rail ? SIDE_MIN : RAIL_W, { keep: true });
+        }
+    }, true);
+    setRail(rail);
+    return grip;
+}
+// ----- The two sides -----
+const SHEET_SIDE = 'kaona:sidebarSide';
+let side = 'playlists';
+let sideTabs = null;
+const radiosFold = (root) => root && root.querySelector('[data-fold-key="radios"]');
+function setSideShown(next, { keep = true } = {}) {
+    side = next === 'radios' ? 'radios' : 'playlists';
+    if (keep) try { localStorage.setItem(SHEET_SIDE, side); } catch { /* no storage */ }
+    if (body) { body.scrollTop = 0; copyRows(); }
+}
+function sideStrip() {
+    try { side = localStorage.getItem(SHEET_SIDE) === 'radios' ? 'radios' : 'playlists'; } catch { /* no storage */ }
+    const tab = (id) => h('button', { type: 'button', role: 'tab', 'data-side': id, onclick: () => { if (side !== id) setSideShown(id); } });
+    sideTabs = h('div', { class: 'plpanel__tabs', role: 'tablist', 'aria-label': t('common.playlists') }, tab('playlists'), tab('radios'));
+    sideTabs.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const next = side === 'radios' ? 'playlists' : 'radios';
+        const to = sideTabs.querySelector(`[data-side="${next}"]`);
+        if (to.hidden) return;
+        e.preventDefault();
+        setSideShown(next);
+        to.focus();
+    });
+    // The « Radios » folder's own right click (its name, hiding it), from its tab.
+    sideTabs.addEventListener('contextmenu', (e) => {
+        const real = e.target.closest('[data-side="radios"]') && radiosFold(source)?.querySelector('.nav__folder');
+        if (!real) return;
+        e.preventDefault();
+        e.stopPropagation();
+        real.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 2 }));
+    });
+    return sideTabs;
+}
+/** The copy's rows for the side shown, and the switch's words. The radios hidden: the playlists alone, no switch. */
+function layOutSides(copy) {
+    if (!sideTabs) return;
+    const fold = radiosFold(copy);
+    const shown = fold ? side : 'playlists';
+    const words = { playlists: t('common.playlists'), radios: (fold && fold.querySelector('.nav__folder .nav__label')?.textContent) || t('folder.radios') };
+    for (const b of sideTabs.querySelectorAll('[data-side]')) {
+        const id = b.dataset.side;
+        if (b.textContent !== words[id]) b.textContent = words[id];
+        b.setAttribute('aria-selected', String(id === shown));
+        b.tabIndex = id === shown ? 0 : -1;
+        b.classList.toggle('is-on', id === shown);
+        if (id === 'radios') b.hidden = !fold;
+    }
+    sideTabs.classList.toggle('is-alone', !fold);
+    panel.dataset.side = shown;
+    if (!fold || rail || shown !== 'radios') return;
+    for (const chev of fold.querySelectorAll('.nav__subfold > .nav__chev')) chev.replaceWith(icon('folder', { cls: 'nav__foldic' }));
+    const add = source.querySelector('.nav__folds')?._folderAdd?.('radios');
+    const group = fold.querySelector('.nav__group');
+    if (add && group) group.append(h('button', { type: 'button', class: 'nav__item nav__item--sub plpanel__addone', onclick: (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        add.run({ x: r.left, y: r.bottom + 6 });
+    } }, icon('plus', { size: 16 }), h('span', { class: 'nav__label' }, add.label)));
+}
+
+/** On the rail, each folder shows its name beside it at once (tooltips.js) and opens the bar on itself. */
+function railRows(copy) {
+    for (const folder of copy.querySelectorAll('.nav__folder')) {
+        const name = (folder.querySelector('.nav__label')?.textContent || '').trim();
+        folder.title = name;
+        folder.setAttribute('aria-label', name);
+        folder.dataset.tipNow = '1';
+        const real = body._pair && body._pair.get(folder);
+        folder.addEventListener('click', (e) => {
+            if (!rail) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            side = folder.closest('.nav__fold')?.dataset.foldKey === 'radios' ? 'radios' : 'playlists';
+            try { localStorage.setItem(SHEET_SIDE, side); } catch { /* no storage */ }
+            setRail(false);
+            try { localStorage.setItem(SHEET_RAIL, '0'); } catch { /* no storage */ }
+            if (real && real.getAttribute('aria-expanded') === 'false') real.click();
+        }, true);
+    }
+}
 
 // The button that shows the bar (Lucas, 28 Nov.: the edge alone was not found): a tab on the window's left edge,
 // shown while the bar is away, gone while it is out (the bar has its own pin and close).
@@ -93,6 +240,9 @@ function copyRows() {
     if (!body) return;
     // Not under a row he holds (a new copy would drop it): once he lets it go.
     if (body.querySelector('.is-sorting')) { setTimeout(copyRows, 250); return; }
+    // The radios' side needs their folder open: opened once, the menu is drawn again and copied.
+    const folded = side === 'radios' && sideTabs && !rail && source && source.isConnected && radiosFold(source)?.querySelector('.nav__folder[aria-expanded="false"]');
+    if (folded) { folded.click(); if (!folded.isConnected) return; }
     if (!source || !source.isConnected) { body.replaceChildren(h('p', { class: 'plpanel__empty' }, t('plpanel.empty'))); return; }
     const scroll = body.scrollTop;
     const copy = source.cloneNode(true);
@@ -118,8 +268,9 @@ function copyRows() {
     const myFolds = copy.querySelector('.nav__folds');
     if (theirFolds && myFolds && theirFolds._foldReorder) makeFolderSortable(myFolds, theirFolds._foldReorder);
     const theirGroups = [...source.querySelectorAll('.nav__group')];
-    [...copy.querySelectorAll('.nav__group')].forEach((g, i) => { const real = theirGroups[i]; if (real && real._navReorder) makeNavSortable(g, real._navReorder); });
-    addKaonaPlus(copy);
+    [...copy.querySelectorAll('.nav__group')].forEach((g, i) => { const real = theirGroups[i]; if (real && real._navReorder) makeNavSortable(g, real._navReorder, real._navDrop); if (real && real._tree) makeTreeSortable(g, real._tree, real._treeDrop); });
+    if (rail) railRows(copy); else addKaonaPlus(copy);
+    layOutSides(copy);
     body.replaceChildren(copy);
     body.scrollTop = scroll;
 }
@@ -159,7 +310,13 @@ function addKaonaPlus(copy) {
         if (!it && !isKaona) continue;
         const label = it ? it.label : t('common.newPlaylist');
         const plus = h('button', { type: 'button', class: 'plpanel__plus', title: label, 'aria-label': label,
-            onclick: (e) => { e.preventDefault(); e.stopPropagation(); clearTimeout(hideTimer); if (isKaona) newKaonaPlaylist(); else it.run(); } }, icon('plus', { size: 15 }));
+            onclick: (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                clearTimeout(hideTimer);
+                const r = plus.getBoundingClientRect();
+                if (it) it.run({ x: r.left, y: r.bottom + 6 }); else newKaonaPlaylist();
+            } }, icon('plus', { size: 15 }));
         // The folder's button keeps to its name, the « + » right after it; the rest of the line still opens or
         // folds the folder.
         const row = h('div', { class: 'plpanel__frow', onclick: (e) => { if (e.target === row) folder.click(); } });
@@ -194,10 +351,16 @@ export function moveIds(ids, from, to) {
     out.splice(to, 0, x);
     return out;
 }
+/** The same, for a playlist right-clicked elsewhere (Home): its row in this bar, when it is there. */
+export const movesFor = (id) => movesOf(body && [...body.querySelectorAll('[data-sort-id]')].find((el) => el.dataset.sortId === id && el.matches('.nav__item')));
 function movesOf(row) {
     const group = row && row.closest('.nav__group');
     const id = row && row.dataset.sortId;
-    if (!group || !id || typeof group._navReorder !== 'function') return null;
+    // In a folder that holds folders (nav-sort.js makeTreeSortable): the same steps, among the rows of its own folder.
+    const root = group && group.closest('.nav__group--root');
+    const reorder = group && (group._navReorder || (root && root._tree && ((ids) => root._tree.order(group === root ? '' : group.dataset.tree, ids))));
+    const inner = !!root && group !== root;
+    if (!group || !id || typeof reorder !== 'function') return null;
     const ids = [...group.children].filter((el) => el.dataset && el.dataset.sortId).map((el) => el.dataset.sortId);
     const i = ids.indexOf(id);
     if (i < 0) return null;
@@ -205,19 +368,18 @@ function movesOf(row) {
     const fold = row.closest('.nav__fold');
     const keys = folds ? [...folds.children].filter((el) => el.dataset && el.dataset.foldKey).map((el) => el.dataset.foldKey) : [];
     const k = fold ? keys.indexOf(fold.dataset.foldKey) : -1;
-    const reorder = group._navReorder;
     const foldReorder = folds && folds._foldReorder;
     return {
         above: i > 0 ? () => reorder(moveIds(ids, i, i - 1)) : null,
         folderTop: i > 0 ? () => reorder(moveIds(ids, i, 0)) : null,
-        barTop: i > 0 || k > 0 ? async () => {
+        barTop: !inner && (i > 0 || k > 0) ? async () => {
             if (i > 0) await reorder(moveIds(ids, i, 0));
             if (k > 0 && typeof foldReorder === 'function') await foldReorder(moveIds(keys, k, 0));
         } : null,
         // « Descendre » (Lucas, 22 Nov.: « proposer également la fonctionnalité de descendre »), the same ways down.
         below: i < ids.length - 1 ? () => reorder(moveIds(ids, i, i + 1)) : null,
         folderBottom: i < ids.length - 1 ? () => reorder(moveIds(ids, i, ids.length - 1)) : null,
-        barBottom: i < ids.length - 1 || (k >= 0 && k < keys.length - 1) ? async () => {
+        barBottom: inner ? null : i < ids.length - 1 || (k >= 0 && k < keys.length - 1) ? async () => {
             if (i < ids.length - 1) await reorder(moveIds(ids, i, ids.length - 1));
             if (k >= 0 && k < keys.length - 1 && typeof foldReorder === 'function') await foldReorder(moveIds(keys, k, keys.length - 1));
         } : null,
@@ -234,11 +396,13 @@ export function syncPlaylistsSidebar(menuPanel) {
 export function setupPlaylistsSidebar() {
     if (panel) return;
     body = h('div', { class: 'plpanel__body' });
+    if (typeof document !== 'undefined') import('./sidebar-style.js').then((m) => m.watchCovers(body)).catch(() => {});
     loadPlUi();
     loadCss();
     body.addEventListener('contextmenu', (e) => {
         const row = e.target.closest && e.target.closest('[data-path]');
-        const m = row && /^\/(server-)?playlist\/(.+)$/.exec(row.getAttribute('data-path') || '');
+        const path = (row && row.getAttribute('data-path')) || '';
+        const m = path === '/liked' ? ['', '', 'liked'] : /^\/(server-)?playlist\/(.+)$/.exec(path);
         if (!m) {
             // A folder, a radio: the menu's own right click, at the pointer here.
             const el = e.target.closest && e.target.closest('button');
@@ -256,9 +420,20 @@ export function setupPlaylistsSidebar() {
         let id = m[2];
         try { id = decodeURIComponent(id); } catch { /* as it is */ }
         clearTimeout(hideTimer);
-        plUi.openPlaylistMenu(id, { x: e.clientX, y: e.clientY }, undefined, { moves: movesOf(row) }).catch(() => {});
+        plUi.openPlaylistMenu(id, { x: e.clientX, y: e.clientY }, undefined, { moves: movesOf(row), shelf: true }).catch(() => {});
     });
     pinBtn = h('button', { type: 'button', class: 'plpanel__btn plpanel__pin', onclick: () => setPinned(!pinned) }, icon('pin', { size: 15 }));
+    if (onSheet()) {
+        const strip = sideStrip();
+        onLangChange(() => { const name = t('common.playlists'); panel.setAttribute('aria-label', name); strip.setAttribute('aria-label', name); copyRows(); });
+        panel = h('aside', { class: 'plpanel is-open is-pinned', 'aria-label': t('common.playlists') }, strip, body);
+        document.documentElement.classList.add('has-plpanel');
+        panel.append(sheetGrip());
+        document.body.append(panel);
+        window.addEventListener('hashchange', () => setTimeout(copyRows, 50));
+        copyRows();
+        return;
+    }
     panel = h('aside', { class: 'plpanel', 'aria-label': t('common.playlists') },
         h('div', { class: 'plpanel__head' },
             h('h2', null, t('common.playlists')),

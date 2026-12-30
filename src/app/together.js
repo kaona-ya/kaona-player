@@ -27,6 +27,7 @@
 import { t as tr } from './i18n.js';
 import { isBuildNas, BUILD_NAS_ID } from './nas-probe.js';
 import { strictTrack } from './spotify-strict.js';
+import { LINK_SCHEMES } from '../config/brand.js';
 
 const AHEAD = 10;
 const BEAT_MS = 5000;
@@ -34,16 +35,18 @@ const GUEST_TICK_MS = 2000;
 const DRIFT_S = 2.5;    // further from the host than that: the guest seeks
 const GUEST_FAILS = 15; // so many reads lost in a row (30 s): the host is gone
 const PREFIX = 'together:';
-// A link to a room: https://…/ensemble/<room>#<token>, or kaona://ensemble/<room>#<token>;
-// kaonaplayer://ensemble/… on an iPhone's Kaona Player, whose scheme it is (KaonaEntry).
-const LINK = /(?:kaona(?:player)?:\/\/ensemble\/|\/ensemble\/)([A-Za-z0-9_-]{16,40})#([A-Za-z0-9_-]{20,80})/;
+// The schemes only this app's builds declare: `kaona` alone is Kaona Music's too.
+const PLAYER_SCHEMES = LINK_SCHEMES.filter((s) => s !== 'kaona');
+// A link to a room: https://…/ensemble/<room>#<token>, or kaoluplayer://ensemble/<room>#<token>
+// (its older schemes still open: config/brand.js).
+const LINK = new RegExp(`(?:(?:${LINK_SCHEMES.join('|')})://ensemble/|/ensemble/)([A-Za-z0-9_-]{16,40})#([A-Za-z0-9_-]{20,80})`);
 
 export const parseTogetherLink = (text) => {
     const m = LINK.exec(String(text || ''));
     return m ? { roomId: m[1], token: m[2] } : null;
 };
 
-// This page is the Music side of Kaona Player (player/shell.js): asked when the
+// This page is the Music side of Kaolu Player (player/shell.js): asked when the
 // invitation is written, the page can start before the shell's module.
 const inKaonaPlayer = () => { try { return typeof window !== 'undefined' && window.parent !== window && !!window.parent.kaonaPlayer; } catch { return false; } };
 
@@ -104,7 +107,7 @@ export function createTogether({ library, kaona, platform, getPlayer, toast = ()
         const r = await kaona.togetherOpen({ serverId: jfId, token: client.token, tracks });
         // `schemes`: the apps the link's page hands the link to, as kaona-api says them (one that
         // does not say opens kaona:// only, Kaona Music's).
-        room = { roomId: r.roomId, serverId: server.id, shared: new Set(tracks), link: null, player: Array.isArray(r.schemes) && r.schemes.includes('kaonaplayer') };
+        room = { roomId: r.roomId, serverId: server.id, shared: new Set(tracks), link: null, player: Array.isArray(r.schemes) && r.schemes.some((s) => PLAYER_SCHEMES.includes(s)) };
         if (sharePlay()) {
             log('ensemble : salle ouverte, ' + tracks.length + ' titre(s) partagé(s), SharePlay demandé à l’iPhone');
             platform.audioCommand('together-start', { roomId: String(r.roomId || ''), guestToken: String(r.guestToken || ''), apiBase: String(kaona.baseUrl || ''), title: String((st.ctx && st.ctx.title) || tr('together.defaultTitle')) });

@@ -1,7 +1,8 @@
-// Kaona Kit 1.2.0 dans le module Vidéo de Kaona Player (kaona-os fiche de passation 27, 27 nov. 2026) : les sons discrets et
+// Kaona Kit 1.2.0 dans le module Vidéo de Kaolu Player (kaona-os fiche de passation 27, 27 nov. 2026) : les sons discrets et
 // les gestes de la vague 2, en un seul endroit. Le kit reste tel quel dans vendor/kaona-kit/1.3.0/ ; ce fichier ne
 // fait que l'appeler avec les règles de Lucas pour le lecteur :
-//   - des sons d'interface discrets : volume 0,5 au plus, seulement `drop` (le j'aime, l'ajout à « À voir »),
+//   - des sons d'interface discrets : volume 0,5 au plus, seulement le j'aime et l'ajout à « À voir » (`like` et `add` sur
+//     ordinateur, `drop` ailleurs),
 //     jamais pendant qu'une vidéo joue (même en pause : le lecteur est ouvert), coupés par Réglages › Sons
 //     (localStorage['kaona:sons'] = 'off', la clé de toute la suite, partagée avec la partie Musique) ;
 //   - aucun son sur lecture / pause ni sur le volume ;
@@ -10,11 +11,17 @@
 //   - sur Google TV (html.is-tv) les listes restent natives (kaona-select.js) et les cases aussi.
 // Sans page (les tests de node) ou sans kit, chaque fonction pose l'état final et ne fait rien d'autre.
 
+import { getLang } from './i18n.js';
+import { isAndroidTv } from '../hosts/android-video.js';
+import { brandSoundTexts } from './brand.js';
+
 export const SOUNDS_KEY = 'kaona:sons';
 /** Le volume des sons d'interface : 0,5 au plus (la vidéo et la musique passent avant). */
 export const UI_VOLUME = 0.5;
 /** Les seuls sons que le module Vidéo laisse partir (décision de Lucas, 27 nov.) : la goutte. */
 export const ALLOWED_SOUNDS = Object.freeze(['drop', 'goutte']);
+/** Les sons de Kaolu Player qui remplacent la goutte sur ordinateur : l'ajout et le j'aime. */
+export const OWN_SOUNDS = Object.freeze(['add', 'like']);
 
 const G = typeof globalThis !== 'undefined' ? globalThis : {};
 /** KaonaMotion, ou null (pas de page, kit absent). */
@@ -28,7 +35,7 @@ export function setPlaybackProbe(fn) {
 
 /**
  * Une vidéo (ou de la musique) est-elle ouverte ou joue-t-elle ? Le lecteur du module, une <video> ou un <audio> de la
- * page, et dans Kaona Player la musique de la coquille (window.parent.kaonaPlayer, la même règle que la partie
+ * page, et dans Kaolu Player la musique de la coquille (window.parent.kaonaPlayer, la même règle que la partie
  * Musique, kaona-player src/app/kaona-kit.js isMediaPlaying).
  */
 export function videoPlaying(doc = typeof document !== 'undefined' ? document : null) {
@@ -86,12 +93,29 @@ export function setSoundsWanted(on, st = store()) {
 /** Un son peut-il partir maintenant ? (permis, réglage allumé, aucune vidéo) */
 export function soundAllowed(id, { wanted = soundsWanted(), playing = videoPlaying() } = {}) {
     const k = String(id || '').toLowerCase();
-    return ALLOWED_SOUNDS.includes(k) && !!wanted && !playing;
+    return (ALLOWED_SOUNDS.includes(k) || (OWN_SOUNDS.includes(k) && collectionsOn())) && !!wanted && !playing;
 }
 
 // KaonaSons enveloppé : le kit (les menus de 1.1.0 jouent « hover » et « click » d'eux-mêmes dès que KaonaSons
 // existe) ne passe plus que par cette garde. Le vrai moteur reste ici, pour Réglages › Sons.
 let realSons = null;
+const collectionsOn = () => !!(realSons && typeof realSons.collections === 'function' && realSons.collections());
+
+// Les sons de Kaolu Player et les choix de l'utilisateur (KaonaSons.collections), sur ordinateur, avec une souris : le
+// téléphone et Google TV gardent la goutte. Les mêmes clés que la partie Musique.
+function activateCollections(real) {
+    if (typeof real.collections !== 'function') return;
+    try {
+        if (onTv() || isAndroidTv() || !G.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        // « Écouter » dans les réglages passe par jouerBrut : tous les sons, jamais pendant une vidéo.
+        const brut = real.jouerBrut;
+        real.jouerBrut = (id, o) => (!soundsWanted() || videoPlaying() ? false : brut(id, o));
+        real.collections('player', { volume: 100 });
+    } catch {
+        /* les sons du kit */
+    }
+}
+
 export function installSounds() {
     const real = G.KaonaSons;
     if (!real || real.__kaonaVideoGate) return real || null;
@@ -101,6 +125,7 @@ export function installSounds() {
     } catch {
         /* rien */
     }
+    activateCollections(real);
     const gated = Object.assign({}, real, {
         __kaonaVideoGate: true,
         jouer(id, o) {
@@ -148,13 +173,14 @@ export function soundsBlock(host, { labels, mobile = false, tv = onTv() } = {}) 
         }
         soundsBloc = null;
     }
+    brandSoundTexts(S);
     let fine = true;
     try {
         fine = !G.matchMedia || G.matchMedia('(hover: hover) and (pointer: fine)').matches;
     } catch {
         /* rien */
     }
-    const bloc = S.reglages(host, { labels, groupes: shownSoundTypes({ mobile, tv, finePointer: fine }) });
+    const bloc = S.reglages(host, { labels, groupes: shownSoundTypes({ mobile, tv, finePointer: fine }), langue: getLang() });
     if (bloc && tv) for (const input of host.querySelectorAll('input[type="checkbox"]')) if (input._ktoggle) input._ktoggle.destroy();
     soundsBloc = bloc;
     return bloc;
@@ -162,6 +188,8 @@ export function soundsBlock(host, { labels, mobile = false, tv = onTv() } = {}) 
 
 /** La valeur de `o.sound` pour une brique du kit : son conseillé seulement s'il peut partir. */
 export const drop = () => (soundAllowed('drop') ? true : false);
+/** Le son du j'aime ou de l'ajout : celui de Kaolu Player, sinon la goutte. */
+const own = (id) => (soundAllowed(id) ? id : drop());
 
 const onTv = (doc = typeof document !== 'undefined' ? document : null) =>
     !!(doc && doc.documentElement && doc.documentElement.classList.contains('is-tv'));
@@ -193,7 +221,7 @@ export function likeGesture(btn, on, { target = null } = {}) {
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         return false;
     }
-    return m.like(btn, on, { target: on ? target || visibleTarget(['[data-kv-nav="#/favorites"]']) : null, sound: drop() });
+    return m.like(btn, on, { target: on ? target || visibleTarget(['[data-kv-nav="#/favorites"]']) : null, sound: own('like') });
 }
 
 /** Ajouté à « À voir » : l'affiche vole jusqu'à « Mes favoris » (ou « À voir »), qui sursaute. */
@@ -204,7 +232,7 @@ export function flyToList(source, { target = null, onArrive = null } = {}) {
         if (typeof onArrive === 'function') onArrive();
         return false;
     }
-    return m.flyTo(source, dst, { scale: 0.3, sound: drop(), onArrive });
+    return m.flyTo(source, dst, { scale: 0.3, sound: own('add'), onArrive });
 }
 
 /** Le compteur d'une pastille (le nombre de titres de « À voir »). */

@@ -2,7 +2,7 @@
 // sans réseau, sans écran et sans horloge (tout est donné en paramètre). Testé dans scripts/check-notif.mjs.
 //
 // Qui fait quoi :
-// - le natif (iPhone : KaonaNotifications, dans l'appli Kaona Player) fait les requêtes, garde l'état
+// - le natif (iPhone : KaonaNotifications, dans l'appli Kaolu Player) fait les requêtes, garde l'état
 //   sur l'appareil et pose les notifications ; il ne décide rien ;
 // - ce fichier dit quoi demander (`plan`) et quoi annoncer (`decide`).
 //
@@ -92,9 +92,9 @@ export function notifCore() {
         const eps = total ? `${num(e.done) || 0} épisode${(num(e.done) || 0) > 1 ? 's' : ''} sur ${total}` : '';
         const withEps = (text) => [text, eps].filter(Boolean).join(' · ');
         const base = { id: followKey(p), kind: 'request', title, subtitle: '', detail: '', progress: -1, playbackStart: 0, playbackEnd: 0, done: false, staleAt: now + STALE_MS };
-        if (stage === 'disponible') return { ...base, action: 'end', subtitle: 'Disponible sur Kaona', progress: 1, done: true, staleAt: 0 };
+        if (stage === 'disponible') return { ...base, action: 'end', subtitle: 'Disponible sur Kaolu', progress: 1, done: true, staleAt: 0 };
         if (!FOLLOW_STAGES.includes(stage)) return null;
-        if (stage === 'rangement') return { ...base, action: 'update', subtitle: withEps('Arrivée sur Kaona…'), detail: '100 %', progress: 1 };
+        if (stage === 'rangement') return { ...base, action: 'update', subtitle: withEps('Arrivée sur Kaolu…'), detail: '100 %', progress: 1 };
         if (stage === 'attente') return { ...base, action: 'update', subtitle: withEps('En attente…'), detail: pct ? `${pct} %` : '', progress: pct ? frac : -1 };
         if (stage === 'probleme') {
             const why = str(p.problem).trim();
@@ -133,7 +133,7 @@ export function notifCore() {
             kind: 'request',
             thread: 'demandes',
             title: title ? `${title} est prêt` : tv ? 'Ta série est prête' : 'Ton film est prêt',
-            body: tv ? 'La série que tu as demandée est arrivée sur Kaona.' : 'Le film que tu as demandé est arrivé sur Kaona.',
+            body: tv ? 'La série que tu as demandée est arrivée sur Kaolu.' : 'Le film que tu as demandé est arrivé sur Kaolu.',
             route: `#/${tv ? 'serie' : 'film'}/${int(p.tmdbId)}`,
             item: '',
             keys: [],

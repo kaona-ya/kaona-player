@@ -1,7 +1,7 @@
 // « Pause pendant un appel » (Lucas, 13 Nov.: « si je reçois un appel, ça doit se mettre en pause,
 // évidemment la lecture reprend après l'appel »). On a computer (Windows, the Mac, Linux), call_watch.rs
 // tells when a calling app (Discord, Teams, a browser in Meet, Phone Link or FaceTime for the phone's own
-// calls…) holds the microphone: what plays pauses — the music, or the film on screen in Kaona Player —
+// calls…) holds the microphone: what plays pauses — the music, or the film on screen in Kaolu Player —
 // and plays again when the call ends, unless he started something himself meanwhile. Réglages › Bureau
 // turns it off (`call:pause`, on by default). A phone pauses for a call by itself.
 
@@ -27,7 +27,7 @@ export function setupCallPause({ platform, db, getPlayer, toast = () => {} }) {
     if (!platform || typeof platform.onCallState !== 'function') return;
     let pausedMusic = false;
     let pausedFilm = false;
-    // Kaona Player's shell (player/shell.js): a film on screen takes « pause » and « play ».
+    // Kaolu Player's shell (player/shell.js): a film on screen takes « pause » and « play ».
     const film = (action) => {
         try {
             const kp = window.parent !== window ? window.parent.kaonaPlayer : null;

@@ -3,7 +3,7 @@
 // remplacée) ; la dernière ligne écrite est le résultat, en JSON.
 //   node server-refusal-hour.mjs <refus | panne | renvoi | renvois>  (renvois : les deux serveurs)
 //   node server-refusal-hour.mjs <motdepasse | code> [player]  l'adresse du second renvoie ailleurs : une connexion là-bas
-//     depuis « Sources », par mot de passe ou par code ; ce que dit l'accueil, ce qui est enregistré. player : dans Kaona Player.
+//     depuis « Sources », par mot de passe ou par code ; ce que dit l'accueil, ce qui est enregistré. player : dans Kaolu Player.
 
 import { mock } from 'node:test';
 
@@ -53,7 +53,7 @@ globalThis.location = { hash: '#/' };
 globalThis.window = { innerWidth: 1300, innerHeight: 900, addEventListener: on, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
 globalThis.document = { hidden: false, title: '', documentElement: new Node('html'), body: new Node('body'), head: new Node('head'), activeElement: null, createElement: (t) => new Node(t), createElementNS: (n, t) => new Node(t), createTextNode: (t) => Object.assign(new Node(), { own: String(t) }), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: on, removeEventListener() {} };
 
-// Kaona Player : la coquille qui tient les deux onglets, et ce qui lui est demandé d'ouvrir.
+// Kaolu Player : la coquille qui tient les deux onglets, et ce qui lui est demandé d'ouvrir.
 const opened = [];
 if (inPlayer) {
     document.documentElement.dataset.inPlayer = '1';

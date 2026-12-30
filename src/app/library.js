@@ -3,6 +3,7 @@
 // the play log. It answers the player through playerTrack()/playerTrackSync()
 // and tells the UI when something changes through onChange().
 
+import { keptOrder, lovedIndex } from './loved-place.js';
 import { createSubsonic, credentialsFor, normalizeUrl, randomSalt } from '../sources/subsonic.js';
 import { createJellyfin, probeJellyfin, probeEmby, normalizeJellyfinUrl, quickConnectEnabled, quickConnectState, startQuickConnect, quickConnectApproved, finishQuickConnect, signOutJellyfin } from '../sources/jellyfin.js';
 import { createPlex, normalizePlexUrl, startPlexSignIn, pollPlexSignIn, plexServers, plexAccountName } from '../sources/plex.js';
@@ -87,7 +88,7 @@ export function niceServerName(name, url, kind) {
 }
 const named = (list) => list.map((sv) => ({ ...sv, name: niceServerName(sv.name, sv.url, sv.kind) }));
 
-// Inside Kaona Player (frame-boot.js marks the page): its Jellyfin servers are
+// Inside Kaolu Player (frame-boot.js marks the page): its Jellyfin servers are
 // shared with Kaona Video, and their music is off until asked for.
 const inKaonaPlayer = () => typeof document !== 'undefined' && !!document.documentElement && !!document.documentElement.dataset && document.documentElement.dataset.inPlayer === '1';
 
@@ -126,12 +127,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     const UNLIKED_KEY = 'likes:unliked';
     const UNLIKED_TTL_MS = 30 * 24 * 3600 * 1000;
     let unliked = new Map();
-    // The latest word on each song's heart the Kaona ID does not have yet: { liked, going (its first request) },
+    // The latest word on each song's heart the Kaolu Account does not have yet: { liked, going (its first request) },
     // sent again by sendLikes().
     const UNSENT_KEY = 'likes:unsent';
     let unsent = new Map();
     let scanning = null;              // { folder, scanned, total } | null
-    let accountSources = [];          // the sources kept on the Kaona ID, with a `local` flag
+    let accountSources = [];          // the sources kept on the Kaolu Account, with a `local` flag
     // The fallback (see "Fallback" below).
     const downServers = new Set();    // serverId of the servers that did not answer
     const failed = new Set();         // track ids that refused to play in this session
@@ -632,7 +633,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // off keeps its row (Kaona Video's, the account's: the same server is
     // known, never added again) but has no client: its albums, songs,
     // playlists and searches are not in Music. Kept on this device only.
-    // Off by itself, inside Kaona Player, for a Jellyfin nobody added by hand
+    // Off by itself, inside Kaolu Player, for a Jellyfin nobody added by hand
     // here: one Kaona Video gave (shell-lib.js planSharedSync) or one the
     // account's Quick Connect brought; the rows there before keep their music.
     const MUSIC_OFF_KEY = 'servers:musicOff';
@@ -662,7 +663,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         emit('albums');
         emit('tracks');
     }
-    // A Jellyfin connected by itself, inside Kaona Player: its music off.
+    // A Jellyfin connected by itself, inside Kaolu Player: its music off.
     async function newRowMusic(server) {
         if (server.kind === 'jellyfin' && !jellyfinMusic) await saveMusicOff(new Set([...musicOff, server.id]));
     }
@@ -1959,7 +1960,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     // ----- Linked services: SoundCloud, Spotify ------------------------------
-    // The link lives on the Kaona ID (kaona-api is the OAuth broker): once
+    // The link lives on the Kaolu Account (kaona-api is the OAuth broker): once
     // made from one device, every device signed in to the account adds the
     // source without asking the service again.
 
@@ -2627,7 +2628,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return out;
     }
     async function setKaonaPlaylistOrder(ids) {
-        kaonaOrder = ids.filter((id) => typeof id === 'string').slice(0, 500);
+        kaonaOrder = keptOrder(ids.filter((id) => typeof id === 'string')).slice(0, 500);
         kaonaOrderSet = true;
         await db.settings.set(KAONA_ORDER_KEY, kaonaOrder);
         emit('playlists');
@@ -3659,7 +3660,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     }
 
     // ----- Playlists on the account ------------------------------------------
-    // The Kaona ID keeps every playlist (kaona-api /v1/me/playlists): items as
+    // The Kaolu Account keeps every playlist (kaona-api /v1/me/playlists): items as
     // portable references plus a snapshot without secrets. The device notes,
     // per playlist, the two versions it last agreed on ({ r: the account's
     // updatedAt, l: its own }), or { gone: at } for one deleted here. Then:
@@ -4467,7 +4468,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         emit('tracks');
         return albumById(id);
     }
-    /** The edits kept anew (they came from the Kaona ID). */
+    /** The edits kept anew (they came from the Kaolu Account). */
     async function readAlbumEdits() {
         return readEdits(await db.settings.get(ALBUM_EDITS_KEY, {}).catch(() => ({})), await db.settings.get(ALBUM_COVERS_KEY, {}).catch(() => ({})));
     }
@@ -4953,7 +4954,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             else if (snap.source !== 'local' && !subTracks.has(snap.id)) subTracks.set(snap.id, snap);
         }
     }
-    // (told to account-prefs.js: the user's own choices follow the Kaona ID, as names of songs)
+    // (told to account-prefs.js: the user's own choices follow the Kaolu Account, as names of songs)
     const saveChoices = () => db.settings.set(CHOICES_KEY, choices).then(() => localChanged(CHOICES_KEY)).catch((e) => console.warn('[fallback]', e));
     const changed = () => { fallbackVersion++; altCache.clear(); };
 
@@ -5824,7 +5825,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         unsentSaved = unsentSaved.then(() => { unsentDue = false; return db.settings.set(UNSENT_KEY, Object.fromEntries([...unsent].map(([id, w]) => [id, w.liked]))); }).catch(() => {});
     };
     const likeTold = (id, word) => { if (unsent.get(id) === word) { unsent.delete(id); saveUnsent(); } };
-    /// A heart given or taken, told to the Kaona ID; kept to be sent again until the account has it.
+    /// A heart given or taken, told to the Kaolu Account; kept to be sent again until the account has it.
     function tellLike(id, liked, snapshot = null) {
         const word = { liked };
         unsent.set(id, word);
@@ -6141,7 +6142,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return rows.map((r) => ({ ...r, track: cover(getTrackSync(r.trackId)) })).filter((r) => r.track);
     }
 
-    // ----- Hearts and listens back from the Kaona ID (account-history.js) ------
+    // ----- Hearts and listens back from the Kaolu Account (account-history.js) ------
     // What the account holds is written here as it is: no platform is told (the
     // heart is already there, or never was its own), nothing goes back to the
     // account, nothing is scrobbled again (a listen read back is « synced »).
@@ -6227,6 +6228,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // Offline: the ones with titles on the device, counted so.
         get playlists() { return inKaonaOrder(offlineNow() && ownOffline ? playlists.filter((p) => ownOffline.get(p.id)).map((p) => ({ ...p, count: ownOffline.get(p.id) })) : playlists); },
         setKaonaPlaylistOrder, reloadKaonaOrder, putKaonaFirst, playlistMadeAt,
+        /** The place of « Loved » among these playlists' ids (loved-place.js). */
+        lovedAt: (ids) => lovedIndex(kaonaOrder, ids),
         // A track kept with its snapshot (a mix of the day saved on the device, radio.js) and found again from it.
         // Every server song known on this device (playlists opened, searches, mixes): smart playlists.
         knownServerTracks: () => [...subTracks.values(), ...[...indexed.values()].filter((t) => !subTracks.has(t.id))],

@@ -1,0 +1,21 @@
+// The flags of the interface's languages (settings-sheet.js, the language wheel): 24 × 16, drawn, no style attribute.
+
+const flag = (shapes) => '<svg viewBox="0 0 30 20" width="24" height="16" aria-hidden="true">' + shapes + '</svg>';
+
+export const LANG_FLAGS = {
+    en: flag('<rect width="30" height="20" fill="#1c3f94"/><path d="M0 0 30 20M30 0 0 20" stroke="#fff" stroke-width="4"/><path d="M0 0 30 20M30 0 0 20" stroke="#c8102e" stroke-width="1.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6"/><path d="M15 0v20M0 10h30" stroke="#c8102e" stroke-width="3.4"/>'),
+    fr: flag('<rect x="0" y="0" width="10.2" height="20" fill="#1c3f94"/><rect x="10" y="0" width="10.2" height="20" fill="#ffffff"/><rect x="20" y="0" width="10.2" height="20" fill="#e1202a"/>'),
+    es: flag('<rect x="0" y="0" width="30" height="5.2" fill="#c60b1e"/><rect x="0" y="5" width="30" height="10.2" fill="#ffc400"/><rect x="0" y="15" width="30" height="5.2" fill="#c60b1e"/>'),
+    de: flag('<rect x="0" y="0" width="30" height="6.86" fill="#111111"/><rect x="0" y="6.66" width="30" height="6.86" fill="#dd0000"/><rect x="0" y="13.33" width="30" height="6.86" fill="#ffce00"/>'),
+    it: flag('<rect x="0" y="0" width="10.2" height="20" fill="#009246"/><rect x="10" y="0" width="10.2" height="20" fill="#ffffff"/><rect x="20" y="0" width="10.2" height="20" fill="#ce2b37"/>'),
+    pt: flag('<rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="3.6" fill="#ffd100"/>'),
+    nl: flag('<rect x="0" y="0" width="30" height="6.86" fill="#ae1c28"/><rect x="0" y="6.66" width="30" height="6.86" fill="#ffffff"/><rect x="0" y="13.33" width="30" height="6.86" fill="#21468b"/>'),
+    pl: flag('<rect x="0" y="0" width="30" height="10.2" fill="#ffffff"/><rect x="0" y="10" width="30" height="10.2" fill="#dc143c"/>'),
+    tr: flag('<rect width="30" height="20" fill="#e30a17"/><circle cx="11.5" cy="10" r="5" fill="#fff"/><circle cx="13" cy="10" r="4" fill="#e30a17"/><polygon points="17.50,7.60 18.06,9.22 19.78,9.26 18.41,10.30 18.91,11.94 17.50,10.96 16.09,11.94 16.59,10.30 15.22,9.26 16.94,9.22" fill="#fff"/>'),
+    ru: flag('<rect x="0" y="0" width="30" height="6.86" fill="#ffffff"/><rect x="0" y="6.66" width="30" height="6.86" fill="#0039a6"/><rect x="0" y="13.33" width="30" height="6.86" fill="#d52b1e"/>'),
+    ar: flag('<rect width="30" height="20" fill="#0c7a43"/><circle cx="14" cy="10" r="5" fill="#fff"/><circle cx="15.6" cy="10" r="4.1" fill="#0c7a43"/><polygon points="18.20,7.80 18.72,9.29 20.29,9.32 19.04,10.27 19.49,11.78 18.20,10.88 16.91,11.78 17.36,10.27 16.11,9.32 17.68,9.29" fill="#fff"/>'),
+    sv: flag('<rect width="30" height="20" fill="#006aa7"/><rect x="9" width="4" height="20" fill="#fecc00"/><rect y="8" width="30" height="4" fill="#fecc00"/>'),
+    ja: flag('<rect width="30" height="20" fill="#ffffff"/><circle cx="15" cy="10" r="5.4" fill="#bc002d"/>'),
+    ko: flag('<rect width="30" height="20" fill="#ffffff"/><path d="M9.6 10a5.4 5.4 0 0 1 10.8 0z" fill="#cd2e3a"/><path d="M9.6 10a5.4 5.4 0 0 0 10.8 0z" fill="#0047a0"/><g fill="#111"><rect x="3" y="3" width="4" height="0.9"/><rect x="3" y="5" width="4" height="0.9"/><rect x="23" y="14" width="4" height="0.9"/><rect x="23" y="16" width="4" height="0.9"/><rect x="23" y="3" width="4" height="0.9"/><rect x="23" y="5" width="4" height="0.9"/><rect x="3" y="14" width="4" height="0.9"/><rect x="3" y="16" width="4" height="0.9"/></g>'),
+    zh: flag('<rect width="30" height="20" fill="#de2910"/><polygon points="6.00,2.60 6.80,4.90 9.23,4.95 7.29,6.42 8.00,8.75 6.00,7.36 4.00,8.75 4.71,6.42 2.77,4.95 5.20,4.90" fill="#ffde00"/><polygon points="11.50,1.50 11.76,2.24 12.55,2.26 11.92,2.74 12.15,3.49 11.50,3.04 10.85,3.49 11.08,2.74 10.45,2.26 11.24,2.24" fill="#ffde00"/><polygon points="13.50,3.90 13.76,4.64 14.55,4.66 13.92,5.14 14.15,5.89 13.50,5.44 12.85,5.89 13.08,5.14 12.45,4.66 13.24,4.64" fill="#ffde00"/><polygon points="13.50,6.90 13.76,7.64 14.55,7.66 13.92,8.14 14.15,8.89 13.50,8.44 12.85,8.89 13.08,8.14 12.45,7.66 13.24,7.64" fill="#ffde00"/><polygon points="11.50,9.30 11.76,10.04 12.55,10.06 11.92,10.54 12.15,11.29 11.50,10.84 10.85,11.29 11.08,10.54 10.45,10.06 11.24,10.04" fill="#ffde00"/>'),
+};

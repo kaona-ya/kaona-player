@@ -412,7 +412,7 @@ export async function ownServerTests(test) {
         assert.equal((await inApp(refused, (ask) => ask('https://media.example/a'))).status, 401, 'nothing was left behind: the answer as it is');
     });
 
-    await test('redirections: a password, a Quick Connect secret, a Kaona ID stay with the server they were typed for, in Music and in Video', async () => {
+    await test('redirections: a password, a Quick Connect secret, a Kaolu Account stay with the server they were typed for, in Music and in Video', async () => {
         const base = 'https://media.example';
         const db = createLocalDb({ storage: memoryStorage() });
         const all = (fetchImpl) => ({

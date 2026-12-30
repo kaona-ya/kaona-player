@@ -1,4 +1,4 @@
-// Kaona Player: copies what src-tauri/src/video.rs builds on from Kaona
+// Kaolu Player: copies what src-tauri/src/video.rs builds on from Kaona
 // Video's Rust side into src-tauri/video-src/ (generated, not in git).
 //
 //   node scripts/vendor-video.mjs
@@ -83,9 +83,9 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
 
 // What a computer has, compiled on Windows and on the Mac (video.rs): libmpv, the screen's
 // frequency, the windows of a second screen, the LG television. On the Mac the view under the page
-// where mpv draws is Kaona Player's own since 15 Nov. (src-tauri/src/mac_film.rs, drawn at the
+// where mpv draws is Kaolu Player's own since 15 Nov. (src-tauri/src/mac_film.rs, drawn at the
 // screen's pace), not Kaona Video's mac_render.rs; mpv.rs calls it by that name. Inside video.rs
-// they are `crate::video::…`, and Kaona Player keeps a folder of its own for the smoothness log.
+// they are `crate::video::…`, and Kaolu Player keeps a folder of its own for the smoothness log.
 {
     let mpv = read(join(srcDir, 'mpv.rs')).replace(/\bcrate::(screen_sync|mac_render)\b/g, 'crate::video::$1');
     if (/\bcrate::(?!video::)/.test(mpv)) fail('mpv.rs dépend d’un autre module de Kaona Video (crate::) : à reprendre dans src-tauri/src/video.rs');
@@ -93,7 +93,7 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
     if (mpv.split(folder).length !== 2) fail(`mpv.rs : ${folder} attendu une fois (le dossier du journal de fluidité)`);
     // No Lua script of mpv's on the Mac (osc, stats, auto_profiles, ytdl_hook…: Kaona Video uses none).
     // IINA's LuaJIT writes the code it compiles in memory it then makes executable, which the hardened
-    // runtime Kaona Player is signed with kills at once (« Code Signature Invalid », tried on 14 Nov.).
+    // runtime Kaolu Player is signed with kills at once (« Code Signature Invalid », tried on 14 Nov.).
     const osc = /^( *)api\.set_option\(ctx, "osc", "no"\)\?;/m;
     if ((mpv.match(new RegExp(osc.source, 'gm')) || []).length !== 1) fail('mpv.rs : « api.set_option(ctx, "osc", "no")?; » attendu une fois');
     // load-scripts covers the user's scripts only: each of mpv's own has an option of its own (mpv
@@ -101,13 +101,13 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
     const LUA_OFF = ['load-scripts', 'ytdl', 'load-stats-overlay', 'load-console', 'load-osd-console', 'load-auto-profiles', 'load-select', 'load-positioning', 'load-commands', 'load-context-menu'];
     mpv = mpv.replace(osc, (line, pad) => [
         line,
-        `${pad}// Kaona Player on the Mac (vendor-video.mjs): no Lua script, whose LuaJIT the hardened runtime kills.`,
+        `${pad}// Kaolu Player on the Mac (vendor-video.mjs): no Lua script, whose LuaJIT the hardened runtime kills.`,
         `${pad}#[cfg(target_os = "macos")]`,
         `${pad}for name in [${LUA_OFF.map((n) => `"${n}"`).join(', ')}] {`,
         `${pad}    let _ = api.set_option(ctx, name, "no");`,
         `${pad}}`,
     ].join('\n'));
-    // Kaona Player has a second webview in its main window (embed.rs): the window itself, never the « webview window ».
+    // Kaolu Player has a second webview in its main window (embed.rs): the window itself, never the « webview window ».
     const mainWindow = '.get_webview_window("main")';
     if (mpv.split(mainWindow).length !== 2) fail('mpv.rs : la fenêtre principale attendue une fois (extract_wid)');
     mpv = mpv.replace(mainWindow, '.get_window("main")');
@@ -127,7 +127,7 @@ files.set('atelier.rs', standalone('atelier.rs', read(join(srcDir, 'atelier.rs')
     }
 }
 
-// Linux (Kaona Player only: Kaona Video has no Linux build). mpv cannot put its window under
+// Linux (Kaolu Player only: Kaona Video has no Linux build). mpv cannot put its window under
 // WebKitGTK's page, so there it draws through its render API (`vo=libmpv`, as on the Mac) into a GL
 // area under the page (src-tauri/src/linux_render.rs). Every change below is a `target_os = "linux"`
 // of its own: Windows and the Mac compile what Kaona Video wrote. Each line is looked for once, and
@@ -154,7 +154,7 @@ function linuxMpv(original) {
     swap(
         macAttach,
         macAttach +
-            '        // Kaona Player on Linux: the same render API, into a GL area under the page (linux_render.rs).\n' +
+            '        // Kaolu Player on Linux: the same render API, into a GL area under the page (linux_render.rs).\n' +
             '        #[cfg(target_os = "linux")]\n' +
             '        if let Err(e) = crate::video::linux_render::attach(app, &api.lib_path, ctx) {\n' +
             '            unsafe { (api.terminate_destroy)(ctx) };\n' +
@@ -192,15 +192,15 @@ function linuxMpv(original) {
     // until mpv's 200 ms timeout, five frames lost every 10 s (trial « fluidite », 15 Nov.).
     swap(
         '        p("display-names"),\n',
-        '        // Kaona Player on Linux (vendor-video.mjs): not asked, the answer waits for the film’s next frame (linux_render.rs).\n' +
+        '        // Kaolu Player on Linux (vendor-video.mjs): not asked, the answer waits for the film’s next frame (linux_render.rs).\n' +
             '        if cfg!(target_os = "linux") { "-".to_string() } else { p("display-names") },\n',
         'les noms des écrans dans le journal de fluidité'
     );
     return crlf ? text.replace(/\n/g, '\r\n') : text;
 }
 
-// The television's watcher (veille.rs; Lucas, 13 Nov.: Kaona Player takes it over): a process of
-// Kaona Player's at Windows' start, under a « Run » value of its own. Its configuration and its lock
+// The television's watcher (veille.rs; Lucas, 13 Nov.: Kaolu Player takes it over): a process of
+// Kaolu Player's at Windows' start, under a « Run » value of its own. Its configuration and its lock
 // stay in Kaona Video's folder: Kaona Video's pairing serves as it is, and whichever app's watcher
 // starts first watches while the other stops at once (video.rs, take_over_watcher).
 {
@@ -210,7 +210,7 @@ function linuxMpv(original) {
     if (veille.split(run).length !== 2) fail(`veille.rs : « ${run} » attendu une fois (sa valeur « Run »)`);
     const folder = '"fr.lucasmoreau.kaona.video"';
     if (veille.split(folder).length !== 2) fail(`veille.rs : ${folder} attendu une fois (le dossier de sa configuration, partagé)`);
-    files.set('veille.rs', veille.replace(run, 'pub const RUN_VALUE: &str = "Kaona Player (veille de la TV)";'));
+    files.set('veille.rs', veille.replace(run, 'pub const RUN_VALUE: &str = "Kaolu Player (veille de la TV)";'));
 }
 
 // The migrations of sqlite:kaona-video.db, from lib.rs.

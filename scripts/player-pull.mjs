@@ -1,11 +1,11 @@
-// Kaona Player: refreshes packages/music-player/ from the Uppwind repository
-// (kaonaya-studio/uppwind, folder packages/music-player/), the only source of
+// Kaolu Player: refreshes packages/music-player/ from the Uppwind repository
+// (kaona-ya/uppwind, folder packages/music-player/), the only source of
 // the uppwind-music-player package since 28 Nov. 2026. Its old repository
 // (uppwind-music-player) is archived: nothing comes from it any more.
 //
 //   npm run player:pull                       (node scripts/player-pull.mjs)
 //
-//   UPPWIND_DIR   a checkout of kaonaya-studio/uppwind; default ../uppwind,
+//   UPPWIND_DIR   a checkout of kaona-ya/uppwind; default ../uppwind,
 //                 beside this repository.
 //                 From a worktree elsewhere, give it:
 //                 $env:UPPWIND_DIR = '<path to the uppwind checkout>'; npm run player:pull
@@ -20,7 +20,7 @@
 //
 // Refused when packages/music-player/ has changes not committed: the player
 // is not changed here (CLAUDE.md, « Le lecteur est une dépendance »); a fix
-// goes to kaonaya-studio/uppwind, then comes back by this script.
+// goes to kaona-ya/uppwind, then comes back by this script.
 //
 // Then: npm install (the version in package-lock.json), npm run check, and a
 // commit « Lecteur : uppwind-music-player <version> (uppwind <commit>) ».
@@ -43,7 +43,7 @@ function fail(message) {
 const git = (dir, args, opts = {}) => execFileSync('git', ['-C', dir, ...args], { maxBuffer: 64 << 20, ...opts });
 
 if (!existsSync(join(uppwind, '.git'))) {
-    fail(`no Uppwind checkout in ${uppwind}. Give one: UPPWIND_DIR=<path of kaonaya-studio/uppwind>.`);
+    fail(`no Uppwind checkout in ${uppwind}. Give one: UPPWIND_DIR=<path of kaona-ya/uppwind>.`);
 }
 const dirty = git(root, ['status', '--porcelain', '--', PREFIX], { encoding: 'utf8' }).trim();
 if (dirty) {

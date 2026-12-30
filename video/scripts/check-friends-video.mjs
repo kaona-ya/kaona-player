@@ -1,5 +1,5 @@
 // Le panneau des films des amis (src/app/friends-video.js) : en passant sur
-// l'onglet Vidéo, le panneau demandait de se connecter avec son Kaona ID alors que l'utilisateur l'était. Ouvert à
+// l'onglet Vidéo, le panneau demandait de se connecter avec son Kaolu Account alors que l'utilisateur l'était. Ouvert à
 // 1,5 s, il se lisait avant la session (kaona.load(), plus loin dans init) et le disait pour une minute.
 // Lancé par scripts/check.mjs, ou seul : node scripts/check-friends-video.mjs
 
@@ -75,7 +75,7 @@ try {
     const { setupVideoFriends } = await import('../src/app/friends-video.js');
     const text = () => globalThis.document.body.children[0].textContent;
 
-    // La session pas encore lue : pas de « Connecte ton Kaona ID », le panneau attend.
+    // La session pas encore lue : pas de « Connecte ton Compte Kaolu », le panneau attend.
     let loaded = false;
     let signed = false;
     const kaona = {
@@ -86,7 +86,7 @@ try {
     const friends = setupVideoFriends({ getKaona: () => kaona, go: () => {}, ready: () => loaded });
     friends.toggle(true);
     await new Promise((r) => setTimeout(r, 0));
-    assert.doesNotMatch(text(), /Connecte ton Kaona ID/, 'pas de demande de connexion avant que la session soit lue');
+    assert.doesNotMatch(text(), /Connecte ton Compte Kaolu/, 'pas de demande de connexion avant que la session soit lue');
     assert.match(text(), /Chargement/);
 
     // La session lue (app.js relit le panneau tout de suite) : ses amis, sans attendre la minute suivante.
@@ -95,7 +95,7 @@ try {
     await friends.refresh();
     await new Promise((r) => setTimeout(r, 0));
     assert.match(text(), /Le Phare Bleu/);
-    assert.doesNotMatch(text(), /Connecte ton Kaona ID/);
+    assert.doesNotMatch(text(), /Connecte ton Compte Kaolu/);
     friends.toggle(false);
 
     // Session lue mais vide alors que Kaona Music est connectée (la règle 4 de la coquille, une vingtaine de
@@ -106,10 +106,10 @@ try {
     signed = false;
     friends.toggle(true);
     await new Promise((r) => setTimeout(r, 0));
-    assert.doesNotMatch(text(), /Connecte ton Kaona ID/, 'Kaona Music connectée : pas de demande de connexion');
+    assert.doesNotMatch(text(), /Connecte ton Compte Kaolu/, 'Kaona Music connectée : pas de demande de connexion');
     musicSigned = false;
     await friends.refresh();
-    assert.match(text(), /Connecte ton Kaona ID/, 'personne de connecté : il le dit');
+    assert.match(text(), /Connecte ton Compte Kaolu/, 'personne de connecté : il le dit');
     signed = true;
     await friends.refresh();
     await new Promise((r) => setTimeout(r, 0));
@@ -122,7 +122,7 @@ try {
     bare.toggle(true);
     await new Promise((r) => setTimeout(r, 0));
     bare.toggle(false);
-    console.log('✓ Amis (Vidéo) : pas de « Connecte ton Kaona ID » avant que la session soit lue, relu dès qu’elle l’est');
+    console.log('✓ Amis (Vidéo) : pas de « Connecte ton Compte Kaolu » avant que la session soit lue, relu dès qu’elle l’est');
 } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 }

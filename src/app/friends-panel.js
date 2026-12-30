@@ -6,7 +6,7 @@
 // choice kept on this device; read again every minute while open.
 //
 // His Last.fm friends too (Lucas, 18 Nov.: « l'activité de mes amis sur Spotify et LastFM […] je peux ensuite
-// cliquer sur les morceaux qu'ils écoutent pour les écouter dans le Kaona Player »): what each one plays now or
+// cliquer sur les morceaux qu'ils écoutent pour les écouter dans le Kaolu Player »): what each one plays now or
 // played last (kaona-api scrobble.js friendsActivity); a click plays it here, found wherever it plays from
 // (library.namedTrack: his servers, Spotify, SoundCloud, YouTube). Spotify gives no app its users' friends.
 //
@@ -22,11 +22,17 @@ import { bindEdgeResize, mirrored } from './side-resize.js';
 import { openExternal } from './attribution.js';
 import { knownCover, fillCover } from './artist-photos.js';
 import { withKnownTracks, FRIENDS_LAST_KEY } from './friends-last.js';
+import { peopleToFollow } from './people-list.js';
+import { personLine } from './people.js';
 import './profile.css';
+import './hub.css';
 import './friends-panel.css';
 
 const KEY = 'kaona:friendsPanel';
+const PEOPLE_FOLD_KEY = 'kaona:peopleFolded';
+const foldedPeople = () => { try { return localStorage.getItem(PEOPLE_FOLD_KEY) === '1'; } catch { return false; } };
 const REFRESH_MS = 60 * 1000;
+const LASTFM_WAIT_MS = 6000;
 // Last.fm's « no picture » (a grey star) is no cover.
 const LASTFM_STAR = /2a96cbd8b46e442fc41c2b86b821562f/;
 const realCover = (url) => (url && !LASTFM_STAR.test(String(url)) ? String(url) : '');
@@ -109,7 +115,8 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
     function tipHide() { if (tipEl) tipEl.classList.remove('is-on'); }
 
     const WIDTH_KEY = 'kaona:friendsPanelWidth';
-    const DEFAULT_WIDTH = 300;
+    // 296 px on Kaolu Player's sheet (sheet.css), 280 px in a narrower window.
+    const DEFAULT_WIDTH = document.documentElement.classList.contains('k-sheet') ? (window.innerWidth > 1330 ? 296 : 280) : 300;
     function build() {
         if (panel) return;
         body = h('div', { class: 'fpanel__body', role: 'tabpanel' });
@@ -358,11 +365,11 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
         if (!wanted()) return;
         const seq = ++refreshSeq;
         if (!kaona || !kaona.isSignedIn || !kaona.isSignedIn()) { for (const el of targets()) el.replaceChildren(h('p', { class: 'fpanel__empty' }, t('friends.signIn'))); return; }
-        const [feed, lf] = await Promise.all([
+        const [feed, lf, people] = await Promise.all([
             kaona.friendsFeed().then((r) => ({ list: (r && r.friends) || [] }), (e) => ({ error: e })),
-            // Une erreur de Last.fm n'est plus avalée (1er déc. : la clé de kaona-api refusée par Last.fm, « Pro Required »,
-            // ses amis avaient disparu sans un mot) : une ligne le dit, sauf quand Last.fm n'est pas relié (409).
-            typeof kaona.lastfmFriends === 'function' ? kaona.lastfmFriends().catch((e) => ({ error: e })) : null,
+            // Last.fm silent, slow or refused: its friends are left out, without a word; Kaolu's never wait for it.
+            typeof kaona.lastfmFriends === 'function' ? Promise.race([kaona.lastfmFriends(), new Promise((r) => { setTimeout(r, LASTFM_WAIT_MS, null); })]).catch(() => null) : null,
+            peopleToFollow(kaona),
         ]);
         // A later refresh (« Écouter avec » started or stopped meanwhile) paints, not this one.
         if (!wanted() || seq !== refreshSeq) return;
@@ -396,12 +403,26 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
             if (inPage && shown.length < entries.length) {
                 parts.push(h('button', { type: 'button', class: 'fpanel__more', onclick: () => { target.dataset.all = '1'; refresh(); } }, t('friends.showAll', { n: entries.length })));
             }
-            if (lf && lf.error && lf.error.status !== 409) parts.push(h('p', { class: 'fpanel__empty fpanel__lfdown', title: String(lf.error.message || '') }, t('friends.lastfmDown')));
             if (along) parts.unshift(h('div', { class: 'fpanel__alongbar' }, icon('together', { size: 14 }), h('span', null, t('friends.alongWith', { name: along.label })), h('button', { type: 'button', class: 'fpanel__alongstop', onclick: stopAlong }, t('friends.alongStop'))));
             if (!entries.length) {
                 const e = feed.error;
-                parts.push(h('p', { class: 'fpanel__empty' }, e ? (e.status === 404 ? t('profile.socialSoon') : (e.message || String(e))) : t('friends.empty')),
-                    h('button', { type: 'button', class: 'btn', onclick: () => go('/profile?tab=friends') }, t('friends.find')));
+                parts.push(h('p', { class: 'fpanel__empty' }, e ? t(e.status === 404 ? 'profile.socialSoon' : 'activity.failed') : t('friends.empty')));
+            }
+            // The members to follow (people.js), after his friends; all of them, and the search by name, in his profile.
+            if (!inPage) {
+                const some = (people || []).slice(0, entries.length ? 4 : 8);
+                if (some.length) {
+                    // Folded from its heading, and it stays so (this device).
+                    const lines = h('div', { class: 'ppl-list' }, some.map((p) => personLine(p, { kaona, go, toast: toastSafe })));
+                    lines.hidden = foldedPeople();
+                    const fold = h('button', { type: 'button', class: 'ppl-fold', 'aria-expanded': String(!lines.hidden), onclick: () => {
+                        lines.hidden = !lines.hidden;
+                        fold.setAttribute('aria-expanded', String(!lines.hidden));
+                        try { localStorage.setItem(PEOPLE_FOLD_KEY, lines.hidden ? '1' : '0'); } catch { /* no storage */ }
+                    } }, h('span', null, t('people.title')), icon('down', { size: 12 }));
+                    parts.push(h('h3', { class: 'ppl-title' }, fold), lines);
+                }
+                parts.push(h('button', { type: 'button', class: 'fpanel__more', onclick: () => go('/profile?tab=friends') }, t('friends.find')));
             }
             target.replaceChildren(...parts);
         }
@@ -444,7 +465,7 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
         // A row held or swiped is not replaced under the pointer: drawn again a moment after.
         if (!force && pane.querySelector('.is-dragging, .is-swiping')) { clearTimeout(queueAt); queueAt = setTimeout(() => refreshQueue(), 250); return; }
         const at = pane.scrollTop;
-        try { pane.replaceChildren(queueBody()); } catch (e) { pane.replaceChildren(h('p', { class: 'fpanel__empty' }, String((e && e.message) || e))); }
+        try { pane.replaceChildren(queueBody()); } catch (e) { console.warn('[queue]', e); pane.replaceChildren(h('p', { class: 'fpanel__empty' }, t('app.pageCrashed'))); }
         pane.scrollTop = at;
     }
     async function refreshHistory(force = false) {
@@ -456,7 +477,7 @@ export function setupFriendsPanel({ kaona, go, library = null, platform = null, 
         try {
             const el = await historyBody();
             if (active === 'history' && isOpen() && el) pane.replaceChildren(el);
-        } catch (e) { pane.replaceChildren(h('p', { class: 'fpanel__empty' }, String((e && e.message) || e))); }
+        } catch (e) { console.warn('[history]', e); pane.replaceChildren(h('p', { class: 'fpanel__empty' }, t('activity.failed'))); }
     }
     function showTab(id) {
         if (!TABS.some(([k]) => k === id)) return;

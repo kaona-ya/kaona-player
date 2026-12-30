@@ -2,7 +2,7 @@ package fr.lucasmoreau.kaona.video.android
 
 /**
  * Whether a downloaded update may go to Android's installer
- * (KaonaVideoPlayer.downloadAndInstallUpdate), as Kaona Player's own ApkRules,
+ * (KaonaVideoPlayer.downloadAndInstallUpdate), as Kaolu Player's own ApkRules,
  * without Android: tested on the JVM (ApkRulesTest.kt).
  *
  * Android only keeps the same signer and refuses a downgrade for the SAME package:

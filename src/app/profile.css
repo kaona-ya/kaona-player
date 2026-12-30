@@ -1,4 +1,4 @@
-/* The Kaona Player profile (profile-view.js, Lucas, 17 Nov.) and the friends' panel (friends-panel.js). */
+/* The Kaolu Player profile (profile-view.js, Lucas, 17 Nov.) and the friends' panel (friends-panel.js). */
 .page--profile { max-width: 1320px; }
 /* The header, compact (Lucas, 18 Nov.): the text no taller than the picture, the buttons on the right. */
 .pf-head { display: flex; gap: 24px; align-items: center; padding: 8px 0 18px; }
@@ -232,8 +232,9 @@ button.pf-count:hover { color: var(--k-fg); }
 @media (max-width: 1100px) { .pf-music { grid-template-columns: minmax(0, 1fr); } }
 
 /* Statistiques: bars per year and per month. */
-.pf-bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 6px; max-width: 900px; }
-.pf-bars__c { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.pf-bars { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 6px; max-width: 900px; }
+/* Columns of one width from the left, the number, the bar and the label on the same edge. */
+.pf-bars__c { flex: 0 1 46px; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; }
 .pf-bars__c i { display: block; width: 100%; max-width: 46px; border-radius: 5px 5px 2px 2px; background: linear-gradient(to top, color-mix(in srgb, var(--k-accent) 55%, transparent), var(--k-accent)); }
 .pf-bars__n { font-size: 10.5px; color: var(--k-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-bars__l { font-size: 11px; color: var(--k-muted); white-space: nowrap; }
@@ -384,6 +385,8 @@ html.is-fpanel-resizing { cursor: ew-resize; user-select: none; }
 .pf-diary__row--music:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
 .pf-diary__row--music { user-select: none; }
 .pf-friends__none { margin-top: 18px; }
+.pf-discover__sub { margin: 0 0 12px; font-size: 13.5px; }
+.pf-act__art.art--empty { display: grid; place-items: center; color: var(--k-dim); font-size: 16px; }
 /* The pills (« Musique / Films et séries », « 4 semaines / 6 mois / Depuis toujours ») scroll sideways, which clips
    their shadow (18 Nov.: « l'ombre est coupée »): room for it inside the scroller, given back by its margins (as
    .chips.d2-chips in theme.css). */
@@ -483,5 +486,5 @@ html[data-desk-layout='a'] .fpanel, html[data-desk-layout='b'] .fpanel { top: 11
 .pf-calnav__b:disabled { opacity: .3; cursor: default; }
 .pf-calnav__b:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 /* L'onglet Artistes du profil (1er déc.) : la page Artistes posée dans le corps du profil, sans ses marges de page. */
-.pf-artists > .page { padding: 14px 0 0; margin: 0; max-width: none; }
-.pf-artists > .page > .page__head .page__title { font-size: 20px; }
+.pf-artistspage > .page { padding: 14px 0 0; margin: 0; max-width: none; }
+.pf-artistspage > .page > .page__head .page__title { font-size: 20px; }

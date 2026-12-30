@@ -83,8 +83,12 @@ export function genreChoices(albums, { min = 3, max = 8 } = {}) {
     return [...mine, ...others].slice(0, max).map((slug) => ({ ...familyOf(slug), albums: counts.get(slug) }));
 }
 
-/** The colours of a family's card (mobile.css, .art--mix-genre-0 to 7). */
-export const genreArt = (slug) => 'genre-' + (Math.max(0, FAMILIES.findIndex((f) => f.slug === slug)) % 8);
+/** The colours of a family's card (mobile.css, .mix-art--genre-0 to 7). */
+export const genreArt = (slug) => {
+    const i = FAMILIES.findIndex((f) => f.slug === slug);
+    // Anything else (an artist's mix): colours of its own, always the same.
+    return 'genre-' + ((i >= 0 ? i : [...String(slug)].reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 7)) % 8);
+};
 
 /** Whether an album belongs to a family. */
 export function albumInFamily(album, slug) {

@@ -12,7 +12,7 @@
 // whole list every hour, and « in front again » not more than every 2 min.
 //
 // Lucas, 21 Nov. (0.2.53-45): liked in the Spotify app, « Titres likés » open in Kaona did not follow until
-// clicked. In Kaona Player the Music app is a frame of the shell: the window's focus goes to the frame that
+// clicked. In Kaolu Player the Music app is a frame of the shell: the window's focus goes to the frame that
 // had it, often the shell's (its pill, its bar), so the frame's own 'focus' may never come. Its parent's
 // is heard too (same origin), and the frame shown again by the shell (data-frame-hidden, frame-boot.js).
 // « Titres likés » open: its likes every 20 s (one request each). A frame behind Kaona Video asks nothing.

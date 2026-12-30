@@ -19,7 +19,6 @@ import { readBackdrop, NPBG_EVENT } from './np-backdrop-settings.js';
 import { backdropPanel } from './np-backdrop-panel.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { spotifyMark, spotifyName, soundcloudMark, jellyfinMark } from './attribution.js';
-import { digDeeperUrl, openDig } from './dig.js';
 import { explainLines, whySheetItems } from './reco-why.js';
 import { attachTilt } from './cover-tilt.js';
 import { HYSTERESIS, FLICK, rubberBand, project, sample, velocityOf, motion, animateTo, isAnimating, translate } from './gesture.js';
@@ -31,6 +30,7 @@ import { GLYPH_ICONS } from './sheet-glyphs.js';
 import { playingFromRoute } from './np-route.js';
 import { queueGesture } from './kit-gestures.js';
 import { strictTrack } from './spotify-strict.js';
+import { BRAND, LINK_SCHEMES, withoutBrand } from '../config/brand.js';
 
 export const phone = window.matchMedia('(max-width: 860px)');
 const coarse = window.matchMedia('(pointer: coarse)');
@@ -92,7 +92,7 @@ export function openActionSheet({ cover = '', title = '', sub = '', items = [], 
     // (Lucas, 21 nov.: « on dirait des caractères spéciaux un peu quelconques »); an unknown one stays as it is,
     // and so do the lines only to read (« Pourquoi ce titre ? »: a source's mark).
     const icon = (it) => {
-        const drawn = it.iconHtml || (!at && !it.readonly && it.icon && GLYPH_ICONS[it.icon] && iconPath(GLYPH_ICONS[it.icon]) ? sheetIcon(GLYPH_ICONS[it.icon]) : '');
+        const drawn = it.iconHtml || ((!at || document.documentElement.classList.contains('k-sheet')) && !it.readonly && it.icon && GLYPH_ICONS[it.icon] && iconPath(GLYPH_ICONS[it.icon]) ? sheetIcon(GLYPH_ICONS[it.icon]) : '');
         const el = h('span', { class: 'asheet__icon', 'aria-hidden': 'true' }, drawn ? null : it.icon || '');
         if (drawn) el.innerHTML = drawn;
         return el;
@@ -184,7 +184,7 @@ export function closeActionSheet(opts) {
 
 // The actions of one track. `addToPlaylist` comes from the views (the
 // playlist chooser lives there).
-export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, removeFromPlaylist = null, at = null } = {}) {
+export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, removeFromPlaylist = null, saveQueue = null, at = null } = {}) {
     if (!ctx || !t) return;
     const { library, go, toast } = ctx;
     const player = ctx.player();
@@ -203,11 +203,11 @@ export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, re
             player && a('play', 'playNext', '↳', { label: tr('mobile.sheet.playNext'), onclick: () => { player.playNext([t.id]); toast(tr('mobile.sheet.playNextToast', { title: t.title })); } }),
             player && a('play', 'queueAdd', '≡', { label: tr('mobile.sheet.addToQueue'), onclick: () => { player.addToQueue([t.id]); queueGesture(); toast(tr('mobile.sheet.addedToQueue')); } }),
             !strict && ctx.radio && player && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t) : ctx.radio.track(t)) }),
-            !strict && a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => go('/discover?seed=' + encodeURIComponent(t.id)) }),
-            !strict && digDeeperUrl(t) && a('play', 'dig', '⛏', { label: tr('dig.title'), sub: tr('dig.sub'), onclick: () => openDig(t) }),
-            !strict && ctx.radio && ctx.radio.nope && a('more', 'nope', '⊘', { label: tr('mobile.sheet.nope'), sub: tr('mobile.sheet.nopeSub'), onclick: () => setTimeout(() => nopeSheet(t), 0) }),
+            !strict && a('play', 'sparkle', '✨', { label: tr('mobile.sheet.similar'), onclick: () => go('/similar/' + encodeURIComponent(t.id)) }),
+            ...voteItems(t, a),
             removeFromQueue && a('more', 'minus', '−', { label: tr('mobile.sheet.removeFromQueue'), onclick: removeFromQueue }, { danger: true }),
             addToPlaylist && !strictTrack(t) && a('library', 'playlistAdd', '♫', { label: tr('mobile.sheet.addToPlaylist'), onclick: () => addToPlaylist([t.id]) }),
+            saveQueue && a('library', 'playlistAdd', '♫', { label: tr('views.queue.saveTitle'), onclick: saveQueue }),
             removeFromPlaylist && a('more', 'trash', '−', { label: tr('mobile.sheet.removeFromPlaylist'), danger: true, onclick: removeFromPlaylist }),
             likeItem(a, liked, () => toggleLike(t.id)),
             !strict && ctx.replace && !t.unavailable && a('more', 'replace', '⇄', { label: tr('mobile.sheet.replace'), onclick: () => ctx.replace(t.id) }),
@@ -270,20 +270,22 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
     });
 }
 
-// « Pas pour moi », asked again (Lucas, 17 nov.): was it the song or its artist? Choosing one is
-// the confirmation; closing the sheet changes nothing.
-function nopeSheet(t) {
-    if (!ctx || !t || !ctx.radio || !ctx.radio.nope) return;
-    const a = sheetAction(false);
-    openActionSheet({
-        cover: t.cover || '',
-        title: tr('mobile.nope.title'),
-        sub: [t.title, t.artist].filter(Boolean).join(' · '),
-        items: [
-            a('more', 'nope', '♪', { label: tr('mobile.nope.song'), sub: tr('mobile.nope.songSub'), onclick: () => ctx.radio.nope(t, 'song') }),
-            t.artist && a('more', 'nope', '◉', { label: tr('mobile.nope.artist', { artist: t.artist }), sub: tr('mobile.nope.artistSub'), onclick: () => ctx.radio.nope(t, 'artist') }),
-        ].filter(Boolean),
-    });
+// « Plus » and « moins de titres comme ça »: the bar's and the full screen's thumbs (feedback.js), one state for all.
+// The same choice again takes it back. A thumb down also takes the song out of the mix playing, for 90 days (known.js).
+async function voteOn(t, value) {
+    const now = await ctx.feedback.set(t.id, value, t);
+    if (np) syncNowPlaying();
+    ctx.toast(now === 'up' ? tr('mobile.np.moreLikeToast') : now === 'down' ? tr('mobile.np.lessLikeToast') : tr('mobile.np.feedbackCleared'), 2200);
+    if (now === 'down' && ctx.radio && ctx.radio.nope) await ctx.radio.nope(t, 'song', { quiet: true });
+}
+function voteItems(t, a) {
+    if (!ctx.feedback || strictTrack(t) || !ctx.feedback.can(t.id)) return [];
+    const fb = ctx.feedback.of(t.id);
+    const thumbIcon = (name) => iconHtml(name);
+    return [
+        a('more', 'more', '', { iconHtml: thumbIcon('more'), label: tr('mobile.sheet.moreLike'), active: fb === 'up', onclick: () => voteOn(t, 'up') }),
+        a('more', 'less', '', { iconHtml: thumbIcon('less'), label: tr('mobile.sheet.lessLike'), active: fb === 'down', onclick: () => voteOn(t, 'down') }),
+    ];
 }
 
 // One action of a song's sheet. On a phone (Lucas, 13 nov.): its block
@@ -1063,7 +1065,7 @@ function playingFrom(st, q) {
     if (key.startsWith('search:')) return [from, tr('mobile.from.search')];
     // A radio: « En direct · FIP », a link to the Radio page (np-route.js).
     if (key.startsWith('live:')) return [tr('live.live'), title || tr('live.title')];
-    return [tr('mobile.from.nowPlaying'), title || 'Kaona'];
+    return [tr('mobile.from.nowPlaying'), title || BRAND];
 }
 
 // « FLAC 24/96 », « MP3 320 »: what plays, on the now playing screen and in
@@ -1402,8 +1404,8 @@ function nowPlayingSheet(root) {
         items: [
             lyrics && a('play', 'lyrics', '♪', { label: tr('mobile.npSheet.lyrics'), onclick: () => lyrics.click() }),
             !strictTrack(t) && ctx.radio && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t, { navigate: leaveTo }) : ctx.radio.track(t)) }),
-            !strictTrack(t) && a('play', 'discover', '✧', { label: tr('discover2.fromHere'), onclick: () => leaveTo('/discover?seed=' + encodeURIComponent(t.id)) }),
-            digDeeperUrl(t) && a('play', 'dig', '⛏', { label: tr('dig.title'), sub: tr('dig.sub'), onclick: () => openDig(t) }),
+            !strictTrack(t) && a('play', 'sparkle', '✨', { label: tr('mobile.sheet.similar'), onclick: () => leaveTo('/similar/' + encodeURIComponent(t.id)) }),
+            ...voteItems(t, a),
             whyItem(t, a),
             ...togetherItems(a),
             shareItem(t, a),
@@ -1532,7 +1534,7 @@ const DEVICE_ICONS = {
 // A Spotify Connect device's type (Web API) as one of the icons above.
 const spotifyDeviceIcon = (type) => (type === 'Computer' ? DEVICE_ICONS.desktop : type === 'Smartphone' || type === 'Tablet' ? DEVICE_ICONS.mobile : DEVICE_ICONS.speaker);
 const EQ = '<span class="k-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
-const shortName = (name) => String(name || '').replace(/^Kaona\s+/i, '');
+const shortName = (name) => withoutBrand(name);
 const devices = { connect: null, remote: null, at: 0, buttons: new Set(), mini: null, screen: null, timer: null, kind: 'mobile', settling: null, connectRemote: null, spotify: null, sp: null };
 
 // The device shown: one that plays, Spotify first (this phone's app); else
@@ -1779,7 +1781,7 @@ async function spotifyConnectSheet() {
 
 // The link a friend sent, pasted: the guest's side starts (together.js join).
 function joinLinkSheet() {
-    const field = h('input', { type: 'url', class: 'join-link__field', placeholder: 'kaona://ensemble/…', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': tr('mobile.together.join') });
+    const field = h('input', { type: 'url', class: 'join-link__field', placeholder: `${LINK_SCHEMES[0]}://ensemble/…`, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': tr('mobile.together.join') });
     const go = () => {
         const ok = ctx.together && ctx.together.join(field.value, { asked: true }); // pasted by the user: his own answer
         if (!ok) ctx.toast(tr('mobile.together.badLink'), 4000);
@@ -2085,7 +2087,7 @@ function paintRemoteScreen() {
     if (!d || !d.state || !d.state.track) { closeRemoteScreen(); return; }
     const s = d.state;
     const t = s.track;
-    // Spotify too (Lucas, 18 Nov.: « les contrôles du Kaona Player »): shuffle, repeat, the heart, « À suivre ».
+    // Spotify too (Lucas, 18 Nov.: « les contrôles du Kaolu Player »): shuffle, repeat, the heart, « À suivre ».
     const full = true;
     const ups = Array.isArray(s.upNext) ? s.upNext : [];
     const sig = [d.id, t.ref, t.title, s.playing, s.shuffle, s.repeat, s.liked, ups.map((u) => u.ref).join(',')].join('|');

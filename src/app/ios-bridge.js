@@ -263,7 +263,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         };
         const suggested = unique([
             { kind: 'liked', id: '', title: tr('iosBridge.siri.liked') },
-            // « Joue Mix du jour dans Kaona Player » (17 nov.): the day's mixes, as the car has them.
+            // « Joue Mix du jour dans Kaolu Player » (17 nov.): the day's mixes, as the car has them.
             ...(radio ? [{ kind: 'mix', id: 'daily', title: tr('mixView.daily.title') }, { kind: 'mix', id: 'discover', title: tr('mixView.discover.title') }] : []),
             ...playlists,
             ...artists.slice(0, 70).map(art),
@@ -408,7 +408,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
     async function playQuery(text) {
         const q = fold(text);
         if (!q) return false;
-        if (q === 'mes favoris' || q === 'favoris' || q === 'my liked songs' || q === 'liked songs') return playItem('liked', '');
+        if (q === 'loved' || q === 'mes favoris' || q === 'favoris' || q === 'my liked songs' || q === 'liked songs') return playItem('liked', '');
         const found = await library.search(text).catch(() => ({ artists: [], albums: [], tracks: [] }));
         const r = { ...found, tracks: (found.tracks || []).filter((t) => !strictTrack(t)) };
         const artist = r.artists.find((a) => fold(a.name) === q);
@@ -438,7 +438,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         // The playlists of each source, once they had time to load (a source
         // that refuses, Spotify's limit for one, then shows as missing).
         setTimeout(() => {
-            try { log('playlists : ' + library.playlistGroups().map((g) => `${g.name} ${g.playlists.length}`).join(', ') + ` ; Kaona ${library.playlists.length}`); } catch { /* not loaded */ }
+            try { log('playlists : ' + library.playlistGroups().map((g) => `${g.name} ${g.playlists.length}`).join(', ') + ` ; Kaolu ${library.playlists.length}`); } catch { /* not loaded */ }
             logJellyfin();
         }, 20000);
     }

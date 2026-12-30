@@ -10,7 +10,7 @@
 //   dragTransform(dx, dy, w)   the card under the finger, turned a little
 //   keyAction(key)             ← skip, → keep, ↑ see the release, Space the preview, Backspace undo
 //   serverAction(action)       what kaona-api is told (it knows keep, skip, peek, undo: seeing a release is a peek)
-//   releaseRoute(card, albumId) the page of the song's release in Kaona Player (29 Nov.: up no longer queues)
+//   releaseRoute(card, albumId) the page of the song's release in Kaolu Player (29 Nov.: up no longer queues)
 //   bigCover(url)              the card's cover at a size that stays sharp (Deezer's sized addresses)
 //   createPreview({ Audio })   the card's 30 s preview, its Audio class given (tests: a silent fake)
 //   createListening({ preview, main, refresh })  listening while swiping: the cover hovered, the explicit listen,
@@ -86,10 +86,14 @@ export function barOf({ duration = 0, mine = false, t = 0, d = 30, seekP = null 
  * le vide, puis le repli (fallback.js) relançait le titre depuis 0. On attend donc qu'il joue (`playing`, une
  * position), puis on vérifie que la position a pris, et on recommence (3 fois au plus) quand il est reparti du début.
  * `wait`: setTimeout (the tests: a fake clock). `alive()`: false once a later click replaced this one (it stops).
+ * `same(state)`: whether the player is still on this song, when its id alone does not say so (a copy found elsewhere).
  */
-export function seekWhenReady({ player, id, p, wait = (f, ms) => setTimeout(f, ms), stepMs = 200, maxMs = 30000, tries = 3, alive = () => true } = {}) {
+export function seekWhenReady({ player, id, p, wait = (f, ms) => setTimeout(f, ms), stepMs = 200, maxMs = 30000, tries = 3, alive = () => true, same = null } = {}) {
     const at = Math.max(0, Math.min(0.995, Number(p) || 0));
-    if (!player || !id || at < 0.005) return Promise.resolve(at < 0.005);
+    if (!player || !id) return Promise.resolve(at < 0.005);
+    // From the start of a song started just now there is nothing to move; one already going has to go back.
+    if (at < 0.005 && !same) return Promise.resolve(true);
+    const onIt = (st) => (typeof same === 'function' ? same(st) : st.track === id);
     return new Promise((done) => {
         let spent = 0;
         let sent = 0;
@@ -99,12 +103,14 @@ export function seekWhenReady({ player, id, p, wait = (f, ms) => setTimeout(f, m
             if (!alive()) { done(false); return; }
             let st = null;
             try { st = player.state(); } catch { st = null; }
-            if (st && st.track && st.track !== id) { done(false); return; }
+            if (st && st.track && !onIt(st)) { done(false); return; }
             const dur = st ? Number(st.duration) || 0 : 0;
-            const playing = !!(st && st.track === id && dur > 0 && !st.loading && st.playing !== false && Number(st.time) > 0);
+            const playing = !!(st && st.track && onIt(st) && dur > 0 && !st.loading && st.playing !== false && Number(st.time) > 0);
             if (playing) {
                 const target = at * dur;
                 const pos = Number(st.time) || 0;
+                // Already there: the move made at the click was taken.
+                if (!sent && same && Math.abs(pos - target) < 3) { done(true); return; }
                 // Sent and taken (a few seconds of slack: the song plays on meanwhile).
                 if (sent && pos >= target - 3) { done(true); return; }
                 // Not sent yet, or the song started again from its beginning (a new source): once more.
@@ -369,7 +375,7 @@ export function keyAction(key) {
 export const serverAction = (action) => (action === 'see' ? 'peek' : action);
 
 /**
- * Where the song's release is in Kaona Player (Lucas, 29 Nov.: up no longer puts the song in the queue, it offers the
+ * Where the song's release is in Kaolu Player (Lucas, 29 Nov.: up no longer puts the song in the queue, it offers the
  * release's page): Deezer's album `albumId` when known (views.js viewRelease, #/release/dz:<id>), else a search of the
  * artist and the album (or the title), as a card received does (share-card.js cardTarget).
  */
@@ -720,19 +726,22 @@ export function likeKept(library, id) {
 }
 /**
  * The narrowest Home page (its own width, px) where the card stands beside the carousel. 3 Dec. (Lucas: « Swipes
- * n'apparaît plus sur la même ligne que le carrousel ») : the gate was the window's 1320 px, and Kaona Player opens
+ * n'apparaît plus sur la même ligne que le carrousel ») : the gate was the window's 1320 px, and Kaolu Player opens
  * at 1280 (tauri.conf.json); it also ignored the playlists' bar and the friends' panel, which take the page's room.
  * Now the page itself: 900 px leaves the carousel about 370 px beside a 220 px card and 260 px of shortcuts
  * (swipe.css), so 1280 px fits, the playlists' bar pinned too; both side panels out at 1400 px do not.
  */
 export const SIDE_MIN_PAGE_WIDTH = 900;
+export const SIDE_MIN_SHEET_WIDTH = 640;
 
 /**
  * The card beside the carousel (Home, wide computer, 29 Nov. 2026, Lucas: « intégrer la case Swipe du jour juste à
  * droite du carrousel »): only in the top-bar layout (« a »), on a page wide enough for three columns, with the
  * carousel and the shortcut tiles on it. Anywhere else the card keeps its own full-width section.
  */
-export function sideMode({ deskLayout, pageWidth, hasHero, hasTiles } = {}) {
+export function sideMode({ deskLayout, pageWidth, hasHero, hasTiles, sheet = false } = {}) {
+    // On the sheet (sheet.css) the row is the carousel and the card alone: a narrower page holds them.
+    if (sheet) return deskLayout === 'a' && Number(pageWidth) >= SIDE_MIN_SHEET_WIDTH && !!hasHero;
     return deskLayout === 'a' && Number(pageWidth) >= SIDE_MIN_PAGE_WIDTH && !!hasHero && !!hasTiles;
 }
 

@@ -1,4 +1,4 @@
-// Kaona Player (iOS) : activités en direct de la vidéo (téléchargements hors-ligne et télécommande TV).
+// Kaolu Player (iOS) : activités en direct de la vidéo (téléchargements hors-ligne et télécommande TV).
 // KaonaBridge.m reçoit les messages { type: 'activity', ... } et publie « KaonaActivityMessage ».
 // Plus bas, KaonaFond : un film qui continue de se télécharger écran verrouillé ou dans une autre appli.
 import ActivityKit
@@ -78,7 +78,7 @@ final class KaonaActivities: NSObject {
         let action = msg["action"] as? String ?? "update"
         if muted.contains(key) { return }
         let state = KaonaActivityAttributes.ContentState(
-            title: msg["title"] as? String ?? "Kaona Player",
+            title: msg["title"] as? String ?? "Kaolu Player",
             subtitle: msg["subtitle"] as? String ?? "",
             progress: msg["progress"] as? Double ?? -1,
             detail: msg["detail"] as? String ?? "",
@@ -430,7 +430,7 @@ final class KaonaFond {
                 UserDefaults.standard.set(true, forKey: key)
                 let alert = UIAlertController(
                     title: "Te prévenir quand le film est prêt ?",
-                    message: "Kaona Player peut t’envoyer une notification quand le téléchargement est fini, ou s’il s’arrête.",
+                    message: "Kaolu Player peut t’envoyer une notification quand le téléchargement est fini, ou s’il s’arrête.",
                     preferredStyle: .alert
                 )
                 alert.addAction(UIAlertAction(title: "Non merci", style: .cancel))
@@ -455,10 +455,10 @@ final class KaonaFond {
             content.body = "« \(title) » est téléchargé : il se regarde sans réseau."
         case "stopped":
             content.title = "Téléchargement interrompu"
-            content.body = "« \(title) » s’est arrêté à \(percent(permille)). Ouvre Kaona Player et relance-le : il reprendra où il s’est arrêté."
+            content.body = "« \(title) » s’est arrêté à \(percent(permille)). Ouvre Kaolu Player et relance-le : il reprendra où il s’est arrêté."
         default:
             content.title = "Téléchargement arrêté"
-            content.body = "« \(title) » n’a pas pu finir (\(percent(permille))). Relance-le depuis Kaona Player : il reprendra où il s’est arrêté."
+            content.body = "« \(title) » n’a pas pu finir (\(percent(permille))). Relance-le depuis Kaolu Player : il reprendra où il s’est arrêté."
         }
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in

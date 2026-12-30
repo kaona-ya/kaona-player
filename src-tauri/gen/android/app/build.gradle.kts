@@ -163,7 +163,7 @@ dependencies {
     // Google Cast (KaonaCast.kt): the same engine plays on a Chromecast or a TV.
     implementation("androidx.media3:media3-cast:1.8.0")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
-    // Kaona Player's Video (KaonaVideoPlayer.kt, from the Google TV build): Dolby Vision, FFmpeg audio decoders
+    // Kaolu Player's Video (KaonaVideoPlayer.kt, from the Google TV build): Dolby Vision, FFmpeg audio decoders
     // (Media3's FFmpeg extension, below), styled subtitles (libass). media3 goes to 1.8.0 for both (Kaona Video had it).
     implementation("androidx.media3:media3-exoplayer-dash:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")

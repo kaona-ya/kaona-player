@@ -47,8 +47,8 @@ export async function lot5Tests(test) {
         const mock = createKaonaClient({ db: { settings: { get: async () => null, set: async () => {} } } });
         assert.deepEqual((await mock.myDuos()).sessions, []);
         assert.deepEqual((await mock.sharedPlaylists()).playlists, []);
-        await assert.rejects(() => mock.duoStart('x'), /Kaona ID/);
-        await assert.rejects(() => mock.sharedCreate('x'), /Kaona ID/);
+        await assert.rejects(() => mock.duoStart('x'), /Compte Kaolu/);
+        await assert.rejects(() => mock.sharedCreate('x'), /Compte Kaolu/);
     });
 
     await test('lot 5: a song\'s key and snapshot: folded names, a public cover only, its length', () => {

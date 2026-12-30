@@ -109,7 +109,7 @@ export function setupDevicesMenu({ bar, connect, getAudioOut, toast, go, here = 
     function deviceRow(d) {
         const s = d.state || {};
         const tr = s.track;
-        const song = tr ? `${tr.title}${tr.artist ? ' — ' + tr.artist : ''}` : '';
+        const song = tr ? `${tr.title}${tr.artist ? ' - ' + tr.artist : ''}` : '';
         return h('div', { class: 'k-devmenu__dev' + (s.playing ? ' is-playing' : '') },
             icon(KIND_ICON[d.kind] || 'speaker', { size: 20, cls: 'k-devmenu__icon' }),
             h('div', { class: 'k-devmenu__txt' },

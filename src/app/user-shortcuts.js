@@ -1,10 +1,12 @@
-// The shortcuts the user adds (right click › « Ajouter un raccourci… »): a key combination for a place of the
-// interface (a menu entry, a tab, a button). In the app by default; « Partout » makes it global (a computer).
-// They are kept in the browser's storage, listed in Réglages › Raccourcis, and one can be removed there.
+// The shortcuts the user adds: a key combination for a function of the application (app-actions.js, Réglages ›
+// Raccourcis › « Nouveau raccourci ») or for a place of the interface (right click › « Ajouter un raccourci… »: a menu
+// entry, a tab, a button). In the app by default; « Partout » makes it global (a computer).
+// They are kept in the browser's storage, listed in Réglages › Raccourcis, and one can be changed or removed there.
 
 import { h } from './dom.js';
 import { t } from './i18n.js';
-import { keyElements } from './shortcuts-help.js';
+import { keyElements, keyWords } from './shortcuts-help.js';
+import { PLAYER_NAME } from '../config/brand.js';
 
 const STORE = 'kaona:userShortcuts';
 const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta'];
@@ -36,7 +38,8 @@ export function accelOf(e) {
 export function labelOf(accel, mac) {
     const parts = accel.split('+');
     const key = parts.pop();
-    const shown = parts.map((m) => (mac ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' }[m] : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Maj', Meta: 'Win' }[m]));
+    const words = keyWords();
+    const shown = parts.map((m) => (mac ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' }[m] : { Ctrl: words.ctrl, Alt: 'Alt', Shift: words.shift, Meta: 'Win' }[m]));
     const arrows = { Left: '←', Right: '→', Up: '↑', Down: '↓', Space: t('shortcutsHelp.space') };
     return [...shown, arrows[key] || key].join(' + ');
 }
@@ -92,18 +95,24 @@ function findTarget(target) {
     return null;
 }
 
-export function createUserShortcuts({ platform, go, toast }) {
+/** `actions()`: what a shortcut can do (app-actions.js), read each time: their names follow the language. */
+export function createUserShortcuts({ platform, go, toast, actions = () => [] }) {
     const mac = isMacOs(platform);
     let bindings = loadBindings();
     const failed = new Map(); // id → reason, for the global ones the system refused
     const changed = new Set();
 
+    const actionOf = (b) => (b.target.kind === 'action' ? actions().find((a) => a.id === b.target.id) || null : null);
+    const labelFor = (b) => { const a = actionOf(b); return a ? a.name() : b.label; };
+
     const run = (b) => {
         const tg = b.target;
+        const action = actionOf(b);
+        if (action) { action.run(); return true; }
         if (tg.kind === 'route') { go(tg.path); return true; }
         const el = findTarget(tg);
         if (el) { el.click(); return true; }
-        toast(t('shortcuts.gone', { name: b.label }));
+        toast(t('shortcuts.gone', { name: labelFor(b) }));
         return false;
     };
 
@@ -150,15 +159,36 @@ export function createUserShortcuts({ platform, go, toast }) {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); }, true);
     window.addEventListener('blur', closeMenu);
 
+    /** « Nouveau raccourci »: the function first, then its keys. */
+    function openPicker() {
+        const groups = [['play', t('setSheet.playback')], ['pages', t('app.sidebar.browse')], ['app', PLAYER_NAME]];
+        const all = actions();
+        const pick = (a) => { dlg.close(); openDialog({ label: a.name(), target: { kind: 'action', id: a.id } }); };
+        const list = h('div', { class: 'k-sc__list' }, groups.flatMap(([g, name]) => {
+            const of = all.filter((a) => a.group === g);
+            return of.length ? [h('h4', { class: 'k-sc__group' }, name), ...of.map((a) => h('button', { type: 'button', class: 'k-sc__act', onclick: () => pick(a) },
+                h('span', null, a.name()), a.keys ? h('span', { class: 'sc-row__keys' }, keyElements(a.keys)) : null))] : [];
+        }));
+        const dlg = h('dialog', { class: 'sheet k-sc', 'aria-label': t('shortcuts.new') },
+            h('h3', { class: 'k-sc__title' }, t('shortcuts.new')),
+            h('p', { class: 'muted k-sc__for' }, t('shortcuts.pick')),
+            list,
+            h('div', { class: 'k-sc__foot' }, h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, t('common.cancel'))));
+        dlg.addEventListener('close', () => dlg.remove());
+        document.body.append(dlg);
+        dlg.showModal();
+    }
+
     function openDialog({ label, target }, existing = null) {
+        const title = t(existing ? 'shortcuts.edit' : target.kind === 'action' ? 'shortcuts.new' : 'shortcuts.add');
         let accel = existing ? existing.accel : null;
         let everywhere = existing ? !!existing.global : false;
         const keys = h('div', { class: 'k-sc__keys', tabindex: '0', 'aria-live': 'polite' });
         const msg = h('p', { class: 'k-sc__msg', role: 'alert' });
         const every = h('input', { type: 'checkbox', checked: everywhere ? '' : null, onchange: () => { everywhere = every.checked; check(); } });
-        const okBtn = h('button', { type: 'button', class: 'btn btn--primary', onclick: save }, t('shortcuts.save'));
-        const dlg = h('dialog', { class: 'sheet k-sc', 'aria-label': t('shortcuts.add') },
-            h('h3', { class: 'k-sc__title' }, t('shortcuts.add')),
+        const okBtn = h('button', { type: 'button', class: 'btn btn--primary', onclick: save }, t(existing ? 'shortcuts.save2' : 'shortcuts.save'));
+        const dlg = h('dialog', { class: 'sheet k-sc', 'aria-label': title },
+            h('h3', { class: 'k-sc__title' }, title),
             h('p', { class: 'muted k-sc__for' }, label),
             keys,
             msg,
@@ -175,12 +205,13 @@ export function createUserShortcuts({ platform, go, toast }) {
         function save() {
             if (!accel) return;
             const b = { id: existing ? existing.id : 'sc' + Date.now().toString(36), accel, label, target, global: everywhere };
-            bindings = [...bindings.filter((x) => x.id !== b.id), b];
+            // One changed keeps its place in the list.
+            bindings = existing ? bindings.map((x) => (x.id === b.id ? b : x)) : [...bindings, b];
             saveBindings(bindings);
             dlg.close();
             syncGlobal().then(() => {
                 if (failed.get(b.id)) toast(t('shortcuts.taken'));
-                else toast(t('shortcuts.added'));
+                else toast(t(existing ? 'common.saved' : 'shortcuts.added'));
             });
             changed.forEach((cb) => cb());
         }
@@ -203,11 +234,12 @@ export function createUserShortcuts({ platform, go, toast }) {
     }
 
     return {
-        list: () => bindings.slice(),
+        list: () => bindings.map((b) => ({ ...b, label: labelFor(b) })),
         failure: (id) => failed.get(id) || null,
         remove(id) { bindings = bindings.filter((b) => b.id !== id); saveBindings(bindings); syncGlobal(); changed.forEach((cb) => cb()); },
         onChange(cb) { changed.add(cb); return () => changed.delete(cb); },
-        openDialog,
+        openPicker,
+        edit: (b) => openDialog({ label: labelFor(b), target: b.target }, b),
         mac,
     };
 }

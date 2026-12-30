@@ -6,6 +6,8 @@
 // Nothing leaves the device by itself, and secrets are blotted out (tokens,
 // api keys, passwords in addresses).
 
+import { PLAYER_NAME } from '../config/brand.js';
+
 const MAX = 500;
 const lines = [];
 let installed = false;
@@ -95,7 +97,7 @@ export function installJournal(target = globalThis) {
 /** The journal as text, with what it ran on first. */
 export function journalText(header = {}) {
     const head = Object.entries(header).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${k} : ${v}`);
-    return ['Journal de Kaona Player', ...head, `copié le ${new Date().toLocaleString('fr-FR')}`, '', ...lines].join('\n');
+    return [`Journal de ${PLAYER_NAME}`, ...head, `copié le ${new Date().toLocaleString('fr-FR')}`, '', ...lines].join('\n');
 }
 
 export const journalLines = () => lines.slice();

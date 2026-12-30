@@ -79,7 +79,7 @@ object SystemLoad {
     fun label(o: JSONObject): String {
         val parts = mutableListOf<String>()
         if (o.has("cpu")) parts.add("Processeur ${o.getInt("cpu")} %")
-        if (o.has("app")) parts.add("Kaona ${o.getInt("app")} %")
+        if (o.has("app")) parts.add("Kaolu ${o.getInt("app")} %")
         if (o.has("freq")) parts.add("Fréquence ${o.getInt("freq")} % (${o.optInt("freqMhz")} MHz)")
         if (o.has("memFree")) parts.add("Mémoire ${o.getInt("memFree")} / ${o.getInt("memTotal")} Mo libres")
         return if (parts.isEmpty()) "Mesure en cours…" else parts.joinToString(" · ")

@@ -1,4 +1,4 @@
-// #/soundtrack?title=…&year=… : the soundtrack of a film, asked from Kaona Player's Video mode
+// #/soundtrack?title=…&year=… : the soundtrack of a film, asked from Kaolu Player's Video mode
 // (frame-boot.js: « Bande originale » on a film's page; soundtrack.js: what counts as its soundtrack).
 // The library's albums first (Jellyfin, Subsonic, the files), shown at once; then what Spotify and
 // SoundCloud have of it, as songs. Nothing found: said so, with the plain search a click away.

@@ -28,6 +28,7 @@ const PATHS = {
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     playlist: '<path d="M4 6h11"/><path d="M4 11h11"/><path d="M4 16h6"/><path d="M15 18.5v-6l5-1.2"/><circle cx="13" cy="18.5" r="2"/>',
     // A file with a note: « Ouvrir un fichier » of the sidebar (as Kaona Video's).
+    folderAdd: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 10.8v5M9.5 13.3h5"/>',
     openFile: '<path d="M14 3.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V9z"/><path d="M14 3.5V9h5.5"/><path d="M11 17.2v-5.4l3.5-.8"/><circle cx="9.6" cy="17.2" r="1.4"/>',
     folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     speaker: '<rect x="6" y="2.8" width="12" height="18.4" rx="2"/><circle cx="12" cy="14" r="3.3"/><circle cx="12" cy="7" r="1"/>',
@@ -54,7 +55,6 @@ const PATHS = {
     queueAdd: '<path d="M4 6h12"/><path d="M4 11h12"/><path d="M4 16h7"/><path d="M18 13.5v7"/><path d="M14.5 17h7"/>',
     playlistAdd: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M6.5 6h11"/><path d="M9 3.5h6"/><path d="M12 12v5"/><path d="M9.5 14.5h5"/>',
     sparkle: '<path d="M12 3.5c.6 4.7 3.3 7.4 8 8-4.7.6-7.4 3.3-8 8-.6-4.7-3.3-7.4-8-8 4.7-.6 7.4-3.3 8-8z"/>',
-    dig: '<path d="M19 3l2 2"/><path d="M20 4l-7.5 7.5"/><path d="M10.5 9.5l4 4-3.3 3.3a3 3 0 0 1-4.2 0l-.8-.8a3 3 0 0 1 0-4.2z"/><path d="M6.5 17.5 3 21"/>',
     nope: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
     replace: '<path d="M4 8h14"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H6"/><path d="M9.5 12.5 6 16l3.5 3.5"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/>',
@@ -83,6 +83,8 @@ const PATHS = {
     up: '<path d="m6 14.5 6-6 6 6"/>',
     down: '<path d="m6 9.5 6 6 6-6"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    youtube: '<rect x="2.8" y="5.6" width="18.4" height="12.8" rx="4"/><path d="M10.2 9.2v5.6l4.7-2.8z"/>',
+    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.6-5.7L4.5 8.6"/><path d="M4.5 4.2v4.4h4.4"/>',
     close: '<path d="m6.5 6.5 11 11"/><path d="m17.5 6.5-11 11"/>',
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
     plus: '<path d="M12 5.5v13"/><path d="M5.5 12h13"/>',
@@ -93,6 +95,11 @@ const PATHS = {
     // « ⋯ » and « ☆ », drawn: the same dots and the same star on every system.
     dots: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
     star: '<path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
+    // Fewer or more covers a row, and a grid's two views (playlists-page.js).
+    plusSign: '<path d="M12 6v12"/><path d="M6 12h12"/>',
+    minusSign: '<path d="M6 12h12"/>',
+    gridView: '<rect x="4.5" y="4.5" width="6" height="6" rx="1.6"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.6"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.6"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.6"/>',
+    listView: '<path d="M9.5 6.5h10"/><path d="M9.5 12h10"/><path d="M9.5 17.5h10"/><path d="M4.6 6.5h.8"/><path d="M4.6 12h.8"/><path d="M4.6 17.5h.8"/>',
     // A drawn tick (Lucas: never the U+2713 character).
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     // The playlists' side bar, to open (playlists-sidebar.js): a panel on the left, an arrow coming out of it.

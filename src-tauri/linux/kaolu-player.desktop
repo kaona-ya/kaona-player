@@ -3,19 +3,19 @@ Categories=AudioVideo;Audio;Video;Player;
 {{#if comment}}
 Comment={{comment}}
 {{/if}}
-# Kaona Player (tauri.player.linux.conf.json), beside Kaona Music's kaona.desktop.
-# %U: a kaona:// link (open_url.rs) or the songs opened with it; the installed
-# Kaona Player takes them from Kaona Music at its start (linux.rs, take_kaona_types).
+# Kaolu Player (tauri.player.linux.conf.json), beside Kaona Music's kaona.desktop.
+# %U: a kaoluplayer:// link (or an older scheme) (open_url.rs) or the songs opened with it; the installed
+# Kaolu Player takes them from Kaona Music at its start (linux.rs, take_kaona_types).
 Exec={{exec}} %U
 StartupWMClass={{exec}}
 Icon={{icon}}
-Name=Kaona Player
+Name=Kaolu Player
 GenericName=Lecteur de musique et de films
 Keywords=musique;music;films;video;vidéo;lecteur;player;jellyfin;subsonic;soundcloud;
 Terminal=false
 Type=Application
 # The dock's right-click menu, as Windows' taskbar menu (jumplist.rs): the
-# Kaona Player already open gets the action through the single-instance plugin.
+# Kaolu Player already open gets the action through the single-instance plugin.
 Actions=toggle;next;prev;mini;
 {{#if mime_type}}
 MimeType={{mime_type}}

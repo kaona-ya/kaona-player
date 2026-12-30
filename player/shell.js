@@ -1,11 +1,11 @@
-// Kaona Player's shell (docs/KAONA-PLAYER.md): the top page of the app. Two
+// Kaolu Player's shell (docs/KAONA-PLAYER.md): the top page of the app. Two
 // frames of the same origin, Kaona Music (/music/) and Kaona Video (/video/),
 // both alive, one on screen; « Musique | Vidéo » swaps them in place.
 //
 // Étape 2 & 3:
 //   - single audio & Lock Screen handoff (Video yields/reclaims KaonaAudio);
 //   - unified 3-rubric Settings bar (Général | Musique | Vidéo) + Bug Report modal;
-//   - what the two SQLite databases share: Kaona ID, Jellyfin servers, theme
+//   - what the two SQLite databases share: Kaolu Account, Jellyfin servers, theme
 //     (the rules are in shell-lib.js, above planSharedSync);
 //   - the shell's words in the language Kaona Music shows;
 //   - unified iOS Liquid Glass UITabBar & landscape unlock only during films.
@@ -26,9 +26,10 @@ import {
 import { createServerRows, serverSecretOf, cleanHistory } from './server-secrets.js';
 import { setupRoundWindow } from './round-window.js';
 import { BUG_REPORT_URL } from './shell-config.js';
+import { PLAYER_NAME } from './brand.js';
 
 const SRC = { music: '/music/index.html', video: '/video/index.html' };
-const TITLE = { music: 'Kaona Player', video: 'Kaona Player' };
+const TITLE = { music: PLAYER_NAME, video: PLAYER_NAME };
 const APP_GLOBAL = { music: 'kaona', video: 'kaonaVideo' };
 const DB = { music: 'sqlite:kaona.db', video: 'sqlite:kaona-video.db' };
 const ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
@@ -358,6 +359,15 @@ function wireFrame(m) {
 const ACCENT_VARS = ['--k-accent', '--k-accent-2', '--k-accent-rgb', '--k-accent-2-rgb'];
 let accentSaved = null; // Kaona Video's own values, while Music's cover accent is over them
 let accentWatch = null;
+// Light or dark together too: Kaona Video reads its theme when it starts, and Apparence can change it since.
+let themeSaved = 'none'; // Video's own dark theme, while it is light with Music
+function copyLight(from, to) {
+    const [light, own] = [from.getAttribute('data-theme') === 'light', to.getAttribute('data-theme')];
+    if (light === (own === 'light')) return;
+    if (light) { themeSaved = own || 'none'; to.setAttribute('data-theme', 'light'); }
+    else if (themeSaved === 'none') to.removeAttribute('data-theme');
+    else to.setAttribute('data-theme', themeSaved);
+}
 function copyAccent() {
     try {
         const mw = frameReady('music') ? frameWindow('music') : null;
@@ -375,6 +385,7 @@ function copyAccent() {
             if (value) mine.setProperty(v, value); else mine.removeProperty(v);
         }
         if (!vw || !vw.document) return;
+        copyLight(mw.document.documentElement, vw.document.documentElement);
         const from = mw.document.documentElement.style;
         const to = vw.document.documentElement.style;
         if (ACCENT_VARS.some((v) => from.getPropertyValue(v))) {
@@ -391,16 +402,26 @@ function copyAccent() {
         }
     } catch { /* a frame between two pages */ }
 }
+let lightWatch = null; // Video puts its own theme on once it has read its settings
 function mirrorAccent() {
     if (!FINE_POINTER) return;
     copyAccent();
+    try {
+        const el = frameReady('video') ? frameWindow('video').document.documentElement : null;
+        if (el && !(lightWatch && lightWatch.el === el)) {
+            if (lightWatch) lightWatch.obs.disconnect();
+            const obs = new (frameWindow('video').MutationObserver)(copyAccent);
+            obs.observe(el, { attributes: true, attributeFilter: ['data-theme'] });
+            lightWatch = { el, obs };
+        }
+    } catch { /* idem */ }
     try {
         const mw = frameReady('music') ? frameWindow('music') : null;
         const el = mw && mw.document ? mw.document.documentElement : null;
         if (!el || (accentWatch && accentWatch.el === el)) return;
         if (accentWatch) accentWatch.obs.disconnect();
         const obs = new mw.MutationObserver(copyAccent);
-        obs.observe(el, { attributes: true, attributeFilter: ['style'] });
+        obs.observe(el, { attributes: true, attributeFilter: ['style', 'data-theme'] });
         accentWatch = { el, obs };
     } catch { /* idem */ }
 }
@@ -534,7 +555,7 @@ function nativeFilm() {
 
 // ---------------------------------------------------------------- what the two databases share
 //
-// The rules are in shell-lib.js, above planSharedSync (the Kaona ID session,
+// The rules are in shell-lib.js, above planSharedSync (the Kaolu Account session,
 // the Jellyfin servers, the theme). Here: the two stores a run reads and
 // writes through, and what follows a run (a frame whose rows changed is
 // loaded again, at a moment when that costs nothing).
@@ -584,7 +605,7 @@ async function sqlDelSetting(dbName, key) {
     await sqlExec(dbName, 'DELETE FROM settings WHERE key = $1', [key]);
 }
 
-// Music's Kaona ID token in the keychain (shell-lib.js secureSessionStore): the shell reads and writes
+// Music's Kaolu Account token in the keychain (shell-lib.js secureSessionStore): the shell reads and writes
 // Music's session as Kaona Music does, never the row alone (a token kept in the keychain is no sign-out).
 const SESSION_KEY = 'kaona:session';
 let keychainAvailable = null;
@@ -630,7 +651,7 @@ const musicStore = {
     deleteServer: () => Promise.reject(new Error('a Music server is not deleted from the shell')),
 };
 
-// Video's Kaona ID token in its own keychain entry (secret_store.rs VIDEO_SESSION, reached through the plugin
+// Video's Kaolu Account token in its own keychain entry (secret_store.rs VIDEO_SESSION, reached through the plugin
 // `video`): the shell reads and writes Video's session as Video's frame does, so that the
 // copy of Music's session (planSharedSync's hand) never lands in clear in kaona-video.db.
 const videoSession = secureSessionStore({
@@ -706,7 +727,7 @@ function flushReloads() {
     }
     if (reloadWanted.music) {
         if (!frameReady('music')) reloadWanted.music = false;
-        else if (reloadNow('music', { mode, sounding: musicSounding() })) {
+        else if (reloadNow('music', { mode: laid ? 'music' : mode, sounding: musicSounding() })) {
             reloadWanted.music = false;
             try { frameWindow('music').location.reload(); } catch { /* gone */ }
         }
@@ -848,7 +869,7 @@ function tellMode(m) {
     try {
         const w = frameWindow(m);
         if (!w || !frameReady(m)) return;
-        w.dispatchEvent(new w.CustomEvent('kaona:mode', { detail: { mode, visible: m === mode } }));
+        w.dispatchEvent(new w.CustomEvent('kaona:mode', { detail: { mode, visible: m === mode || (laid && m === 'music') } }));
     } catch { /* not our page */ }
 }
 
@@ -872,10 +893,15 @@ function setCovered(m, on) {
     refreshPill();
 }
 
+// The page on screen has « Musique | Vidéo » under the player's name, in its own bar (sheet-bar.js): no pill.
+function modeInBar() {
+    try { return frameWindow(mode).document.documentElement.classList.contains('k-sheet'); } catch { return false; }
+}
+
 function refreshPill() {
     if (!pill) return;
     const hash = frameHash(mode);
-    const vis = !settingsOrigin && !accountHold.locked && pillVisible({ mode, hash, videoPlaying: videoPlaying(), covered: frameCovered[mode], desktop: FINE_POINTER });
+    const vis = !settingsOrigin && !accountHold.locked && !modeInBar() && pillVisible({ mode, hash, videoPlaying: videoPlaying(), covered: frameCovered[mode], desktop: FINE_POINTER });
     pill.hidden = !vis;
     dockPill();
     for (const seg of pill.querySelectorAll('.p-switch__seg')) {
@@ -925,7 +951,7 @@ function dockPill() {
         // has its empty <aside> first, which is no bar (Lucas, 20 Nov.: the pill in the middle a moment).
         if (pillWaiting && !pill.hidden) {
             const at = bar && items.length && appUp(mode) ? 'none,' + Math.round(bar.width) : '';
-            if (sideBarMode() || (at && (pillTrustFirst || at === pillLastAt))) stopPillWait();
+            if (at && (pillTrustFirst || at === pillLastAt)) stopPillWait();
             pillLastAt = at;
         }
         return;
@@ -981,14 +1007,6 @@ function pillAfterSwitch(wasUp) {
         if (!pill.hidden) dockPill();
     }, 100);
 }
-function sideBarMode() {
-    try {
-        // Music's layout as chosen (desk-layout.js, same storage): a and b have the bar at the top.
-        if (mode !== 'music') return false;
-        const v = localStorage.getItem('kaona:deskLayout');
-        return !!v && !['a', 'b'].includes(v);
-    } catch { return false; }
-}
 if (typeof window !== 'undefined' && FINE_POINTER_EARLY()) {
     pillWaiting = true;
     root.setAttribute('data-pill-wait', '');
@@ -1029,6 +1047,7 @@ function refreshSettingsBar() {
 }
 
 function refreshChrome() {
+    if (laid !== layWanted()) showParts(); else layCut();
     refreshPill();
     refreshSettingsBar();
     syncNativeBarMode();
@@ -1084,6 +1103,7 @@ function leaveSettings() {
     settingsOrigin = null;
     if (mode === 'video') { giveMusicBack(); borrowedVideoPrevHash = null; } else giveVideoBack();
     borrowedMusicPrevHash = null;
+    dropVideoRubric();
     settingsTicket += 1;
     settingsComing = null;
     for (const m of MODES) if (m !== mode) tellMode(m);
@@ -1091,6 +1111,21 @@ function leaveSettings() {
 
 // `from`: the frame whose route changed. The hidden one, sent to Réglages or back to its screen, leaves nothing.
 function onFrameRouteChange(from = mode) {
+    if (from === 'music' && laid && !isMusicSettings(frameHash('music'))) {
+        // One of the bar's tabs, over « Vidéo ».
+        if (leavesForVideo({ origin: settingsOrigin, hash: frameHash('music'), before: borrowedMusicPrevHash })) { returnToVideo(); return; }
+        showFrame('music');
+        leaveSettings();
+        refreshChrome();
+        return;
+    }
+    if (from === 'music' && laid && !settingsComing && musicSettingsRubric(frameHash('music')) !== 'video') {
+        // « Back » from « Vidéo » to the rubric before it: Music's own page again.
+        settingsRubric = musicSettingsRubric(frameHash('music')) || 'general';
+        showFrame('music');
+        refreshChrome();
+        return;
+    }
     if (from !== mode) { refreshChrome(); return; }
     // The frame on screen between two pages (loaded again): not a screen of its own yet, so not Réglages left.
     if (!frameReady(mode)) { refreshChrome(); return; }
@@ -1100,6 +1135,8 @@ function onFrameRouteChange(from = mode) {
             if (!settingsOrigin) settingsOrigin = 'music';
             // « Vidéo » chosen and Kaona Video's frame drawing it: Music's page under it is not the rubric.
             settingsRubric = settingsComing || musicSettingsRubric(hash) || 'music';
+            // Back to « Vidéo » by the history.
+            if (settingsRubric === 'video' && !settingsComing) { openSettings('video'); return; }
         } else {
             const head = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
             // Keep settingsOrigin while managing #/sources or #/offline from Settings; clear on main tabs.
@@ -1141,10 +1178,18 @@ function showFrame(next) {
     // Inside Réglages the pill is not shown (refreshPill): nothing to wait for.
     if (next !== mode && !settingsOrigin) pillAfterSwitch(appUp(next));
     mode = next;
+    showParts();
+    focusShown();
+    return mode;
+}
+
+// Which frames show, for the mode on screen.
+function showParts() {
+    const under = layWanted();
     for (const m of MODES) {
         const el = frames[m];
         if (!el) continue;
-        const hidden = m !== mode;
+        const hidden = m !== mode && !(under && m === 'music');
         el.classList.toggle('is-hidden', hidden);
         el.setAttribute('aria-hidden', String(hidden));
         if (hidden) {
@@ -1155,9 +1200,8 @@ function showFrame(next) {
         }
     }
     root.dataset.mode = mode;
-    focusShown();
+    layVideo();
     for (const m of MODES) tellMode(m);
-    return mode;
 }
 
 // Kaona Video's frame is made once its database holds what Music shares (its servers, the session):
@@ -1182,6 +1226,7 @@ function setMode(next, videoHash = '') {
     settingsOrigin = null;
     borrowedMusicPrevHash = null;
     giveVideoBack();
+    dropVideoRubric();
     const shown = () => {
         try { localStorage.setItem(MODE_KEY, mode); } catch { /* private mode */ }
         refreshChrome();
@@ -1272,6 +1317,9 @@ function settingsShownIn(rubric) {
         if (!appUp(m)) return false;
         const doc = frameWindow(m).document;
         const row = doc.querySelector('.kp-set-head');
+        // The sheet keeps its title and its tabs: the cards under them say which rubric is drawn.
+        const sheet = m === 'music' ? doc.querySelector('.page--sheet') : null;
+        if (sheet && sheet.dataset.rubric !== rubric) return false;
         return settingsDrawn({ rubric, hash: frameHash(m), head: row ? row.dataset.rubric || null : null, title: !!doc.querySelector('.page__title'), desk: FINE_POINTER });
     } catch { return false; }
 }
@@ -1286,6 +1334,12 @@ function wakeFrame(m) {
 
 function goSettingsRoute(rubric) {
     const m = settingsFrame(rubric);
+    if (rubric === 'video' && sheetUp('music')) {
+        try {
+            const w = frameWindow('music');
+            if (musicSettingsRubric(w.location.hash) !== 'video') w.location.hash = '#/settings?tab=video';
+        } catch { /* not started yet */ }
+    }
     try {
         const w = frameWindow(m);
         if (!w || !frameReady(m)) return;
@@ -1323,6 +1377,65 @@ function revealSettings(rubric, ticket, wait, seq) {
     look();
 }
 
+// On a computer's sheet, « Vidéo » is one more rubric of the page Music draws: the bar, the background, the title and
+// the tabs stay Music's, and Kaona Video's frame, see-through and cut to that page, lays its own cards over it.
+const LAY_HEAD_MS = 520; // the line under the tabs has slid: Video's own title and tabs, at the same place, scroll with its cards
+let laid = false;
+let layTimer = 0;
+let layWatch = null;
+function sheetUp(m) {
+    try { return FINE_POINTER && frameWindow(m).document.documentElement.classList.contains('k-sheet'); } catch { return false; }
+}
+function layWanted(next = mode) {
+    return next === 'video' && !!settingsOrigin && !videoPlaying() && isVideoSettings(frameHash('video'))
+        // Left for another rubric: till Music has drawn it (revealSettings).
+        && (musicSettingsRubric(frameHash('music')) === 'video' || (laid && !!settingsComing && settingsComing !== 'video')) && sheetUp('music') && sheetUp('video');
+}
+function layClass(m, name, on) {
+    try { frameWindow(m).document.documentElement.classList.toggle(name, on); } catch { /* loading again */ }
+}
+// Whose title and tabs show: Music's while the line slides, then Video's.
+function layHead(videos) {
+    clearTimeout(layTimer);
+    layClass('video', 'kp-laid-head', videos);
+    layClass('music', 'kp-under', videos);
+}
+function layCut() {
+    if (!laid) return;
+    try {
+        const page = frameWindow('music').document.querySelector('.kaona__main');
+        const r = page.getBoundingClientRect();
+        const [w, ht] = [window.innerWidth, window.innerHeight];
+        const free = frameWindow('video').document.querySelector('dialog[open], .modal, .overlay');
+        frames.video.style.clipPath = free ? 'none' : `inset(${r.top}px ${w - r.right}px ${ht - r.bottom}px ${r.left}px round 20px)`;
+        frameWindow('video').document.documentElement.style.setProperty('--kp-under', `${ht - r.bottom}px`);
+    } catch { /* one of them is loading again */ }
+}
+function layVideo() {
+    const on = layWanted();
+    if (on === laid) { layCut(); return; }
+    laid = on;
+    frames.video.classList.toggle('is-laid', on);
+    layClass('video', 'kp-laid', on);
+    layClass('music', 'kp-over', on);
+    layHead(false);
+    if (layWatch) { layWatch.disconnect(); layWatch = null; }
+    if (!on) { frames.video.style.clipPath = ''; return; }
+    layCut();
+    layTimer = setTimeout(() => layHead(true), LAY_HEAD_MS);
+    try {
+        layWatch = new ResizeObserver(layCut);
+        layWatch.observe(frameWindow('music').document.querySelector('.kaona__main'));
+    } catch { layWatch = null; }
+}
+// Music left on « Vidéo » without Réglages open: its own rubric, never the empty page.
+function dropVideoRubric() {
+    try {
+        const w = frameWindow('music');
+        if (musicSettingsRubric(w.location.hash) === 'video') w.location.hash = '#/settings?tab=general';
+    } catch { /* not started yet */ }
+}
+
 function openSettings(rubric) {
     if (accountHold.locked) return settingsRubric;
     const r = SETTINGS_RUBRICS.includes(rubric) ? rubric : (mode === 'video' ? 'video' : 'music');
@@ -1334,6 +1447,11 @@ function openSettings(rubric) {
     settingsRubric = r;
     const ticket = ++settingsTicket;
     const m = settingsFrame(r);
+    if (laid && r !== 'video') layHead(false);
+    if (m === 'video' && mode === 'video' && borrowedMusicPrevHash === null && sheetUp('music')) {
+        const curM = frameHash('music');
+        borrowedMusicPrevHash = isMusicSettings(curM) ? '#/home' : (curM || '#/home');
+    }
     if (m === 'video' && mode === 'music') {
         const curV = frameHash('video') || droppedVideoHash;
         borrowedVideoPrevHash = (isVideoSettings(curV) ? borrowedVideoPrevHash : curV) || '#/';
@@ -1344,6 +1462,8 @@ function openSettings(rubric) {
             const curM = frameHash('music');
             borrowedMusicPrevHash = isMusicSettings(curM) ? '#/home' : (curM || '#/home');
         }
+        // Said before Music's address changes: that change is not a « back » from « Vidéo » (onFrameRouteChange).
+        if (mode === 'video') settingsComing = r;
         goSettingsRoute(r);
         // Already on screen: Music draws the other rubric in place.
         if (mode === 'music') showFrame('music');
@@ -1355,16 +1475,36 @@ function openSettings(rubric) {
         const seq = modeSeq;
         whenVideoCanStart('#/settings', () => revealSettings(r, ticket, SETTINGS_FIRST_WAIT_MS, seq));
     } else if (mode === 'video') {
+        settingsComing = null;
         goSettingsRoute(r);
+        if (laid) layHead(true);
         showFrame('video');
     } else {
         // What « Général » changed (the account, the servers, the theme) reaches Kaona Video's database
         // first; its frame, hidden, loads again if it must (flushReloads), and comes once drawn.
         const seq = modeSeq;
-        withTimeout(syncSharedState(), 1500, 'sync').catch(() => {}).then(() => revealSettings(r, ticket, SETTINGS_WAIT_MS, seq));
+        withTimeout(syncSharedState(), 1500, 'sync').catch(() => {}).then(() => revealSettings(r, ticket, appUp('video') ? SETTINGS_WAIT_MS : SETTINGS_FIRST_WAIT_MS, seq));
     }
     refreshChrome();
+    warmVideoSettings();
     return settingsRubric;
+}
+
+// Réglages open on a computer: Kaona Video's frame is made behind, on its settings, so that « Vidéo » is there at once.
+let warmTimer = 0;
+function warmVideoSettings() {
+    clearTimeout(warmTimer);
+    if (frames.video || !sheetUp('music')) return;
+    const gone = () => !settingsOrigin || !!frames.video;
+    warmTimer = setTimeout(async () => {
+        try {
+            if (gone() || await accountHold.check()) return;
+            await withTimeout(syncSharedState(), 1500, 'sync').catch(() => {});
+            if (gone()) return;
+            borrowedVideoPrevHash = droppedVideoHash || '#/';
+            ensureFrame('video', '#/settings');
+        } catch { /* it starts when asked */ }
+    }, 350);
 }
 
 // ---------------------------------------------------------------- one sleep timer, and what one mode asks the other
@@ -1487,7 +1627,7 @@ function whenFrameUp(m) {
         if (m === 'music') wireMusicPlayerEngine();
         if (m === 'video') {
             // Kaona Video has started. Once it has had the time to open its own profile, a run looks
-            // at whether it is still signed out (the Kaona ID's rule 4, shell-lib.js).
+            // at whether it is still signed out (the Kaolu Account's rule 4, shell-lib.js).
             videoUpAt = Date.now();
             setTimeout(notifySync, VIDEO_SETTLE_MS + 1000);
         }
@@ -1806,7 +1946,7 @@ const kaonaPlayer = {
     openSettings,
     leaveSettingsFor,
     // The Music bar folded its tabs to leave the pill its room (desk-layout.js): the pill looks for its place at once.
-    placePill() { if (pill && !pill.hidden) dockPill(); },
+    placePill: refreshPill,
     openSoundtrack,
     // A film ended (this page's own watch of mpv; a frame may say so too): its soundtrack offered.
     offerSoundtrack,

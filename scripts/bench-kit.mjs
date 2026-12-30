@@ -1,4 +1,4 @@
-// Banc d'essai des gestes Kaona Kit 1.3.0 de Kaona Player (kit-gestures.js) :
+// Banc d'essai des gestes Kaona Kit 1.3.0 de Kaolu Player (kit-gestures.js) :
 // Vite sert une page sous CSP qui monte les vraies fonctions de l'appli (kit-gestures.js, kaona-kit.js, le kit 1.2.0, ses
 // feuilles) sur une barre qui imite celle du lecteur (packages/music-player : ses data-mu, et son bouton Lecture réécrit à
 // chaque dessin, comme paint() le fait), une liste de titres, une barre latérale, une recherche, des réglages, un plein
@@ -39,8 +39,11 @@ import 'uppwind-music-player/music-player.css';
 import '/src/theme.css';
 import '/src/app/buttons.css';
 import '/vendor/kaona-kit/1.3.0/kaona-motion.css';
+import '/vendor/kaona-kit/1.3.0/kaona-sons-reglages.css';
 import '/vendor/kaona-kit/1.3.0/kaona-sons.js';
 import '/vendor/kaona-kit/1.3.0/kaona-motion.js';
+import '/vendor/kaona-kit/1.3.0/kaona-sons-collections.js';
+import '/vendor/kaona-kit/1.3.0/kaona-sons-textes.js';
 import '/vendor/kaona-kit/1.3.0/kaona-sons-reglages.js';
 import '/src/app/kaona-kit.css';
 import { h } from '/src/app/dom.js';
@@ -142,6 +145,8 @@ const settings = h('div', { class: 'section settings' },
   h('button', { class: 'btn', id: 'delete', onclick: () => { deletePlaylistGesture({ id: 'p1', title: 'Soirée', remove: async () => { side.querySelector('[data-path="/playlist/p1"]').remove(); log.push('deleted'); return true; }, restore: () => log.push('restored') }); } }, 'Supprimer « Soirée »'),
   h('button', { class: 'btn', id: 'hudkey', onclick: () => volumeHud(0.4) }, 'HUD'));
 // 1.3.0: Réglages › « Interface sounds » (the app's block), the queue page's rows, the Messages panel.
+// First, as in main.js: the settings block shows the app's own sounds only once they are on.
+initKaonaKit({ mobile: qs.has('phone') });
 const sounds = h('div', { class: 'section', id: 'sounds' }, soundsSettings({ platform: { mobile: qs.has('phone') } }));
 const qlist = h('div', { class: 'list list--q' }, ...['t2', 't3', 't4'].map((id) => h('div', { class: 'row', 'data-q': id },
   h('img', { class: 'row__art', alt: '', width: 40, height: 40, src: B.like.ownerDocument.querySelector('.mu-np__art img').src }), h('span', null, titles[id]),
@@ -163,7 +168,6 @@ fs.querySelector('[data-np="play"]').addEventListener('click', () => player.togg
 fs.style.cssText = 'position: fixed; inset: auto 16px 120px auto; width: 80px; height: 80px; display: grid; place-items: center; opacity: 1; visibility: visible; transform: none; background: transparent; z-index: 50;';
 document.body.append(fs);
 
-initKaonaKit();
 attachPlayerMotion(bar, player);
 window.__ready = true;
 `;
@@ -398,7 +402,7 @@ try {
         const tv = await ev(lineState);
         check('TV · pas de ligne « Hover », cases natives', tv.hover === null && tv.windows !== null && tv.ktoggles === 0, J(tv));
         await shot('musique-reglages-sons-tv');
-        check('kit chargé · KaonaMotion 1.3.0, KaonaSons 1.1.0', tv.kit === '1.3.0/1.1.0', tv.kit);
+        check('kit chargé · KaonaMotion 1.3.0, KaonaSons 1.2.0', tv.kit === '1.3.0/1.2.0', tv.kit);
         const errs = console_.slice();
         check('redémarrage, téléphone, TV · console vide', errs.length === 0, errs.slice(0, 4).join(' | '));
     }

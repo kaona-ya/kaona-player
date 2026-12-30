@@ -1,9 +1,9 @@
-/* Kaona Kit 1.2.0 — Kaona Player gesture styles (GPU-only: transform / opacity).
+/* Kaona Kit 1.2.0 — Kaolu Player gesture styles (GPU-only: transform / opacity).
    Respects prefers-reduced-motion, html.kaona-calm, html.kaona-lite, html[data-perf="low"], html.is-tv.
    Zero infinite animations at rest; every gesture finishes on its own. The motion itself is the kit's
-   (vendor/kaona-kit/1.2.0/kaona-motion.css); here, Kaona Player's colours and where its gestures sit. */
+   (vendor/kaona-kit/1.2.0/kaona-motion.css); here, Kaolu Player's colours and where its gestures sit. */
 
-/* Theme alignment: the kit's colours are Kaona Player's (never Uppwind's gold). */
+/* Theme alignment: the kit's colours are Kaolu Player's (never Uppwind's gold). */
 :root {
     --kaona-accent: var(--k-accent, #c4a8ff);
     /* The heart: the app's accent (Lucas, 27 Nov.). */
@@ -170,7 +170,7 @@ html .kselect.k-sel.is-open { z-index: 40; }
 /* The radio alarm's rows and the bug report's field: the full width of their column. */
 .kselect.k-sel--rk-alarm__sel, .kselect.k-sel--bug__input { display: block; max-width: none; }
 
-/* « Profil · Kaona ID » and « Sources & comptes »: one short line under each title says what is inside. */
+/* « Profil · Kaolu Account » and « Sources & comptes »: one short line under each title says what is inside. */
 .section__sub { margin: -4px 0 12px; font-size: 12px; }
 .lf-head + .section__sub { margin-top: 2px; }
 

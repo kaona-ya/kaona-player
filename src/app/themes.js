@@ -12,6 +12,7 @@ import { setChosenAccent } from './accent.js';
 import { iconPath } from './icons.js';
 import { strictCover } from './spotify-brand.js';
 import { accentGesture, themeGesture } from './kit-gestures.js';
+import { BRAND } from '../config/brand.js';
 
 /** The background a theme will have (its --k-bg), read without showing it: set, read, put back, in one task. */
 function newBackground(mode) {
@@ -40,6 +41,10 @@ export const lookOfMode = (mode) => (mode === 'uppwind' ? 'uppwind' : 'kaona');
 // switched off (theme:lookOff), so that a part added later starts on; <html data-look-off="…"> lists them.
 export const LOOK_PARTS = ['ribbon', 'glow', 'halo', 'next', 'doze', 'ring', 'room', 'glass', 'rail', 'topbar', 'pane'];
 export const lookOffOf = (v) => (Array.isArray(v) ? LOOK_PARTS.filter((p) => v.includes(p)) : []);
+// Kaolu Player's sheet on a computer (html.k-sheet, desk-layout.js) has its own bars: these parts have nothing to draw.
+export const SHEET_PARTS = ['rail', 'topbar', 'pane'];
+const onSheet = () => typeof document !== 'undefined' && !!document.documentElement && document.documentElement.classList.contains('k-sheet');
+export const lookPartsShown = (sheet = onSheet()) => (sheet ? LOOK_PARTS.filter((p) => !SHEET_PARTS.includes(p)) : LOOK_PARTS);
 
 // [id, label]: the label is read in the interface's language each time.
 const themeEntry = (id, label) => Object.defineProperty([id], 1, { get: label, enumerable: true });
@@ -59,8 +64,7 @@ const DEFAULT_TINT = '#c4a8ff';
 
 // The first one is Kaona's own (theme.css): chosen, nothing is overridden.
 export const ACCENT_PALETTE = [
-    { id: 'kaona', label: 'Kaona', hex: '#c4a8ff', hex2: '#8fd3ff' },
-    { id: 'purple', get label() { return t('themes.accent.purple'); }, hex: '#9b8cff', hex2: '#ff7ab6' },
+    { id: 'kaona', label: BRAND, hex: '#c4a8ff', hex2: '#8fd3ff' },
     { id: 'blue', get label() { return t('themes.accent.blue'); }, hex: '#0a84ff', hex2: '#64d2ff' },
     { id: 'pink', get label() { return t('themes.accent.pink'); }, hex: '#ff2d55', hex2: '#ff9f0a' },
     { id: 'red', get label() { return t('themes.accent.red'); }, hex: '#ff3b30', hex2: '#ff6961' },
@@ -69,6 +73,9 @@ export const ACCENT_PALETTE = [
     { id: 'green', get label() { return t('themes.accent.green'); }, hex: '#34c759', hex2: '#30d158' },
     { id: 'graphite', get label() { return t('themes.accent.graphite'); }, hex: '#98989d', hex2: '#aeaeb2' },
 ];
+
+// An accent that has left the palette, still stored on some devices: the same colours, as a custom one.
+const FORMER_ACCENTS = { purple: { hex: '#9b8cff', hex2: '#ff7ab6' } };
 
 export function hexToRgb(hex) {
     const clean = String(hex || '').trim().replace(/^#/, '');
@@ -199,6 +206,8 @@ export function resolveAccentColors(accentIdOrHex) {
             rgb2: hexToRgb(preset.hex2),
         };
     }
+    const former = Object.hasOwn(FORMER_ACCENTS, String(accentIdOrHex)) ? FORMER_ACCENTS[accentIdOrHex] : null;
+    if (former) return { id: accentIdOrHex, hex: former.hex, hex2: former.hex2, rgb: hexToRgb(former.hex), rgb2: hexToRgb(former.hex2) };
     const rgb = hexToRgb(accentIdOrHex);
     if (rgb) {
         const rgb2 = [
@@ -258,7 +267,7 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
         document.documentElement.dataset.cardTint = cardTint ? 'on' : 'off';
         document.documentElement.dataset.btnStyle = buttons;
         document.documentElement.dataset.look = lookOfMode(mode);
-        document.documentElement.dataset.lookOff = lookOff.join(' ');
+        document.documentElement.dataset.lookOff = (onSheet() ? [...new Set([...lookOff, ...SHEET_PARTS])] : lookOff).join(' ');
     }
 
     // The CSP (style-src 'self') refuses a <style> element: the chosen accent
@@ -545,7 +554,8 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
     };
 }
 
-export function appearanceSection({ themes, toast }) {
+/** `parts`: its controls alone, for a page that lays them itself (settings-sheet.js). */
+export function appearanceSection({ themes, toast, parts = false }) {
     if (!themes) return null;
     const st = themes.state();
     const visible = THEMES.filter(([id]) => id !== 'light' || st.lightOk !== false);
@@ -585,6 +595,7 @@ export function appearanceSection({ themes, toast }) {
             onclick: async (e) => {
                 // Kaona Kit 1.2.0 (s6·b6, mode wave): the accent applied at once, a wave of it leaves the swatch.
                 await accentGesture(e.currentTarget, p.hex, () => themes.setAccent(p.id));
+                customSwatch.classList.remove('is-on');
                 for (const b of swatchBtns) {
                     const active = b.dataset.accentId === p.id;
                     b.classList.toggle('is-on', active);
@@ -603,6 +614,8 @@ export function appearanceSection({ themes, toast }) {
         title: t('themes.customColor'),
         'aria-label': t('themes.customAccentAria'),
         oninput: async (e) => {
+            customSwatch.classList.add('is-on');
+            customSwatch.style.setProperty('--sw-color', e.target.value);
             await themes.setAccent(e.target.value);
             for (const b of swatchBtns) {
                 b.classList.remove('is-on');
@@ -610,6 +623,10 @@ export function appearanceSection({ themes, toast }) {
             }
         },
     });
+
+    // Round, every colour around it; the one chosen in its middle.
+    const customOn = !ACCENT_PALETTE.some((p) => p.id === resolvedAccent.id);
+    const customSwatch = h('label', { class: 'theme-swatch theme-swatch--custom' + (customOn ? ' is-on' : ''), title: t('themes.customColor'), style: { '--sw-color': customOn ? resolvedAccent.hex : 'transparent' } }, customColorInput);
 
     const opVal = h('span', { class: 'muted', style: { fontSize: '12px', minWidth: '42px', textAlign: 'right' } }, `${Math.round(st.livingOpacity * 100)} %`);
     const opRow = h('label', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginTop: '6px', display: st.livingCover ? 'flex' : 'none' } },
@@ -633,7 +650,7 @@ export function appearanceSection({ themes, toast }) {
     const offNow = new Set(st.lookOff || []);
     const lookParts = typeof themes.setLookPart === 'function' ? h('fieldset', { class: 'look-parts', hidden: st.mode !== 'uppwind' },
         h('legend', { class: 'muted' }, t('look.parts')),
-        ...LOOK_PARTS.map((part) => h('label', { class: 'check look-parts__p' },
+        ...lookPartsShown().map((part) => h('label', { class: 'check look-parts__p' },
             h('input', { type: 'checkbox', checked: !offNow.has(part), onchange: (e) => themes.setLookPart(part, !!e.target.checked) }),
             ' ', h('span', null, h('span', { class: 'look-parts__name' }, t('look.part.' + part)), h('small', { class: 'muted' }, t('look.part.' + part + '.note')))))) : null;
 
@@ -651,6 +668,40 @@ export function appearanceSection({ themes, toast }) {
     }, h('span', { class: 'btn-style__demo' }, demoIcon('shuffle'), demoIcon('download'), demoIcon('share')),
         t(id === 'circle' ? 'themes.buttonsCircle' : id === 'square' ? 'themes.buttonsSquare' : 'themes.buttonsPlain'))) : [];
 
+    const livingRow = h('label', { class: 'check', style: { marginTop: '6px' } },
+        h('input', {
+            type: 'checkbox',
+            checked: !!st.livingCover,
+            onchange: async (e) => {
+                const on = !!e.target.checked;
+                await themes.setLivingCover(on);
+                opRow.style.display = on ? 'flex' : 'none';
+                if (toast) toast(on ? t('themes.livingOn') : t('themes.livingOff'));
+            },
+        }),
+        ' ' + t('themes.living'));
+    const tintRow = h('label', { class: 'check', style: { marginTop: '8px', display: 'block' } },
+        h('input', {
+            type: 'checkbox',
+            checked: st.cardTint !== false,
+            onchange: async (e) => {
+                if (themes.setCardTint) await themes.setCardTint(!!e.target.checked);
+            },
+        }),
+        ' ' + t('themes.cardTint'));
+
+    if (parts) {
+        return {
+            // The themes as choices for the wheel: a small drawing of each in its own colours.
+            themes: visible.map(([id, label]) => ({ id, name: label, bg: newBackground(id) || 'var(--k-bg)' })),
+            mode: st.mode,
+            swatches: h('div', { class: 'theme-swatches' }, ...swatchBtns, customSwatch),
+            look: lookParts ? [...lookParts.querySelectorAll('.look-parts__p')] : [],
+            buttons: styleTiles.length ? h('div', { class: 'btn-styles', role: 'group', 'aria-label': t('themes.buttons') }, ...styleTiles) : null,
+            living: livingRow, glow: opRow, tint: tintRow,
+        };
+    }
+
     return h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('themes.title')),
         styleTiles.length ? h('div', { style: { marginBottom: '4px' } }, h('span', null, t('themes.buttons'))) : null,
@@ -660,29 +711,10 @@ export function appearanceSection({ themes, toast }) {
         lookParts,
         h('div', { class: 'form__row', style: { alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' } },
             h('span', { style: { minWidth: '70px' } }, t('themes.accent')),
-            h('div', { class: 'theme-swatches' }, ...swatchBtns, customColorInput)),
+            h('div', { class: 'theme-swatches' }, ...swatchBtns, customSwatch)),
         // The cover's accent has its own box above (« accent:cover »).
         h('p', { class: 'muted', style: { fontSize: '12px', margin: '0 0 6px' } }, t('themes.coverNote')),
-        h('label', { class: 'check', style: { marginTop: '6px' } },
-            h('input', {
-                type: 'checkbox',
-                checked: !!st.livingCover,
-                onchange: async (e) => {
-                    const on = !!e.target.checked;
-                    await themes.setLivingCover(on);
-                    opRow.style.display = on ? 'flex' : 'none';
-                    if (toast) toast(on ? t('themes.livingOn') : t('themes.livingOff'));
-                },
-            }),
-            ' ' + t('themes.living')),
+        livingRow,
         opRow,
-        h('label', { class: 'check', style: { marginTop: '8px', display: 'block' } },
-            h('input', {
-                type: 'checkbox',
-                checked: st.cardTint !== false,
-                onchange: async (e) => {
-                    if (themes.setCardTint) await themes.setCardTint(!!e.target.checked);
-                },
-            }),
-            ' ' + t('themes.cardTint')));
+        tintRow);
 }

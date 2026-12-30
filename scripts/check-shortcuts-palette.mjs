@@ -94,4 +94,30 @@ export async function shortcutsPaletteTests(test) {
         act.run();
         assert.deepEqual(opened, ['t1']);
     });
+
+    await test('shortcuts: what one of the user’s own can do, each action once, run on the player or a page', async () => {
+        const { appActions } = await import('../src/app/app-actions.js');
+        const { problemWith } = await import('../src/app/user-shortcuts.js');
+        const did = [];
+        const player = new Proxy({}, { get: (_, k) => (k === 'state' ? () => ({ volume: 0.5, track: 'a' }) : k === 'isFullscreenOpen' ? () => false : k === 'getTrack' ? undefined : (...a) => { did.push([String(k), ...a]); }) });
+        const all = (extra = {}) => appActions({ getPlayer: () => player, library: { getTrackSync: () => ({ id: 'a' }), toggleLike: (id) => { did.push(['like', id]); return true; } }, go: (p) => did.push(['go', p]), toast: () => {}, desktop: true, lyrics: () => did.push(['lyrics']), openMini: () => did.push(['mini']), openPalette: () => did.push(['palette']), openSettings: () => did.push(['settings']), sleep: { setMinutes: (n) => did.push(['sleep', n]) }, radio: { daily: () => did.push(['daily']) }, ...extra });
+        const list = all();
+        assert.equal(new Set(list.map((a) => a.id)).size, list.length, 'each id once');
+        for (const a of list) assert.ok(a.name() && !/^[a-z]+\.[a-zA-Z.]+$/.test(a.name()) && ['play', 'pages', 'app'].includes(a.group), a.id);
+        const run = (id) => { did.length = 0; list.find((a) => a.id === id).run(); return did.at(-1); };
+        assert.deepEqual(run('next'), ['next']);
+        assert.deepEqual(run('volDown'), ['setVolume', 0.4]);
+        assert.deepEqual(run('mute'), ['setVolume', 0]);
+        assert.deepEqual(run('shuffle'), ['toggleShuffle']);
+        assert.deepEqual(run('like'), ['like', 'a']);
+        assert.deepEqual(run('fullscreen'), ['openFullscreen']);
+        assert.deepEqual(run('live'), ['go', '/live']);
+        assert.deepEqual(run('settings'), ['settings']);
+        assert.equal(all({ desktop: false }).some((a) => a.id === 'mini'), false, 'no mini player off a computer');
+        assert.doesNotThrow(() => all({ getPlayer: () => null }).filter((a) => a.group === 'play').forEach((a) => a.run()), 'nothing playing yet');
+        // A shortcut changed keeps its own keys; another one may not take them.
+        const bindings = [{ id: 'x', accel: 'F8' }];
+        assert.equal(problemWith('F8', { mac: false, everywhere: false, bindings, ignoreId: 'x' }), null);
+        assert.equal(problemWith('F8', { mac: false, everywhere: false, bindings }), 'shortcuts.dup');
+    });
 }

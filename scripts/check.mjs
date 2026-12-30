@@ -34,12 +34,14 @@ import { updatesTests } from './check-updates.mjs';
 import { dropTests } from './check-drop.mjs';
 import { creditsTests } from './check-credits.mjs';
 import { genreMixTests } from './check-genre-mixes.mjs';
+import { moreMixTests } from './check-more-mixes.mjs';
 import { spotifyMirrorTests } from './check-spotify-mirror.mjs';
 import { historyTests } from './check-history.mjs';
 import { profileRecentTests } from './check-profile-recent.mjs';
 import { historyImportTests } from './check-history-import.mjs';
 import { friendsLastTests } from './check-friends-last.mjs';
 import { sessionsTests } from './check-sessions.mjs';
+import { brandTests } from './check-brand.mjs';
 import { moderationTests } from './check-moderation.mjs';
 import { sessionAccessTests } from './check-session-access.mjs';
 import { localIdsTests } from './check-local-ids.mjs';
@@ -47,6 +49,7 @@ import { soundcloudQuotaTests } from './check-soundcloud-quota.mjs';
 import { spotifyAppTests } from './check-spotify-app.mjs';
 import { spotifyListensTests } from './check-spotify-listens.mjs';
 import { libraryPlaylistsTests } from './check-library-playlists.mjs';
+import { sheetListsTests } from './check-sheet-lists.mjs';
 import { playlistWritesTests } from './check-playlist-writes.mjs';
 import { scanKeepsTests } from './check-scan-keeps.mjs';
 import { startSafetyTests } from './check-start-safety.mjs';
@@ -142,6 +145,9 @@ import { listenSourceTests } from './check-listen-source.mjs';
 import { kshareTests } from './check-kshare.mjs';
 import { rowColsTests } from './check-row-cols.mjs';
 import { liveNowTests } from './check-live-now.mjs';
+import { radioFeedTests } from './check-radio-feed.mjs';
+import { radioShelfTests } from './check-radio-shelf.mjs';
+import { sideFoldersTests } from './check-side-folders.mjs';
 import { radioKeepTests, daySheetTests, radioAlarmRingTests } from './check-radio-keep.mjs';
 import { ytChannelsTests } from './check-yt-channels.mjs';
 import { sourcePrepTests } from './check-source-prep.mjs';
@@ -592,7 +598,7 @@ await test("library: a server's albums kept from one start to the next, shown be
     }
 });
 
-await test('account sources follow the Kaona ID across devices', async () => {
+await test('account sources follow the Kaolu Account across devices', async () => {
     const account = { data: {}, get: async () => account.data, set: async (v) => { account.data = v; } };
     const subsonicOk = async () => ({ ok: true, json: async () => ({ 'subsonic-response': { status: 'ok', version: '1.16.1', albumList2: { album: [] } } }) });
     const device = async (name) => {
@@ -1512,12 +1518,14 @@ await updatesTests(test);
 await dropTests(test);
 await creditsTests(test);
 await genreMixTests(test);
+await moreMixTests(test);
 await spotifyMirrorTests(test);
 await historyTests(test);
 await profileRecentTests(test);
 await historyImportTests(test);
 await friendsLastTests(test);
 await sessionsTests(test);
+await brandTests(test);
 await moderationTests(test);
 await sessionAccessTests(test);
 await localIdsTests(test);
@@ -1525,6 +1533,7 @@ await soundcloudQuotaTests(test);
 await spotifyAppTests(test);
 await spotifyListensTests(test);
 await libraryPlaylistsTests(test);
+await sheetListsTests(test);
 await nativeQueueTests(test);
 await dataExportTests(test);
 await settingsSharedTests(test);
@@ -1619,6 +1628,9 @@ await listenSourceTests(test);
 await kshareTests(test);
 await rowColsTests(test);
 await liveNowTests(test);
+await radioShelfTests(test);
+await sideFoldersTests(test);
+await radioFeedTests(test);
 await radioKeepTests(test);
 await ytChannelsTests(test);
 await sourcePrepTests(test);
@@ -1845,6 +1857,6 @@ await test('Notices and licence texts shipped with every app (check-notices.mjs)
 });
 
 console.log(`\n${passed} test group(s) passed${process.exitCode ? ', with failures' : ''}`);
-// Done: a loop a test forgot to stop (a long poll of the mock Kaona ID) must
+// Done: a loop a test forgot to stop (a long poll of the mock Kaolu Account) must
 // not keep the process, nor release-all that waits for it, from ending.
 process.exit(process.exitCode || 0);

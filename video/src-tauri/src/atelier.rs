@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-// `super` : la racine dans Kaona Video, le module `video` dans Kaona Player (vendor-video.mjs le prend tel quel).
+// `super` : la racine dans Kaona Video, le module `video` dans Kaolu Player (vendor-video.mjs le prend tel quel).
 use super::scan::bundled_tool;
 
 fn hidden(cmd: &mut Command) {

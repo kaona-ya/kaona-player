@@ -1,6 +1,6 @@
-// A pairing code field (Kaona ID, « Connect a device »): only the 8 letters and digits are
+// A pairing code field (Kaolu Account, « Connect a device »): only the 8 letters and digits are
 // typed, the dash comes by itself after the fourth (Lucas, 30 Nov. 2026; kaona-studio INBOX,
-// « Codes d'appairage à 8 caractères »). The same file lives in src/app/ (Kaona Player) and
+// « Codes d'appairage à 8 caractères »). The same file lives in src/app/ (Kaolu Player) and
 // video/src/app/ (Kaona Video): scripts/check-pairing.mjs checks the two copies are identical.
 // The alphabet is not filtered here (kaona-api has no I, O, 0 or 1): the server answers.
 

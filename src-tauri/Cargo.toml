@@ -1,6 +1,6 @@
 [package]
 name = "kaona-app"
-version = "0.5.2"
+version = "0.7.0"
 license = "GPL-3.0-only"
 description = "Kaona : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
 authors = ["Lucas Moreau (Kaonaya)"]
@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # unstable: a second webview in the main window (embed.rs, MyDiscover).
-# macos-private-api: Kaona Player's transparent window on the Mac, where mpv
+# macos-private-api: Kaolu Player's transparent window on the Mac, where mpv
 # draws under the page. tauri-build wants the same in tauri.conf.json itself
 # (app.macOSPrivateApi), or a plain cargo build stops: there for every build.
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "unstable", "macos-private-api"] }
@@ -93,7 +93,7 @@ wasapi = "0.26"
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 symphonia = { version = "0.5", default-features = false, features = ["flac", "mp3", "aac", "isomp4", "wav", "alac", "vorbis", "ogg", "pcm"] }
 
-# Kaona Player: Kaona Video's own player on a computer (video.rs, video-src/mpv.rs,
+# Kaolu Player: Kaona Video's own player on a computer (video.rs, video-src/mpv.rs,
 # lgtv.rs; on the Mac mac_render.rs, under Linux linux_render.rs), the same crates as in Kaona Video.
 [target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
 libloading = "0.8"

@@ -84,7 +84,7 @@ class MainActivity : TauriActivity() {
       WindowInsetsCompat.CONSUMED
     }
     if (savedInstanceState == null) handle(intent)
-    // The Video part of Kaona Player (fr.lucasmoreau.kaona.video.android.VideoHost), from the Google TV build:
+    // The Video part of Kaolu Player (fr.lucasmoreau.kaona.video.android.VideoHost), from the Google TV build:
     // on a phone, ready behind the page but shown only when the page asks (feat/android-video, lot 1).
     if (video) fr.lucasmoreau.kaona.video.android.VideoHost.onCreate(this, isTv)
   }
@@ -153,7 +153,7 @@ class MainActivity : TauriActivity() {
   }
 
   // What launched the app, beyond opening it:
-  // - « Ok Google, mets … sur Kaona Player » (MEDIA_PLAY_FROM_SEARCH), as Siri
+  // - « Ok Google, mets … sur Kaolu Player » (MEDIA_PLAY_FROM_SEARCH), as Siri
   //   on the iPhone: window.kaona.playQuery, the favourites when nothing is said;
   // - the shortcuts of the icon (res/xml/shortcuts.xml) and of the widget.
   private fun handle(intent: Intent?) {
@@ -171,13 +171,13 @@ class MainActivity : TauriActivity() {
         if (kind.isEmpty()) return
         KaonaMedia.page(this, "k.playItem(${org.json.JSONObject.quote(kind)}, ${org.json.JSONObject.quote(id)})")
       }
-      // A link to listen together (kaona://ensemble/<room>#<token>, together.js).
+      // A link to listen together (kaoluplayer://ensemble/<room>#<token> or an older scheme, together.js).
       Intent.ACTION_VIEW -> {
         val url = intent.dataString.orEmpty()
-        if (!url.startsWith("kaona://ensemble/")) return
+        if (LINK_SCHEMES.none { url.startsWith("$it://ensemble/") }) return
         KaonaMedia.page(this, "k.joinTogether && k.joinTogether(${org.json.JSONObject.quote(url)})")
       }
-      // « Partager › Kaona Player » from Spotify, YouTube, Deezer… (share.js):
+      // « Partager › Kaolu Player » from Spotify, YouTube, Deezer… (share.js):
       // the song is looked for on Lucas's own servers.
       Intent.ACTION_SEND -> {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
@@ -200,6 +200,8 @@ class MainActivity : TauriActivity() {
     // A page of the Video to open, and a film sent by « toujours prêt » (Kaona Video's MainActivity).
     const val EXTRA_ROUTE = "kaona_route"
     const val EXTRA_REMOTE = "kaona_remote"
+    // The links to listen together: the app's scheme, then the older ones (AndroidManifest.xml declares them).
+    private val LINK_SCHEMES = listOf("kaoluplayer", "kaoplayer", "kaona")
   }
 
   override fun onPause() {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates all Kaona Video Player icons (Windows .ico, macOS .icns, PNGs, favicon,
 and the soft sidebar orb) from the aura image given by KAONA_AURA_SOURCE (else the copy kept in
-src-tauri/icons/aura-source.jpg), with the rounded iOS squircle mask of Kaona Speech's icon when
+src-tauri/icons/aura-source.jpg), with the rounded iOS squircle mask of Kaolu Voice's icon when
 KAONA_SPEECH_ICON names it (else the same mask, drawn here).
 """
 import os
@@ -19,7 +19,7 @@ APP_ICON_PNG = ICONS_DIR / "app-icon.png"
 
 
 def make_squircle_mask(size=1024):
-    """Uses the exact alpha mask from Kaona Speech's icon if present,
+    """Uses the exact alpha mask from Kaolu Voice's icon if present,
     or generates a high-resolution iOS continuous-curvature squircle mask (radius ~22.5%).
     """
     if SPEECH_ICON_REF and SPEECH_ICON_REF.exists():

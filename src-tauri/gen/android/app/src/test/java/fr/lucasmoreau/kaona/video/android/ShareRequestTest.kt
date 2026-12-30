@@ -23,6 +23,20 @@ class ShareRequestTest {
   }
 
   @Test
+  fun onlyTheAddressWithTheTokenIsServed() {
+    val token = ShareRequest.newToken()
+    assertEquals(true, Regex("[0-9a-f]{32}").matches(token))
+    assertEquals(false, token == ShareRequest.newToken())
+    assertEquals("sync", ShareRequest.wanted("GET /sync/$token HTTP/1.1", token))
+    assertEquals("outputs:%7B%7D", ShareRequest.wanted("GET /outputs/$token?d=%7B%7D HTTP/1.1", token))
+    for (path in listOf("/sync", "/sync/", "/sync/${ShareRequest.newToken()}", "/outputs?d=x", "/outputs/?d=$token", "/$token", "/other/$token", "/sync/x?/$token")) {
+      assertNull(path, ShareRequest.wanted("GET $path HTTP/1.1", token))
+    }
+    assertNull(ShareRequest.wanted("POST /sync/$token HTTP/1.1", token))
+    assertNull(ShareRequest.wanted("GET /sync/ HTTP/1.1", ""))
+  }
+
+  @Test
   fun tooLongCutOrEmptyIsRefused() {
     assertNull(read("GET /" + "a".repeat(ShareRequest.MAX_HEAD) + " HTTP/1.1\r\n\r\n"))
     assertNull(read("GET /sync HTTP/1.1\r\nX-Big: " + "a".repeat(ShareRequest.MAX_HEAD) + "\r\n\r\n"))

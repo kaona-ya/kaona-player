@@ -488,7 +488,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         const nextId = (afterSent() || [])[0];
         if (!p || !nextId || !session) return false;
         const d = session.device;
-        log('spotify : fin de la liste envoyée, Kaona reprend la suite');
+        log('spotify : fin de la liste envoyée, Kaolu reprend la suite');
         if (stopSpotify) pauseThere(d);
         end(stopSpotify);
         const ctxIds = typeof p.contextIds === 'function' ? p.contextIds() : [];
@@ -955,7 +955,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         const d = session.device;
         expect = { uri: uris[0], until: Date.now() + 4000 };
         actedAt = Date.now();
-        log(`spotify : file changée dans Kaona, ${uris.length} titre(s) renvoyés`);
+        log(`spotify : file changée dans Kaolu, ${uris.length} titre(s) renvoyés`);
         api('PUT', '/me/player/play', { query: { device_id: d.id }, body: { uris, offset: { position: 0 }, position_ms: Math.round(positionNow()) } })
             .catch(commandError)
             .finally(() => { decorate(); emit(); setTimeout(poll, 500); });
@@ -1109,7 +1109,7 @@ export function createSpotifyApp({ library, kaona, getPlayer, wake, release, toa
         actedAt = Date.now();
         const q = { device_id: session.device.id };
         if (cmd === 'pause') awake = false;
-        if (cmd === 'play' || cmd === 'pause') log(`spotify : ${cmd} demandé dans Kaona`);
+        if (cmd === 'play' || cmd === 'pause') log(`spotify : ${cmd} demandé dans Kaolu`);
         if (['play', 'pause', 'seek', 'next', 'prev'].includes(cmd)) {
             probe.start(cmd, { want: cmd === 'seek' ? Math.max(0, Math.round((Number(args.seconds) || 0) * 1000)) : null, fromUri: remote ? remote.state.track.ref : '' });
         }

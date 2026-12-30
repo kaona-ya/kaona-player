@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // One version, every platform: bumps the version of Kaona Music, then
-// publishes the web version, the Android update and the iPhone build, builds
-// the Windows, Mac and Linux ones (signed and published afterwards with
-// release-desktop.mjs --artifact), each from the same commit of main, and
-// says what happened.
+// publishes the web version and the iPhone build, builds the Windows, Android,
+// Mac and Linux ones (signed and published afterwards with
+// release-desktop.mjs --artifact and release-android.mjs --artifact), each
+// from the same commit of main, and says what happened.
 //
 //   node scripts/release-all.mjs patch            0.2.4 → 0.2.5, everywhere
 //   node scripts/release-all.mjs minor            0.2.4 → 0.3.0
@@ -15,13 +15,15 @@
 //                                                 (main is still brought up to date, fast-forward)
 //
 // Each step stops at its first problem; the others go on, and the summary
-// says which ones failed. What each step needs:
+// says which ones failed. Nothing is signed or sent to kaona-api here: it
+// refuses to start when a release key or its password is in the environment,
+// and no step gets a publication token. What each step needs:
 //   web      KAONA_WEB_DEPLOY: a PowerShell script of your own that deploys
 //            the web version, called with -Message "kaona-player: <version>"
 //            and expected to print "OK : production"
 //   windows  scripts/release-desktop.mjs (Rust; build only, no updater key in the environment)
-//   android  scripts/android-env.ps1 + scripts/release-android.mjs (SDK, NDK,
-//            keystore: see its header)
+//   android  scripts/android-env.ps1 + scripts/release-android.mjs (SDK, NDK;
+//            build only, no keystore password in the environment)
 //   ios      KAONA_MAC_HOST (ssh name of the Mac), KAONA_MAC_IOS_DIR (its
 //            checkout, relative to its home), KAONA_IOS_RELEASE_COMMAND (a
 //            script on the Mac, relative to its home, opened in Terminal, that
@@ -43,7 +45,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { startAdbServer } from './check-android-release.mjs';
+import { localEnv } from './local-config.mjs';
+import { signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets } from './publish-target.mjs';
 import { releaseNotes } from './release-notes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,6 +61,13 @@ const bumpArg = flag('--no-bump') ? null : (argv.find((a) => /^(patch|minor|majo
 
 const say = (m) => console.log(m);
 const fail = (m) => { console.error('✗ ' + m); process.exit(1); };
+// Before anything runs, as release-desktop.mjs: the tests and the builds run the code of every dependency.
+{
+    const present = signingKeyVarsIn(localEnv(root));
+    if (present.length) fail(buildKeyMessage(present));
+}
+// What every child gets: no key, no publication token, no admin address.
+const childEnv = withoutPublishSecrets(process.env);
 // A step's output goes to its log file, not to a pipe: a process the step
 // leaves running (adb's server, a Gradle or Kotlin daemon) holds that output,
 // and spawnSync waits for a pipe to close, for as long as that process lives
@@ -65,7 +75,7 @@ const fail = (m) => { console.error('✗ ' + m); process.exit(1); };
 const logDir = path.join(os.tmpdir(), 'kaona-release-all');
 const logOf = (step) => path.join(logDir, `${step}.log`);
 let step = 'release';
-function run(cmd, args, { cwd = root, env = process.env, quiet = false } = {}) {
+function run(cmd, args, { cwd = root, env = childEnv, quiet = false } = {}) {
     if (dryRun) { say(`  (à blanc) ${cmd} ${args.join(' ')}`); return { status: 0, out: '' }; }
     fs.mkdirSync(logDir, { recursive: true });
     // A file of its own, opened for writing, then added to the step's log:
@@ -81,7 +91,7 @@ function run(cmd, args, { cwd = root, env = process.env, quiet = false } = {}) {
     if (!quiet) process.stdout.write(out.split('\n').filter((l) => /✓|✗|OK :|ECHEC|INSTALLE|passed|publié|--artifact=|Error|error:/i.test(l)).map((l) => '  ' + l.trim()).join('\n') + '\n');
     return { status: r.status, out };
 }
-const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', env: childEnv });
 
 // ----- 1. main, clean, up to date, tests green -----------------------------
 if (git('branch', '--show-current').stdout.trim() !== 'main') fail('à lancer sur main');
@@ -103,12 +113,12 @@ if (!process.env.KAONA_RELEASE_PULLED) {
     const after = git('rev-parse', 'HEAD').stdout.trim();
     if (after !== before) {
         say(`• main a avancé (${before.slice(0, 7)} → ${after.slice(0, 7)}) : relance avec les fichiers à jour`);
-        const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], { cwd: root, stdio: 'inherit', env: { ...process.env, KAONA_RELEASE_PULLED: '1' } });
+        const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], { cwd: root, stdio: 'inherit', env: { ...childEnv, KAONA_RELEASE_PULLED: '1' } });
         process.exit(r.status ?? 1);
     }
 }
 say('• Tests');
-const tests = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const tests = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: root, env: childEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const last = ((tests.stdout || '').trim().split('\n').pop() || '');
 if (tests.status || !/passed/.test(last) || /failures/.test(last)) {
     // check.mjs writes the name of a failing group to stderr: keep it, the
@@ -121,10 +131,10 @@ if (tests.status || !/passed/.test(last) || /failures/.test(last)) {
 say('  ' + last);
 // The layout at a phone's size and a desktop's, in a headless browser (the
 // 0.2.19 went out with a phone page 75 px wide): scripts/check-phone-layout.mjs,
-// then Kaona Player's own page on a computer: scripts/check-desk-layout.mjs.
+// then Kaolu Player's own page on a computer: scripts/check-desk-layout.mjs.
 say('• Mise en page (téléphone, bureau)');
 for (const script of ['scripts/check-phone-layout.mjs', 'scripts/check-desk-layout.mjs']) {
-    const layout = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
+    const layout = spawnSync(process.execPath, [script], { cwd: root, env: childEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
     const layoutLines = (layout.stdout || '').trim().split('\n');
     if (layout.status !== 0) fail('mise en page :\n' + (layoutLines.filter((l) => /FAIL|^ {7}|✗/.test(l)).join('\n') || (layout.error && layout.error.message) || layout.stderr));
     say('  ' + layoutLines.pop());
@@ -171,7 +181,7 @@ const home = process.env.USERPROFILE || process.env.HOME || '';
 // and the child would get the old one. One PATH, with Rust first, without
 // a stray quote some Windows PATHs carry.
 const basePath = String(process.env.Path || process.env.PATH || '').replace(/"/g, '');
-const withRust = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
+const withRust = Object.fromEntries(Object.entries(childEnv).filter(([k]) => k.toUpperCase() !== 'PATH'));
 withRust.PATH = `${path.join(home, '.cargo', 'bin')}${path.delimiter}${basePath}`;
 withRust.RELEASE_NOTES = notes;
 const results = {};
@@ -199,7 +209,7 @@ function toMac(dir) {
     const there = `git fetch -q ~/${name} main && git merge -q --ff-only FETCH_HEAD; s=$?; rm -f ~/${name}; [ $s = 0 ] || { echo "✗ ${dir} ne passe pas à ${head.slice(0, 7)} (merge --ff-only)"; exit 2; }`;
     const mac = macHost();
     if (dryRun) { say(`  (à blanc) git bundle de ${head.slice(0, 7)} → ${mac}:${name}`); return there; }
-    const q = spawnSync('ssh', ['-o', 'ConnectTimeout=15', mac, `cd ${dir} && git rev-parse HEAD && git branch --show-current`], { encoding: 'utf8', timeout: 60000 });
+    const q = spawnSync('ssh', ['-o', 'ConnectTimeout=15', mac, `cd ${dir} && git rev-parse HEAD && git branch --show-current`], { encoding: 'utf8', env: childEnv, timeout: 60000 });
     const [base, branch] = (q.stdout || '').trim().split(/\s+/);
     if (q.status !== 0 || !/^[0-9a-f]{40}$/.test(base || '')) throw new Error(`le Mac ne dit pas où en est ${dir} : ${(q.stderr || '').trim()}`);
     if (branch !== 'main') throw new Error(`${dir} est sur la branche ${branch || '(détachée)'}, pas sur main`);
@@ -209,7 +219,7 @@ function toMac(dir) {
     const b = git('bundle', 'create', '-q', file, 'main', `^${base}`);
     if (b.status) throw new Error('git bundle : ' + b.stderr.trim());
     // A bare name from the temp folder: scp would read "C:" as a host.
-    const c = spawnSync('scp', ['-q', '-o', 'ConnectTimeout=15', name, `${mac}:${name}`], { cwd: os.tmpdir(), encoding: 'utf8', timeout: 300000 });
+    const c = spawnSync('scp', ['-q', '-o', 'ConnectTimeout=15', name, `${mac}:${name}`], { cwd: os.tmpdir(), encoding: 'utf8', env: childEnv, timeout: 300000 });
     fs.rmSync(file, { force: true });
     if (c.status !== 0) throw new Error('scp du bundle : ' + (c.stderr || c.error?.message || '').trim());
     say(`  ${dir} : ${base.slice(0, 7)} → ${head.slice(0, 7)} (bundle)`);
@@ -228,13 +238,10 @@ const steps = {
         return r.status === 0 && (dryRun || /construit/.test(r.out));
     },
     android: () => {
-        // adb's server started here first, holding nothing of the step's: none
-        // of the step's adb calls then starts one (the workaround of 0.2.20).
-        if (!dryRun) startAdbServer();
         const r = ps(`Set-Location '${root}'; . .\\scripts\\android-env.ps1; node scripts/release-android.mjs`);
         // Gradle rewrites its wrapper's line endings: back as committed.
         if (!dryRun) git('checkout', '--', 'src-tauri/gen/android/gradlew');
-        return r.status === 0;
+        return r.status === 0 && (dryRun || /construit/.test(r.out));
     },
     ios: () => {
         // The Mac's checkout: the plists the build stamps go back first.
@@ -291,6 +298,6 @@ for (const p of only) {
 
 say(`\nKaona ${version} :`);
 for (const p of only) say(`  ${results[p] === 'ok' ? '✓' : '✗'} ${p}${results[p] === 'ok' ? '' : ' — ' + results[p] + (dryRun ? '' : ` (journal : ${logOf(p)})`)}`);
-const toSign = ['windows', 'macos', 'linux'].filter((p) => results[p] === 'ok');
+const toSign = ['windows', 'android', 'macos', 'linux'].filter((p) => results[p] === 'ok');
 if (toSign.length && !dryRun) say(`\nConstruits, pas publiés : ${toSign.join(', ')}. Signer et envoyer chaque fichier avec la commande « --artifact= » affichée plus haut (RELEASE_NOTES : « ${notes} »).`);
 process.exit(Object.values(results).every((r) => r === 'ok') ? 0 : 1);

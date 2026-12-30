@@ -1936,9 +1936,9 @@ object KaonaVideoPlayer {
             fun done(error: String) = report("window.__kaonaUpdateDone && window.__kaonaUpdateDone(${JSONObject.quote(error)})")
             // Seul le serveur de mises à jour de Kaona est accepté.
             if (UPDATE_PREFIX.isEmpty() || !url.startsWith(UPDATE_PREFIX)) return done("adresse de mise à jour refusée")
-            // Kaona Player (Google TV) : le cadre Vidéo croit être Kaona Video et lui trouvait une mise à jour ; Kaona
+            // Kaolu Player (Google TV) : le cadre Vidéo croit être Kaona Video et lui trouvait une mise à jour ; Kaona
             // Player se met à jour à part (étape TV5), jamais en installant l'appli Kaona Video.
-            if (act.packageName != "fr.lucasmoreau.kaona.video.android") return done("Kaona Player se met à jour à part")
+            if (act.packageName != "fr.lucasmoreau.kaona.video.android") return done("Kaolu Player se met à jour à part")
             Thread {
                 try {
                     val dir = File(act.cacheDir, "updates").apply { mkdirs() }
@@ -2187,12 +2187,11 @@ object KaonaVideoPlayer {
         }
 
         // « Écouter sur… » (AudioShare.kt) : le son part sur un autre appareil du réseau local.
-        // Rend « ip:port » du flux de position, ou « » si le réseau local est introuvable.
+        // Rend « ip:port/sync/<jeton> » du flux de position, ou « » si le réseau local est introuvable.
         @JavascriptInterface
         fun startAudioShare(delayMs: Int): String {
             AudioShare.setDelay(delayMs)
-            val where = AudioShare.start { exoPlayer }
-            return if (where.startsWith(":")) "" else where
+            return AudioShare.start { exoPlayer }
         }
 
         @JavascriptInterface
@@ -2207,6 +2206,10 @@ object KaonaVideoPlayer {
 
         @JavascriptInterface
         fun isAudioShared(): Boolean = AudioShare.active
+
+        // Un appareil suit la lecture et joue le son.
+        @JavascriptInterface
+        fun isAudioShareFollowed(): Boolean = AudioShare.followed
 
         @JavascriptInterface
         fun getAudioShareOutputs(): String = AudioShare.peerOutputs

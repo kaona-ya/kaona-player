@@ -1,4 +1,4 @@
-# Kaona Player — consignes pour les contributeurs
+# Kaolu Player — consignes pour les contributeurs
 
 Lecteur de musique : fichiers locaux, serveurs Subsonic et Jellyfin, catalogue
 Uppwind, SoundCloud. Un seul frontend web (Vite, modules ES, sans framework),
@@ -45,6 +45,9 @@ vit dans `video/` (son propre `package.json`, ses tests et ses dépendances).
   identifiants d'application publiés (`fr.lucasmoreau.kaona.player` et, pour la
   vidéo, `fr.lucasmoreau.kaona.video`), les schémas d'URL (`kaona://`,
   `kaona-video://`), les clés de réglages et les noms de bases existants.
+- **Le nom de la marque et de l'appli** : `player/brand.js` (pages, copié dans
+  `video/src/app/brand.js`) et `src-tauri/src/brand.rs` (natif) ; `check-brand.mjs`
+  y compare les fichiers de Tauri, d'Xcode, d'Android et les 15 langues.
 - Pas de secret dans le dépôt : les clés de signature et jetons de publication
   passent par l'environnement ou par les secrets du workflow CI.
 - **Licence GPL 3** : `LICENSE`, `NOTICE` et les textes de `licenses/` partent avec
@@ -56,6 +59,7 @@ vit dans `video/` (son propre `package.json`, ses tests et ses dépendances).
 ## Vérifier avant de proposer un changement
 
 ```bash
+npm run verify        # avant chaque pull request : check, check:player, check:video et gitleaks, comme la CI
 npm run check         # tests sans Tauri : règle d'écoute, sources, base locale, bibliothèque…
 npm run build         # la version web doit construire
 npm run check:layout  # après un changement de CSS : téléphone et bureau (Chrome ou Edge sans tête)

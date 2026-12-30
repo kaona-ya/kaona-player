@@ -133,7 +133,7 @@ dialog.sheet:has(.sheet__list) .sheet__item { gap: 12px; padding: 8px 10px; }
 .pl-edit__area { min-height: 96px; resize: none; line-height: 1.45; scrollbar-width: none; }
 .pl-edit__area::-webkit-scrollbar { display: none; }
 .pl-edit__acts { display: flex; justify-content: flex-end; gap: 10px; }
-.pl-edit .pl-edit__btn { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font-size: 13px; }
+.pl-edit .pl-edit__btn.pl-edit__btn { padding: 0 16px; height: 34px; min-height: 34px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--k-fg); font-size: 13px; }
 .pl-edit .pl-edit__btn:hover, .pl-edit .pl-edit__btn:focus-visible { background: rgba(255, 255, 255, .12); }
 .pl-edit .pl-edit__btn--ok { border-color: transparent; background: color-mix(in srgb, var(--k-accent) 78%, transparent); color: #0b0c10; font-weight: 600; }
 .pl-edit .pl-edit__btn--ok:hover, .pl-edit .pl-edit__btn--ok:focus-visible { background: var(--k-accent); }
@@ -217,7 +217,7 @@ dialog.collab-modal::backdrop { background: transparent; -webkit-backdrop-filter
    name in proportion. ----- */
 .k-czoom__card.k-czoom__card--round { border-radius: 50%; }
 .k-czoom__card--round .k-czoom__img { object-position: center 30%; }
-.k-czoom__img.k-czoom__drawn { display: flex; align-items: flex-end; padding: 32px; box-sizing: border-box; font-size: 46px; aspect-ratio: auto; border-radius: 0; }
+.k-czoom__img.k-czoom__drawn { border-radius: 0; }
 
 /* ----- A row's source (views.js sourcePill, Lucas, 20 Nov.): its logo alone after the title, no box. ----- */
 .row__pill.row__pill--logo { height: auto; padding: 0; border: 0; opacity: .75; }

@@ -1,0 +1,58 @@
+/* Kaona Sons, le bloc de reglages 1.4.0 : les sons un par un (kaona-sons-reglages.js avec les collections).
+   A charger apres kaona-motion.css, qui porte deja les lignes .ksons*. Tout est translucide et part de currentColor ;
+   l'appli peut poser --ksons-dim, --ksons-gap et --kaona-accent. */
+.ksons__rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; }
+.ksons__rang--collection { flex-wrap: wrap; }
+.ksons__rang .ksons__texte { cursor: default; }
+.ksons [hidden] { display: none !important; }
+.ksons__volume { width: min(220px, 55%); margin: 0; accent-color: var(--ktg-on, var(--kaona-accent, currentColor)); cursor: pointer; }
+
+.ksons__seg { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 0 1 auto; padding: 3px; border-radius: 12px;
+    background: color-mix(in srgb, currentColor 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 9%, transparent); }
+.ksons__bulle { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 3); border-radius: 9px; pointer-events: none;
+    background: color-mix(in srgb, currentColor 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+    transition: transform 260ms cubic-bezier(0.3, 1.25, 0.5, 1), opacity 120ms ease; }
+.ksons__seg[data-rang="1"] .ksons__bulle { transform: translateX(100%); }
+.ksons__seg[data-rang="2"] .ksons__bulle { transform: translateX(200%); }
+.ksons__seg[data-rang="-1"] .ksons__bulle { opacity: 0; }
+[dir="rtl"] .ksons__bulle { left: auto; right: 3px; }
+[dir="rtl"] .ksons__seg[data-rang="1"] .ksons__bulle { transform: translateX(-100%); }
+[dir="rtl"] .ksons__seg[data-rang="2"] .ksons__bulle { transform: translateX(-200%); }
+.ksons :is(.ksons__part, .ksons__regler, .ksons__choix, .ksons__ecouter, .ksons__option) { box-sizing: border-box; appearance: none; margin: 0; border: 0; background: none; box-shadow: none;
+    color: inherit; font: inherit; line-height: 1.3; letter-spacing: inherit; text-transform: none; cursor: pointer; }
+.ksons .ksons__part { position: relative; min-height: 32px; padding: 4px 13px; border-radius: 9px; opacity: 0.72; }
+.ksons__part[aria-pressed="true"], .ksons__part:hover { opacity: 1; }
+
+.ksons__ligne > .ksons__texte { flex: 1 1 auto; }
+.ksons .ksons__regler { display: flex; align-items: center; gap: 5px; flex: none; min-height: 32px; padding: 4px 9px; border-radius: 9px; font-size: 0.92em;
+    color: var(--ksons-dim, color-mix(in srgb, currentColor 62%, transparent)); }
+.ksons :is(.ksons__regler, .ksons__choix, .ksons__ecouter):hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.ksons__icone { width: 14px; height: 14px; flex: none; }
+.ksons__icone--bas { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 180ms ease; }
+.ksons__icone--jouer { fill: currentColor; }
+[aria-expanded="true"] > .ksons__icone--bas { transform: rotate(180deg); }
+
+.ksons__sons { display: flex; flex-direction: column; padding-inline-start: 12px; margin-inline-start: 2px;
+    border-inline-start: 1px solid color-mix(in srgb, currentColor 11%, transparent); }
+.ksons__sonligne { display: flex; align-items: center; gap: 6px; min-height: 38px; }
+.ksons .ksons__choix { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 8px; border-radius: 9px; text-align: start; }
+.ksons__choix .ksons__titre { flex: 1 1 auto; min-width: 0; }
+.ksons__choix .ksons__desc { flex: none; max-width: 50%; overflow-wrap: break-word; text-align: end; }
+.ksons .ksons__ecouter { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; }
+.ksons__sonligne > .ktoggle, .ksons__sonligne > input { flex: none; margin-inline-start: 4px; }
+
+.ksons__options { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px 8px; }
+.ksons .ksons__option { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 9px; font-size: 0.94em; overflow-wrap: anywhere;
+    background: color-mix(in srgb, currentColor 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent); }
+.ksons .ksons__option:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.ksons .ksons__option[aria-pressed="true"] { background: color-mix(in srgb, var(--ktg-on, var(--kaona-accent, currentColor)) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ktg-on, var(--kaona-accent, currentColor)) 55%, transparent); }
+.ksons__fichier { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ksons__option--fichier { position: relative; }
+.ksons__info { flex: 1 0 100%; margin: 2px 0 0; }
+.ksons__info.is-rate { color: inherit; font-weight: 500; }
+.ksons .ksons__origine { align-self: flex-start; margin-top: 6px; }
+.ksons button:not(.ktoggle):focus-visible, .ksons__option--fichier:focus-within { outline: 2px solid var(--ktg-on, var(--kaona-accent, currentColor)); outline-offset: 1px; }
+
+:is(.kaona-calm, .kaona-lite, [data-perf="low"]) :is(.ksons__bulle, .ksons__icone--bas) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ksons__bulle, .ksons__icone--bas { transition: none; } }

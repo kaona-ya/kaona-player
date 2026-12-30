@@ -1,0 +1,173 @@
+/* Réglages on Kaolu Player's sheet (settings-sheet.js): one page of cards, and the wheel (wheel.js). */
+html.k-sheet:not(#_) .page--sheet { width: min(912px, 100%); max-width: none; margin: 0 auto; padding: 4px 0 10px; }
+.page--sources .page__crumb { display: inline-flex; align-items: center; gap: 5px; height: 28px; margin: 0 0 2px -7px; padding: 0 10px 0 5px; border: 0; border-radius: 9px; background: none; color: var(--ks-muted); font: inherit; font-size: 13px; font-weight: 500; line-height: 20px; cursor: pointer; transition: color .18s, background .18s; }
+.page--sources .page__crumb:is(:hover, :focus-visible) { background: rgba(var(--ks-ink), .06); color: var(--ks-fg); }
+.page--sources .page__crumb .kset__ico { color: inherit; }
+html[dir="rtl"] .page--sources .page__crumb .kset__ico svg { transform: scaleX(-1); }
+html.k-sheet:not(#_) .page--sources { width: min(912px, 100%); max-width: none; margin: 0 auto; padding: 4px 0 24px; }
+html.k-sheet:not(#_) .page--sources > .page__head { margin: 0 0 4px; }
+html.k-sheet:not(#_) .page--sources > .section { margin: 0; }
+html.k-sheet:not(#_) .page--sources .kset__card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px; }
+html.k-sheet:not(#_) .page--sources .kset__card > * { margin: 0 !important; }
+html.k-sheet:not(#_) .page--sources .kset__card p.muted { font-size: 12.5px; line-height: 18px; text-wrap: pretty; }
+html.k-sheet:not(#_) .page--sources .kset__card :is(.source, .form, .empty) { background: rgba(var(--ks-ink), .03); border-color: var(--ks-line); }
+html.k-sheet:not(#_) .page--sheet .page__head { margin: 0; }
+html.k-sheet:not(#_) .page--sheet .page__head :is(.page__actions):empty { display: none; }
+html.k-sheet:not(#_) .page--sheet .page__head .page__actions { margin-inline-start: auto; }
+html.k-sheet:not(#_) .page--sheet .kset__sources { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; height: 34px; padding: 0 13px; border: 0; border-radius: 12px; font-size: 13px; font-weight: 500; line-height: 20px; color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge); }
+html.k-sheet:not(#_) .page--sheet .kset__sources:hover { background: var(--ks-glass-on); }
+.kp-set-head[hidden] { display: none !important; }
+.kset { font-size: 14px; line-height: 20px; }
+.kset__h { display: flex; align-items: center; gap: 9px; margin: 26px 0 10px 2px; font-size: 15px; font-weight: 600; line-height: 22px; letter-spacing: -.01em; color: var(--ks-fg); }
+.kset__ico { display: grid; place-items: center; flex: none; color: var(--ks-acc); }
+.kset__ico svg { display: block; }
+.kset__card { margin: 0 0 10px; padding: 4px 18px; border-radius: 16px; background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); }
+.kset__card[hidden] { display: none; }
+.kset__cap { margin: 0; padding: 12px 0 6px; color: var(--ks-muted); font-size: 12px; font-weight: 500; line-height: 18px; }
+
+/* A line: 56 px at least, a hair above it. */
+.kset .kset__row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 56px; margin: 0; padding: 9px 0; border: 0; border-top: 1px solid var(--ks-line); color: var(--ks-fg); }
+.kset :is(.kset__card, .kset__in, .kset__sec, .kset__menus) > .kset__row:first-child, .kset__card > .kset__two:first-child > .kset__row:nth-child(-n+2) { border-top: 0; }
+.kset__card > .kset__cap + .kset__two > .kset__row:nth-child(-n+2) { border-top: 1px solid var(--ks-line); }
+.kset__menus > .kset__row:first-child { border-top: 1px solid var(--ks-line); }
+.kset__row--check { cursor: pointer; }
+.kset__row.is-disabled { opacity: .6; }
+.kset__txt { min-width: 0; }
+.kset__txt b { display: block; font-size: 13.5px; font-weight: 550; line-height: 18px; }
+.kset__txt :is(small, .kset__note) { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--ks-dim); text-wrap: pretty; }
+.kset__ctl { display: flex; align-items: center; gap: 8px; flex: none; max-width: 70%; }
+.kset__two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; }
+.kset__two > .kset__raw { grid-column: 1 / -1; }
+.kset__two + *, .kset__fold { border-top: 1px solid var(--ks-line); }
+.kset__card > .kset__fold:first-child { border-top: 0; }
+.kset .kset__row .btn-styles { margin: 0; flex-wrap: nowrap; }
+.kset .kring { --kring-size: 40px !important; }
+
+html.k-sheet:not(#_) .kset .ktoggle { --ktg-w: 38px; --ktg-h: 22px; --ktg-off: rgba(var(--ks-ink), .22); --ktg-on: color-mix(in srgb, var(--ks-acc) 72%, transparent); }
+html.k-sheet:not(#_) .kset .ktoggle__knob { left: 3px; top: 3px; width: 16px; height: 16px; }
+html[dir="rtl"].k-sheet:not(#_) .kset .ktoggle__knob { left: auto; right: 3px; }
+.kset__row--check { user-select: none; }
+.kset .updates { margin-top: 0; padding-top: 6px; border-top: 0; }
+
+/* A fold. */
+.kset__fold > summary { list-style: none; cursor: pointer; border-radius: 12px; }
+.kset__fold > summary::-webkit-details-marker { display: none; }
+.kset__fold > summary:focus-visible { outline: 2px solid var(--ks-acc); outline-offset: 2px; }
+.kset .kset__fold > summary > .kset__row { border-top: 0; }
+.kset__fold > summary > .kset__row::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 15px 4px 0; border: solid var(--ks-dim); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .3s var(--ks-ease); }
+.kset__fold[open] > summary > .kset__row::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.kset__in { padding: 0 0 10px 16px; }
+.kset .kset__in .kset__row { min-height: 44px; padding: 5px 0; }
+.kset .kset__in .kset__txt b { color: var(--ks-muted); font-weight: 500; }
+.kset__in .kset__raw { margin: 6px 0; }
+.kset__in p.kset__raw { color: var(--ks-dim); font-size: 12px; line-height: 17px; }
+.kset__sec { margin: 0; padding: 0; }
+
+/* What is pressed: 34 px, no glass over a card. */
+html.k-sheet:not(#_) .kset .btn:not(.btn-style):not(.chip) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; height: 34px; padding: 0 13px; border: 0; border-radius: 12px; font-size: 13px; font-weight: 500; line-height: 20px; white-space: nowrap;
+    color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .18s;
+}
+html.k-sheet:not(#_) .kset .btn:not(.btn-style):not(.chip):hover:not(:disabled) { background: var(--ks-glass-on); }
+html.k-sheet:not(#_) .kset .kset__acts .btn.btn--danger { color: #ff9b9b; }
+html.k-sheet[data-theme="light"]:not(#_) .kset .kset__acts .btn.btn--danger { color: #b3261e; }
+html.k-sheet:not(#_) .kset .select, html.k-sheet:not(#_) .kset .kselect__btn { height: 34px; border-radius: 12px; }
+
+/* What is typed. */
+html.k-sheet:not(#_) .kset :is(input[type="text"], input[type="password"], input[type="search"], input[type="url"], input:not([type])) {
+    height: 34px; min-width: 0; padding: 0 12px; border: 0; border-radius: 12px; color: var(--ks-fg); background: rgba(var(--ks-ink), .06); box-shadow: inset 0 0 0 1px var(--ks-line); font: inherit; font-size: 13px;
+}
+.kset__in .kset__raw.form__row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; }
+
+/* The account (settings-sheet.js accountCards). Signed out, its form without a card. */
+.kset .section--profile > .form { padding: 12px 0; border: 0; background: none; box-shadow: none; }
+.kset .set-acct { margin: 0; padding: 14px 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.kset .set-acct__av { width: 48px; height: 48px; }
+.kset .set-acct__name { font-size: 15px; font-weight: 600; line-height: 20px; }
+.kset :is(.set-acct__handle, .set-acct__mail) { font-size: 12.5px; line-height: 17px; }
+.kset__card--me > * + * { border-top: 1px solid var(--ks-line); }
+.kset__card--me .kv { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 11px 0; font-size: 12.5px; line-height: 18px; }
+.kset__card--me .kv dt { color: var(--ks-dim); }
+.kset__card--me .kv dd { margin: 0 18px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kset .kaccess-note { justify-content: space-between; flex-wrap: nowrap; gap: 24px; margin: 0; padding: 13px 0; }
+.kset .kaccess-note p { flex: 0 1 56ch; font-size: 12.5px; line-height: 18px; color: var(--ks-muted); text-wrap: pretty; }
+.kset .kaccess-note .btn { flex: none; }
+.kset__acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 13px 0 14px; }
+html.k-sheet:not(#_) .kset__acts > .btn--danger { margin-inline-start: auto; }
+html.k-sheet:not(#_) .kset__card--me > .form { max-width: none; margin: 0 !important; padding: 14px 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* His devices, two by two, and the people he blocked: the name and its note, what is done with all of them at the end. */
+.kset .kinbox-blocked { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; margin: 0; padding: 14px 0; }
+.kset .kinbox-blocked__title { margin: 0; font-size: 13.5px; font-weight: 550; line-height: 18px; }
+.kset .kinbox-blocked > p { grid-column: 1; margin: 2px 0 0 !important; font-size: 12px !important; line-height: 16px; color: var(--ks-dim); text-wrap: pretty; }
+.kset .kinbox-blocked__list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.kset .kinbox-blocked > .kinbox-blocked__list { grid-column: 1 / -1; margin-top: 12px; }
+.kset .kinbox-blocked__list > :is(p, .ksessions__others, .kaccess-note) { grid-column: 1 / -1; margin: 0; }
+.kset .kinbox-blocked > .kinbox-blocked__list.is-empty { display: block; grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 12.5px; color: var(--ks-dim); }
+.kset .ksessions__actions { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.kset .kinbox-blocked__row { gap: 12px; min-width: 0; min-height: 54px; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); }
+.kset .ksessions__ico { display: grid; place-items: center; flex: none; color: var(--ks-muted); }
+.kset .kinbox-blocked__row.is-here .ksessions__ico { color: var(--ks-acc); }
+.kset .kshare-person__txt { min-width: 0; }
+.kset .kshare-person__txt b { display: block; overflow: hidden; font-size: 13px; font-weight: 550; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.kset .kshare-person__txt small { display: block; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--ks-dim); text-overflow: ellipsis; white-space: nowrap; }
+html.k-sheet:not(#_) .kset .kinbox-blocked__row .btn.btn--mini:not(.chip) { height: 30px; min-height: 30px; padding: 0 11px; border-radius: 10px; font-size: 12.5px; }
+.kset .ksessions__sum { min-height: 38px; border-radius: 12px; background: none; box-shadow: none; color: var(--ks-muted); }
+.kset .ksessions__sum:hover { background: rgba(var(--ks-ink), .04); color: var(--ks-fg); }
+.kset .ksessions__n { margin-inline-start: 0; color: var(--ks-dim); }
+
+/* The shortcuts: the whole width, the keys and buttons at its end. */
+.kset .sc-list { max-width: none; margin: 0; }
+.kset .sc-row { min-height: 44px; border-color: var(--ks-line); }
+.kset .sc-new.kset__raw { margin: 12px 0 4px; }
+.kset .sc-sub.kset__raw { margin: 18px 0 2px; }
+
+/* The accents: 24 px, a ring around the one chosen. */
+.kset .theme-swatches { gap: 10px; flex-wrap: nowrap; }
+.kset .theme-swatch { width: 24px; height: 24px; border: 0; box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .16); }
+.kset .theme-swatch.is-on { transform: none; outline: 2px solid var(--ks-fg); outline-offset: 3px; box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .16); }
+.kset .theme-swatch--custom { margin-inline-start: 4px; }
+
+.kset__legal { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 2px 0; color: var(--ks-dim); font-size: 12px; line-height: 18px; }
+.kset__legal a { color: var(--ks-muted); text-decoration: underline; text-decoration-color: rgba(var(--ks-ink), .25); text-underline-offset: 3px; }
+.kset__legal a:hover { color: var(--ks-fg); }
+html.k-sheet:not(#_) .kset .btn.kset__bug { height: 38px; margin-top: 20px; padding: 0 16px; }
+
+/* ── The wheel ───────────────────────────────────────────────────────────────────────────────────── */
+.kwh-slot { position: relative; flex: none; width: 288px; height: 38px; }
+.kwh {
+    position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 38px; overflow: hidden; border-radius: 12px; outline: 0; cursor: pointer; user-select: none; touch-action: none; direction: ltr;
+    background: rgba(var(--ks-ink), .06); box-shadow: var(--ks-edge); transition: top .42s var(--ks-ease), height .42s var(--ks-ease), border-radius .42s var(--ks-ease), background .25s;
+}
+.kwh:hover { background: rgba(var(--ks-ink), .09); }
+.kwh:focus-visible { box-shadow: inset 0 0 0 2px var(--ks-acc); }
+.kwh.is-over { z-index: 19; }
+.kwh.is-open {
+    z-index: 20; top: var(--top); height: 264px; border-radius: 18px; cursor: grab; background: var(--ks-menu);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5); box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .1), 0 22px 46px -14px rgba(0, 0, 0, .55);
+}
+.kwh.is-drag { cursor: grabbing; }
+.kwh__fade { position: absolute; inset: 0; }
+.is-open > .kwh__fade { -webkit-mask-image: linear-gradient(transparent 0, #000 15%, #000 85%, transparent); mask-image: linear-gradient(transparent 0, #000 15%, #000 85%, transparent); }
+.kwh__mid { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
+.kwh__hl { position: absolute; left: 44px; right: 10px; top: -20px; height: 40px; border-radius: 10px; background: rgba(var(--ks-ink), .09); opacity: 0; transform: scaleX(.94); transition: opacity .25s, transform .42s var(--ks-ease); }
+.is-open .kwh__hl { opacity: 1; transform: none; }
+.kwh__arrow { position: absolute; left: 14px; top: -5px; border: 5px solid transparent; border-left: 7px solid var(--ks-acc); border-right: 0; }
+.kwh__dial { position: absolute; left: 0; top: 0; overflow: visible; opacity: 0; transition: opacity .3s; color: var(--ks-fg); }
+.is-open .kwh__dial { opacity: 1; }
+.kwh__dial path { stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-opacity: .28; }
+.kwh__dial path.is-main { stroke-opacity: .55; }
+.kwh__it { position: absolute; left: 0; right: 0; top: -24px; display: flex; align-items: center; gap: 11px; box-sizing: border-box; height: 48px; padding: 0 14px 0 56px; color: var(--ks-fg); font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; will-change: transform, opacity; }
+.kwh__it em { color: var(--ks-dim); font-size: 12px; font-style: normal; font-weight: 400; }
+.kwh__art { display: grid; place-items: center; flex: none; width: 24px; height: 16px; color: var(--ks-acc); }
+.kwh__art svg { display: block; border-radius: 3px; }
+.kwh__art--theme { border-radius: 3px; background: radial-gradient(circle at 82% 112%, var(--kwh-acc) 0, transparent 68%), var(--kwh-bg); box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .16); }
+.kwh:not(.is-open) .kwh__it { transition: opacity .2s, transform .42s var(--ks-ease); }
+.kwh:not(.is-open) .kwh__it:not(.is-cur) { opacity: 0 !important; }
+.kwh:not(.is-open) .kwh__it.is-cur { transform: translate(-20px, 0) !important; }
+
+@media (max-width: 860px) {
+    .kset__two { grid-template-columns: minmax(0, 1fr); }
+    .kset__card > .kset__two:first-child > .kset__row:nth-child(2) { border-top: 1px solid var(--ks-line); }
+}
+@media (prefers-reduced-motion: reduce) { .kwh, .kwh *, .kset__fold > summary > .kset__row::after { transition: none !important; } }

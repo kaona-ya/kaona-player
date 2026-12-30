@@ -12,7 +12,7 @@
 // sur place, jamais refaite pour un chiffre : le défilement reste) ; pendant la construction du moteur, aucun
 // filtre (lecture normale), puis RIFE se pose tout seul ; jamais MVTools sur une source 4K ; une carte graphique
 // occupée (chutes de plus de 5 s) est dite clairement.
-// L'option serveur n'apparaît que pour un film du Jellyfin relié : le serveur qui a ouvert le profil Kaona ID
+// L'option serveur n'apparaît que pour un film du Jellyfin relié : le serveur qui a ouvert le profil Kaolu Account
 // (kaona-api refuse à la connexion tout autre ServerId), ou, en second signe, l'adresse du Jellyfin par défaut
 // (DEFAULT_JELLYFIN_URL, donnée par la construction ; sans elle, pas de second signe).
 // Jamais pour un fichier local, un film hors ligne ou un autre serveur.
@@ -132,7 +132,7 @@ export function hostOf(url) {
 }
 
 /**
- * Le film vient-il du Jellyfin relié ? `linked` : le profil Kaona ID ouvert par un serveur Jellyfin
+ * Le film vient-il du Jellyfin relié ? `linked` : le profil Kaolu Account ouvert par un serveur Jellyfin
  * (kaona.jellyfin() : `serverId` = son ServerId, `localServerId` = son nom dans l'app). L'adresse du serveur
  * (le Jellyfin par défaut, SMOOTH_HOST ; `nasHost` pour un autre) n'est qu'un second signe : le lecteur réseau se joint aussi
  * par d'autres adresses. Sans nom d'hôte connu, ce second signe ne compte pas.
@@ -183,8 +183,8 @@ export function smoothOptions({ nas = false, local = '', localSoon = false } = {
     const loc = local || (localSoon ? 'soon' : '');
     const list = [];
     const localReady = loc === 'ready';
-    if (nas || localReady) list.push({ id: 'auto', label: 'Auto', disabled: false, note: localReady ? 'ce PC' : 'le serveur Kaona' });
-    if (nas) list.push({ id: 'nas', label: 'Serveur Kaona', disabled: false, note: `1080p, ${perSecond(60)}` });
+    if (nas || localReady) list.push({ id: 'auto', label: 'Auto', disabled: false, note: localReady ? 'ce PC' : 'le serveur Kaolu' });
+    if (nas) list.push({ id: 'nas', label: 'Serveur Kaolu', disabled: false, note: `1080p, ${perSecond(60)}` });
     if (loc && LOCAL_OPTION[loc]) {
         const { engine, ...option } = LOCAL_OPTION[loc];
         list.push({ id: 'local', ...option, ...(engine ? { note: `${engine}, ${perSecond(60)}` } : {}) });
@@ -496,7 +496,7 @@ export const SMOOTH_ERROR_TEXT = Object.freeze({
     'fichier-absent': 'Le serveur ne trouve pas le fichier de ce film : lecture normale.',
     audio: 'Le son de ce film ne passe pas sur cet appareil en mode fluide : lecture normale.',
     refuse: 'Mode fluide refusé pour ce film. Lecture normale.',
-    injoignable: 'Kaona ID injoignable : lecture normale.',
+    injoignable: 'Compte Kaolu injoignable : lecture normale.',
     lent: 'Le serveur prépare trop lentement : lecture normale.',
     flux: 'Le flux du mode fluide ne se lit pas : lecture normale.',
     arret: 'Le serveur a arrêté le mode fluide : lecture normale.',
@@ -1627,7 +1627,7 @@ export function createSmooth(deps) {
         const kind = smoothErrorKind(err);
         if (kind === 'absent') serviceMissing = true;
         lastIssue = { itemId: c.s.itemId, kind };
-        // 404 : sans bruit. Kaona ID injoignable : dit seulement si on vient de le demander.
+        // 404 : sans bruit. Kaolu Account injoignable : dit seulement si on vient de le demander.
         const quiet = kind === 'absent' || (kind === 'injoignable' && !manual);
         await leave(c, quiet ? '' : SMOOTH_ERROR_TEXT[kind] || SMOOTH_ERROR_TEXT.autre);
     }

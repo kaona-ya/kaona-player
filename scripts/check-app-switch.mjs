@@ -150,12 +150,12 @@ export async function appSwitchTests(test) {
         const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
         const [rust, links] = [read('src-tauri/src/app_switch.rs'), read('src-tauri/src/open_url.rs')];
         for (const word of ['w!("Kaona.Pont")', 'w!("Kaona.Pont.dev")', '"kaona-video"', 'HWND_BROADCAST', 'const ME: usize = 1', 'const PLAYING: isize = 1', 'const SHOWN: isize = 2']) assert.ok(rust.includes(word), `app_switch.rs has ${word}`);
-        assert.ok(links.includes('"kaona://bascule"'), 'open_url.rs keeps the link from the page');
-        // The corner both apps share (Lucas, 12 nov.): « Kaona Player », the orb at 28 px, the name at 12.5 px.
+        assert.ok(links.includes('after_scheme(link).is_some_and(|rest| rest.starts_with("bascule"))'), 'open_url.rs keeps the link from the page');
+        // The corner both apps share (Lucas, 12 nov.): « Kaolu Player », the orb at 28 px, the name at 12.5 px.
         const { PLAYER_NAME } = await import('../src/app/app-switch.js');
-        assert.equal(PLAYER_NAME, 'Kaona Player');
+        assert.equal(PLAYER_NAME, 'Kaolu Player');
         const [page, css] = [read('src/app/app.js'), read('src/theme.css')];
-        assert.ok(page.includes(String.raw`h('span', { class: 'brand__dot' }), h('span', { class: 'brand__name' }, PLAYER_NAME.replace(/\s*Player$/, '') + ' ', h('span', { class: 'brand__light' }, 'Player')))`), 'the sidebar says Kaona Player, « Player » light, a word space after « Kaona » (one run of text)');
+        assert.ok(page.includes(String.raw`h('span', { class: 'brand__dot' }), h('span', { class: 'brand__name' }, PLAYER_NAME.replace(/\s*Player$/, '') + ' ', h('span', { class: 'brand__light' }, 'Player')))`), 'the sidebar says Kaolu Player, « Player » light, a word space after « Kaona » (one run of text)');
         assert.ok(/\.brand \{[^}]*font-size: 12\.5px/.test(css) && /\.brand__dot \{ width: 28px; height: 28px;/.test(css), 'the sizes the contract gives');
     });
     await test('Musique | Vidéo: shown in two places (a phone’s bar, and its drawer behind), both are painted busy', () => withDom(async () => {

@@ -1,4 +1,4 @@
-// Sources that follow the Kaona ID (library.js followAccount): a name changed on
+// Sources that follow the Kaolu Account (library.js followAccount): a name changed on
 // one device reaches the others; a new address or a spare address is asked about
 // on each of them and used after a yes (acceptAddress, keepAddress); a source
 // removed on one device leaves the others; the same Jellyfin server at another

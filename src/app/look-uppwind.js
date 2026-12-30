@@ -98,7 +98,7 @@ export function setupUppwindLook({ bar, side = null, getPlayer, themes, platform
         if (track.cover) { img.src = track.cover; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
         el.querySelector('.lk-next__k').textContent = t('look.next');
         const title = el.querySelector('.lk-next__t');
-        title.replaceChildren(String(track.title || ''), track.artist ? h('small', null, ' — ' + track.artist) : '');
+        title.replaceChildren(String(track.title || ''), track.artist ? h('small', null, ' - ' + track.artist) : '');
         el.classList.add('is-on');
     }
 

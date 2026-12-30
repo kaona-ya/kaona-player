@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kaona Player's desktop and Windows icons, the same size as Kaona Music's and Kaona Video's.
+"""Kaolu Player's desktop and Windows icons, the same size as Kaona Music's and Kaona Video's.
 
 src-tauri/icons-player/app-icon.png (the master, 1024×1024) has a transparent margin around its rounded square
 (about 8 % of the width), so the icons made from it looked smaller than the other Kaona apps' in the taskbar
@@ -48,7 +48,7 @@ def main():
     for name, size in PNG_TARGETS.items():
         master.resize((size, size), Image.LANCZOS).save(ICONS / name, format="PNG")
     master.save(ICONS / "icon.ico", format="ICO", sizes=ICO_SIZES)
-    print("updated Kaona Player's desktop/Windows icons in", ICONS)
+    print("updated Kaolu Player's desktop/Windows icons in", ICONS)
 
 
 if __name__ == "__main__":

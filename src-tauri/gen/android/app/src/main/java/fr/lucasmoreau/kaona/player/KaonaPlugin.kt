@@ -189,7 +189,7 @@ class KaonaPlugin(private val activity: Activity) : Plugin(activity) {
       invoke.reject(why, "refused")
       return
     }
-    // The first time: Android's screen where the user lets Kaona Player install
+    // The first time: Android's screen where the user lets Kaolu Player install
     // apps; the installation goes on when they come back (installAllowed).
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
       startActivityForResult(
@@ -206,7 +206,7 @@ class KaonaPlugin(private val activity: Activity) : Plugin(activity) {
   @ActivityCallback
   private fun installAllowed(invoke: Invoke, result: ActivityResult) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
-      invoke.reject("Autorise Kaona Player à installer des applis, puis relance la mise à jour", "permission")
+      invoke.reject("Autorise Kaolu Player à installer des applis, puis relance la mise à jour", "permission")
       return
     }
     openInstaller(invoke, File(invoke.parseArgs(ApkArgs::class.java).path))

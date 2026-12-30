@@ -39,6 +39,7 @@ import moderation, { MOD_LANGS } from './strings/moderation.js';
 import access, { ACCESS_LANGS } from './strings/access.js';
 // The interface's look (Réglages › Apparence, 15 languages).
 import look, { LOOK_LANGS } from './strings/look.js';
+import { ACCOUNT_NAME } from '../config/brand.js';
 
 export const LANGS = ['fr', 'en', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh'];
 export const LANG_LABELS = {
@@ -125,6 +126,8 @@ function storeLocale(v) {
 
 /** The language shown now: a code in LANGS. */
 export const getLang = () => lang;
+/** The suite's account, as it is called in the page's language. */
+export const accountName = () => ACCOUNT_NAME[lang === 'fr' ? 'fr' : 'en'];
 /** What Réglages says: a code in LANGS or 'auto'. */
 export const getLangSetting = () => setting;
 

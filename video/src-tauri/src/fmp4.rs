@@ -9,7 +9,7 @@
 //!
 //! Le fichier va de `ftyp · moov · (styp · sidx · moof · mdat)…` à `ftyp · mdat · moov`.
 //!
-//! Ce module ne dépend de rien d'autre (il est copié tel quel dans Kaona Player). mkv2mp4.rs, son voisin,
+//! Ce module ne dépend de rien d'autre (il est copié tel quel dans Kaolu Player). mkv2mp4.rs, son voisin,
 //! se sert de ses boîtes et de ses tables d'échantillons (`mk`, `children`, `Track`, `sample_tables`).
 
 use std::fs::{File, OpenOptions};

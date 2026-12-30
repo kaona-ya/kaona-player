@@ -1,4 +1,4 @@
-// Kaona Player, cross recommendations (cross.js), the parts with no page nor
+// Kaolu Player, cross recommendations (cross.js), the parts with no page nor
 // library under them: which artists count as « listened to a lot », and which
 // album is a film's soundtrack. scripts/check-cross.mjs tries them.
 //

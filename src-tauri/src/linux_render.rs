@@ -1,4 +1,4 @@
-//! Kaona Player on Linux: Kaona Video's films drawn by mpv under the page.
+//! Kaolu Player on Linux: Kaona Video's films drawn by mpv under the page.
 //!
 //! libmpv cannot put its own window under WebKitGTK's page: GTK 3 draws the
 //! page in the toplevel window itself, so an X11 child window of mpv's
@@ -417,7 +417,7 @@ fn debug_layers(page: &gtk::Widget) {
     eprintln!("[kaona-test] film : page {} (opacité {})", if page.is_visible() { "visible" } else { "cachée" }, page.opacity());
 }
 
-/// Kaona Player at its start (lib.rs): the window's layers made now, before
+/// Kaolu Player at its start (lib.rs): the window's layers made now, before
 /// the page asks anything, so a film's first play only adds its area under it.
 pub fn prepare(app: &AppHandle) {
     let Some(window) = app.get_window("main") else { return };

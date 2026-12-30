@@ -5,7 +5,7 @@
 // song of passage, outside the library (an id « file:… » the host answers for,
 // like a song of « Écouter ensemble », host-common.js): no like, no listen
 // counted, gone at the next start. « Ajouter à ma musique » copies it into the
-// app's own folder (Files › Sur mon iPhone › Kaona Player), where it becomes a
+// app's own folder (Files › Sur mon iPhone › Kaolu Player), where it becomes a
 // local track like any other.
 
 import { hash } from './dom.js';

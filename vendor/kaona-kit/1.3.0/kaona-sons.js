@@ -1,4 +1,4 @@
-/* Kaona Sons 1.1.0 : les sons d'interface de la suite Kaona (1.1.0, 30 nov. 2026 : les types de sons, voir plus bas).
+/* Kaona Sons 1.2.0 : les sons d'interface de la suite Kaona (1.1.0, 30 nov. 2026 : les types de sons, voir plus bas).
    Origine : la bibliotheque des sons du site Uppwind (public/js/uw-sons.js, 26 nov. 2026), reprise telle quelle pour
    les huit produits Kaona. Memes recettes, memes niveaux ; seuls les noms changent (ids anglais, ids francais en alias).
 
@@ -34,6 +34,9 @@
      Un changement (couper, couperGroupe, ou un autre onglet) envoie l'evenement 'kaona-sons' sur globalThis
      (detail : { coupe, groupes }) : un bloc de reglages ouvert se remet a jour (kaona-sons-reglages.js).
 
+   1.2.0, les collections (fichier a part, facultatif : kaona-sons-collections.js) : une appli qui l'active joue ses propres
+     sons sous les memes ids, et l'utilisateur les regle un par un. Sans ce fichier, rien ne change ici.
+
    Ids : hover (grain), click (grain-double-lent), notify (perle-feutree), message (cloche), chime (carillon),
          done (valide), cancel (annule), error (refus), copy (copie), toggle-on (allume), toggle-off (eteint),
          open (ouvre), close (ferme), drop (goutte), shutter (declencheur).
@@ -48,9 +51,10 @@
     'use strict';
     const G = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this);
     if (G.KaonaSons) return;
-    const VERSION = '1.1.0';
+    const VERSION = '1.2.0';
     let pret = 0, ctx = null, sortie = null, bruitBuf = null, cible = null, dodo = 0, vol = 0.8, coupe = false;
     let decalage = null;   // rendu hors ligne : decalage fixe dans le bruit (sinon au hasard, 0 a 0,6 s)
+    let source = null;     // 1.2.0 : les collections (kaona-sons-collections.js), si l'appli les active
     const derniers = new Map();
     try { coupe = !!(G.localStorage && G.localStorage.getItem('kaona:sons') === 'off'); } catch (e) { /* pas de stockage */ }
 
@@ -95,10 +99,18 @@
         pret = ctx.currentTime + 0.15;
         return ctx;
     }
-    function reveiller() {
+    /* L'avance donnee a chaque son. La sortie audio calcule par blocs d'une dizaine de millisecondes : un son prevu trop
+       pres du present perd son attaque et part d'un coup, ce qui s'entend comme un claquement. Apres un reveil, le premier
+       bloc peut aussi etre suivi d'un trou : le son attend qu'il soit passe. */
+    function depart() {
+        return Math.max(ctx.currentTime + Math.max(0.04, 2 * (ctx.baseLatency || 0)), pret);
+    }
+    let eveil = 0;   // l'heure avant laquelle le contexte ne se rendort pas (un son importe peut durer 5 s)
+    function reveiller(duree) {
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         clearTimeout(dodo);
-        dodo = setTimeout(() => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 4000);
+        eveil = Math.max(eveil, Date.now() + Math.max(4000, (duree || 0) * 1000 + 1000));
+        dodo = setTimeout(() => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }, eveil - Date.now());
     }
 
     /* ── Les briques (Web Audio) ─────────────────────────────────────────────── */
@@ -112,6 +124,7 @@
     // l'enveloppe : monte en a secondes jusqu'au pic, puis s'eteint (exponentielle) en d secondes, et finit a zero
     function env(g, t, pic, a, d) {
         const p = Math.max(0.0002, pic);
+        g.gain.value = 0;   // un gain neuf vaut 1 : sans cela, un echantillon peut passer a plein volume juste avant t
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(p, t + a);
         g.gain.exponentialRampToValueAtTime(p * 0.001, t + a + d);
@@ -282,24 +295,29 @@
     function lancer(id, o, filtrer) {
         o = o || {};
         const s = trouver(id);
-        if (!s || coupe) return false;
-        if (filtrer) { const l = typesCoupes(); if (l.length && l.includes(GROUPE_DU_SON.get(s.id))) return false; }
+        // le son de la collection de l'appli : { niveau, duree, survol, propre, jouer(ctx, sortie, bruit, t) }, { muet } ou
+        // null (propre a l'appli : il ne suit plus le type du Kit, il a son interrupteur)
+        let c = null;
+        if (source && !coupe) { try { c = source(s ? s.id : norm(id), filtrer, o); } catch (e) { c = null; } }
+        if ((!s && !c) || coupe || (c && c.muet)) return false;
+        if (filtrer && s && !(c && c.propre)) { const l = typesCoupes(); if (l.length && l.includes(GROUPE_DU_SON.get(s.id))) return false; }
         const maintenant = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-        if (s.survol) {
+        if (c ? c.survol : s.survol) {
             if (maintenant - (derniers.get('survol') || -1e9) < 45) return false;
             derniers.set('survol', maintenant);
         }
         if (!contexte()) return false;
-        reveiller();
+        const duree = c ? c.duree : 1.5;
+        reveiller(duree);
         try {
             const g = ctx.createGain();
-            g.gain.value = (s.niveau || 1) * (o.volume == null ? 1 : Math.max(0, Math.min(1.5, +o.volume || 0)));
+            g.gain.value = (c ? c.niveau : s.niveau || 1) * (o.volume == null ? 1 : Math.max(0, Math.min(1.5, +o.volume || 0)));
             const p = o.pan && ctx.createStereoPanner ? ctx.createStereoPanner() : null;
             if (p) { p.pan.value = Math.max(-1, Math.min(1, +o.pan || 0)); g.connect(p); p.connect(sortie); } else g.connect(sortie);
-            cible = g;
-            s.j(Math.max(ctx.currentTime + 0.005, pret), B);
-            // les noeuds de ce son se defont quand il est fini (2 s couvrent le plus long)
-            setTimeout(() => { try { g.disconnect(); if (p) p.disconnect(); } catch (e) { /* deja */ } }, 2000);
+            if (c) c.jouer(ctx, g, bruitBuf, depart());
+            else { cible = g; s.j(depart(), B); }
+            // les noeuds de ce son se defont quand il est fini
+            setTimeout(() => { try { g.disconnect(); if (p) p.disconnect(); } catch (e) { /* deja */ } }, duree * 1000 + 500);
             return true;
         } catch (e) { return false; }
     }
@@ -311,9 +329,10 @@
        silence (chauffe), puis rend le son tel qu'on l'entend ensuite ; le tampon rendu commence au son. */
     function rendre(id, o) {
         o = o || {};
-        const s = trouver(id);
+        const c = o.son || null;   // un son de collection (kaona-sons-collections.js, _rendre)
+        const s = c ? null : trouver(id);
         const OAC = G.OfflineAudioContext || G.webkitOfflineAudioContext;
-        if (!s || !OAC) return Promise.reject(new Error('KaonaSons: ' + (s ? 'OfflineAudioContext absent' : 'son inconnu ' + id)));
+        if ((!s && !c) || !OAC) return Promise.reject(new Error('KaonaSons: ' + (s || c ? 'OfflineAudioContext absent' : 'son inconnu ' + id)));
         const sr = o.sampleRate || 48000, chauffe = o.chauffe == null ? 0.5 : Math.max(0, +o.chauffe || 0);
         const long = Math.ceil(sr * (o.duree || 2)), d0 = Math.round(chauffe * sr);
         const hors = new OAC(2, d0 + long, sr);
@@ -323,11 +342,11 @@
             sortie = chaine(hors);
             bruitBuf = bruitDe(hors);
             const g = hors.createGain();
-            g.gain.value = (s.niveau || 1) * (o.volume == null ? 1 : +o.volume);
+            g.gain.value = (c ? c.niveau : s.niveau || 1) * (o.volume == null ? 1 : +o.volume);
             g.connect(sortie);
             cible = g;
             decalage = o.decalage == null ? 0.3 : +o.decalage;
-            s.j(d0 / sr, B);
+            if (c) c.jouer(hors, g, bruitBuf, d0 / sr, decalage); else s.j(d0 / sr, B);
         } finally {
             ({ ctx, sortie, bruitBuf, cible, decalage } = avant);
         }
@@ -383,6 +402,9 @@
            drapeau existe : le kit filtre deja, et Flow ecraserait sinon jouerBrut par le jouer filtre (sa dictee suivrait
            alors les types). Avec le drapeau, son ancien code ne fait rien et ses sons de dictee passent par jouerBrut. */
         __groupFilter: true,
+        // 1.2.0 : kaona-sons-collections.js s'y branche ; il previent quand un reglage change
+        _source: (f) => { source = typeof f === 'function' ? f : null; },
+        _prevenir: prevenir,
         // pour render-sons.mjs et les essais : les recettes, et les briques composees sur un bruit / ton donnes
         _recettes: () => SONS.map((s) => ({ id: s.id, fr: s.fr, niveau: s.niveau || 1, survol: !!s.survol, j: s.j })),
         _briques: composer,

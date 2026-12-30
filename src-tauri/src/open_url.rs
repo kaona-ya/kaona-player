@@ -1,12 +1,12 @@
 //! Links and files that open Kaona on the desktop (Windows, macOS, Linux):
-//! `kaona://ensemble/<room>#<token>`, a friend's « Écouter ensemble »
+//! `kaoluplayer://ensemble/<room>#<token>` (or an older scheme, brand.rs), a friend's « Écouter ensemble »
 //! (together.js), and a song opened with Kaona (a double click in the
 //! Explorer or the Finder, « Ouvrir avec », drop.js plays it).
 //! The scheme and the audio types are declared in tauri.windows.conf.json,
 //! tauri.macos.conf.json and tauri.linux.conf.json (the installer registers
 //! them on Windows, the bundle's Info.plist on the Mac, the .deb's .desktop
 //! file on Linux; an AppImage registers the scheme itself at start), and in
-//! Kaona Player's tauri.player.*.conf.json: the main player takes them from
+//! Kaolu Player's tauri.player.*.conf.json: the main player takes them from
 //! Kaona Music (video.rs take_links on the Mac, linux.rs take_kaona_types).
 //!
 //! What started Kaona, or reached the one already open (macOS: an Apple
@@ -33,16 +33,21 @@ fn is_audio(path: &Path) -> bool {
         .is_some_and(|e| AUDIO.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// What follows the scheme of a link of ours; None for anything else.
+fn after_scheme(arg: &str) -> Option<&str> {
+    crate::brand::SCHEMES.iter().find_map(|s| arg.strip_prefix(s))
+}
+
 /// « Musique | Vidéo » (app_switch.rs, docs/PONT-MUSIQUE-VIDEO.md): Kaona asked
 /// to show itself where Kaona Video was. The window's business: the page
 /// never gets this link.
 pub fn is_switch(link: &str) -> bool {
-    link.starts_with("kaona://bascule")
+    after_scheme(link).is_some_and(|rest| rest.starts_with("bascule"))
 }
 
 /// A link kept as it is, a song as its path; anything else is dropped.
 fn wanted(arg: &str) -> Option<String> {
-    if arg.starts_with("kaona://") {
+    if after_scheme(arg).is_some() {
         return (!is_switch(arg)).then(|| arg.to_string());
     }
     let path = if arg.starts_with("file://") {
@@ -56,7 +61,7 @@ fn wanted(arg: &str) -> Option<String> {
 /// The songs among a launch's arguments (Windows, Linux): the links go
 /// through the deep-link plugin, which reads them itself.
 fn songs_of(args: impl IntoIterator<Item = String>) -> Vec<String> {
-    args.into_iter().filter(|a| !a.starts_with("kaona://")).filter_map(|a| wanted(&a)).collect()
+    args.into_iter().filter(|a| after_scheme(a).is_none()).filter_map(|a| wanted(&a)).collect()
 }
 
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
@@ -66,7 +71,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     #[cfg(target_os = "linux")]
     if std::env::var_os("APPIMAGE").is_some() {
         if let Err(e) = app.deep_link().register_all() {
-            eprintln!("[kaona] kaona:// : {e}");
+            eprintln!("[kaona] {} : {e}", crate::brand::SCHEMES.join(", "));
         }
     }
     if let Ok(Some(urls)) = app.deep_link().get_current() {
@@ -108,7 +113,7 @@ pub fn second_launch<R: Runtime>(app: &AppHandle<R>, argv: &[String]) -> bool {
 fn keep<R: Runtime>(app: &AppHandle<R>, urls: Vec<String>) {
     let urls: Vec<String> = urls.iter().filter_map(|u| wanted(u)).collect();
     // A song opened from the system: readable by the page (media_scope.rs).
-    for song in urls.iter().filter(|u| !u.starts_with("kaona://")) {
+    for song in urls.iter().filter(|u| after_scheme(u).is_none()) {
         crate::media_scope::allow_file(app, Path::new(song));
     }
     if !urls.is_empty() {
@@ -136,6 +141,12 @@ mod tests {
         std::fs::write(&text, b"").unwrap();
         let song_s = song.to_string_lossy().into_owned();
         assert_eq!(wanted("kaona://ensemble/a#b").as_deref(), Some("kaona://ensemble/a#b"));
+        for scheme in ["kaoluplayer", "kaoplayer"] {
+            let link = format!("{scheme}://ensemble/a#b");
+            assert_eq!(wanted(&link).as_deref(), Some(link.as_str()));
+            assert_eq!(wanted(&format!("{scheme}x://ensemble/a#b")), None);
+            assert_eq!(wanted(&format!("{scheme}://bascule?x=1")), None);
+        }
         assert_eq!(wanted(&song_s).as_deref(), Some(song_s.as_str()));
         let url = Url::from_file_path(&song).unwrap().to_string();
         assert_eq!(wanted(&url).as_deref(), Some(song_s.as_str()));
@@ -146,7 +157,7 @@ mod tests {
         assert!(is_switch("kaona://bascule?x=10&y=10&w=1280&h=820&max=0"));
         assert!(!is_switch("kaona://ensemble/a#b"));
         assert_eq!(wanted("kaona://bascule?x=10&y=10&w=1280&h=820&max=0"), None);
-        assert_eq!(songs_of(vec!["kaona://x".into(), song_s.clone(), "--autostart".into()]), vec![song_s]);
+        assert_eq!(songs_of(vec!["kaona://x".into(), "kaoplayer://x".into(), "kaoluplayer://x".into(), song_s.clone(), "--autostart".into()]), vec![song_s]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -102,8 +102,8 @@ export function homeCarousel(items, { go, play, haptic = () => {} }) {
     const bgs = [];
     const reloads = [];
     const cards = items.map((it) => {
-        // Until its covers come: the mix's own colours (mobile.css .art--mix-*).
-        const bg = h('div', { class: 'hero-card__bg' + (it.kind ? ` art--mix-${it.kind}` : ''), 'aria-hidden': 'true' });
+        // Until its covers come: the mix's own colours (mobile.css .mix-art).
+        const bg = h('div', { class: 'hero-card__bg' + (it.kind ? ` hero-card__bg--${it.kind}` : ''), 'aria-hidden': 'true' });
         bgs.push(bg);
         const card = h('article', {
             class: 'hero-card', role: 'button', tabindex: '0', 'aria-label': it.title,

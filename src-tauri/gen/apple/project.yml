@@ -77,8 +77,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleDisplayName: Kaona Player
-        # Kaona's 11 languages: iOS offers Réglages › Kaona Player › Langue (ios-lang.js). The list is
+        CFBundleDisplayName: Kaolu Player
+        # Kaona's 11 languages: iOS offers Réglages › Kaolu Player › Langue (ios-lang.js). The list is
         # Kaona Music's (src/app/i18n.js LANGS): the shell shows Music's language, Kaona Video's
         # screens are in French. A language listed here that Music has not would be chosen in iOS's
         # Réglages and written back by ios-lang.js at the next start.
@@ -102,14 +102,14 @@ targets:
         # The permission texts below are in English (App Review, and every language without its own); the French ones
         # are in kaona-app_iOS/fr.lproj/InfoPlist.strings.
         # Servers on the LAN (Jellyfin, Subsonic) and the dev server need it.
-        NSLocalNetworkUsageDescription: "Kaona Player connects to your own music and video servers on your local network."
+        NSLocalNetworkUsageDescription: "Kaolu Player connects to your own music and video servers on your local network."
         # Voice search (Recherche): asked once, the first time the microphone is used.
-        NSMicrophoneUsageDescription: "Kaona Player listens to your voice when you use voice search."
-        NSSpeechRecognitionUsageDescription: "Kaona Player turns your voice into text to search for a song, an album or a film."
+        NSMicrophoneUsageDescription: "Kaolu Player listens to your voice when you use voice search."
+        NSSpeechRecognitionUsageDescription: "Kaolu Player turns your voice into text to search for a song, an album or a film."
         # QR pairing for TV / remote connection in Kaona Video.
-        NSCameraUsageDescription: "Kaona Player scans the QR code shown on your TV or another device to connect it."
+        NSCameraUsageDescription: "Kaolu Player scans the QR code shown on your TV or another device to connect it."
         # « Suivre ma foulée » (KaonaStride, CMPedometer): asked when the mode is first turned on.
-        NSMotionUsageDescription: "Kaona Player reads your running cadence to match the music’s tempo to your stride."
+        NSMotionUsageDescription: "Kaolu Player reads your running cadence to match the music’s tempo to your stride."
         # Personal music servers often speak plain http on the LAN or over
         # mesh VPN: the webview must be allowed to stream from them.
         NSAppTransportSecurity:
@@ -117,18 +117,18 @@ targets:
         # The Spotify SDK opens the Spotify app, which comes back by
         # kaonaplayer://spotify-callback (SpotifyBridge.swift).
         LSApplicationQueriesSchemes: [spotify, kaona-video]
-        # Kaona Player's own scheme (KaonaEntry): « Partager › Kaona Player » (kaonaplayer://share),
+        # Kaolu Player's own schemes, kaoluplayer:// and its older forms kaoplayer:// and kaonaplayer:// (KaonaEntry): « Partager › Kaolu Player » (kaonaplayer://share),
         # a friend's « Écouter ensemble » link (kaonaplayer://ensemble/…), Spotify's callback.
         # kaona-player:// and kaona:// stay Kaona Music's, installed next to it: two apps
         # cannot share a scheme (iOS opens either one).
         CFBundleURLTypes:
           - CFBundleURLName: fr.lucasmoreau.kaonaplayer
-            CFBundleURLSchemes: [kaonaplayer]
+            CFBundleURLSchemes: [kaoluplayer, kaoplayer, kaonaplayer]
         # The app's Documents folder in the Files app (and the Finder): audio
         # files dropped there are the iPhone's local music (host-tauri.js pickFolders).
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # « Ouvrir avec Kaona Player » on an audio file of the Files app (KaonaEntry.openFile).
+        # « Ouvrir avec Kaolu Player » on an audio file of the Files app (KaonaEntry.openFile).
         CFBundleDocumentTypes:
           - CFBundleTypeName: Audio
             CFBundleTypeRole: Viewer
@@ -214,7 +214,7 @@ targets:
     info:
       path: KaonaWidget/Info.plist
       properties:
-        CFBundleDisplayName: Kaona
+        CFBundleDisplayName: Kaolu Player
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
         NSExtension:
@@ -247,7 +247,7 @@ targets:
       path: KaonaShare/Info.plist
       properties:
         # Its name in the share sheet: Kaona Music's extension, next to it, is « Kaona ».
-        CFBundleDisplayName: Kaona Player
+        CFBundleDisplayName: Kaolu Player
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
         NSExtension:

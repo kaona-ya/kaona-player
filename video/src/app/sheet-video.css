@@ -1,0 +1,92 @@
+/* Kaolu Player sur l'ordinateur : la feuille de Vidéo (html.k-sheet, app.js renderSidebar). La barre du haut et ses mesures
+   sont celles de Musique (player/sheet-bar.css). Importé en dernier ; `:not(#_)` ne fait que peser. */
+html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__side {
+    top: 8px; left: 8px; right: 8px; height: 52px; gap: 8px; padding: 0; padding-inline: 12px calc(var(--ks-win, 0px) + 12px);
+    background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+}
+html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-tabs { position: relative; flex: 1 1 0; gap: 0; height: 38px; }
+html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-tab {
+    height: 38px; padding: 0 13px; border-radius: 10px; background: none; color: var(--ks-muted); font-size: 14px; font-weight: 550; line-height: 38px; letter-spacing: 0;
+}
+html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-tab:is(:hover, :focus-visible, .is-active, [aria-expanded='true']) { color: var(--ks-fg); background: none; }
+html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-tab.is-active::after { content: none; }
+html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-actions { gap: 8px; height: 38px; margin: 0; margin-inline-start: auto; }
+
+/* La page, posée sur la feuille. */
+html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__main {
+    --main-pt: 24px;
+    --page-x: 34px;
+    margin: var(--ks-top) 0 0; padding-inline: var(--page-x); border-radius: 0; background: none; box-shadow: none; scrollbar-width: none;
+}
+html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__main::-webkit-scrollbar { width: 0; height: 0; }
+/* Une fiche et les réglages sont posés dans le cadre ; les autres pages vont d'un bord à l'autre de la fenêtre. */
+html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__main:is(.is-fiche, .kv-setpage) { --page-x: 26px; margin: var(--ks-top) 8px 8px; border-radius: 20px; box-shadow: var(--ks-rim); }
+html.k-sheet[data-theme='light']:not(#_) .kaona[data-nav='barre'] > .kaona__main:is(.is-fiche, .kv-setpage) { background: rgba(255, 255, 255, .55); }
+@media (min-width: 901px) {
+    html.k-sheet.has-vfpanel:not(#_) .kaona[data-nav='barre'] > .kaona__main { margin-inline-end: calc(var(--vfp-w, 300px) + 24px); }
+}
+/* Ce qui va jusqu'aux bords de la page suit sa marge. */
+html.k-sheet:not(#_) .hero-cards.is-wide { margin-inline: calc(-1 * var(--page-x)); }
+html.k-sheet:not(#_) .hero-cards.is-wide .hero-cards__track { padding-inline: var(--page-x); scroll-padding-inline: var(--page-x); }
+/* La carte en avant grandit depuis son bord gauche : l'arrêt du défilement se cale sur ce bord, qui ne bouge plus. */
+html.k-sheet:not(#_) .hero-cards.is-wide .hero-card { transform-origin: 0 50%; }
+html.k-sheet:not(#_) .detail-hero.is-wide { margin-inline: calc(-1 * var(--page-x)); border-radius: 20px 20px 0 0; }
+
+/* La barre de défilement, posée sur la page (soft-scrollbar.js). */
+.ks-soft { position: fixed; z-index: 30; width: 12px; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.ks-soft[hidden] { display: none; }
+.ks-soft.is-on { opacity: 1; pointer-events: auto; }
+.ks-soft > i { position: absolute; top: 0; right: 3px; width: 5px; border-radius: 5px; background: rgba(var(--ks-ink), .3); transition: width .15s, background .15s; touch-action: none; }
+.ks-soft > i::before { content: ''; position: absolute; inset: 0 -4px; }
+.ks-soft:hover > i, .ks-soft.is-held > i { width: 7px; background: rgba(var(--ks-ink), .45); }
+@media (prefers-reduced-motion: reduce) { .ks-soft, .ks-soft > i { transition: none; } }
+html.k-sheet:not(#_) .page__title { font-size: 26px; font-weight: 650; line-height: 38px; letter-spacing: -.015em; }
+html.k-sheet[data-kp-desk='1']:not(#_) .kaona__main .detail-back:has(+ .detail-hero) { top: 20px; left: 24px; }
+html.k-sheet[data-kp-desk='1']:not(#_) .update-banner { top: calc(var(--ks-top) + 8px); }
+/* Le champ est dans la barre. */
+html.k-sheet:not(#_) .kv-search .kv-search__fieldrow { display: none; }
+
+/* « Réglages » : la colonne et le titre de Musique (settings-sheet.css), pour passer d'un onglet à l'autre sans saut. */
+html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__main.kv-setpage { padding: 28px 24px 40px; }
+html.k-sheet:not(#_) .kv-setpage > * { max-width: 912px; margin-inline: auto; }
+html.k-sheet:not(#_) .kv-setpage > .page__head { margin-block: 0; }
+html.k-sheet:not(#_) .kv-setpage > .kp-set-head { margin-inline: auto; }
+html.k-sheet:not(#_) .kv-setpage > .kp-set-head + * { margin-top: 22px; }
+
+/* « Local » : les onglets, puis les lignes de la carte. */
+html.k-sheet:not(#_) .kv-offtabs { gap: 2px; height: 34px; margin: 14px 0 20px; overflow: visible; }
+html.k-sheet:not(#_) .kv-offtab { height: 34px; padding: 0 12px; border-radius: 12px; background: none; box-shadow: none; color: var(--ks-muted); font-size: 13.5px; font-weight: 550; line-height: 34px; }
+html.k-sheet:not(#_) .kv-offtab:is(:hover, .is-on) { color: var(--ks-fg); }
+html.k-sheet:not(#_) .kv-offtab.is-on { background: var(--ks-glass); box-shadow: var(--ks-edge); }
+html.k-sheet:not(#_) .page__head:has(+ .kv-offtabs) { display: flex; align-items: center; min-height: 38px; margin: 0; }
+html.k-sheet:not(#_) .page__head:has(+ .kv-offtabs) .page__actions { display: flex; gap: 8px; margin-inline-start: auto; }
+html.k-sheet:not(#_) .btn.btn--ico {
+    display: inline-flex; align-items: center; gap: 9px; height: 38px; min-height: 38px; padding: 0 15px; border: 0; border-radius: 12px; color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge);
+    -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 13.5px; font-weight: 550; line-height: 20px;
+}
+html.k-sheet:not(#_) .btn.btn--ico:hover { background: var(--ks-glass-on); }
+html.k-sheet:not(#_) .btn.btn--ico svg { display: block; flex: none; margin: 0; }
+.local-row { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 12px; color: var(--ks-fg); cursor: pointer; }
+.local-row + .local-row { border-top: 1px solid var(--ks-line); }
+.local-row:is(:hover, :focus-visible) { background: rgba(var(--ks-ink), .045); outline: 0; }
+.local-row__ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 9px; background: rgba(var(--ks-ink), .05); color: var(--ks-dim); }
+.local-row__txt { flex: 1; min-width: 0; }
+.local-row__txt > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-row__txt b { font-size: 14px; font-weight: 550; line-height: 19px; }
+.local-row__txt small { color: var(--ks-dim); font-size: 12px; line-height: 16px; }
+.local-row__size { flex: none; color: var(--ks-muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.local-row__act { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ks-dim); cursor: pointer; }
+.local-row__act:is(:hover, :focus-visible) { background: var(--ks-glass); color: var(--ks-fg); }
+.local-row__act svg { display: block; }
+
+@media (max-width: 1330px) {
+    html.k-sheet:not(#_) .kaona[data-nav='barre'] > .kaona__side { gap: 6px; }
+    html.k-sheet:not(#_) .kaona[data-nav='barre'] .nav-tab { padding: 0 8px; font-size: 13.5px; }
+    html.k-sheet .ks-brand { margin-inline-end: 8px; }
+    html.k-sheet .ks-search.is-open { width: 200px; }
+}
+@media (max-width: 1230px) {
+    html.k-sheet .ks-brand { gap: 8px; }
+    html.k-sheet .ks-brand__name { display: none; }
+    html.k-sheet .ks-brand__chev { margin-inline-start: 0; }
+}

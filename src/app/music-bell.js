@@ -1,6 +1,6 @@
 // The Music mode's bell (Lucas, 4 Dec. 2026: « dans le mode musique, à gauche du bouton message, on aurait un bouton
 // notification » ; the round buttons between the « Musique | Vidéo » pill and the profile the same in both modes,
-// « zéro différence »). Drawn as Kaona Video's (video/src/app/prepare60.js, bell()) as Kaona Player shows it: the same path, 18 px, a
+// « zéro différence »). Drawn as Kaona Video's (video/src/app/prepare60.js, bell()) as Kaolu Player shows it: the same path, 18 px, a
 // 1.7 stroke (frame-boot.js restyles Video's), a red bubble, the list in light glass below it, « Rien pour l'instant. » when empty.
 //
 // What it lists: the releases of the artists he follows with their bell on (artist-follow.js tellReleases, told

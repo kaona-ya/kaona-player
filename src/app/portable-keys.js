@@ -1,4 +1,4 @@
-// A song's name on the Kaona ID. A song's id is this device's own
+// A song's name on the Kaolu Account. A song's id is this device's own
 // (`sub:<row of this device>:<the server's id>`): the row is made when the
 // source is added, so the same song has another id after the app is installed
 // again, and on every other device. What goes to the account names the song

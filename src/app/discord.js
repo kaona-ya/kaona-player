@@ -13,6 +13,7 @@ import { t, getLang } from './i18n.js';
 import { SECRET_PARAMS } from './share-card.js';
 import { services } from '../config/services.js';
 import { strictTrack } from './spotify-strict.js';
+import { withoutBrand } from '../config/brand.js';
 
 // Discord shows the cover by fetching it from its own servers: only covers of
 // public catalogues go (SoundCloud, Spotify, Deezer, Apple, Last.fm, YouTube,
@@ -54,7 +55,7 @@ export function createDiscordPresence({ platform, db, findCover = null }) {
     let relayOn = true;
     let spotifyToo = false; // also for the songs Spotify plays (discord:spotify)
     let remote = null; // { id, name, state, seenAt }: the other device playing, if any
-    const shortName = (name) => String(name || '').replace(/^Kaona\s+/i, '').replace(/^mobile · iOS$/i, 'iPhone').replace(/^mobile · Android$/i, 'Android').replace(/^bureau · /i, '');
+    const shortName = (name) => withoutBrand(name).replace(/^mobile · iOS$/i, 'iPhone').replace(/^mobile · Android$/i, 'Android').replace(/^bureau · /i, '');
     const covers = new Map(); // track id → public cover, or null while it is looked for
 
     async function load() {

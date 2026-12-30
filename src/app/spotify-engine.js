@@ -34,6 +34,7 @@
 import { createRelayPlayer, spotifyRelayUrl } from './spotify-relay.js';
 import { t as tr } from './i18n.js';
 import { failureWords } from './offline-next.js';
+import { BRAND } from '../config/brand.js';
 
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js';
 const PICKED_KEY = 'kaona:spotify-device'; // the Connect device chosen on this device (never synced)
@@ -150,7 +151,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         const relay = platform.kind === 'tauri';
         // The app plays through the relay page: without one in this build there is no player of its own.
         if (relay && !spotifyRelayUrl()) { setMode(null); return; }
-        const name = relay ? 'Kaona (Windows)' : 'Kaona (web)';
+        const name = `${BRAND} (${relay ? 'Windows' : 'web'})`;
         const volume = audio ? audio.volume : 0.8;
         if (sdk && typeof sdk.disconnect === 'function') { try { sdk.disconnect(); } catch { /* gone */ } }
         if (relay) sdk = createRelayPlayer({ name, volume, getToken: () => c.token() });
@@ -374,7 +375,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
 
     return {
         stop, attach, setAudio, start, devices, useDevice, playContext,
-        /** What Spotify is doing here, for a look from outside (DevTools, Kaona Player's tests). */
+        /** What Spotify is doing here, for a look from outside (DevTools, Kaolu Player's tests). */
         status: () => ({ mode, ready, device: device && device.name, here: here() }),
         onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
         get ready() { return ready; },

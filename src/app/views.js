@@ -5,12 +5,18 @@ import { offlineIds } from './offline-ids.js';
 export { offlineIds };
 import { compareVersions, shortNotes, UP_TO_DATE_FOR_MS } from './updates.js';
 import { genreChoices, genreArt, albumInFamily } from './genre-mixes.js';
+import { lovedArt, LOVED_ID } from './loved-art.js';
+import { multiSelect, holdToSelect } from './multi-select.js';
+import { mixPins, pinMix, openMixArtistPicker } from './mix-artist-picker.js';
+import { mixArt, coverUrls, onMixesMade, mixesMade } from './mix-art.js';
+import { firstCovers } from './mix-covers.js';
+import { SHOWN_MIN, repeatIds, mixArtists, artistSlots, recentArtists, songsBy, withoutAlbums } from './more-mixes.js';
 import { askConfirm } from './dialog.js';
 import { accountLeaving } from './account-switch.js';
 import { deleteAccountFlow } from './session-access.js';
 import { emailSignIn } from './email-sign-in.js';
 import { scrollParent, edgeScroller } from './edge-scroll.js';
-import { t, t as tx, getLangSetting, setLangSetting, dateLocale, LANGS, LANG_LABELS, compactCount } from './i18n.js';
+import { getLang, t, t as tx, accountName, getLangSetting, setLangSetting, dateLocale, LANGS, LANG_LABELS, compactCount } from './i18n.js';
 import { pairCodeNotice, ageMinutes } from './pair-warning.js';
 import { formatPairCode, bindPairCodeInput } from './pair-code-input.js';
 import { bugButton } from './bug-report.js';
@@ -20,7 +26,7 @@ import { jumpTo } from './queue-jump.js';
 import { queueModel, goneCount, movedIds, queueRows, planMove, runMove, takeOut } from './queue-rows.js';
 import { openAlbumMenu, openAlbumEditor } from './album-menu.js';
 import { HIDDEN_KEY as ALBUMS_HIDDEN_KEY } from './album-edits.js';
-import { trackSheet, tracksSheet, openActionSheet, tintFromCover, backdropLevels, haptic, phone } from './mobile.js';
+import { trackSheet, tracksSheet, openActionSheet, openTrackInfoSheet, tintFromCover, backdropLevels, haptic, phone } from './mobile.js';
 import { artistRoute, artistNameRoute, firstArtist } from './sc-artist-view.js';
 // « Partager » (share-menu.js sets the menu; no menu set, no button).
 import { shareButton, blockedPeopleSection, canShare, openShare } from './share-hook.js';
@@ -39,6 +45,11 @@ import { fmtHours, statsPeriods, weekdayLabels } from './stats.js';
 import { searchFilterChips, searchSyntaxHint, parseSearchQuery, hasQueryToken, toggleQueryToken } from './search-filters.js';
 import { auditLibraryHealth, listTag } from './track-info.js';
 import { appearanceSection } from './themes.js';
+import { nameAndNote, partsOf, rowsOf, accountCards, setCard, setFold, setGroup, setRow, sheetIcon, foldSection, twoCols } from './settings-sheet.js';
+import { wheel } from './wheel.js';
+import { sideStyleRows } from './sidebar-style.js';
+import { LANG_FLAGS } from './lang-flags.js';
+import { hiddenMenus, setHiddenMenus } from '../../player/sheet-bar.js';
 // « Chaînes YouTube » (yt-channels.js): a playlist per channel he ticks, in Réglages › Musique.
 import { ytChannelsSection } from './yt-channels-view.js';
 import { UPPWIND_DEFAULT_URL, UPPWIND_DEFAULT_ARTISTS } from '../sources/uppwind.js';
@@ -60,14 +71,15 @@ const dotsIcon = () => { const el = h('span', { class: 'icon hero__dots', 'aria-
 import { rankSearch, normSearch } from './search-rank.js';
 import { mergeVersions, workKey, isSpotifyResult } from './search-merge.js';
 import { soundcloudSection, spotifySection } from './service-view.js';
-import { strictTrack, withoutStrict } from './spotify-strict.js';
+import { strictTrack, strictOn, withoutStrict } from './spotify-strict.js';
 import { scrobbleSettings } from './scrobble-view.js';
 import { historySettings } from './history-import-view.js';
 import { sortEntries, folders } from './library-playlists.js';
+import { playlistsPage } from './playlists-page.js';
 import { livingRadios } from './living-radio.js';
 import { createGapFill } from './gap-fill.js';
 import './gap-fill.css';
-import { loadPlaylistState, sourceIcon, onLongPress, playlistMenu, sortButton, swipeToHide, setPlaylistShell, playlistShell, openPlaylistEditor, radioPlaylist, radioBeingMade, lineIcon, prepItem } from './library-playlists-ui.js';
+import { loadPlaylistState, sourceIcon, onLongPress, playlistMenu, sortButton, swipeToHide, setPlaylistShell, playlistShell, openPlaylistMenu, openPlaylistEditor, radioPlaylist, radioBeingMade, lineIcon, prepItem } from './library-playlists-ui.js';
 import { sourcePrep } from './source-prep.js';
 import { spanOfDay, spanLabel } from './forgotten-spans.js';
 import { audioOutputSection } from './audio-output-view.js';
@@ -77,7 +89,7 @@ import { fxSection } from './fx-view.js';
 import { strideSection } from './stride-view.js';
 import { lastfmStats } from './stats-lastfm.js';
 import { hasAccountStats } from './listen-source.js';
-import { artistPhoto, artistPhotoChoices, chooseArtistPhoto, hasChosenArtistPhoto, forgetArtistPhoto, hideArtistPhoto, resetArtistPhoto, isArtistPhotoHidden, knownCover, fillCover } from './artist-photos.js';
+import { deezerTurn, artistPhoto, artistPhotoChoices, chooseArtistPhoto, hasChosenArtistPhoto, forgetArtistPhoto, hideArtistPhoto, resetArtistPhoto, isArtistPhotoHidden, knownCover, fillCover } from './artist-photos.js';
 import { fold, cleanTitle } from './match.js';
 import { loadHomeHidden, hideOnHome, showOnHome, showAllOnHome, hiddenHomeList, markSection, markItem, applyHomeHidden, homeHideMenu } from './home-hide.js';
 import { recoSourceLabel } from './recommend.js';
@@ -95,17 +107,18 @@ import { formatBytes } from './data-usage.js';
 import { findDuplicates } from './duplicates.js';
 import { dedupePill, openDedupe, cleanAllPlaylists, spotifyExtra } from './dedupe-view.js';
 import { collectQueueIds, shuffleUserQueue, dedupeUserQueue, saveQueueAsPlaylist } from './queue-tools.js';
-import { fetchArtistCatalog, renderArtistCatalogSection, knownTracksOf } from './artist-catalog.js';
+import { fetchArtistCatalog, renderArtistCatalogSection, knownTracksOf, recentCovers } from './artist-catalog.js';
 import { askOnce, askedBy } from './ask-once.js';
 import { skeletonRows } from './skeleton.js';
 import { getCollabPlaylistMeta, openCollabPlaylistModal, viewBlend as socialViewBlend } from './social.js';
-import { DESK_LAYOUTS, deskLayout, setDeskLayout, deskLayoutApplies, deskTopBar } from './desk-layout.js';
+import { deskTopBar } from './desk-layout.js';
 import { albumJournalStrip, albumJournalRateButton, journalPromptSetting } from './album-journal-view.js';
 import './playlist-glass.css';
 import { swipeSection } from './swipe-view.js';
 import { nextSort, applyCols, colHandle } from './row-cols.js';
 import { sheetAnswer, downloadSaid } from './sheet-words.js';
 import { STATIONS, retiredStation } from './live-radios.js';
+import { BRAND, PLAYER_NAME } from '../config/brand.js';
 
 export function viewBlend(ctx) {
     return socialViewBlend({ ...ctx, trackRows });
@@ -130,6 +143,23 @@ function settingsPage(actions, ...body) {
     const el = pageWith(t('common.settings'), null, actions, ...body);
     el.classList.add('page--settings');
     return el;
+}
+/** A rubric of the sheet's Réglages. */
+function rubricPage(rubric, body, go = null) {
+    // Its sources, at the top of every rubric: no need to look for them down the page.
+    const el = settingsPage(go ? h('button', { type: 'button', class: 'btn kset__sources', onclick: () => go('/sources') }, sheetIcon('cloud'), h('span', null, t('kp.sources.title'))) : null, body);
+    el.classList.add('page--sheet');
+    el.dataset.rubric = rubric;
+    return el;
+}
+/** Another rubric, or the same one drawn again, on the page already shown: its title and its tabs stay. */
+export function swapRubric(shown, next) {
+    const [old, body] = [shown.querySelector(':scope > .kset'), next.querySelector(':scope > .kset')];
+    if (!old || !body) return false;
+    // « Vidéo »: what was there stays till Kaona Video's cards are laid over it (player/shell.js, html.kp-over).
+    if (next.dataset.rubric !== 'video') old.replaceWith(body);
+    shown.dataset.rubric = next.dataset.rubric;
+    return true;
 }
 
 // "Aléatoire": a mix of the albums `albums()` returns, played as one context.
@@ -266,7 +296,7 @@ export function promptSheet(title, value = '', { placeholder = '', ok = 'OK', ty
         const prev = document.activeElement;
         document.querySelectorAll('dialog.sheet').forEach((d) => d.remove());
         const input = h('input', { type, value, placeholder, 'aria-label': title });
-        const dlg = h('dialog', { class: 'sheet' });
+        const dlg = h('dialog', { class: 'sheet sheet--ask' });
         let done = false;
         const finish = (v) => {
             if (done) return;
@@ -595,8 +625,11 @@ async function openAlbumByName(a, library, { go = null, platform = null } = {}) 
     if (a.artist) goTo(artistNameRoute(a.artist, library));
 }
 
+// The songs selected in a list ({ key, rows }), until the page changes.
+let rowsKept = null;
+
 // `timeOf(t, i)`: another text in the time column (Historique: when it was played); `head`: the columns' titles.
-export function trackRows({ tracks, ctx, library, player, toast, showAlbum = true, numbered = false, extra = null, onReorder = null, covers = false, onPlay = null, removeAt = null, timeOf = null, head = true, onDelete = null, addedOf = null, subHead = '' }) {
+export function trackRows({ tracks, ctx, library, player, toast, showAlbum = true, numbered = false, extra = null, onReorder = null, covers = false, onPlay = null, removeAt = null, timeOf = null, noteOf = null, head = true, onDelete = null, addedOf = null, subHead = '' }) {
     const off = (t) => t.unavailable || t.access === 'blocked';
     // The playlists that hold each song, a round pastille at the album column's right end (row-playlists.js, 29 Nov. evening,
     // Lucas), except the playlist being looked at (every row would show it).
@@ -783,12 +816,18 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
             })(), library, t.id, hereId),
             off(t) ? h('span', { class: 'row__acts row__acts--show' }, extra ? extra(t, i) : null) : queueActions(t, player, toast, extra ? extra(t, i) : null, library),
             addedOf ? h('span', { class: 'row__added' }, addedLabel(addedOf(t))) : null,
+            noteOf ? h('span', { class: 'row__note' }, noteOf(t)) : null,
             h('span', { class: 'row__time' }, timeOf ? timeOf(t, i) : t.durationMs ? fmtTime(t.durationMs / 1000) : ''),
             likeBtn,
             moreBtn(t, removeAt ? () => removeAt(t, tracks.indexOf(t)) : null));
     };
     // Its cover asked two screens ahead (dom.js loadAhead).
-    const makeRow = (t, i) => (covers ? loadAhead(makeRow0(t, i)) : makeRow0(t, i));
+    // Several songs selected stay so when the page is drawn again by itself (rowsKept).
+    const makeRow = (t, i) => {
+        const row = covers ? loadAhead(makeRow0(t, i)) : makeRow0(t, i);
+        if (rowsKept && rowsKept.key === (ctx && ctx.key) && rowsKept.rows.has(i + ':' + t.id)) row.classList.add('is-selected');
+        return row;
+    };
     let anchor = null;
     // A long list (a playlist of thousands): the first rows at once, the rest
     // a batch at a time between frames, so the page shows and scrolls at once.
@@ -811,6 +850,13 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
         setTimeout(() => measure(20), 0);
     }
     build();
+    const keepRows = () => setTimeout(() => {
+        const on = [...list.querySelectorAll('.row.is-selected[data-index]')].map((r) => r.dataset.index).filter((i) => view[Number(i)]);
+        if (!rowsKept) window.addEventListener('hashchange', () => { rowsKept = null; }, { once: true });
+        rowsKept = list.isConnected && on.length > 1 ? { key: ctx && ctx.key, rows: new Set(on.map((i) => i + ':' + view[Number(i)].id)) } : null;
+    }, 0);
+    list.addEventListener('click', keepRows);
+    list.addEventListener('keyup', keepRows);
     // Suppr (or ⌫) takes the rows selected out (Lucas, 18 Nov.: in Historique and in a playlist): `onDelete`
     // given the tracks, else `removeAt` one by one from the last (the positions stay right).
     if (onDelete || removeAt) {
@@ -820,11 +866,20 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
             const picked = [...list.querySelectorAll('.row.is-selected[data-index]')].map((r) => view[Number(r.dataset.index)]).filter(Boolean);
             if (!picked.length) return;
             e.preventDefault();
+            rowsKept = null;
             if (onDelete) { onDelete(picked); return; }
             const at = picked.map((x) => tracks.indexOf(x)).filter((k) => k >= 0).sort((a, b) => b - a);
             (async () => { for (const k of at) await removeAt(tracks[k], k); })().catch(() => {});
         });
     }
+    // Held a moment, then dragged: the songs passed over are selected (multi-select.js).
+    holdToSelect(list, { item: '.row[data-index]', pick: (rows, first) => {
+        for (const r of list.querySelectorAll('.row.is-selected')) if (!rows.includes(r)) r.classList.remove('is-selected');
+        for (const r of rows) r.classList.add('is-selected');
+        anchor = first;
+        first.focus({ preventScroll: true });
+        keepRows();
+    } });
     // Sorted by a column, the list is not moved by hand (its order is the column's).
     if (onReorder) makeSortable(list, (from, to) => { if (!sortBy.key) onReorder(from, to); });
     return list;
@@ -1172,7 +1227,7 @@ function openGaps(e, { gaps, playlistId, library, db, toast, rerender, fetchImpl
         return h('div', { class: 'pl-gaps__row' },
             art(it.cover ? thumb(it.cover, 96) : '', { cls: 'pl-gaps__art' }),
             h('div', { class: 'pl-gaps__txt' },
-                h('div', { class: 'pl-gaps__title' }, (it.title || t('views.mirror.untitled')) + (it.artist ? ' — ' + it.artist : '')),
+                h('div', { class: 'pl-gaps__title' }, (it.title || t('views.mirror.untitled')) + (it.artist ? ' - ' + it.artist : '')),
                 h('div', { class: 'pl-gaps__why' }, t('views.mirror.why.' + why)),
                 fill.slot(it)),
             h('div', { class: 'pl-gaps__acts' },
@@ -1308,6 +1363,38 @@ export async function viewAlbums({ library, player, toast, go, platform, db, rer
             e.preventDefault();
             openAlbumMenu({ album: hit.album, at: { x: e.clientX, y: e.clientY }, library, player, toast, go, choosePlaylist: choosePlaylistFn, hide: () => hideAlbum(hit.album, hit.card), onEdited: () => rerender() });
         });
+        // Several albums picked (multi-select.js): taken off this page together, or played, queued, put in a playlist.
+        if (pointerFine()) {
+            const songsOf = (fn) => async (keys) => {
+                const ids = [];
+                for (const k of keys) ids.push(...(await library.albumTracks(k).catch(() => [])).filter((x) => x.access !== 'blocked' && !x.unavailable).map((x) => x.id));
+                if (ids.length) fn(ids); else toast(t('albumMenu.empty'));
+            };
+            const hideAlbums = async (keys) => {
+                const add = keys.map((k) => 'album:' + k);
+                await db.settings.set(ALBUMS_HIDDEN_KEY, [...new Set([...((await db.settings.get(ALBUMS_HIDDEN_KEY, [])) || []), ...add])].slice(-5000));
+                sel.clear();
+                // The page may have been drawn again since: the cards on screen now.
+                for (const c of document.querySelectorAll('.card--album[data-album-id]')) if (keys.includes(c.dataset.albumId)) c.remove();
+                toast(t('multi.albumsHidden', { n: keys.length }), 8000, { label: t('albumMenu.undo'), onclick: async () => {
+                    await db.settings.set(ALBUMS_HIDDEN_KEY, ((await db.settings.get(ALBUMS_HIDDEN_KEY, [])) || []).filter((x) => !add.includes(x)));
+                    rerender();
+                } });
+            };
+            const sel = multiSelect(grid, {
+                name: 'albums', item: '.card--album[data-album-id]', keyOf: (el) => el.dataset.albumId || '', remove: hideAlbums,
+                menu: (keys, at) => {
+                    const title = t('multi.albums', { n: keys.length });
+                    openActionSheet({ cover: null, title, className: 'asheet--plmenu', at, items: [
+                        player && { iconHtml: svgOf('play'), label: t('views.play'), onclick: () => songsOf((ids) => player.playTracks(ids, 0, 'selection', title))(keys) },
+                        player && { iconHtml: svgOf('playNext'), label: t('views.playNext'), onclick: () => songsOf((ids) => { player.playNext(ids); toast(t('views.album.playsNext')); })(keys) },
+                        player && { iconHtml: svgOf('queueAdd'), label: t('views.addToQueue'), onclick: () => songsOf((ids) => { player.addToQueue(ids); queueGesture(); toast(t('views.addedToQueue')); })(keys) },
+                        choosePlaylistFn && { iconHtml: svgOf('playlistAdd'), label: t('views.addToPlaylist'), onclick: () => songsOf((ids) => choosePlaylistFn(ids))(keys) },
+                        { iconHtml: svgOf('hidden'), label: t('multi.hideAlbums', { n: keys.length }), onclick: () => hideAlbums(keys) },
+                    ].filter(Boolean) });
+                },
+            });
+        }
         // The middle button's own scroll mode stays off over an album.
         grid.addEventListener('mousedown', (e) => { if (e.button === 1 && albumAt(e)) e.preventDefault(); });
         grid.addEventListener('auxclick', (e) => {
@@ -1365,7 +1452,7 @@ export async function viewArtist(id, { library, go, player, toast, kaona, rerend
     // The popular songs (Last.fm, all listeners) come after: the page shows at once.
     const popular = h('div', { class: 'section artist-top' });
     const catalogSlot = h('div', { class: 'artist-catalog-slot' });
-    // Kaona Player: « En vidéo », what Kaona Video has about this artist (cross.js); empty elsewhere.
+    // Kaolu Player: « En vidéo », what Kaona Video has about this artist (cross.js); empty elsewhere.
     const videosSlot = h('div', { class: 'artist-videos-slot' });
     const similar = h('div', { class: 'section' });
     // « En chiffres » (artist-stats.js), once Last.fm answered (fillArtistPage).
@@ -1801,7 +1888,7 @@ function sortTracks(list, sort) {
 // « Titres » and « Téléchargés » are one page (Lucas, 19 Nov.: both are the songs kept on this computer): two
 // tabs under its title.
 // « Fichiers locaux » (1er déc., Lucas : Titres, « Ouvrir un fichier » et un atelier en une seule page) : sur la barre
-// du haut de Kaona Player, la page Titres prend ce nom et ses onglets disent « Sur l'ordinateur », « Téléchargés »
+// du haut de Kaolu Player, la page Titres prend ce nom et ses onglets disent « Sur l'ordinateur », « Téléchargés »
 // (quand l'appareil télécharge) et « Doublons ». Ailleurs (téléphone, barre latérale), Titres comme avant.
 const localFilesPage = () => deskTopBar();
 function withTracksTabs(el, which, { go, library }) {
@@ -1813,6 +1900,12 @@ function withTracksTabs(el, which, { go, library }) {
         tab('files', t('views.tracks.tabFiles'), '/tracks'),
         library && library.canDownload ? tab('offline', t('common.downloaded'), '/offline') : null,
         dupes ? tab('dupes', t('views.tracks.tabDupes'), '/tracks/duplicates') : null);
+    if (dupes && onSheet()) {
+        el.classList.add('page--local');
+        // The order of the list, at the end of the tabs' line.
+        const order = el.querySelector(':scope > .local-sort');
+        if (order) { order.hidden = false; bar.append(order); }
+    }
     const head = el.querySelector(':scope > .page__head');
     if (head) head.after(bar); else el.prepend(bar);
     return el;
@@ -1848,11 +1941,12 @@ function localFilesActions({ library, platform, toast, rerender, openFile = null
     const out = [];
     if (typeof openFile === 'function') {
         out.push(h('button', { type: 'button', class: 'btn btn--ico', title: `${t('app.sidebar.openFileTitle')} (${platform && platform.os === 'macos' ? '⌘O' : 'Ctrl+O'})`, onclick: () => openFile() },
-            icon('openFile', { size: 17 }), h('span', null, t('app.sidebar.openFile'))));
+            icon('openFile', { size: 17 }), h('span', null, onSheet() ? t('setSheet.openFile') : t('app.sidebar.openFile'))));
     }
     if (platform && platform.canScanFolders && !platform.mobile && typeof library.addFolders === 'function') {
-        out.push(h('button', {
-            type: 'button', class: 'btn',
+        // The sheet: the folder first, with its picture.
+        out[onSheet() ? 'unshift' : 'push'](h('button', {
+            type: 'button', class: 'btn' + (onSheet() ? ' btn--ico' : ''),
             onclick: async (e) => {
                 const b = e.currentTarget;
                 b.disabled = true;
@@ -1862,14 +1956,50 @@ function localFilesActions({ library, platform, toast, rerender, openFile = null
                 } catch (err) { toast(t('common.error', { msg: err.message || err }), 6000); }
                 finally { b.disabled = false; }
             },
-        }, t('views.sources.addFolders')));
+        }, onSheet() ? [icon('folderAdd', { size: 17 }), h('span', null, t('setSheet.addFolder'))] : t('views.sources.addFolders')));
     }
     return out.length ? out : null;
+}
+
+/** A song file's format, as its line says it: « FLAC », « MP3 320 ». */
+export function fileFormat(track) {
+    const ext = /\.([a-z0-9]{2,5})$/i.exec(String((track && track.path) || ''));
+    const name = String((track && (track.codec || track.suffix)) || (ext ? ext[1] : '')).toUpperCase();
+    const rate = Math.round(Number(track && track.bitRate) || 0);
+    return name && rate && !track.lossless ? `${name} ${rate}` : name;
+}
+
+// « Fichiers locaux » on the sheet, the same plan as Video's: the files in a card, then what can be done with them; no
+// file yet: one place to drop them.
+function localSheet(args, tracks, sort) {
+    const { library, player, go, toast, db, rerender } = args;
+    const actions = localFilesActions(args);
+    if (!tracks.length) {
+        return pageWith(t('desk.localFiles'), null, null, h('div', { class: 'local-drop' },
+            icon('folderAdd', { size: 24 }), h('b', null, t('setSheet.dropTitle')), h('p', null, t('setSheet.dropSub')),
+            actions ? h('div', { class: 'local-drop__acts' }, actions) : null));
+    }
+    const list = trackRows({ tracks, ctx: { key: 'library', title: t('common.library') }, library, player, toast, covers: true, showAlbum: false, head: false, noteOf: fileFormat });
+    const picked = () => {
+        const row = list.querySelector('.row.is-selected[data-track-id]');
+        return (row && tracks.find((x) => x.id === row.dataset.trackId)) || null;
+    };
+    const tool = (name, title, sub, onclick) => h('button', { type: 'button', class: 'local-tool', onclick }, icon(name, { size: 18 }), h('span', null, h('b', null, title), h('small', null, sub)));
+    const mix = () => { player.playTracks(tracks.map((x) => x.id), 0, 'mix:local', t('views.tracks.mixTitle'), { shuffle: true, random: true }); toast(t('app.radio.playing', { title: t('views.tracks.mixTitle') })); };
+    return pageWith(t('desk.localFiles'), null, actions,
+        h('div', { class: 'local-list' }, list),
+        h('h2', { class: 'section__title local-tools__h' }, t('setSheet.tools')),
+        h('div', { class: 'local-tools' },
+            tool('info', t('setSheet.toolInfo'), t('setSheet.toolInfoSub'), () => { const x = picked(); if (x) openTrackInfoSheet(x); else toast(t('setSheet.toolPick')); }),
+            tool('dedupe', t('setSheet.toolDupes'), t('setSheet.toolDupesSub'), () => go('/tracks/duplicates')),
+            player ? tool('shuffle', t('setSheet.toolMix'), t('setSheet.toolMixSub'), mix) : null),
+        h('div', { class: 'local-sort', hidden: true }, headSelect(sort, TRACK_SORTS(), t('views.sort.label'), async (v) => { await db.settings.set('tracks:sort', v); rerender(); })));
 }
 
 async function viewTracks0({ library, player, go, toast, platform, db, rerender }) {
     const sort = await db.settings.get('tracks:sort', 'title');
     const tracks = sortTracks(library.allLocalTracks(), sort);
+    if (onSheet() && localFilesPage()) return localSheet(arguments[0], tracks, sort);
     const serversOnly = !tracks.length && library.servers.length > 0;
     const actions = tracks.length ? [
         ...(localFilesActions(arguments[0]) || []),
@@ -1941,10 +2071,10 @@ export async function viewStats({ library, go, kaona, book = null }) {
             },
         }, label))) : null;
     async function show() {
-        body.replaceChildren(tab === 'lastfm' ? lastfmStats({ kaona, library, go }) : await kaonaStats({ library }));
+        body.replaceChildren(tab === 'lastfm' ? lastfmStats({ kaona, library, go, fallback: () => kaonaStats({ library }) }) : await kaonaStats({ library }));
     }
     await show();
-    return page(t('common.stats'), null, tabs, body, recoScores(book));
+    return page(t('common.stats'), null, await reportSection({ library }), tabs, body, recoScores(book));
 }
 
 const STATS_PERIOD_KEY = 'kaona:stats-period';
@@ -2159,9 +2289,11 @@ export function viewLiked({ library, player, toast }) {
             : empty(t('views.liked.empty'), t('views.liked.emptySub')));
 }
 
-/// « Titres likés » (Lucas, 5 nov.: a Kaona playlist, in the sidebar's Kaona folder):
-/// the songs liked on every platform (library.likedEverywhere), newest first.
-export async function viewKaonaPlaylist({ library, player, toast, rerender }) {
+/// « Loved »: the songs liked on every platform (library.likedEverywhere), the newest first, on a page laid out as any
+/// playlist's (viewPlaylist): its picture, how many songs and how long, played, shuffled, a radio of it, « Modifier ».
+export async function viewKaonaPlaylist({ library, player, go, toast, rerender, db = null }) {
+    const shellCtx = arguments[0];
+    setPlaylistShell(shellCtx);
     const title = t('common.liked');
     // The list kept in memory at once (library.js likedEverywhere); the page is drawn again when the
     // one made behind differs.
@@ -2171,11 +2303,58 @@ export async function viewKaonaPlaylist({ library, player, toast, rerender }) {
         const off = library.onChange((what) => { if (what !== 'liked-everywhere') return; off(); if (/^#\/liked/.test(location.hash)) rerender(); });
         setTimeout(off, 120000);
     }
-    // A strict account's Spotify likes stay in the Spotify section: the page says so instead of « every platform ».
+    // A strict account's Spotify likes stay in the Spotify section: the page says so.
     const apart = typeof library.spotifyStrictNow === 'function' && library.spotifyStrictNow();
-    return pageWith(title, tracks.length ? t(apart ? 'views.kaonaPlaylist.subApart' : 'views.kaonaPlaylist.sub', { n: tracks.length }) : null, null,
-        tracks.length ? likedRows({ tracks, ctx: { key: 'liked', title }, library, player, toast, covers: true })
-            : empty(t('views.kaonaPlaylist.empty'), t(apart ? 'views.kaonaPlaylist.emptySubApart' : 'views.kaonaPlaylist.emptySub')));
+    const ids = tracks.filter((x) => !x.unavailable && x.access !== 'blocked').map((x) => x.id);
+    const armAll = () => { if (typeof library.armNamed === 'function') for (const x of ids) if (String(x).startsWith('named:')) library.armNamed(x); };
+    const total = tracks.reduce((s, x) => s + (x.durationMs || 0), 0);
+    const own = playlistArt(library, LOVED_ID);
+    const description = playlistDescription(LOVED_ID);
+    const playAll = (o) => { armAll(); player.playTracks(ids, 0, 'liked', title, o); };
+    const edit = () => openPlaylistEditor({ id: LOVED_ID, library, toast });
+    const radioOf = () => radioPlaylist(LOVED_ID, shellCtx);
+    const more = () => openActionSheet({
+        cover: own || null, title, sub: 'Playlist',
+        items: [
+            player && ids.length && { icon: '↳', label: tx('views.playNext'), onclick: () => { player.playNext(ids); toast(tx('views.playlist.playsNext')); } },
+            player && ids.length && { icon: '≡', label: tx('views.addToQueue'), onclick: () => { player.addToQueue(ids); queueGesture(); toast(tx('views.addedToQueue')); } },
+            ids.length && { iconHtml: svgOf('radio'), label: tx('views.playlist.radio'), sub: tx('views.playlist.radioSub'), onclick: radioOf },
+            { iconHtml: svgOf('pencil'), label: tx('views.plEdit.button'), onclick: edit },
+        ].filter(Boolean),
+    });
+    const can = !!player && ids.length > 0;
+    const pageEl = h('div', { class: 'page page--album page--playlist page--loved' },
+        h('div', { class: 'hero' },
+            lovedArt({ cls: 'hero__art', size: 72, px: 600, own }),
+            h('div', null,
+                h('div', { class: 'hero__kind' }, 'Playlist'),
+                h('h1', { class: 'hero__title' }, title),
+                description ? h('p', { class: 'hero__desc pl-desc' }, description) : null,
+                h('div', { class: 'hero__sub' }, t('common.trackCount', { n: tracks.length }) + (total ? ' · ' + fmtDuration(total) : ''), apart ? h('small', { class: 'hero__apart' }, t('views.kaonaPlaylist.emptySubApart')) : null),
+                h('div', { class: 'hero__actions' },
+                    h('button', { class: 'btn btn--primary hero__play', 'aria-label': t('views.play'), title: t('views.play'), disabled: !can, onclick: () => playAll() }, icon('play', { size: 15 }), t('views.play')),
+                    h('button', { class: 'btn hero__mix', 'aria-label': t('views.shufflePlay'), title: t('views.shufflePlay'), disabled: !can, onclick: () => playAll({ shuffle: true, random: true }) }, lineIcon('shuffle', 21), h('span', { class: 'hero__label' }, t('common.shuffle'))),
+                    ids.length ? h('button', { class: 'btn hero__wide', title: t('views.plRadio.title'), onclick: radioOf }, t('views.playlist.radioBtn')) : null,
+                    h('button', { class: 'btn btn--ico hero__wide', onclick: edit }, lineIcon('edit', 16), h('span', null, t('views.plEdit.button'))),
+                    h('button', { class: 'hero__icon hero__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'), onclick: more }, dotsIcon())))),
+        tracks.length ? likedRows({
+            tracks, ctx: { key: 'liked', title }, library, player, toast, covers: true,
+            // More than the queue and the playlists on a song: its radio, and the songs like it.
+            // Suppr on the songs selected: out of « Loved », with a way back.
+            onDelete: (list) => {
+                const gone = list.filter((x) => library.isLiked(x.id));
+                if (!gone.length) return;
+                for (const x of gone) library.toggleLike(x.id);
+                rerender();
+                toast(t('multi.unloved', { n: gone.length, name: t('common.liked') }), 8000, { label: t('albumMenu.undo'), onclick: () => { for (const x of gone.reverse()) if (!library.isLiked(x.id)) library.toggleLike(x.id); rerender(); } });
+            },
+            extra: (track) => (strictTrack(track) ? null : [
+                miniBtn(t('views.playlist.radioBtn'), t('mobile.sheet.radio'), () => { const r = shellCtx.radio; if (r) { if (r.open) r.open(track); else r.track(track); } }),
+                miniBtn(t('row.similar'), t('mobile.sheet.similar'), () => go('/similar/' + encodeURIComponent(track.id))),
+            ]),
+        }) : empty(t('views.kaonaPlaylist.empty'), t(apart ? 'views.kaonaPlaylist.emptySubApart' : 'views.kaonaPlaylist.emptySub')));
+    if (own) tintFromCover(pageEl, own);
+    return pageEl;
 }
 
 // Récents (#/recent) is now Historique, by day: history-view.js.
@@ -2204,7 +2383,8 @@ function playTile(e, id, { library, player }) {
 }
 
 function tile({ cover, title, sub, onclick, icon, lookup = null, key = '' }) {
-    const pic = icon ? h('span', { class: 'tile__art tile__art--icon', 'aria-hidden': 'true' }, icon) : art(thumb(cover, 168), { cls: 'tile__art', alt: '' });
+    const size = onSheet() ? 400 : 168;
+    const pic = icon ? h('span', { class: 'tile__art tile__art--icon', 'aria-hidden': 'true' }, icon) : art(thumb(cover, size), { cls: 'tile__art', alt: '' });
     // No cover known: one looked for (a public catalogue), shown once found.
     if (!icon && !cover && lookup) lookup().then((url) => { if (url && pic.parentNode) pic.replaceWith(art(url, { cls: 'tile__art', alt: '' })); }).catch(() => {});
     return h('button', { class: 'tile', title, onclick, ...(key ? { 'data-home-item': key, 'data-home-label': title } : {}) },
@@ -2253,6 +2433,19 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     const kind = only || new URLSearchParams(location.hash.split('?')[1] || '').get('k') || '';
     const off = !!library.offlineNow;
     const homeHidden = await loadHomeHidden(db);
+    const artistPins = await mixPins(db);
+    // The right click on Home, and on all of « Pour toi ».
+    const withHideMenu = (page) => homeHideMenu(page, {
+        db, rerender,
+        // A playlist: the same menu as in the side bar, its steps up and down included when its row is there.
+        playlistMenu: async (id, at, items) => {
+            const moves = onSheet() ? await import('./playlists-sidebar.js').then((m) => m.movesFor(id)).catch(() => null) : null;
+            openPlaylistMenu(id, pointerFine() ? at : null, undefined, { moves, shelf: true, more: items.map((x) => ({ iconHtml: svgOf('hidden'), ...x })) }).catch(() => {});
+        },
+        cardItems: (card) => mixCardItems(card, { library, db, rerender }),
+        labels: { hideItem: (name) => t('views.home.hideItem', { name }), hideSection: (name) => t('views.home.hideSection', { name }) },
+        openMenu: (at, items) => openActionSheet({ cover: null, title: '', at: pointerFine() ? at : null, className: 'asheet--plmenu', items: items.map((x) => ({ iconHtml: svgOf('hidden'), ...x })) }),
+    });
     // Read by homeHasHero (the phone's bar) and desk-layout.js (the computer's carousel), before either decides.
     if (typeof window !== 'undefined') window.__kaonaHeroHidden = homeHidden.sections.has('hero');
     if (!library.albums().length && !library.localCount() && !library.playlistGroups().length) {
@@ -2268,13 +2461,13 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     // « Titres likés » stays first, the pinned ones right after it (Lucas, 22 Nov.: « ça devrait se passer juste
     // après »).
     const pinnedFirst = (list) => {
-        const liked = list.filter((e) => e.liked && !pls.pinned.includes(e.id));
+        const liked = list.filter((e) => e.liked && !e.after && !pls.pinned.includes(e.id));
         const pins = pls.pinned.map((id) => list.find((e) => e.id === id)).filter(Boolean);
         return [...liked, ...pins, ...list.filter((e) => !pls.pinned.includes(e.id) && !liked.includes(e))];
     };
     const folderName = new Map(folders(pls.entries).map((f) => [f.key, f.name]));
     const entryCard = (e) => h('button', { class: 'card', onclick: () => go(e.route), 'data-home-item': e.route, 'data-home-label': e.title },
-        e.cover ? art(thumb(e.cover, 400), { alt: e.title }) : e.covers ? mosaic(e.covers, { size: 400 }) : h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, e.icon || sourceIcon(e.source.kind)),
+        e.liked ? lovedArt({ cls: 'card__art', size: 40, own: e.cover || '' }) : e.cover ? art(thumb(e.cover, 400), { alt: e.title }) : e.covers ? mosaic(e.covers, { size: 400 }) : h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, e.icon || sourceIcon(e.source.kind)),
         h('div', { class: 'card__title', dir: 'auto' }, e.title),
         h('div', { class: 'card__sub' }, [e.source.kind === 'kaona' ? 'Playlist' : folderName.get(e.source.key) || e.source.name, t('common.trackCount', { n: e.count })].join(' · ')));
     const hiddenKeys = new Set((await db.settings.get('library:hidden', [])) || []);
@@ -2291,10 +2484,10 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     };
     // « Pour toi », all of it (its « Tout voir », Lucas, 17 Nov.).
     if (kind === 'foryou') {
-        const cards = radio && !off ? forYouCards({ library, radio, kaona, go, db, prepared }) : [];
-        return h('div', { class: 'page page--home' },
+        const cards = radio && !off ? forYouCards({ library, radio, kaona, go, db, prepared, plays, hidden: homeHidden.artists, pins: artistPins, platform }) : [];
+        return withHideMenu(h('div', { class: 'page page--home' },
             h('h2', { class: 'section__title' }, t('views.home.forYou')),
-            cards.length ? h('div', { class: 'grid grid--cols ' + (phone.matches ? 'grid--cols-2' : 'grid--cols-4') }, cards) : empty(t('views.nothingYet'), ''));
+            cards.length ? h('div', { class: 'grid grid--cols ' + (phone.matches ? 'grid--cols-2' : 'grid--cols-4') }, cards) : empty(t('views.nothingYet'), '')));
     }
     if (kind) {
         // One kind: its order and how many columns (kept per kind).
@@ -2352,7 +2545,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     const liked = library.likedTracks().length;
     tiles.push(tile({ icon: '♥\uFE0E', title: t('common.liked'), sub: liked ? t('common.trackCount', { n: liked }) : 'Playlist', onclick: () => go('/liked'), key: '/liked' }));
     const seen = new Set(['/liked']);
-    // Kaona Player's poster is « Mix du jour » already (desk-layout.js): not again beside it (Lucas, 16 Nov.).
+    // Kaolu Player's poster is « Mix du jour » already (desk-layout.js): not again beside it (Lucas, 16 Nov.).
     if (deskTop()) seen.add('/mix/daily');
     // A cover the library does not have: Deezer's (library.findPublicCover, cached).
     const publicCover = (t) => (library.findPublicCover && t && t.title ? () => library.findPublicCover(t) : null);
@@ -2433,7 +2626,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     // 8 Nov.), wearing the covers of their songs; the shelf below on a computer.
     const phoneHome = homeHasHero({ platform, library });
     const forYou = radio && !off ? forYouItems({ library, radio, kaona, db, prepared, go }) : [];
-    // Kaona Player on a computer (desk-layout.js): « Écouter » on Home's poster plays the first mix at once.
+    // Kaolu Player on a computer (desk-layout.js): « Écouter » on Home's poster plays the first mix at once.
     if (typeof window !== 'undefined') {
         // Its picture: four covers of the mix (Lucas, 16 Nov.).
         window.__kaonaHeroCovers = forYou.length && typeof forYou[0].loadCovers === 'function' ? () => forYou[0].loadCovers() : null;
@@ -2483,13 +2676,13 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     const page = h('div', { class: 'page page--home' + (carousel ? ' has-hero' : '') },
         markSection(carousel, 'hero', t('views.home.heroLabel')),
         carousel ? homeKindChips('', go) : null,
-        markSection(h('div', { class: 'tiles' }, shownTiles), 'tiles', t('views.home.tilesLabel')),
+        markSection(onSheet() ? recentShelf(shownTiles) : h('div', { class: 'tiles' }, shownTiles), 'tiles', t('views.home.tilesLabel')),
         // « Swipe du jour » (swipe-view.js, Lucas, 24 Nov.): under the recently played, above « Pour toi »; hidden
-        // until its deck comes, and for good without a Kaona ID or a kaona-api that has the route.
+        // until its deck comes, and for good without a Kaolu Account or a kaona-api that has the route.
         markSection(swipe, 'swipe', t('views.home.swipeLabel')),
         // One row and « Tout voir » at its right, as the shelves below (Lucas, 17 Nov.: no scroll bar).
-        // The phone too, under its grid, though the carousel has them above (Lucas, 17 nov.: « une rubrique Pour toi comme sur Kaona Player Windows »).
-        markSection(radio && !off ? homeShelf(t('views.home.forYou'), forYouCards({ library, radio, kaona, go, db, prepared }), null, { rows: 1, all: go ? () => go('/home?k=foryou') : null }) : null, 'foryou', t('views.home.forYou')),
+        // The phone too, under its grid, though the carousel has them above (Lucas, 17 nov.: « une rubrique Pour toi comme sur Kaolu Player Windows »).
+        markSection(radio && !off ? homeShelf(t('views.home.forYou'), forYouCards({ library, radio, kaona, go, db, prepared, plays, hidden: homeHidden.artists, pins: artistPins, platform }), null, { rows: 1, all: go ? () => go('/home?k=foryou') : null }) : null, 'foryou', t('views.home.forYou')),
         // Two full rows and « Tout voir » (Lucas, 16 Nov.: 16 and 12 left holes and hid the rest).
         markSection(homeShelf(t('views.home.yourPlaylists'), playlistCards.filter((el) => !homeHidden.items.has(el.dataset.homeItem)), null, { rows: 2, all: go ? () => go('/home?k=playlists') : null }), 'playlists', t('views.home.yourPlaylists')),
         markSection(homeShelf(artistsLabel, topArtists(library, plays, 40, homeHidden.artists).map((a) => hideOnPress(artistCard(a, go), a.name, [
@@ -2501,18 +2694,15 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
             null, { rows: 2, all: go ? () => go('/home?k=artists') : null }), 'artists', artistsLabel),
         ...await homeMoreShelves({ library, go, pls, entryCard, recent }));
     applyHomeHidden(page, homeHidden);
-    // Kaona Player's poster (desk-layout.js) is drawn after the page: it reads this to stay away.
-    return homeHideMenu(page, {
-        db, rerender,
-        labels: { hideItem: (name) => t('views.home.hideItem', { name }), hideSection: (name) => t('views.home.hideSection', { name }) },
-        openMenu: (at, items) => openActionSheet({ cover: null, title: '', at: pointerFine() ? at : null, className: 'asheet--plmenu', items: items.map((x) => ({ iconHtml: svgOf('hidden'), ...x })) }),
-    });
+    if (onSheet()) placeRecent(page);
+    // Kaolu Player's poster (desk-layout.js) is drawn after the page: it reads this to stay away.
+    return withHideMenu(page);
 }
 
 // « Pour toi »'s cards on a computer: the mixes of the day, the hour, new releases, the forgotten, his genres.
-// Each wears four covers of its songs (Lucas, 17 Nov.: « plus joli et plus pertinent » than colours),
+// Each wears the covers of its songs (Lucas, 17 Nov.: « plus joli et plus pertinent » than colours),
 // from the same loaders as the phone's carousel; its colours until they come.
-function forYouCards({ library, radio, kaona, go, db = null, prepared = null }) {
+function forYouCards({ library, radio, kaona, go, db = null, prepared = null, plays = [], hidden = null, pins = {}, platform = null }) {
     const items = forYouItems({ library, radio, kaona, db, prepared, go });
     const cards = items.map((it) => markItem(mixCard(it.title, it.meta, it.kind, () => go(it.route), it.loadCovers), it.route, it.title));
     // His genres (Lucas, 13 Nov.: « Shoegaze mix, Alternative mix… je te laisse être créatif »):
@@ -2523,8 +2713,52 @@ function forYouCards({ library, radio, kaona, go, db = null, prepared = null }) 
             const covers = () => coversOf(library, dayOrder(albums.filter((a) => albumInFamily(a, g.slug)).map((a) => ({ cover: a.cover }))), 4);
             cards.push(markItem(mixCard(t('genre.mix', { genre: g.label }), t('genre.sub', { genre: g.label }), genreArt(g.slug), () => go('/mix/genre/' + g.slug), covers), '/mix/genre/' + g.slug, t('genre.mix', { genre: g.label })));
         }
+        // What he plays on repeat, then his artists, enough of them for a whole row of a wide window (more-mixes.js).
+        const add = (route, title, sub, art, list) => cards.push(markItem(mixCard(title, sub, art, () => go(route), () => coversOf(library, dayOrder(list()), 4)), route, title));
+        const again = repeatIds(plays, { ok: (id) => { const x = library.getTrackSync(id); return !!x && !strictTrack(x); } });
+        if (again.length >= 8) add('/mix/repeat', t('mixMore.repeat'), t('mixMore.repeatSub'), 'genre-3', () => again.map((id) => library.getTrackSync(id)));
+        const liked = library.likedTracks().filter((x) => !strictTrack(x));
+        const heard = plays.map((p) => p.track && library.getTrackSync(p.track.id)).filter((x) => x && !strictTrack(x));
+        // An account whose Spotify songs only play at Spotify: none of its Spotify albums makes a mix.
+        const apart = (al) => typeof library.strictSpotifyAlbum === 'function' && library.strictSpotifyAlbum(al);
+        const n = Math.max(4, SHOWN_MIN - cards.length);
+        const ranked = mixArtists({ plays: heard.map((track) => ({ track })), liked, artists: strictOn() ? withoutAlbums(library.artists(), library.albums(), apart) : library.artists(), hidden, max: 400 });
+        const recent = recentArtists(heard.map((track) => ({ track })), { among: ranked });
+        // On the sheet, he chooses a card's artist (its right click), the others turn each day; elsewhere, his first ones.
+        const slots = onSheet() ? artistSlots({ ranked, recent, pins, n, day: Math.floor(Date.now() / 86400000) }) : ranked.slice(0, n).map((name, slot) => ({ slot, name }));
+        for (const { slot, name, pinned } of slots) {
+            const own = typeof library.artistNamed === 'function' ? library.artistNamed(name) : null;
+            const theirs = () => [...(own ? library.albumsOfArtist(own.id).filter((al) => !apart(al)) : []), ...songsBy(name, [...liked, ...heard])];
+            const route = '/mix/artist/' + encodeURIComponent(name);
+            const card = markItem(mixCard(t('genre.mix', { genre: name }), t('mixMore.artistSub', { artist: name }), genreArt(name), () => go(route), async () => {
+                if (!onSheet()) return coversOf(library, dayOrder(theirs()), 4);
+                // The covers of their three latest releases; those he has when they are not found.
+                const last = await artistCovers(name, library, platform).catch(() => []);
+                return [...new Set([...last, ...coversOf(library, theirs(), 3)])].slice(0, 3);
+            }), route, t('genre.mix', { genre: name }));
+            if (onSheet()) card.kaoluMix = { slot, name, pinned: !!pinned, ranked, recent };
+            cards.push(card);
+        }
     }
     return cards.filter(Boolean);
+}
+
+/** The covers of an artist's three latest releases, asked one at a time under the pictures' quota. */
+export function artistCovers(name, library, platform) {
+    if (library.offlineNow) return Promise.resolve([]);
+    return recentCovers(name, (platform && platform.fetchImpl) || ((...a) => fetch(...a)), { turn: deezerTurn });
+}
+
+/** An artist mix's own lines in its card's menu: another artist, or let it turn again (mix-artist-picker.js). */
+function mixCardItems(card, { library, db, rerender }) {
+    const m = card.kaoluMix;
+    if (!m || !db) return [];
+    const keep = (name) => pinMix(db, m.slot, name).then(rerender);
+    const shown = (name) => { const a = library.artistNamed ? library.artistNamed(name) : null; return { name, cover: (a && a.cover) || '' }; };
+    return [
+        { iconHtml: svgOf('artists'), label: t('mixArtist.change'), onclick: () => setTimeout(() => openMixArtistPicker({ current: m.name, recent: m.recent.map(shown), all: m.ranked.map(shown), pick: keep }), 0) },
+        m.pinned && { iconHtml: svgOf('refresh'), label: t('mixArtist.auto'), onclick: () => keep('') },
+    ].filter(Boolean);
 }
 
 // What a long press (or a right click) took off Home: home-hide.js (artists of « Tes artistes » by name, sections
@@ -2597,22 +2831,28 @@ async function homeMoreShelves({ library, go, pls, entryCard, recent = null }) {
     const again = albums.filter((a) => lastByAlbum.has(a.id) && now - lastByAlbum.get(a.id) > 30 * 86400000)
         .sort((a, b) => lastByAlbum.get(a.id) - lastByAlbum.get(b.id)).slice(0, 12);
     return [
-        markSection(homeShelf(t('views.home.recentlyPlayed'), recentCards, null, { all: go ? () => go('/recent') : null }), 'recent', t('views.home.recentlyPlayed')),
-        markSection(homeShelf(t('views.home.rediscover'), again.map((a) => markItem(albumCard(a, go, library), '/album/' + encodeURIComponent(a.id), a.title))), 'rediscover', t('views.home.rediscover')),
+        markSection(homeShelf(t('views.home.recentlyPlayed'), recentCards, null, { rows: 1, all: go ? () => go('/recent') : null }), 'recent', t('views.home.recentlyPlayed')),
+        markSection(homeShelf(t('views.home.rediscover'), again.map((a) => markItem(albumCard(a, go, library), '/album/' + encodeURIComponent(a.id), a.title)), null, { rows: 1 }), 'rediscover', t('views.home.rediscover')),
     ];
 }
 
 // A horizontal row of cards under a title; nothing when there is nothing.
-// A mix of the day (radio.js): a coloured card, built and played on a tap.
+// A mix of the day (radio.js): a card with its sleeves (mix-art.js), built and played on a tap.
 function mixCard(title, sub, kind, onclick, loadCovers = null) {
-    const box = h('div', { class: `card__art art--mix art--mix-${kind}`, 'aria-hidden': 'true' }, h('span', null, title));
-    // Four covers of its songs once known (fewer: the first, whole); its colours meanwhile.
+    let box = mixArt(kind);
+    // The covers of its songs once known; plain sleeves of its colour meanwhile.
     if (typeof loadCovers === 'function') {
-        Promise.resolve().then(loadCovers).then((list) => {
-            const urls = (Array.isArray(list) ? list : []).map((c) => (typeof c === 'string' ? c : c && (c.src || c.url || c.cover))).filter(Boolean);
-            if (!urls.length) return;
-            box.replaceWith(mosaic(urls, { size: 400 }));
+        let worn = '';
+        const load = () => Promise.resolve().then(loadCovers).then((list) => {
+            const urls = coverUrls(list);
+            if (!urls.length || urls.join() === worn) return;
+            worn = urls.join();
+            const next = mixArt(kind, urls);
+            box.replaceWith(next);
+            box = next;
         }).catch(() => { /* its colours stay */ });
+        load();
+        onMixesMade(box, load);
     }
     return h('button', { class: 'card card--mix', onclick },
         box,
@@ -2622,8 +2862,9 @@ function mixCard(title, sub, kind, onclick, loadCovers = null) {
 
 /// Home's mix cards get their covers in place once the mixes are made (app.js).
 export function refreshMixCovers() {
-    // The computer's cards wear their colours (mixCard): nothing to add. The
-    // phone's carousel loads its covers again, today's mix in place of the kept one.
+    // The computer's cards and posters, and the phone's carousel, load their covers again: today's mix in place of
+    // the kept one, or of the plain sleeves shown while it was being made.
+    mixesMade();
     refreshHomeCarousel();
 }
 
@@ -2632,13 +2873,24 @@ export function refreshMixCovers() {
 // night (prepared-mixes.js) already has: nothing is made for a cover, but the
 // mix of this time of day, made here at once. play() gives { ids, key, title }
 // to play, or null when it played itself (radio.daily: its waiting message).
+// The forgotten classics of a span, asked once a day.
+const forgottenKept = new Map();
+function forgottenOf(kaona, span, prepared) {
+    const key = span + ':' + Math.floor(Date.now() / 86400000);
+    if (!forgottenKept.has(key)) {
+        forgottenKept.set(key, import('./top-view.js').then((m) => m.forgottenClassics(kaona, span, prepared)).catch(() => { forgottenKept.delete(key); return []; }));
+    }
+    return forgottenKept.get(key);
+}
+
 function forYouItems({ library, radio, kaona, db, prepared, go }) {
     const ids = (r) => (r && Array.isArray(r.ids) ? r.ids : []);
     // The mix kept from an earlier day shows at once; today's takes its place on
     // the card when it is made (refreshMixCovers, home-carousel.js).
     const made = async (kind) => ids(radio.peek(kind)).length ? radio.peek(kind) : (typeof radio.quick === 'function' ? await radio.quick(kind).catch(() => null) : null);
     // Six covers from where the day starts in the list (dayOrder): another picture each day.
-    const covers = (list) => coversOf(library, dayOrder(list), 6);
+    // On the sheet (mix-art.js), the first songs' instead, the first one in front.
+    const covers = (list) => (onSheet() ? firstCovers(library, list) : coversOf(library, dayOrder(list), 6));
     const items = [
         { kind: 'mix', route: '/mix/daily', title: t('views.home.dailyMix'), meta: t('views.home.dailyMixSub'),
             loadCovers: async () => covers(ids(await made('mix'))), play: () => (typeof radio.daily === 'function' ? radio.daily().then(() => null) : radio.make('mix')) },
@@ -2649,13 +2901,13 @@ function forYouItems({ library, radio, kaona, db, prepared, go }) {
         items.push({ kind: 'hour', route: '/mix/hour', title: t('radio.hour.' + radio.hourSlot()), meta: t('views.home.hourSub'),
             loadCovers: async () => {
                 const list = ids(radio.peek('hour')).length ? ids(radio.peek('hour')) : ids(await radio.make('hour'));
-                const got = covers(list);
-                if (got.length >= 4) return got;
+                const got = await covers(list);
+                if (got.length >= (onSheet() ? 3 : 4)) return got;
                 // Songs played here but not in the library (Spotify, YouTube): their covers from the log
                 // (Lucas, 17 Nov.: « Tes soirées » had no picture).
                 const plays = await library.recentPlays(2500).catch(() => []);
                 const byId = new Map(plays.map((p) => [p.track && p.track.id, p.track]));
-                return coversOf(library, dayOrder(list).map((id) => library.getTrackSync(id) || byId.get(id)).filter(Boolean), 6);
+                return covers(list.map((id) => library.getTrackSync(id) || byId.get(id)).filter(Boolean));
             }, play: () => radio.make('hour') });
     }
     // Nouveautés: what was found last (kept on the device), or the night's.
@@ -2674,10 +2926,11 @@ function forYouItems({ library, radio, kaona, db, prepared, go }) {
         items.push({ kind: 'top', route: '/top?mode=forgotten&span=' + spanOfDay(), title: t('views.home.forgotten'),
             meta: t('views.home.forgottenSpan', { when: spanLabel(spanOfDay()).replace(/^./, (c) => c.toLowerCase()) }), playable: false,
             loadCovers: async () => {
-                const list = prepared ? ((await prepared.forgotten().catch(() => null)) || []) : [];
+                // The sheet's poster opens on the span of the day: that list's first songs.
+                const list = onSheet() ? await forgottenOf(kaona, spanOfDay(), prepared) : prepared ? ((await prepared.forgotten().catch(() => null)) || []) : [];
                 return covers(list.map((x) => {
                     const id = x.ref && typeof library.idFromRef === 'function' ? library.idFromRef(x.ref) : null;
-                    return (id && library.getTrackSync(id)) || x.snapshot || null;
+                    return (id && library.getTrackSync(id)) || x.snapshot || (onSheet() ? x : null);
                 }).filter(Boolean));
             } });
     }
@@ -2737,7 +2990,60 @@ function fitWholeRows(grid, min, { maxRows = 0 } = {}) {
     }
 }
 
-// Kaona Player's bar at the top on a computer (desk-layout.js, layouts a and b).
+/** A language's flag, a globe for the system's. */
+function langArt(code) {
+    const el = h('span', { class: 'kwh__art', 'aria-hidden': 'true' });
+    if (LANG_FLAGS[code]) el.innerHTML = LANG_FLAGS[code]; else el.append(icon('globe', { size: 18 }));
+    return el;
+}
+// A theme, drawn small as a flag: its ground, lit from a corner by its accent.
+const THEME_ART = {
+    dark: ['#121317'], light: ['#eceef5', '#7a5fc0'], oled: ['#000'], warm: ['#19140f', '#f5b971'], violet: ['#1a112e'],
+    glass: ['#232a3a', '#a8c4ff'], dynamic: ['#3a1d3a', '#e08fce'], uppwind: ['#100e1c'],
+};
+const themeArt = (id, bg) => {
+    const [ground, accent] = THEME_ART[id] || [bg];
+    return h('span', { class: 'kwh__art kwh__art--theme', 'aria-hidden': 'true', style: { '--kwh-bg': ground, '--kwh-acc': accent || '#c4a8ff' } });
+};
+
+// What was played lately (sheet.css): a small grid beside the poster and the day's card, two columns of four; on a
+// page too narrow for three blocks, covers in one row under them. The ones past it are left out.
+const BESIDE_MIN = 1040;
+const BESIDE_SHOWN = 8;
+// How the last Home shown had it: the next one starts so, without a first picture of the other kind.
+let wasBeside = true;
+function recentShelf(tiles) {
+    return h('section', { class: 'home__recent' }, h('h2', { class: 'section__title' }, t('views.home.recentlyPlayed')), h('div', { class: 'tiles' }, tiles));
+}
+/** Once the page around it is made (viewHome waits on the listens between the two). */
+function placeRecent(page) {
+    const row = page.querySelector(':scope > .home__recent > .tiles');
+    if (!row) return;
+    const show = (beside) => {
+        wasBeside = beside;
+        page.classList.toggle('is-beside', beside);
+        row.classList.toggle('tiles--covers', !beside);
+        const cols = beside || !page.isConnected ? 0 : getComputedStyle(row).gridTemplateColumns.split(' ').filter((x) => x && x !== 'none').length;
+        [...row.children].forEach((c, i) => { c.hidden = i >= (beside ? BESIDE_SHOWN : cols || BESIDE_SHOWN); });
+    };
+    show(wasBeside);
+    let soon = 0;
+    // The page's width and its poster (desk-layout.js puts it in once the page is shown) decide: measured on the next
+    // frame, never inside the observer's own round.
+    const fit = () => {
+        if (soon) return;
+        soon = requestAnimationFrame(() => {
+            soon = 0;
+            if (page.isConnected && page.clientWidth) show(page.clientWidth >= BESIDE_MIN && !!page.querySelector(':scope > .desk-hero'));
+        });
+    };
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(page);
+    if (typeof MutationObserver === 'function') new MutationObserver(fit).observe(page, { childList: true });
+}
+/** Kaolu Player's sheet on a computer (desk-layout.js, html.k-sheet). */
+const onSheet = () => typeof document !== 'undefined' && !!document.documentElement && !!document.documentElement.classList && document.documentElement.classList.contains('k-sheet');
+
+// Kaolu Player's bar at the top on a computer (desk-layout.js, layouts a and b).
 function deskTop() {
     return typeof document !== 'undefined' && !!document.documentElement && ['a', 'b'].includes(document.documentElement.dataset.deskLayout || '');
 }
@@ -2847,7 +3153,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
         return [
             ...pinned.map(entryItem),
             ...sorted.filter((e) => e.source.kind === 'kaona' && e.liked && !pls.pinned.includes(e.id)).map(entryItem),
-            kaonaCount ? item({ icon: kaonaMark(), title: 'Kaona', sub: t('views.library.folderSub', { n: kaonaCount }), onclick: () => go('/library?f=playlists&src=kaona') }) : null,
+            kaonaCount ? item({ icon: kaonaMark(), title: BRAND, sub: t('views.library.folderSub', { n: kaonaCount }), onclick: () => go('/library?f=playlists&src=kaona') }) : null,
             ...folders(pls.entries).filter((f) => !hidden.has('folder:' + f.key)).map((f) => item({ icon: sourceIcon(f.kind), title: f.name, sub: t('views.library.folderSub', { n: f.count }), onclick: () => go('/library?f=playlists&src=' + encodeURIComponent(f.key)), hide: 'folder:' + f.key })),
         ].filter(Boolean);
     };
@@ -2860,7 +3166,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
         const f = kind === 'folder' ? folders(pls.entries).find((x) => x.key === id) : null;
         const a = kind === 'album' ? library.albumById(id) : null;
         // The radios' folder, Kaona's own, a radio (app.js, live-view.js; 21 Nov.): their names.
-        const other = kind === 'folder' && id === 'radios' ? t('folder.radios') : kind === 'folder' && id === 'kaona' ? 'Kaona'
+        const other = kind === 'folder' && id === 'radios' ? t('folder.radios') : kind === 'folder' && id === 'kaona' ? BRAND
             : kind === 'radio' ? ((STATIONS.find((s) => s.id === id) || retiredStation(id) || {}).name || null) : null;
         const title = e ? e.title : f ? f.name : a ? a.title : other;
         if (!title) return null;
@@ -2899,6 +3205,21 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     const radiosItem = radios.length ? [item({ icon: 'radio', title: tx('radioView.listSongs'), sub: tx('radioView.count', { n: radios.length }), onclick: () => go('/radios') })] : [];
     // « Retirer les doublons de toutes les playlists » (dedupe-view.js, Lucas, 4 Dec.): counted on the click, not here.
     const dedupeAll = item({ icon: 'sparkle', title: tx('views.dedupe.all'), onclick: () => cleanAllPlaylists({ library, db, toast, rerender }) });
+    if (filter === 'playlists' && onSheet()) {
+        const line = (name, label, onclick) => ({ icon: '', iconHtml: iconHtml(name), label, onclick });
+        return playlistsPage({
+            pls, db, go, rerender, src, hidden, create: newPlaylist,
+            menu: (e) => playlistMenu(e, pls, { ...menuOpts, hide: () => hideKey('pl:' + e.id, e.title) }),
+            extras: [
+                radios.length ? { ic: 'radio', title: tx('radioView.listSongs'), sub: tx('radioView.count', { n: radios.length }), onclick: () => go('/radios') } : null,
+                offlineCount ? { ic: 'offline', title: t('common.downloaded'), sub: t('views.library.onDevice', { n: offlineCount }), onclick: () => go('/offline') } : null,
+            ],
+            more: [
+                line('dedupe', tx('views.dedupe.all'), () => cleanAllPlaylists({ library, db, toast, rerender })),
+                hidden.size ? line('hidden', `${t('views.library.hidden')} (${hidden.size})`, () => go('/library?f=hidden')) : null,
+            ],
+        });
+    }
     if (filter === 'hidden') body = hiddenRows();
     else if (filter === 'playlists' && src) body = src === 'kaona' ? [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...playlists()] : playlists();
     else if (filter === 'playlists') body = [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...radiosItem, ...offlineItem, ...playlists()];
@@ -2921,8 +3242,8 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
             // A phone signed in: the profile's Journal, the one of the computer (Lucas, 21 nov.: « il ne ressemble pas du tout à mon journal »).
             item({ icon: 'journal', title: t('journal.title'), onclick: () => go(platform && platform.mobile && kaona && typeof kaona.isSignedIn === 'function' && kaona.isSignedIn() ? '/profile?tab=diary' : '/journal') }),
             item({ icon: 'stats', title: t('common.stats'), sub: t('views.library.statsSub'), onclick: () => go('/stats') }),
-            // A phone (Lucas, 21 nov.): the Hub, which a computer has in « Plus ».
-            platform && platform.mobile ? item({ icon: 'together', title: t('hub.title'), sub: t('hub.librarySub'), onclick: () => go('/hub') }) : null,
+            // A phone: his friends and the members to follow (the profile's tab).
+            platform && platform.mobile ? item({ icon: 'together', title: t('profile.tab.friends'), sub: t('hub.librarySub'), onclick: () => go('/profile?tab=friends') }) : null,
             // Concerts near him by his artists (concerts-view.js, Lucas, 13 Nov.): the phone reaches the page here.
             item({ icon: 'ticket', title: t('concerts.title'), sub: t('concerts.librarySub'), onclick: () => go('/concerts') }),
             item({ icon: 'cloud', title: t('kp.sources.title'), sub: sources ? t('views.library.sourceCount', { n: sources }) : t('views.library.addServer'), onclick: () => go('/sources') }),
@@ -2934,9 +3255,9 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     const showsPlaylists = !filter || filter === 'playlists';
     return pageWith(t('common.library'), null, toggle,
         h('div', { class: platform && platform.mobile ? 'chips' : 'chips lf-chips' }, chip('playlists', t('common.playlists')), chip('albums', t('common.albums')), chip('artists', t('common.artists')),
-            // A phone: Radio and the Hub, as on the top bar (app.js libraryPlaces).
-            ...(platform && platform.mobile ? [['/live', t('live.title')], ['/hub', t('hub.title')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => go(to) }, label)) : [])),
-        filter === 'playlists' ? h('div', { class: 'chips chips--src' }, kaonaCount ? srcChip({ key: 'kaona', kind: 'kaona', name: 'Kaona' }) : null, folders(pls.entries).map(srcChip)) : null,
+            // A phone: Radio and his friends, as on the top bar (app.js libraryPlaces).
+            ...(platform && platform.mobile ? [['/live', t('live.title')], ['/profile?tab=friends', t('profile.tab.friends')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => go(to) }, label)) : [])),
+        filter === 'playlists' ? h('div', { class: 'chips chips--src' }, kaonaCount ? srcChip({ key: 'kaona', kind: 'kaona', name: BRAND }) : null, folders(pls.entries).map(srcChip)) : null,
         showsPlaylists && pls.entries.length ? h('div', { class: 'lib-bar' }, sortButton(pls, menuOpts)) : null,
         body.length ? h('div', { class: mode === 'grid' ? 'grid' : 'shelves' }, body) : empty(t('views.nothingYet')));
 }
@@ -3057,7 +3378,7 @@ export async function viewSearch(q, { library, player, go, toast, db, platform =
         const sources = parsed.filters.sources || [];
         // A phone had its own page (8 nov.: ONE list mixed by search-rank.js, the services' songs after):
         // since 19 Nov. it has the computer's (Lucas: « la recherche de l'ordinateur […] ça peut
-        // être mis en place sur le Kaona Player iOS »), its best result as a compact card (mobile.css).
+        // être mis en place sur le Kaolu Player iOS »), its best result as a compact card (mobile.css).
         // A computer (Lucas, 18 Nov.: « titre, artiste et album, tout mélangé […] tous les résultats, pas juste
         // un ou deux », « des filtres pour affiner »): chips Tout · Titres · Artistes · Albums. « Tout »: the best
         // result and the best songs at the top, then ONE list of everything, his and the web's (Spotify,
@@ -3490,7 +3811,7 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
         if (!window.matchMedia('(hover: hover)').matches) return;
         e.preventDefault();
         const remove = e.currentTarget.querySelector('[data-unqueue]');
-        trackSheet(t, { addToPlaylist: choosePlaylistFn, removeFromQueue: remove ? () => remove.click() : null, at: { x: e.clientX, y: e.clientY } });
+        trackSheet(t, { addToPlaylist: choosePlaylistFn, removeFromQueue: remove ? () => remove.click() : null, saveQueue: onSheet() && savableIds.length ? onSaveQueue : null, at: { x: e.clientX, y: e.clientY } });
     };
     // With a mouse, a click selects a song and a double click plays it (Lucas, 17 Nov.: « cliquer une fois pour
     // sélectionner… cliquer deux fois pour jouer »); Ctrl/Shift add to the selection; Suppr removes the ones
@@ -3555,6 +3876,15 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
     // with nothing playing, in the page's head. On the desktop the timer is
     // the bar's moon (bar-sleep.js): its select stays here on a phone only.
     // Their icons are for the narrow panel on the right (suite-look.css), where the words would take three lines.
+    // The sheet's panel has no row of tools: « Vider » by the list's name, the others in the panel's right click.
+    const queueMenu = (e) => {
+        if (e.target.closest('.row, button, a, input') || !mouse()) return;
+        e.preventDefault();
+        openActionSheet({
+            title, at: { x: e.clientX, y: e.clientY },
+            items: queueTools().filter((b) => !b.disabled).map((b) => ({ iconHtml: b.querySelector('.qtool__icon').innerHTML || b.querySelector('.qtool__icon').outerHTML, label: b.title, onclick: () => b.click() })),
+        });
+    };
     const queueTool = (name, text, title, disabled, onclick) => h('button', { type: 'button', class: 'btn', disabled, title, onclick }, icon(name, { size: 18, cls: 'qtool__icon' }), h('span', { class: 'qtool__label' }, text));
     const queueTools = () => [
         queueTool('playlistAdd', tx('views.queue.save'), tx('views.queue.saveTitle'), !savableIds.length, onSaveQueue),
@@ -3623,9 +3953,9 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
             list.kaonaReorder = onReorder; // held by its grip (mobile.js setupTouchSort)
             return list;
         };
-        return h('div', { class: embedded ? 'np-q page--queue page--qphone' : 'page page--queue page--qphone', onkeydown: removeSelected },
+        return h('div', { class: embedded ? 'np-q page--queue page--qphone' : 'page page--queue page--qphone', onkeydown: removeSelected, oncontextmenu: embedded && onSheet() ? queueMenu : null },
             tabs,
-            h('div', { class: 'page__actions qtools' }, ...queueTools(), sleep && sleep.status().active ? h('span', { class: 'page__count' }, sleepLabel(sleep.status())) : null),
+            embedded && onSheet() ? null : h('div', { class: 'page__actions qtools' }, ...queueTools(), sleep && sleep.status().active ? h('span', { class: 'page__count' }, sleepLabel(sleep.status())) : null),
             now
                 ? [label(st.from === 'queue' ? t('views.queue.nowFromQueue') : t('views.queue.nowFrom', { ctx: q.ctx.title || t('views.queue.playback') })),
                     h('div', { class: 'list list--q' }, qrow({ ...now, cover: nowCover || now.cover }, { playing: true, onPlay: openNow })),
@@ -3636,7 +3966,8 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
             // rubriques »): what was queued by hand then what follows from the context,
             // without a break; a row dropped anywhere plays at that place (queue-rows.js
             // planMove). Where the context's songs come from stays said, small, by the label.
-            h('h2', { class: 'qlabel qlabel--src' }, t('views.queue.upNext'), m.next.length > 0 && q.ctx.title ? h('small', { class: 'qlabel__src', dir: 'auto' }, q.ctx.title) : null),
+            h('h2', { class: 'qlabel qlabel--src' }, t('views.queue.upNext'), m.next.length > 0 && q.ctx.title ? h('small', { class: 'qlabel__src', dir: 'auto' }, q.ctx.title) : null,
+                embedded && onSheet() && user.length ? h('button', { type: 'button', class: 'qlabel__clear', onclick: () => { player.clearQueue(); toast(tx('views.queue.cleared')); } }, tx('setSheet.clear')) : null),
             m.gone ? h('p', { class: 'muted qnote' }, t('views.queue.gone', { n: m.gone })) : null,
             lanes,
             rows.length
@@ -3708,6 +4039,25 @@ export function viewQueue({ library, player, go, toast, sleep, platform = null, 
             : h('p', { class: 'muted' }, now ? t('views.queue.lastOfCtx') : t('views.queue.nothingNext')));
 
     return h('div', { class: 'page page--queue', onkeydown: removeSelected }, head, nowBlock, userSection, ctxSection);
+}
+
+/** Sources: on the sheet, in Réglages' own column and cards, with the way back to it. */
+function sourcesPage(go, ...parts) {
+    const el = page(...parts);
+    if (!onSheet()) return el;
+    el.classList.add('page--sources');
+    const back = h('button', { type: 'button', class: 'page__crumb', onclick: () => go('/settings?tab=general') }, sheetIcon('chevron'), h('span', null, t('common.settings')));
+    el.prepend(back);
+    for (const sec of el.querySelectorAll(':scope > .section')) {
+        const title = sec.querySelector('.section__title');
+        const kids = [...sec.children].filter((x) => x !== title && !x.contains(title));
+        if (title) title.className = 'kset__h';
+        sec.classList.add('kset');
+        const card = h('div', { class: 'kset__card' });
+        sec.append(card);
+        card.append(...kids);
+    }
+    return el;
 }
 
 // A folder's name: « Musique du téléphone » for an Android phone's storage.
@@ -4043,7 +4393,7 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
                 upwErr,
                 h('div', { class: 'form__row' }, upwSubmit)));
 
-    // Sources kept on the account (Kaona ID): the ones this device lacks can
+    // Sources kept on the account (Kaolu Account): the ones this device lacks can
     // be added here. A Subsonic server asks for its password again: the
     // account only knows its address, its name and its user.
     const me = kaona.me();
@@ -4163,7 +4513,7 @@ export function viewSources({ library, platform, kaona, toast, rerender, go, ope
             h('button', { class: 'btn', type: 'button', onclick: runHealthAudit }, tx('views.health.analyze'))),
         healthBox);
 
-    return page(t('kp.sources.title'), null, h('p', { class: 'muted section__sub' }, t('kp.sources.sub')), folders, servers, soundcloudSection({ library, platform, kaona, toast, rerender, go }), spotifySection({ library, platform, kaona, toast, rerender, go }), account, uppwindSection, healthSection);
+    return sourcesPage(go, t('kp.sources.title'), null, h('p', { class: 'muted section__sub' }, t('kp.sources.sub')), folders, servers, soundcloudSection({ library, platform, kaona, toast, rerender, go }), spotifySection({ library, platform, kaona, toast, rerender, go }), account, uppwindSection, healthSection);
 }
 
 // What the account lists for this session: "Kaona bureau · Windows".
@@ -4192,7 +4542,7 @@ export function deviceName(platform) {
 }
 
 // The fallback's settings: other sources, then YouTube's official player.
-// Signed in, the search goes through the Kaona ID (the server's key); the
+// Signed in, the search goes through the Kaolu Account (the server's key); the
 // user's own Data API key (kept on this device only) is the way out.
 async function fallbackSettings({ library, db, toast, rerender, kaona }) {
     const key = await db.settings.get('youtube:key', '');
@@ -4551,7 +4901,7 @@ function sourcesSummary({ library, platform, go, toast = null }) {
         }),
     ];
     return h('div', { class: 'section' },
-        // « Sources & comptes », never mixed up with the Profil (Kaona ID) above it (Lucas, 27 Nov.).
+        // « Sources & comptes », never mixed up with the Profil (Kaolu Account) above it (Lucas, 27 Nov.).
         h('div', { class: 'lf-head' }, h('h2', { class: 'section__title' }, t('kp.sources.title')), go ? h('button', { class: 'btn btn--mini', onclick: () => go('/sources') }, t('views.summary.manage')) : null),
         h('p', { class: 'muted section__sub' }, t('kp.sources.sub')),
         rows.length ? h('div', { class: 'src-rows' }, rows) : h('p', { class: 'muted' }, t('views.summary.none')),
@@ -4575,8 +4925,8 @@ function npScreenSettings({ platform }) {
 // and the day the month starts, all three this phone's.
 const DATA_CAPS = [0, 500, 1000, 2000, 5000, 10000, 20000];
 // « Bilan d'écoute » (Lucas, 3 Nov.): today and the month at a glance, the
-// share of lossless and of Hi-Res in the listening, the sources; the whole
-// statistics page is one tap away.
+// share of lossless and of Hi-Res in the listening, the sources: the top of
+// the statistics page.
 async function reportSection({ library }) {
     if (!library || typeof library.report !== 'function') return null;
     const now = new Date();
@@ -4588,13 +4938,12 @@ async function reportSection({ library }) {
     // The figures just after their label (Lucas, 4 Nov.: not at the far right of the page).
     const row = (label, r) => h('div', { class: 'form__row', style: { justifyContent: 'flex-start', alignItems: 'baseline', gap: '12px', marginBottom: '6px' } }, h('span', { style: { minWidth: '110px' } }, label), h('strong', null, line(r)));
     const srcs = m.sources.slice(0, 3).map((s) => `${s.label} ${s.share} %`).join(' · ');
-    return h('div', { class: 'section' },
+    return h('div', { class: 'section', style: { marginBottom: '28px' } },
         h('h2', { class: 'section__title' }, t('report.title')),
         row(t('report.today'), d),
         row(t('report.month'), m),
         m.known ? h('p', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, t('report.quality', { p: m.lossless, q: m.hires })) : null,
-        srcs ? h('p', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, t('report.sources', { list: srcs })) : null,
-        h('div', { class: 'form__row', style: { marginTop: '8px' } }, h('a', { class: 'btn', href: '#/stats' }, t('report.all'))));
+        srcs ? h('p', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, t('report.sources', { list: srcs })) : null);
 }
 
 function dataUsageSettings(dataUsage, toast) {
@@ -4720,7 +5069,7 @@ async function offlineSettings({ library, toast, offlineKeeper = null, rerender 
             } }, t('views.offlinePage.removeAll')) : null));
 }
 
-// Réglages › Kaona ID as an account card (Lucas, 18 Nov.: « plus personnel »): his Kaona avatar (the one
+// Réglages › Kaolu Account as an account card (Lucas, 18 Nov.: « plus personnel »): his Kaona avatar (the one
 // settings-sync.js keeps, as profile-view.js and desk-layout.js show it), his name and @handle, and
 // « Modifier le profil » to his profile. The name and a newer avatar come from the server's profile
 // (profiles.js) when it answers; the card shows at once with what this device has.
@@ -4737,7 +5086,7 @@ function settingsAccountCard({ kaona, me, go }) {
         } else av.append(h('span', null, (name || handle || '?').charAt(0).toUpperCase()));
     };
     paintAvatar(storedAvatar, handle);
-    const nameEl = h('strong', { class: 'set-acct__name' }, handle || me.email || 'Kaona ID');
+    const nameEl = h('strong', { class: 'set-acct__name' }, handle || me.email || accountName());
     const card = h('div', { class: 'set-acct' },
         av,
         h('div', { class: 'set-acct__txt' },
@@ -4769,7 +5118,7 @@ function adminAccessNote({ kaona, platform, toast, rerender }) {
         } }, t('access.signIn')) : null);
 }
 
-/** What an account that leaves takes off this device (account-switch.js); Kaona Video's part inside Kaona Player only. */
+/** What an account that leaves takes off this device (account-switch.js); Kaona Video's part inside Kaolu Player only. */
 export function clearedNote() {
     const inPlayer = document.documentElement.dataset.inPlayer === '1';
     return h('div', { class: 'ask__body muted' }, h('p', null, t('accountSwitch.cleared')), inPlayer ? h('p', null, t('accountSwitch.clearedVideo')) : null);
@@ -4779,9 +5128,10 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     const playerShell = (() => {
         try { return window.parent !== window && window.parent.kaonaPlayer ? window.parent.kaonaPlayer : null; } catch { return null; }
     })();
-    const playerRubric = playerShell
-        ? (query && typeof query.get === 'function' && query.get('tab') === 'general' ? 'general' : 'music')
-        : null;
+    const tab = query && typeof query.get === 'function' ? query.get('tab') : '';
+    // « Vidéo » on the sheet: the page, its title and its tabs are here, Kaona Video draws its cards over it (shell.js).
+    if (playerShell && tab === 'video' && onSheet()) return rubricPage('video', h('div', { class: 'kset kset--video' }), arguments[0].go);
+    const playerRubric = playerShell ? (tab === 'general' ? 'general' : 'music') : null;
     const ps = playerShell && typeof playerShell.strings === 'function' ? playerShell.strings() : null;
     const notifyShell = () => {
         try { if (playerShell && typeof playerShell.notifySync === 'function') playerShell.notifySync('music'); } catch { /* ignore */ }
@@ -4794,7 +5144,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     // The version, everywhere (the iPhone has no update button: a new build comes from the Mac).
     const appVersion = typeof platform.appVersion === 'function' ? await platform.appVersion().catch(() => '') : '';
     const discordBlock = platform.desktop ? await discordSection(arguments[0]) : null;
-    const desktopCheck = (key, label, hint) => h('label', { class: 'check' },
+    const desktopCheck = (key, label, hint) => h('label', { class: 'check', dataset: { key } },
         h('input', { type: 'checkbox', checked: !!desktopOn[key], onchange: async (e) => { await db.settings.set(key, !!e.target.checked); if (applyDesktopSettings) await applyDesktopSettings(); toast(t('common.saved')); } }),
         h('span', null, label, hint ? h('small', { class: 'muted', style: { display: 'block' } }, hint) : null));
     const autostartOn = desktopOn && platform.autostart ? await platform.autostart().catch(() => null) : null;
@@ -4956,16 +5306,16 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('dt', null, t('views.settings.versionLabel')), h('dd', null, (appVersion || '?') + (platform.os === 'ios' ? t('views.settings.iosVersionSub') : '')),
             h('dt', null, t('views.settings.platform')), h('dd', null, platform.kind + (platform.mobile ? ' · mobile' : '') + (platform.os ? ' · ' + platform.os : '')),
             h('dt', null, t('views.settings.database')), h('dd', null, playerShell ? 'sqlite (kaona.db · kaona-video.db)' : db.kind),
-            h('dt', null, t('views.settings.player')), h('dd', null, playerShell ? 'Kaona Player (Music + Video)' : 'uppwind-music-player (packages/music-player)'),
+            h('dt', null, t('views.settings.player')), h('dd', null, playerShell ? `${PLAYER_NAME} (Music + Video)` : 'uppwind-music-player (packages/music-player)'),
             h('dt', null, t('views.settings.listenRule')), h('dd', null, t('views.settings.listenRuleValue')),
             h('dt', null, t('views.settings.licence')), h('dd', null, 'GNU GPL 3', ' · ', aboutLink('views.settings.sourceCode', SOURCE_URL), ' · ', aboutLink('views.settings.libraries', noticesUrl(platform))),
-            // Kaona Player on a computer: the Atelier's MediaInfo, shipped in lib/ with its licence (Kaona Video's setup-tools.mjs).
+            // Kaolu Player on a computer: the Atelier's MediaInfo, shipped in lib/ with its licence (Kaona Video's setup-tools.mjs).
             playerShell && !platform.mobile ? [h('dt', null, t('views.settings.bundledTools')), h('dd', null, t('views.settings.bundledToolsValue'), ' · ', h('a', { href: 'https://mediaarea.net/fr/MediaInfo', target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); openExternal(null, 'https://mediaarea.net/fr/MediaInfo'); } }, 'mediaarea.net'),
                 // GPL-2: where the source of the very version shipped is (scripts/setup-tools.mjs of Kaona Video).
                 ' · ', h('a', { href: 'https://mkvtoolnix.download/sources/mkvtoolnix-99.0.tar.xz', target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); openExternal(null, 'https://mkvtoolnix.download/sources/mkvtoolnix-99.0.tar.xz'); } }, t('views.settings.bundledToolsSources')))] : null));
 
     // The interface's language (i18n.js), the player's included; the label stays in both languages
-    // so either reader finds it. One row for Kaona Music alone (under Lecture) and for Kaona Player's
+    // so either reader finds it. One row for Kaona Music alone (under Lecture) and for Kaolu Player's
     // « Général »: the same languages (Kaona Music's own), the same setting (`ui:lang`). The player's
     // shell has no language of its own, it shows this one (app.js tells it).
     const langRow = () => h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
@@ -4998,7 +5348,8 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         return r.el;
     };
 
-    if (playerRubric === 'general') {
+    const sheet = !!playerShell && onSheet();
+    if (playerRubric === 'general' && !sheet) {
         const srcBlock = sourcesSummary({ library, platform, go, toast });
         if (srcBlock && ps && ps.sharedSourcesNote) {
             srcBlock.append(h('p', { class: 'muted', style: { fontSize: '12px', marginTop: '8px', marginBottom: 0 } }, ps.sharedSourcesNote, ps.jellyfinMusicNote ? ' ' + ps.jellyfinMusicNote : ''));
@@ -5073,23 +5424,23 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('span', null, t('views.sleep.label')), sleepSelect(sleep),
             sleep && sleep.status().active ? h('span', { class: 'muted' }, sleepLabel(sleep.status())) : null,
             sleepRingEl()),
-        // Inside Kaona Player, language & cover accent live in Général so they never appear twice.
+        // Inside Kaolu Player, language & cover accent live in Général so they never appear twice.
         // (Standalone: the rows are here.)
         playerShell ? null : langRow(),
         playerShell ? null : soundsRow(),
         playerShell ? null : h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: !!accentOn, onchange: async (e) => { await db.settings.set('accent:cover', !!e.target.checked); if (setAccentFromCover) setAccentFromCover(!!e.target.checked); toast(t('common.saved')); } }),
             t('views.settings.accent')),
-        h('label', { class: 'check' },
+        h('label', { class: 'check', dataset: { fold: 'online' } },
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('covers:online', true)), onchange: async (e) => { await db.settings.set('covers:online', !!e.target.checked); toast(t('common.saved')); } }),
             t('views.settings.covers')),
-        h('label', { class: 'check' },
+        h('label', { class: 'check', dataset: { fold: 'online' } },
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('lyrics:online', true)), onchange: async (e) => { await db.settings.set('lyrics:online', !!e.target.checked); toast(tx('common.saved')); } }),
             tx('views.settings.lyrics')),
         // The card at the end of an album heard whole (album-journal-view.js).
         await journalPromptSetting({ db, toast }),
         // Credits and « Prochainement » ask MusicBrainz (credits.js, upcoming.js).
-        h('label', { class: 'check' },
+        h('label', { class: 'check', dataset: { fold: 'online' } },
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('credits:online', true)), onchange: async (e) => { await db.settings.set('credits:online', !!e.target.checked); toast(t('common.saved')); } }),
             t('credits.setting')),
         h('label', { class: 'check' }, scrobbleBox, tx('views.settings.scrobble').trim()));
@@ -5142,24 +5493,108 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         mac ? null : desktopCheck('desktop:mediaKeys', t('views.settings.mediaKeys'), t('views.settings.mediaKeysSub')),
         // A call on the PC pauses what plays (call-pause.js, call_watch.rs: Windows, the Mac, Linux).
         platform.os === 'windows' || platform.os === 'macos' || linux ? desktopCheck('call:pause', t('views.settings.callPause'), t(platform.os === 'macos' ? 'views.settings.callPauseSubMac' : linux ? 'views.settings.callPauseSubLinux' : 'views.settings.callPauseSub')) : null,
-        h('div', { class: 'form__row', style: { margin: '6px 0 10px' } },
+        h('div', { class: 'form__row', dataset: { part: 'mini' }, style: { margin: '6px 0 10px' } },
             h('button', { class: 'btn', onclick: () => openMiniFn && openMiniFn() }, t('views.settings.openMini')),
             h('span', { class: 'muted', style: { fontSize: '12px', alignSelf: 'center' } }, mac ? t('views.settings.miniMac') : t('views.settings.miniWin'))),
         discordBlock,
-        // In Kaona Player they are in Général, beside the version.
+        // In Kaolu Player they are in Général, beside the version.
         playerRubric ? null : updatesBlock) : null;
 
+    if (sheet) {
+        const look = appearanceSection({ themes, toast, parts: true });
+        const accentRow = h('label', { class: 'check' },
+            h('input', { type: 'checkbox', checked: !!accentOn, onchange: async (e) => { await db.settings.set('accent:cover', !!e.target.checked); if (setAccentFromCover) setAccentFromCover(!!e.target.checked); toast(t('common.saved')); } }),
+            h('span', null, t('views.settings.accent'), h('small', null, t('themes.coverNote'))));
+        const langs = [['auto', t('setSheet.langAuto')], ...LANGS.map((c) => [c, LANG_LABELS[c]])];
+        const langNow = getLangSetting();
+        const langWheel = wheel({
+            label: t('setSheet.lang'),
+            items: langs.map(([c, name]) => ({ art: langArt(c), name, note: c === 'auto' ? LANG_LABELS[getLang()] : '', alt: c })),
+            index: Math.max(0, langs.findIndex(([c]) => c === langNow)),
+            onDone: async (n, before) => { if (n === before) return; const v = langs[n][0]; await db.settings.set('ui:lang', v); setLangSetting(v); },
+        });
+        const lookCard = look && look.look.length ? setCard([h('p', { class: 'kset__cap' }, t('look.parts')), twoCols(rowsOf(look.look))]) : null;
+        if (lookCard) lookCard.hidden = look.mode !== 'uppwind';
+        let themeSoon = 0;
+        const setTheme = (n) => { clearTimeout(themeSoon); const x = look.themes[n]; if (lookCard) lookCard.hidden = x.id !== 'uppwind'; return themes.setMode(x.id); };
+        const themeWheel = look ? wheel({
+            label: t('themes.theme'),
+            items: look.themes.map((x) => ({ art: themeArt(x.id, x.bg), name: x.name })),
+            index: Math.max(0, look.themes.findIndex((x) => x.id === look.mode)),
+            // The window takes each one as the wheel passes.
+            onTick: (n) => { clearTimeout(themeSoon); themeSoon = setTimeout(() => setTheme(n), 90); },
+            onDone: (n) => setTheme(n),
+        }) : null;
+        const menusRow = h('div', { class: 'kset__menus' });
+        const drawMenus = () => {
+            const off = hiddenMenus('music');
+            menusRow.replaceChildren(...(off.length ? [setRow(t('setSheet.menus'), String(off.length), h('button', { type: 'button', class: 'btn', onclick: () => { setHiddenMenus('music', []); drawMenus(); } }, t('setSheet.menusShow')))] : []));
+        };
+        drawMenus();
+        const about = [...aboutSection.querySelectorAll('.kv > dd')];
+        const playRows = [...playbackSection.children].filter((el) => !el.matches('.section__title'));
+        const online = rowsOf(playRows.filter((el) => el.dataset.fold === 'online'));
+        const discordRows = discordBlock ? rowsOf([...discordBlock.children]) : [];
+        const callPause = desktopSection ? desktopSection.querySelector('[data-key="call:pause"]') : null;
+        const miniRow = desktopSection ? desktopSection.querySelector('[data-part="mini"]') : null;
+        const desk = desktopSection ? rowsOf([...desktopSection.children].filter((el) => !el.matches('.section__title') && ![callPause, miniRow, discordBlock].includes(el))) : [];
+        if (miniRow) {
+            const btn = miniRow.querySelector('button');
+            const name = btn.textContent;
+            btn.textContent = t('setSheet.open');
+            btn.setAttribute('aria-label', name);
+            desk.push(setRow(name, miniRow.querySelector('.muted').textContent, btn));
+        }
+        // One page per rubric (the row of tabs is frame-boot.js's): what is only Music's is under « Musique ».
+        const music = async () => [
+            setGroup(t('setSheet.playback'), 'play', setCard([twoCols(rowsOf(playRows.filter((el) => el.dataset.fold !== 'online'))),
+                foldSection('fallback', await fallbackSettings({ library, db, toast, rerender, kaona })),
+                setFold('online', t('setSheet.online'), '', online)])),
+            setGroup(t('setSheet.sound'), 'computer', setCard([
+                foldSection('output', audioOutputSection({ audioOut, toast, phone: false, here: platform.thisDevice, bitPerfect: !!platform.bitPerfect, ask: null })),
+                foldSection('bitperfect', bitPerfectSection({ platform, toast })),
+                foldSection('fx', fxSection({ fx })),
+                foldSection('stride', strideSection({ stride: arguments[0].stride, toast }))])),
+            setGroup(t('common.library'), 'library', setCard([
+                foldSection('offline', await offlineSettings(arguments[0])),
+                foldSection('scrobble', await scrobbleSettings({ kaona, platform, toast, rerender, announcer })),
+                foldSection('history', await historySettings({ kaona, platform, toast }))])),
+            setGroup(t('setSheet.look'), 'palette', setCard([menusRow]))];
+        const general = () => {
+            const acct = accountCards(account) || [setCard([h('div', { class: 'section--profile' }, account)])];
+            const src = partsOf(sourcesSummary({ library, platform, go, toast }));
+            const sounds = soundsRow();
+            const bug = playerShell && typeof playerShell.openBugModal === 'function' ? h('button', { type: 'button', class: 'btn kset__bug', onclick: () => playerShell.openBugModal() }, sheetIcon('bug'), h('span', null, (ps && ps.reportBug) || 'Report a Bug')) : null;
+            const legalLinks = legalSection ? [...legalSection.querySelectorAll('.klegal > a')].map((a) => { a.className = ''; return a; }) : [];
+            return [
+                setGroup(t('startup.title'), 'power', startupSection ? setCard([twoCols(rowsOf([...partsOf(startupSection).kids, callPause]))]) : null),
+                setGroup(t('setSheet.account'), 'person', ...acct, setCard([foldSection('data', dataSection)])),
+                // Where the music comes from: in sight, and its page one click away.
+                setGroup(src.title, 'cloud', setCard([
+                    setRow(src.note, [ps && ps.sharedSourcesNote, ps && ps.jellyfinMusicNote].filter(Boolean).join(' '), go ? h('button', { type: 'button', class: 'btn', onclick: () => go('/sources') }, t('views.summary.manage')) : null),
+                    ...src.kids.filter((el) => el.matches('.src-rows')).map((el) => { el.classList.add('kset__raw'); return el; })])),
+                setGroup(t('setSheet.look'), 'palette',
+                    setCard([setRow(t('setSheet.lang'), '', langWheel), themeWheel ? setRow(t('themes.theme'), '', themeWheel) : null, look ? setRow(t('themes.accent'), '', look.swatches) : null, ...rowsOf([accentRow])]),
+                    lookCard,
+                    // Kaolu Player's bar of playlists, above the buttons' look.
+                    setCard(sideStyleRows(setRow)),
+                    look ? setCard([look.buttons ? setRow(t('themes.buttons'), '', look.buttons) : null, ...rowsOf([look.living, look.glow, look.tint])]) : null),
+                setGroup(t('setSheet.computer'), 'computer', setCard([
+                    foldSection('shortcuts', shortcutsSettings({ platform, userShortcuts: arguments[0].userShortcuts })),
+                    sounds ? setFold('sounds', t('settings.sounds.title'), t('settings.sounds.sub'), [sounds]) : null,
+                    ...desk,
+                    discordRows.length ? setFold('discord', 'Discord', t('views.discord.show'), discordRows) : null])),
+                setGroup(t('views.settings.updates'), 'refresh', setCard([
+                    ...(updatesBlock ? [updatesBlock] : [setRow(PLAYER_NAME + (appVersion ? ' ' + appVersion : ''), '')]),
+                    setRow(...nameAndNote(t('views.settings.copyJournal')).slice(0, 1), t('views.settings.journalHint'), aboutSection.querySelector('.form__row > .btn'))])),
+                h('div', { class: 'kset__legal' }, h('span', null, t('views.settings.licence'), ' '), ...about.filter((dd) => dd.querySelector('a')).flatMap((dd) => [...dd.childNodes].filter((x) => x.nodeType === 1 || x.textContent.trim() !== '·').map((x) => h('span', null, x))), ...legalLinks),
+                bug];
+        };
+        return rubricPage(playerRubric, h('div', { class: 'kset' }, ...(playerRubric === 'music' ? await music() : general()).flat()), go);
+    }
+
     if (playerRubric === 'music') {
-        // Kaona Player on a computer: the music side's layout (desk-layout.js).
-        const deskSection = deskLayoutApplies(platform)
-            ? h('div', { class: 'section' },
-                h('h2', { class: 'section__title' }, t('desk.layout.title')),
-                h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
-                    h('span', null, t('desk.layout.row')),
-                    headSelect(deskLayout(), DESK_LAYOUTS.map((k) => [k, t('desk.layout.' + k)]), t('desk.layout.title'), (v) => setDeskLayout(v))))
-            : null;
         return settingsPage(null,
-            deskSection,
             playbackSection,
             await fallbackSettings({ library, db, toast, rerender, kaona }),
             ytChannelsSection({ toast, go }),
@@ -5170,7 +5605,6 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             await scrobbleSettings({ kaona, platform, toast, rerender, announcer }),
             await historySettings({ kaona, platform, toast }),
             await offlineSettings(arguments[0]),
-            await reportSection({ library }),
             dataUsageSettings(dataUsage, toast),
             nativeAudioSettings({ platform, toast }),
         spotifySdkProbeSection({ platform, kaona }),
@@ -5182,7 +5616,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             desktopSection);
     }
 
-    // « Signaler un bug » beside the title (bug-report.js); under Kaona Player the shell shows its own.
+    // « Signaler un bug » beside the title (bug-report.js); under Kaolu Player the shell shows its own.
     return settingsPage(bugButton({ playerShell, platform }),
         h('div', { class: 'section section--profile' }, h('h2', { class: 'section__title' }, t('kp.profile.title')), h('p', { class: 'muted section__sub' }, t('kp.profile.sub')), account),
         sourcesSummary({ library, platform, go, toast }),
@@ -5197,7 +5631,6 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         await scrobbleSettings({ kaona, platform, toast, rerender, announcer }),
         await historySettings({ kaona, platform, toast }),
         await offlineSettings(arguments[0]),
-        await reportSection({ library }),
         dataUsageSettings(dataUsage, toast),
         nativeAudioSettings({ platform, toast }),
         spotifySdkProbeSection({ platform, kaona }),
@@ -5249,7 +5682,7 @@ export async function viewTrack(id, { library, player, toast, go }) {
                     likeBtn,
                     player ? h('button', { class: 'btn hero__wide', onclick: () => { if (library.armNamed && String(track.id).startsWith('named:')) library.armNamed(track.id); player.addToQueue([track.id]); queueGesture(); toast(t('views.addedToQueue')); } }, t('views.row.queue')) : null,
                     choosePlaylistFn && !strictTrack(track) ? h('button', { class: 'btn hero__wide', onclick: () => choosePlaylistFn([track.id]) }, '+ Playlist') : null,
-                    strictTrack(track) ? null : h('button', { class: 'btn hero__wide', onclick: () => go('/discover?seed=' + encodeURIComponent(track.id)) }, t('discover2.fromHere')),
+                    strictTrack(track) ? null : h('button', { class: 'btn hero__wide', onclick: () => go('/similar/' + encodeURIComponent(track.id)) }, t('mobile.sheet.similar')),
                     shareButton(() => shareTrack(track)),
                     h('button', { class: 'hero__icon hero__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); trackSheet(track, { addToPlaylist: choosePlaylistFn, at: pointerFine() ? { x: r.right - 260, y: r.bottom + 4 } : null }); } }, dotsIcon())))));
     tintFromCover(pageEl, track.cover || '');

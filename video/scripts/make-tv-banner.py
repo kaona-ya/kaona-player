@@ -2,7 +2,7 @@
 (la première en demi-gras, la seconde en léger), le groupe centré dans la bannière, sur un dégradé de la
 couleur de l'appli, avec un grain très léger contre les paliers du dégradé.
 
-Kaona Player :  python scripts/make-tv-banner.py "Kaona" "Player" 2e2896 1c165c out.png
+Kaolu Player :  python scripts/make-tv-banner.py "Kaona" "Player" 2e2896 1c165c out.png
 Kaona Music :   python scripts/make-tv-banner.py "Kaona" "Music" 7a2470 3e1240 out.png
 Mon ordinateur : python scripts/make-tv-banner.py "Mon" "ordinateur" 13706a 0b3a44 out.png pc
 

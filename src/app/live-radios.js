@@ -91,8 +91,8 @@ export const LOGOS = {
 };
 
 export const STATIONS = [
-    { id: 'nts1', logo: 'nts', name: 'NTS 1', where: 'Londres', tag: 'Underground, éclectique', url: 'https://stream-relay-geo.ntslive.net/stream', colors: ['#111111', '#4a4a4a'] },
-    { id: 'nts2', logo: 'nts', name: 'NTS 2', where: 'Londres', tag: 'Underground, éclectique', url: 'https://stream-relay-geo.ntslive.net/stream2', colors: ['#2b2b2b', '#6b6b6b'] },
+    { id: 'nts1', logo: 'nts', name: 'NTS 1', where: 'Londres', tag: 'Underground, éclectique', url: 'https://stream-relay-geo.ntslive.net/stream', direct: 'https://streams.radiomast.io/nts1', colors: ['#111111', '#4a4a4a'] },
+    { id: 'nts2', logo: 'nts', name: 'NTS 2', where: 'Londres', tag: 'Underground, éclectique', url: 'https://stream-relay-geo.ntslive.net/stream2', direct: 'https://streams.radiomast.io/nts2', colors: ['#2b2b2b', '#6b6b6b'] },
     { id: 'fip', logo: 'fip', name: 'FIP', where: 'Paris', tag: 'Éclectique', url: 'https://icecast.radiofrance.fr/fip-hifi.aac', colors: ['#e2007a', '#7a1fa2'] },
     { id: 'fiprock', logo: 'fip', name: 'FIP Rock', where: 'Paris', tag: 'Rock', url: 'https://icecast.radiofrance.fr/fiprock-hifi.aac', colors: ['#e2007a', '#b3261e'] },
     { id: 'fipjazz', logo: 'fip', name: 'FIP Jazz', where: 'Paris', tag: 'Jazz', url: 'https://icecast.radiofrance.fr/fipjazz-hifi.aac', colors: ['#e2007a', '#1e5bb3'] },
@@ -161,7 +161,7 @@ export const STATIONS = [
     { id: 'djam', name: 'Djam Radio', where: 'Paris', tag: 'Groove, électronique', url: 'https://stream9.xdevel.com/audio1s976748-1515/stream/icecast.audio', colors: ['#0ea5e9', '#0c0a09'] },
     { id: 'couleur3', logo: 'couleur3', name: 'Couleur3', where: 'Lausanne', tag: 'Indie, électronique', url: 'https://stream.srg-ssr.ch/srgssr/couleur3/mp3/128', colors: ['#a855f7', '#111827'] },
     { id: 'vostok', logo: 'vostok', name: 'Radio Vostok', where: 'Genève', tag: 'Indie, éclectique', url: 'https://radiovostok.ice.infomaniak.ch/radiovostok.aac', colors: ['#dc2626', '#1c1917'] },
-    { id: 'panik', logo: 'panik', name: 'Radio Panik', where: 'Bruxelles', tag: 'Éclectique, alternatif', url: 'https://streaming.domainepublic.net/radiopanik.ogg', colors: ['#fde047', '#1c1917'] },
+    { id: 'panik', logo: 'panik', name: 'Radio Panik', where: 'Bruxelles', tag: 'Éclectique, alternatif', url: 'https://streaming.domainepublic.net/radiopanik.mp3', colors: ['#fde047', '#1c1917'] },
     // Scène allemande
     { id: 'cashmere', logo: 'cashmere', name: 'Cashmere Radio', where: 'Berlin', tag: 'Expérimental, ambient', url: 'https://cashmereradio.out.airtime.pro/cashmereradio_b', colors: ['#e7e5e4', '#44403c'] },
     { id: 'radio80k', logo: 'radio80k', name: 'Radio 80000', where: 'Munich', tag: 'House, électronique', url: 'https://radio80k.out.airtime.pro/radio80k_a', colors: ['#2563eb', '#0c0a09'] },
@@ -178,24 +178,24 @@ export const STATIONS = [
     { id: 'flora', logo: 'flora', name: 'Radio Flora', where: 'Hanovre', tag: 'Indie, éclectique', url: 'https://radioflora.de:8443/stream/live192.mp3', colors: ['#65a30d', '#1a2e05'] },
     // Autres
     { id: 'helsinki', logo: 'helsinki', name: 'Radio Helsinki', where: 'Graz', tag: 'Éclectique, alternatif', url: 'https://live.helsinki.at:8088/live160.mp3', colors: ['#0891b2', '#083344'] },
-    // 22 Nov. 2026 (Lucas: « piocher dans mes playlists Kaona Player […] d'autres radios »): the styles of his
+    // 22 Nov. 2026 (Lucas: « piocher dans mes playlists Kaolu Player […] d'autres radios »): the styles of his
     // playlists no station had yet (a-lire/radios-a-ajouter-2.md). Each stream checked then.
     { id: 'mouv', logo: 'mouv', name: 'Mouv’', where: 'Paris', tag: 'Rap, hip-hop', group: 'Rap & hip-hop', url: 'https://icecast.radiofrance.fr/mouv-hifi.aac', colors: ['#ec4899', '#500724'] },
     { id: 'fiphiphop', logo: 'fip', name: 'FIP Hip-Hop', where: 'Paris', tag: 'Hip-hop, rap', group: 'Rap & hip-hop', url: 'https://icecast.radiofrance.fr/fiphiphop-hifi.aac', colors: ['#64748b', '#0f172a'] },
     { id: 'novahiphop', logo: 'nova', name: 'Nova Hip-Hop', where: 'Paris', tag: 'Hip-hop, rap US et FR', group: 'Rap & hip-hop', url: 'https://nova-odn.ice.infomaniak.ch/nova-odn-128.mp3', colors: ['#a855f7', '#2e1065'] },
-    { id: 'ntsraphouse', logo: 'nts', name: 'NTS Rap House', where: 'Londres', tag: 'Rap, trap', group: 'Rap & hip-hop', url: 'https://stream-mixtape-geo.ntslive.net/mixtape22', colors: ['#14b8a6', '#042f2e'] },
+    { id: 'ntsraphouse', logo: 'nts', name: 'NTS Rap House', where: 'Londres', tag: 'Rap, trap', group: 'Rap & hip-hop', url: 'https://stream-mixtape-geo.ntslive.net/mixtape22', direct: 'https://streams.radiomast.io/21876de8-d5bf-4716-9e1e-6b5909c49d37', colors: ['#14b8a6', '#042f2e'] },
     { id: 'whpk', logo: 'whpk', name: 'WHPK', where: 'Chicago', tag: 'Hip-hop, radio étudiante', group: 'Rap & hip-hop', url: 'https://whpk-stream.uchicago.edu/stream', colors: ['#ec4899', '#500724'] },
     { id: 'phonknation', name: 'Phonk Nation Radio', where: 'En ligne', tag: 'Phonk, drift phonk', group: 'Rap & hip-hop', url: 'https://radio.mxnticek.eu/listen/phonk/128.mp3', colors: ['#6366f1', '#1e1b4b'] },
     { id: 'wiphop', logo: 'wiphop', name: 'WipHop Beatz', where: 'En ligne (laut.fm)', tag: 'Boom bap, hip-hop soulful', group: 'Rap & hip-hop', url: 'https://wiphopbeatz.stream.laut.fm/wiphopbeatz', colors: ['#ec4899', '#500724'] },
     { id: 'novasoul', logo: 'nova', name: 'Nova Soul', where: 'Paris', tag: 'Soul, R&B', group: 'R&B & soul', url: 'https://nova-soul.ice.infomaniak.ch/nova-soul-128.mp3', colors: ['#ec4899', '#500724'] },
-    { id: 'ntsfeelings', logo: 'nts', name: 'NTS Feelings', where: 'Londres', tag: 'Soul, gospel, boogie', group: 'R&B & soul', url: 'https://stream-mixtape-geo.ntslive.net/mixtape27', colors: ['#a855f7', '#2e1065'] },
+    { id: 'ntsfeelings', logo: 'nts', name: 'NTS Feelings', where: 'Londres', tag: 'Soul, gospel, boogie', group: 'R&B & soul', url: 'https://stream-mixtape-geo.ntslive.net/mixtape27', direct: 'https://streams.radiomast.io/f89f5370-f9ea-4a8f-8bf1-22ae5fa0c776', colors: ['#a855f7', '#2e1065'] },
     { id: 'jazz24', logo: 'jazz24', name: 'Jazz24', where: 'Seattle', tag: 'Jazz', group: 'Funk, jazz & groove', url: 'https://knkx-live-a.edge.audiocdn.com/6285_128k', colors: ['#f43f5e', '#4c0519'] },
     { id: 'wwoz', logo: 'wwoz', name: 'WWOZ', where: 'La Nouvelle-Orléans', tag: 'Jazz, funk, soul de La Nouvelle-Orléans', group: 'Funk, jazz & groove', url: 'https://wwoz-sc.streamguys1.com/wwoz-hi.mp3', colors: ['#22c55e', '#052e16'] },
     { id: 'swissjazz', logo: 'swissjazz', name: 'Radio Swiss Jazz', where: 'Bâle', tag: 'Jazz, swing, soul', group: 'Funk, jazz & groove', url: 'https://stream.srg-ssr.ch/srgssr/rsj/mp3/128', colors: ['#ec4899', '#500724'] },
-    { id: 'ntsexpansions', logo: 'nts', name: 'NTS Expansions', where: 'Londres', tag: 'Jazz, spiritual, fusion', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape3', colors: ['#22c55e', '#052e16'] },
-    { id: 'ntspoolside', logo: 'nts', name: 'NTS Poolside', where: 'Londres', tag: 'Balearic, boogie, sophisti-pop', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape4', colors: ['#64748b', '#0f172a'] },
+    { id: 'ntsexpansions', logo: 'nts', name: 'NTS Expansions', where: 'Londres', tag: 'Jazz, spiritual, fusion', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape3', direct: 'https://streams.radiomast.io/e4c0a484-140a-4adf-ae72-301280d635ba', colors: ['#22c55e', '#052e16'] },
+    { id: 'ntspoolside', logo: 'nts', name: 'NTS Poolside', where: 'Londres', tag: 'Balearic, boogie, sophisti-pop', group: 'Funk, jazz & groove', url: 'https://stream-mixtape-geo.ntslive.net/mixtape4', direct: 'https://streams.radiomast.io/052d2e3c-389c-44cf-a91a-8f5e1854f4c6', colors: ['#64748b', '#0f172a'] },
     { id: 'flyfm', logo: 'flyfm', name: 'FLY FM', where: 'En ligne (laut.fm)', tag: 'City pop', group: 'Funk, jazz & groove', url: 'https://flyfm.stream.laut.fm/flyfm', colors: ['#0ea5e9', '#082f49'] },
-    { id: 'nts4floor', logo: 'nts', name: 'NTS 4 To The Floor', where: 'Londres', tag: 'House, techno', group: 'House & garage', url: 'https://stream-mixtape-geo.ntslive.net/mixtape5', colors: ['#22c55e', '#052e16'] },
+    { id: 'nts4floor', logo: 'nts', name: 'NTS 4 To The Floor', where: 'Londres', tag: 'House, techno', group: 'House & garage', url: 'https://stream-mixtape-geo.ntslive.net/mixtape5', direct: 'https://streams.radiomast.io/b629c9c9-0354-4eea-a0e9-b0baea808669', colors: ['#22c55e', '#052e16'] },
     { id: 'technofm', name: 'Techno.FM', where: 'Royaume-Uni', tag: 'Techno, émissions de DJ', group: 'Techno & minimal', url: 'https://stream.techno.fm/radio1.mp3', colors: ['#eab308', '#422006'] },
     { id: 'dnbradio', logo: 'dnbradio', name: 'DnB Radio', where: 'En ligne', tag: 'Drum and bass', group: 'Drum and bass & bass', url: 'https://azura.drmnbss.org/listen/dnbradio/radio.mp3', colors: ['#ec4899', '#500724'] },
     { id: 'nr1dnb', logo: 'nr1dnb', name: 'NR1 DNB Radio', where: 'Royaume-Uni', tag: 'Drum and bass', group: 'Drum and bass & bass', url: 'https://radio.listen-nr1dnb.com/listen/nr1_dnb_radio/radio.mp3', colors: ['#6366f1', '#1e1b4b'] },
@@ -207,12 +207,12 @@ export const STATIONS = [
     { id: 'nightride', logo: 'nightride', name: 'Nightride FM', where: 'En ligne', tag: 'Synthwave', group: 'Synthwave & rétro', url: 'https://stream.nightride.fm/nightride.mp3', colors: ['#ec4899', '#500724'] },
     { id: 'chillsynth', logo: 'nightride', name: 'Nightride Chillsynth', where: 'En ligne', tag: 'Synthwave douce', group: 'Synthwave & rétro', url: 'https://stream.nightride.fm/chillsynth.mp3', colors: ['#22c55e', '#052e16'] },
     { id: 'darksynth', logo: 'nightride', name: 'Nightride Darksynth', where: 'En ligne', tag: 'Darksynth', group: 'Synthwave & rétro', url: 'https://stream.nightride.fm/darksynth.mp3', colors: ['#6366f1', '#1e1b4b'] },
-    { id: 'ntslowkey', logo: 'nts', name: 'NTS Low Key', where: 'Londres', tag: 'Lofi hip-hop, R&B doux', group: 'Downtempo, lofi & trip-hop', url: 'https://stream-mixtape-geo.ntslive.net/mixtape2', colors: ['#14b8a6', '#042f2e'] },
+    { id: 'ntslowkey', logo: 'nts', name: 'NTS Low Key', where: 'Londres', tag: 'Lofi hip-hop, R&B doux', group: 'Downtempo, lofi & trip-hop', url: 'https://stream-mixtape-geo.ntslive.net/mixtape2', direct: 'https://streams.radiomast.io/de114902-ee1b-441f-91bc-5468d1e77605', colors: ['#14b8a6', '#042f2e'] },
     { id: 'bristolsound', logo: 'bristolsound', name: 'The Bristol Sound', where: 'En ligne (laut.fm)', tag: 'Trip-hop', group: 'Downtempo, lofi & trip-hop', url: 'https://thebristolsoundwebradio.stream.laut.fm/thebristolsoundwebradio', colors: ['#a855f7', '#2e1065'] },
     { id: 'triphopbeats', name: 'TripHop Beats', where: 'Canada', tag: 'Trip-hop, downtempo', group: 'Downtempo, lofi & trip-hop', url: 'https://streaming.coolmusicradio.com/listen/cool_music/radio.mp3', colors: ['#6366f1', '#1e1b4b'] },
     { id: 'isekoichill', logo: 'isekoi', name: 'ISEKOI Radio Chill Zone', where: 'France', tag: 'Downtempo, liquid, chill', group: 'Downtempo, lofi & trip-hop', url: 'https://public.isekoi-radio.com/listen/chill/radio.mp3', colors: ['#0ea5e9', '#082f49'] },
     { id: 'novamonde', logo: 'nova', name: 'Nova Sono Mondiale', where: 'Paris', tag: 'Musiques du monde, afro', group: 'Monde & afro', url: 'https://nova-world.nova-infra.fr/nova-world-128.mp3', colors: ['#eab308', '#422006'] },
-    { id: 'ntssweat', logo: 'nts', name: 'NTS Sweat', where: 'Londres', tag: 'Afro, baile, club du monde', group: 'Monde & afro', url: 'https://stream-mixtape-geo.ntslive.net/mixtape24', colors: ['#f97316', '#431407'] },
+    { id: 'ntssweat', logo: 'nts', name: 'NTS Sweat', where: 'Londres', tag: 'Afro, baile, club du monde', group: 'Monde & afro', url: 'https://stream-mixtape-geo.ntslive.net/mixtape24', direct: 'https://streams.radiomast.io/f5c44deb-55e7-4766-8755-4c5e603ccbb1', colors: ['#f97316', '#431407'] },
     { id: 'soweto', logo: 'soweto', name: 'Soweto Underground', where: 'Afrique du Sud', tag: 'Amapiano', group: 'Monde & afro', url: 'https://radio.d3kani.com/listen/soweto_underground/radio.mp3', colors: ['#f43f5e', '#4c0519'] },
     { id: 'interspace', name: 'InterSpace Sound System', where: 'Nigeria', tag: 'Musique nigériane, afro', group: 'Monde & afro', url: 'https://radio.interspacemusic.com/stream.mp3', colors: ['#6366f1', '#1e1b4b'] },
     { id: 'fipsacrefrancais', logo: 'fip', name: 'FIP Sacré Français', where: 'Paris', tag: 'Chanson et pop françaises', group: 'Scène française', url: 'https://icecast.radiofrance.fr/fipsacrefrancais-hifi.aac', colors: ['#6366f1', '#1e1b4b'] },
@@ -332,6 +332,23 @@ export function liveWay(platform) {
 /** The address a station plays from: through the local relay (`relay`: platform.liveBase), or its own. */
 export const adFreeUrl = (st, relay = '') => (relay && st && !st.custom && AD_MARKED.has(st.id) ? relay + '/a?u=' + encodeURIComponent(st.url) : st.url);
 
+/**
+ * Whether the page feeds the radios to its element itself (radio-feed.js): the Windows app, whose engine keeps an MP3
+ * radio silent for minutes otherwise. Not with its bit-perfect engine, which reads the address itself.
+ */
+export function feedWay(platform, MS = globalThis.MediaSource) {
+    return !!(platform && platform.kind === 'tauri' && platform.os === 'windows' && !platform.mobile && !platform.nativeAudio && MS);
+}
+
+/** The addresses to feed a station from, in turn. The page reads only what allows it (CORS): `direct` is the address
+ *  the station's network gives for the same programme, the local relay (`relay`) reads the others. */
+export function feedUrls(st, relay = '') {
+    const own = [st.direct, st.url].filter(Boolean);
+    const first = adFreeUrl(st, relay);
+    if (first !== st.url) return [first, ...own];
+    return relay && !directOnly(st.url) ? [...own, relay + '/r?u=' + encodeURIComponent(st.url)] : own;
+}
+
 export const CUSTOM_KEY = 'radios:custom';
 export const CUSTOM_MAX = 50;
 
@@ -400,11 +417,12 @@ export function stationCover(st) {
 }
 
 /** The player's track for a station (a song of passage): no duration, its stream as the source. */
-export function stationTrack(st, { liveWord = 'En direct', goneWord = '', now = null, songArt = true, hls = false, relay = '' } = {}) {
+export function stationTrack(st, { liveWord = 'En direct', goneWord = '', now = null, songArt = true, hls = false, relay = '', feed = false } = {}) {
     // No longer in the list: its name, and that it is gone; no source.
     if (st.retired) return { id: PREFIX + st.id, title: st.name, artist: goneWord, album: '', cover: stationCover(st), duration: 0, streamUrl: '', live: true };
     // `hls`: this device plays FIP by its HLS stream; `relay`: the local relay's address (live-view.js).
-    const streamUrl = hls && hlsUrl(st) ? HLS_PREFIX + st.id : adFreeUrl(st, relay);
+    // `feed`: fed by the page, its addresses resolved when it plays.
+    const streamUrl = feed || (hls && hlsUrl(st)) ? HLS_PREFIX + st.id : adFreeUrl(st, relay);
     // What it plays now (live-now.js): the song and its artist, the station as the album; its cover if the radio
     // gives one and he wants the song's (`songArt`, Lucas 21 Nov.: « choisir si on affiche l'artwork de la radio
     // ou l'artwork du morceau »). A show without a song (NTS): its name, then the station.

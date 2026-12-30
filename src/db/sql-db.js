@@ -270,7 +270,7 @@ export function createSqlDb(conn) {
                     [e.trackId, e.ctxKey || null, e.startedAt, e.msPlayed, e.durationMs || 0, e.counted ? 1 : 0],
                 );
             },
-            // Listens read back from the Kaona ID (account-history.js): already
+            // Listens read back from the Kaolu Account (account-history.js): already
             // sent (`synced`), a hundred to a statement.
             async addMany(rows) {
                 for (let i = 0; i < rows.length; i += 100) {
@@ -315,7 +315,7 @@ export function createSqlDb(conn) {
                 const rows = await conn.select('select * from likes order by created_at desc');
                 return rows.map((r) => ({ trackId: r.track_id, createdAt: r.created_at, synced: !!r.synced }));
             },
-            // `at`: when it was liked, for a heart read back from the Kaona ID.
+            // `at`: when it was liked, for a heart read back from the Kaolu Account.
             async set(trackId, liked, at = now()) {
                 if (liked) await conn.execute('insert into likes (track_id, created_at) values ($1, $2) on conflict(track_id) do nothing', [trackId, at]);
                 else await conn.execute('delete from likes where track_id = $1', [trackId]);

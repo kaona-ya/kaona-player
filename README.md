@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src-tauri/icons-player/128x128@2x.png" alt="Kaona Player" width="112" height="112">
+  <img src="src-tauri/icons-player/128x128@2x.png" alt="Kaolu Player" width="112" height="112">
 </p>
 
-<h1 align="center">Kaona Player</h1>
+<h1 align="center">Kaolu Player</h1>
 
 <p align="center">
   Votre musique et vos films au même endroit : vos fichiers, votre serveur Jellyfin ou Subsonic, sur tous vos écrans.
@@ -16,12 +16,12 @@
 </p>
 
 <p align="center">
-  <a href="https://kaona.lucasmoreau.fr/kaona-player"><b>Télécharger</b></a> ·
+  <a href="https://kaolu.lucasmoreau.fr/player"><b>Télécharger</b></a> ·
   <a href="#compiler-depuis-le-code">Compiler</a> ·
   <a href="#english">English</a>
 </p>
 
-![L'accueil de Kaona Player : mix du jour, albums récents et playlists](docs/screenshots/accueil.webp)
+![L'accueil de Kaolu Player : mix du jour, albums récents et playlists](docs/screenshots/accueil.webp)
 
 | En cours de lecture | Un album |
 | --- | --- |
@@ -38,7 +38,7 @@
 - **Des mix qui se renouvellent** : mix du jour, découvertes, classiques oubliés et radios à partir d'un titre.
 - **Le son soigné** : formats sans perte, normalisation du volume, fondu enchaîné, égaliseur et effets de vitesse.
 - **Hors ligne** : téléchargez albums et playlists pour les écouter sans réseau.
-- **D'un appareil à l'autre** : reprenez la lecture ailleurs et pilotez un autre appareil avec Kaona Connect.
+- **D'un appareil à l'autre** : reprenez la lecture ailleurs et pilotez un autre appareil avec Kaolu Connect.
 - **Paroles, crédits et statistiques** de vos écoutes, avec Last.fm et ListenBrainz en option.
 - **Partout** : Windows, macOS, Ubuntu, iPhone, Android et Google TV, en 15 langues.
 
@@ -46,19 +46,19 @@
 
 ## Installer
 
-Téléchargez la dernière version sur **[kaona.lucasmoreau.fr/kaona-player](https://kaona.lucasmoreau.fr/kaona-player)**.
+Téléchargez la dernière version sur **[kaolu.lucasmoreau.fr/player](https://kaolu.lucasmoreau.fr/player)**.
 
 ## Aide
 
-- **Sous-titres automatiques** : Kaona les demande à Bazarr, si votre serveur en a un, avec votre propre compte
+- **Sous-titres automatiques** : Kaolu Player les demande à Bazarr, si votre serveur en a un, avec votre propre compte
   OpenSubtitles réglé dans Bazarr. Rien d'autre n'est envoyé.
-- **Réinitialiser l'accueil de la box** : Réglages › Box › « Réinitialiser l'accueil » remet l'accueil Kaona comme
+- **Réinitialiser l'accueil de la box** : Réglages › Box › « Réinitialiser l'accueil » remet l'accueil Kaolu comme
   accueil de la télé.
 
 ## Compiler depuis le code
 
 ```bash
-git clone https://github.com/kaonaya-studio/kaona-player.git
+git clone https://github.com/kaona-ya/kaona-player.git
 cd kaona-player
 npm ci && npm run setup:video
 npm run tauri dev
@@ -82,20 +82,20 @@ Avant de commiter, un crochet facultatif lance gitleaks sur ce qui est indexé :
 
 ## Licence
 
-Kaona Player est un logiciel libre, sous [licence publique générale GNU, version 3](LICENSE) (`GPL-3.0-only`).
+Kaolu Player est un logiciel libre, sous [licence publique générale GNU, version 3](LICENSE) (`GPL-3.0-only`).
 Vous pouvez l'utiliser, lire son code, le modifier et le redistribuer, modifié ou non. Si vous distribuez votre
 version, donnez aussi son code source, sous la même licence.
 
 Une [permission supplémentaire](NOTICE) couvre les modules de Spotify et de Google Cast, qui ne sont pas libres.
-Les noms et logos « Kaona », ceux des radios et ceux des autres services ne sont pas couverts par cette licence.
-Le serveur des comptes Kaona n'est pas dans ce dépôt. Les polices Inter sont sous licence SIL OFL
+Les noms et logos « Kaolu », « Kaona », ceux des radios et ceux des autres services ne sont pas couverts par cette licence.
+Le serveur des Comptes Kaolu n'est pas dans ce dépôt. Les polices Inter sont sous licence SIL OFL
 ([`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)). Failles de sécurité : [SECURITY.md](SECURITY.md).
 
 ---
 
 ## English
 
-**Kaona Player** brings your music and your films together: local files, Jellyfin and Subsonic servers
+**Kaolu Player** brings your music and your films together: local files, Jellyfin and Subsonic servers
 (Navidrome, Gonic…), SoundCloud and the Uppwind catalog, on every screen.
 
 - One library for all your sources, with a Video tab for your Jellyfin films and series (HDR, Dolby Vision).
@@ -104,11 +104,11 @@ Le serveur des comptes Kaona n'est pas dans ce dépôt. Les polices Inter sont s
 - Offline downloads, playback handoff between devices, lyrics, credits and listening stats.
 - Windows, macOS, Ubuntu, iPhone, Android and Google TV, in 15 languages.
 
-Download it from [kaona.lucasmoreau.fr/kaona-player](https://kaona.lucasmoreau.fr/kaona-player), or build it with
+Download it from [kaolu.lucasmoreau.fr/player](https://kaolu.lucasmoreau.fr/player), or build it with
 `npm ci && npm run setup:video && npm run tauri dev` (Node.js 22+, Rust, Tauri 2 prerequisites).
 
-Kaona Player is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`):
+Kaolu Player is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`):
 use it, read its code, change it and share it, changed or not. If you distribute your version, give its source
 code too, under the same licence. An [additional permission](NOTICE) covers the Spotify and Google Cast modules,
-which are not free software. The Kaona name and logo are not licensed, and the Kaona account server is not in
+which are not free software. The Kaolu and Kaona names and logos are not licensed, and the Kaolu Account server is not in
 this repository.

@@ -58,7 +58,7 @@ const LABEL = { keep: 'À voir', skip: 'Passer', peek: 'Aperçu' };
 /**
  * La rubrique « À découvrir » : section() la rend (à chaque rendu de l'accueil), la pile et ce qu'on a fait
  * restent ici d'un rendu à l'autre (même profil, même jour).
- * - kaona : le client Kaona ID (swipeDeck, swipeGesture) ;
+ * - kaona : le client Kaolu Account (swipeDeck, swipeGesture) ;
  * - token() : le jeton Jellyfin du profil (X-Jellyfin-Token) ; profile() : ce qui distingue le profil ;
  * - nasId() : le serveur du profil (« Disponible sur Kaona » ouvre sa fiche) ; go(route) ;
  * - openTrailer(trailer, title) : la fenêtre des bandes-annonces de l'app ; toast(text) ; haptic(style).
@@ -181,7 +181,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
             bg.append(img);
         }
         const body = el('div', 'kvswipe-detail__body');
-        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaona')));
+        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaolu')));
         else body.append(el('div', 'kvswipe-detail__kind', c.kind === 'tv' ? L('Série') : L('Film')));
         body.append(el('h3', 'kvswipe-detail__title', c.title));
         const meta = peekMetaLine(c);
@@ -462,7 +462,7 @@ export function createVideoSwipe({ kaona, token = () => '', profile = () => '', 
         body.append(el('h2', 'kvswipe-peek__title', c.title));
         const meta = peekMetaLine(c);
         if (meta) body.append(el('div', 'kvswipe-peek__meta', meta));
-        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaona')));
+        if (c.onNas) body.append(el('span', 'kvswipe-peek__nas', L('Disponible sur Kaolu')));
         if (c.synopsis) body.append(el('p', 'kvswipe-peek__syn', c.synopsis));
         const links = el('div', 'kvswipe-peek__row');
         if (c.trailer) links.append(button('kvswipe-btn', L('Bande-annonce'), () => { try { openTrailer(c.trailer, c.title); } catch { /* rien */ } }));

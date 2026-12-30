@@ -1,4 +1,4 @@
-// Kaona Player's shell: the parts with no page under them, so that
+// Kaolu Player's shell: the parts with no page under them, so that
 // scripts/check-player.mjs can try them without a browser. shell.js imports
 // this file; frame-boot.js (a classic script, no import) holds its own copy of
 // videoCommand, and the check says the two agree.
@@ -37,14 +37,14 @@ const SHELL_STRINGS = {
     en: {
         music: 'Music',
         video: 'Video',
-        modeGroup: 'Kaona Player mode',
+        modeGroup: 'Kaolu Player mode',
         general: 'General',
         // The title of the page (Music's own, common.settings; Video's French-only page takes it, frame-boot.js).
         settings: 'Settings',
         settingsGroup: 'Settings sections',
-        sharedSourcesNote: 'Kaona ID and Jellyfin servers are shared automatically between Music and Video.',
+        sharedSourcesNote: 'Kaolu Account and Jellyfin servers are shared automatically between Music and Video.',
         jellyfinMusicNote: 'A server that comes from Video or another device keeps its music off until you turn on « Music from this server » in Sources.',
-        openGeneralSources: 'Manage Kaona ID & Jellyfin in General',
+        openGeneralSources: 'Manage Kaolu Account & Jellyfin in General',
         reportBug: 'Report a Bug',
         soundtrack: 'Soundtrack',
         bugTitle: 'Report a Bug',
@@ -71,13 +71,13 @@ const SHELL_STRINGS = {
     fr: {
         music: 'Musique',
         video: 'Vidéo',
-        modeGroup: 'Mode de Kaona Player',
+        modeGroup: 'Mode de Kaolu Player',
         general: 'Général',
         settings: 'Réglages',
         settingsGroup: 'Rubriques des réglages',
-        sharedSourcesNote: 'Le Kaona ID et les serveurs Jellyfin sont les mêmes dans Musique et Vidéo.',
+        sharedSourcesNote: 'Le Compte Kaolu et les serveurs Jellyfin sont les mêmes dans Musique et Vidéo.',
         jellyfinMusicNote: 'La musique d’un serveur venu de Vidéo ou d’un autre appareil reste désactivée tant que tu n’actives pas « Musique de ce serveur » dans Sources.',
-        openGeneralSources: 'Gérer Kaona ID et Jellyfin dans Général',
+        openGeneralSources: 'Gérer le Compte Kaolu et Jellyfin dans Général',
         reportBug: 'Signaler un bug',
         soundtrack: 'Bande originale',
         bugTitle: 'Signaler un bug',
@@ -104,13 +104,13 @@ const SHELL_STRINGS = {
     es: {
         music: 'Música',
         video: 'Vídeo',
-        modeGroup: 'Modo de Kaona Player',
+        modeGroup: 'Modo de Kaolu Player',
         general: 'General',
         settings: 'Ajustes',
         settingsGroup: 'Secciones de ajustes',
-        sharedSourcesNote: 'Kaona ID y los servidores Jellyfin se comparten automáticamente entre Música y Vídeo.',
+        sharedSourcesNote: 'Kaolu Account y los servidores Jellyfin se comparten automáticamente entre Música y Vídeo.',
         jellyfinMusicNote: 'La música de un servidor que llega de Vídeo o de otro dispositivo queda desactivada hasta que actives « Música de este servidor » en Fuentes.',
-        openGeneralSources: 'Gestionar Kaona ID y Jellyfin en General',
+        openGeneralSources: 'Gestionar Kaolu Account y Jellyfin en General',
         reportBug: 'Informar de un error',
         soundtrack: 'Banda sonora',
         bugTitle: 'Informar de un error',
@@ -137,13 +137,13 @@ const SHELL_STRINGS = {
     de: {
         music: 'Musik',
         video: 'Video',
-        modeGroup: 'Kaona-Player-Modus',
+        modeGroup: 'Kaolu Player-Modus',
         general: 'Allgemein',
         settings: 'Einstellungen',
         settingsGroup: 'Einstellungsbereiche',
-        sharedSourcesNote: 'Kaona ID und Jellyfin-Server werden automatisch zwischen Musik und Video geteilt.',
+        sharedSourcesNote: 'Kaolu Account und Jellyfin-Server werden automatisch zwischen Musik und Video geteilt.',
         jellyfinMusicNote: 'Die Musik eines Servers, der aus Video oder von einem anderen Gerät kommt, bleibt aus, bis du in Quellen « Musik dieses Servers » einschaltest.',
-        openGeneralSources: 'Kaona ID & Jellyfin unter Allgemein verwalten',
+        openGeneralSources: 'Kaolu Account & Jellyfin unter Allgemein verwalten',
         reportBug: 'Fehler melden',
         soundtrack: 'Soundtrack',
         bugTitle: 'Fehler melden',
@@ -170,13 +170,13 @@ const SHELL_STRINGS = {
     it: {
         music: 'Musica',
         video: 'Video',
-        modeGroup: 'Modalità Kaona Player',
+        modeGroup: 'Modalità Kaolu Player',
         general: 'Generali',
         settings: 'Impostazioni',
         settingsGroup: 'Sezioni impostazioni',
-        sharedSourcesNote: 'Kaona ID e i server Jellyfin sono condivisi automaticamente tra Musica e Video.',
+        sharedSourcesNote: 'Kaolu Account e i server Jellyfin sono condivisi automaticamente tra Musica e Video.',
         jellyfinMusicNote: 'La musica di un server che arriva da Video o da un altro dispositivo resta disattivata finché non attivi « Musica di questo server » in Sorgenti.',
-        openGeneralSources: 'Gestisci Kaona ID e Jellyfin in Generali',
+        openGeneralSources: 'Gestisci Kaolu Account e Jellyfin in Generali',
         reportBug: 'Segnala un bug',
         soundtrack: 'Colonna sonora',
         bugTitle: 'Segnala un bug',
@@ -203,13 +203,13 @@ const SHELL_STRINGS = {
     pt: {
         music: 'Música',
         video: 'Vídeo',
-        modeGroup: 'Modo do Kaona Player',
+        modeGroup: 'Modo do Kaolu Player',
         general: 'Geral',
         settings: 'Configurações',
         settingsGroup: 'Secções das definições',
-        sharedSourcesNote: 'O Kaona ID e os servidores Jellyfin são partilhados automaticamente entre Música e Vídeo.',
+        sharedSourcesNote: 'O Kaolu Account e os servidores Jellyfin são partilhados automaticamente entre Música e Vídeo.',
         jellyfinMusicNote: 'A música de um servidor que vem do Vídeo ou de outro dispositivo fica desativada até ativares « Música deste servidor » em Fontes.',
-        openGeneralSources: 'Gerir Kaona ID e Jellyfin em Geral',
+        openGeneralSources: 'Gerir Kaolu Account e Jellyfin em Geral',
         reportBug: ' Comunicar erro'.trim(),
         soundtrack: 'Banda sonora',
         bugTitle: 'Comunicar um erro',
@@ -236,13 +236,13 @@ const SHELL_STRINGS = {
     nl: {
         music: 'Muziek',
         video: 'Video',
-        modeGroup: 'Kaona Player-modus',
+        modeGroup: 'Kaolu Player-modus',
         general: 'Algemeen',
         settings: 'Instellingen',
         settingsGroup: 'Instellingensecties',
-        sharedSourcesNote: 'Kaona ID en Jellyfin-servers worden automatisch gedeeld tussen Muziek en Video.',
+        sharedSourcesNote: 'Kaolu Account en Jellyfin-servers worden automatisch gedeeld tussen Muziek en Video.',
         jellyfinMusicNote: 'De muziek van een server uit Video of van een ander apparaat blijft uit tot je « Muziek van deze server » aanzet in Bronnen.',
-        openGeneralSources: 'Kaona ID en Jellyfin beheren in Algemeen',
+        openGeneralSources: 'Kaolu Account en Jellyfin beheren in Algemeen',
         reportBug: 'Bug melden',
         soundtrack: 'Soundtrack',
         bugTitle: 'Bug melden',
@@ -269,13 +269,13 @@ const SHELL_STRINGS = {
     pl: {
         music: 'Muzyka',
         video: 'Wideo',
-        modeGroup: 'Tryb Kaona Player',
+        modeGroup: 'Tryb Kaolu Player',
         general: 'Ogólne',
         settings: 'Ustawienia',
         settingsGroup: 'Sekcje ustawień',
-        sharedSourcesNote: 'Kaona ID i serwery Jellyfin są automatycznie współdzielone między Muzyką a Wideo.',
+        sharedSourcesNote: 'Kaolu Account i serwery Jellyfin są automatycznie współdzielone między Muzyką a Wideo.',
         jellyfinMusicNote: 'Muzyka serwera dodanego z Wideo lub z innego urządzenia pozostaje wyłączona, dopóki nie włączysz « Muzyka z tego serwera » w Źródłach.',
-        openGeneralSources: 'Zarządzaj Kaona ID i Jellyfin w Ogólnych',
+        openGeneralSources: 'Zarządzaj Kaolu Account i Jellyfin w Ogólnych',
         reportBug: 'Zgłoś błąd',
         soundtrack: 'Ścieżka dźwiękowa',
         bugTitle: 'Zgłoś błąd',
@@ -302,13 +302,13 @@ const SHELL_STRINGS = {
     tr: {
         music: 'Müzik',
         video: 'Video',
-        modeGroup: 'Kaona Player modu',
+        modeGroup: 'Kaolu Player modu',
         general: 'Genel',
         settings: 'Ayarlar',
         settingsGroup: 'Ayar bölümleri',
-        sharedSourcesNote: 'Kaona ID ve Jellyfin sunucuları Müzik ve Video arasında otomatik paylaşılır.',
+        sharedSourcesNote: 'Kaolu Account ve Jellyfin sunucuları Müzik ve Video arasında otomatik paylaşılır.',
         jellyfinMusicNote: 'Video’dan veya başka bir cihazdan gelen sunucunun müziği, Kaynaklar’da « Bu sunucunun müziği »ni açana kadar kapalı kalır.',
-        openGeneralSources: 'Kaona ID ve Jellyfin’i Genel’de yönet',
+        openGeneralSources: 'Kaolu Account ve Jellyfin’i Genel’de yönet',
         reportBug: 'Hata bildir',
         soundtrack: 'Film müziği',
         bugTitle: 'Hata bildir',
@@ -335,12 +335,12 @@ const SHELL_STRINGS = {
     ru: {
         music: 'Музыка',
         video: 'Видео',
-        modeGroup: 'Режим Kaona Player',
+        modeGroup: 'Режим Kaolu Player',
         general: 'Общие',
         settings: 'Настройки',
         settingsGroup: 'Разделы настроек',
-        sharedSourcesNote: 'Kaona ID и серверы Jellyfin автоматически общие для Музыки и Видео.',
-        openGeneralSources: 'Управлять Kaona ID и Jellyfin в разделе «Общие»',
+        sharedSourcesNote: 'Kaolu Account и серверы Jellyfin автоматически общие для Музыки и Видео.',
+        openGeneralSources: 'Управлять Kaolu Account и Jellyfin в разделе «Общие»',
         jellyfinMusicNote: 'Музыка сервера, пришедшего из Видео или с другого устройства, остаётся выключенной, пока ты не включишь «Музыка с этого сервера» в разделе «Источники».',
         reportBug: 'Сообщить об ошибке',
         soundtrack: 'Саундтрек',
@@ -368,12 +368,12 @@ const SHELL_STRINGS = {
     ar: {
         music: 'الموسيقى',
         video: 'الفيديو',
-        modeGroup: 'وضع Kaona Player',
+        modeGroup: 'وضع Kaolu Player',
         general: 'عام',
         settings: 'الإعدادات',
         settingsGroup: 'أقسام الإعدادات',
-        sharedSourcesNote: 'تتم مشاركة Kaona ID وخوادم Jellyfin تلقائيًا بين الموسيقى والفيديو.',
-        openGeneralSources: 'إدارة Kaona ID وJellyfin في «عام»',
+        sharedSourcesNote: 'تتم مشاركة Kaolu Account وخوادم Jellyfin تلقائيًا بين الموسيقى والفيديو.',
+        openGeneralSources: 'إدارة Kaolu Account وJellyfin في «عام»',
         jellyfinMusicNote: 'تبقى موسيقى الخادم القادم من الفيديو أو من جهاز آخر معطّلة حتى تفعّل «الموسيقى من هذا الخادم» في المصادر.',
         reportBug: 'الإبلاغ عن خطأ',
         soundtrack: 'الموسيقى التصويرية',
@@ -401,12 +401,12 @@ const SHELL_STRINGS = {
     sv: {
         music: 'Musik',
         video: 'Video',
-        modeGroup: 'Läge i Kaona Player',
+        modeGroup: 'Läge i Kaolu Player',
         general: 'Allmänt',
         settings: 'Inställningar',
         settingsGroup: 'Avsnitt i inställningarna',
-        sharedSourcesNote: 'Kaona ID och Jellyfin-servrar delas automatiskt mellan Musik och Video.',
-        openGeneralSources: 'Hantera Kaona ID och Jellyfin under Allmänt',
+        sharedSourcesNote: 'Kaolu Account och Jellyfin-servrar delas automatiskt mellan Musik och Video.',
+        openGeneralSources: 'Hantera Kaolu Account och Jellyfin under Allmänt',
         jellyfinMusicNote: 'Musiken från en server som kommer från Video eller en annan enhet är avstängd tills du slår på « Musik från den här servern » under Källor.',
         reportBug: 'Rapportera ett fel',
         soundtrack: 'Soundtrack',
@@ -434,13 +434,13 @@ const SHELL_STRINGS = {
     ja: {
         music: '音楽',
         video: 'ビデオ',
-        modeGroup: 'Kaona Player モード',
+        modeGroup: 'Kaolu Player モード',
         general: '一般',
         settings: '設定',
         settingsGroup: '設定の項目',
-        sharedSourcesNote: 'Kaona ID と Jellyfin サーバーは音楽とビデオの間で自動的に共有されます。',
+        sharedSourcesNote: 'Kaolu Account と Jellyfin サーバーは音楽とビデオの間で自動的に共有されます。',
         jellyfinMusicNote: 'ビデオや別のデバイスから追加されたサーバーの音楽は、ソースで「このサーバーの音楽」をオンにするまでオフのままです。',
-        openGeneralSources: '「一般」で Kaona ID と Jellyfin を管理',
+        openGeneralSources: '「一般」で Kaolu Account と Jellyfin を管理',
         reportBug: 'バグを報告',
         soundtrack: 'サウンドトラック',
         bugTitle: 'バグを報告',
@@ -467,12 +467,12 @@ const SHELL_STRINGS = {
     ko: {
         music: '음악',
         video: '동영상',
-        modeGroup: 'Kaona Player 모드',
+        modeGroup: 'Kaolu Player 모드',
         general: '일반',
         settings: '설정',
         settingsGroup: '설정 항목',
-        sharedSourcesNote: 'Kaona ID와 Jellyfin 서버는 음악과 동영상에서 자동으로 공유돼요.',
-        openGeneralSources: '일반에서 Kaona ID와 Jellyfin 관리',
+        sharedSourcesNote: 'Kaolu Account와 Jellyfin 서버는 음악과 동영상에서 자동으로 공유돼요.',
+        openGeneralSources: '일반에서 Kaolu Account와 Jellyfin 관리',
         jellyfinMusicNote: '비디오나 다른 기기에서 온 서버의 음악은 소스에서 « 이 서버의 음악 »을 켜기 전까지 꺼져 있어요.',
         reportBug: '버그 신고',
         soundtrack: '사운드트랙',
@@ -500,13 +500,13 @@ const SHELL_STRINGS = {
     zh: {
         music: '音乐',
         video: '视频',
-        modeGroup: 'Kaona Player 模式',
+        modeGroup: 'Kaolu Player 模式',
         general: '通用',
         settings: '设置',
         settingsGroup: '设置分类',
-        sharedSourcesNote: 'Kaona ID 与 Jellyfin 服务器会在音乐和视频之间自动共享。',
+        sharedSourcesNote: 'Kaolu Account 与 Jellyfin 服务器会在音乐和视频之间自动共享。',
         jellyfinMusicNote: '来自视频或其他设备的服务器，其音乐默认关闭，在“来源”中打开“此服务器的音乐”即可。',
-        openGeneralSources: '在“通用”中管理 Kaona ID 与 Jellyfin',
+        openGeneralSources: '在“通用”中管理 Kaolu Account 与 Jellyfin',
         reportBug: '报告问题',
         soundtrack: '原声带',
         bugTitle: '报告问题',
@@ -566,7 +566,7 @@ export function normalMode(value) {
 }
 
 // Kaona Video's own commands are an inline Tauri plugin named « video » in
-// Kaona Player's Rust side. Same three lines in frame-boot.js.
+// Kaolu Player's Rust side. Same three lines in frame-boot.js.
 export function videoCommand(cmd) {
     return typeof cmd === 'string' && !cmd.startsWith('plugin:') ? 'plugin:video|' + cmd : cmd;
 }
@@ -689,7 +689,7 @@ export function musicSettingsRubric(hash) {
     if (cut < 0) return 'music';
     try {
         const tab = new URLSearchParams(raw.slice(cut + 1)).get('tab');
-        return tab === 'general' ? 'general' : 'music';
+        return tab === 'general' || tab === 'video' ? tab : 'music';
     } catch {
         return 'music';
     }
@@ -706,7 +706,7 @@ export function settingsFrame(rubric) {
 export function settingsDrawn({ rubric, hash, head = null, title = false, desk = false } = {}) {
     const m = settingsFrame(rubric);
     if (!isSettingsRoute(m, hash)) return false;
-    if (m === 'music' && musicSettingsRubric(hash) !== (rubric === 'general' ? 'general' : 'music')) return false;
+    if (m === 'music' && musicSettingsRubric(hash) !== rubric) return false;
     return desk ? head === rubric : !!title;
 }
 
@@ -748,8 +748,8 @@ export function pillVisible({ mode, hash = '', videoPlaying = false, covered = f
 
 export function pillLabels(language) {
     return /^fr\b/i.test(String(language || ''))
-        ? { music: 'Musique', video: 'Vidéo', group: 'Mode de Kaona Player' }
-        : { music: 'Music', video: 'Video', group: 'Kaona Player mode' };
+        ? { music: 'Musique', video: 'Vidéo', group: 'Mode de Kaolu Player' }
+        : { music: 'Music', video: 'Video', group: 'Kaolu Player mode' };
 }
 
 // A computer: where the pill sits on a bar at the top of the mode on screen (Kaona Video, Music's layouts a
@@ -1138,7 +1138,7 @@ export function planSharedSync(snap = {}, memoIn = null, ctx = {}) {
     }
     if (spareMap) music({ op: 'setSetting', key: SPARE_KEY, value: spareMap });
 
-    // ---- Kaona ID
+    // ---- Kaolu Account
     const m = hasSession(snap.mSess) ? snap.mSess : null;
     const v = hasSession(snap.vSess) ? snap.vSess : null;
     const hand = () => { const copy = { ...m }; delete copy.jellyfin; video({ op: 'setSetting', key: SESSION_KEY, value: copy }); };
@@ -1318,7 +1318,7 @@ export async function clearVideoPerson({ select, exec, clearSession, files, prep
     if (storage) for (const k of VIDEO_PERSON_LOCAL) { try { storage.removeItem(k); } catch { /* private mode */ } }
 }
 
-// ---------------------------------------------------------------- the Kaona ID token in the keychain
+// ---------------------------------------------------------------- the Kaolu Account token in the keychain
 //
 // Kaona Music's `kaona:session` (its settings table): who is signed in, until
 // when, and the token. Since 26 Nov. 2026 the token goes to the system's keychain
@@ -1539,7 +1539,7 @@ export function plain(value) {
 
 // ---------------------------------------------------------------- one sleep timer for both modes
 //
-// Kaona Music and Kaona Video each had a sleep timer. In Kaona Player there is
+// Kaona Music and Kaona Video each had a sleep timer. In Kaolu Player there is
 // one, and the shell holds it: it outlives both frames' pages, and its time is
 // the wall clock's, read again each time the page wakes (a page behind a locked
 // screen sleeps, and its timers with it). Each app keeps its own screens and

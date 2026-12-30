@@ -51,7 +51,7 @@ struct NowPlayingEntry: TimelineEntry {
     let playing: Bool
     let coverKey: String
 
-    static let empty = NowPlayingEntry(date: Date(), title: "Kaona Music", artist: "Rien en cours", playing: false, coverKey: "")
+    static let empty = NowPlayingEntry(date: Date(), title: "Kaolu Player", artist: "Rien en cours", playing: false, coverKey: "")
 }
 
 struct NowPlayingProvider: TimelineProvider {
@@ -144,7 +144,7 @@ struct KaonaNowPlayingWidget: Widget {
             NowPlayingView(entry: entry)
         }
         .configurationDisplayName("En cours")
-        .description("Le titre que Kaona joue, ou le dernier écouté, avec ses commandes.")
+        .description("Le titre que Kaolu joue, ou le dernier écouté, avec ses commandes.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
@@ -174,7 +174,7 @@ struct RecentView: View {
     @Environment(\.widgetFamily) private var family
     let entry: RecentEntry
     var header = "RÉCEMMENT ÉCOUTÉ"
-    var emptyText = "Écoute quelque chose dans Kaona : tes derniers albums et titres arriveront ici."
+    var emptyText = "Écoute quelque chose dans Kaolu : tes derniers albums et titres arriveront ici."
 
     private var columns: Int { family == .systemSmall ? 2 : 4 }
     private var rows: Int {
@@ -234,7 +234,7 @@ struct KaonaRecentWidget: Widget {
             RecentView(entry: entry)
         }
         .configurationDisplayName("Récents")
-        .description("Tes derniers albums et titres : un toucher les lance dans Kaona.")
+        .description("Tes derniers albums et titres : un toucher les lance dans Kaolu.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -247,7 +247,7 @@ struct KaonaPinnedWidget: Widget {
             RecentView(entry: entry, header: "ÉPINGLÉES", emptyText: "Épingle une playlist dans la Bibliothèque (appui long) : elle arrivera ici.")
         }
         .configurationDisplayName("Épinglées")
-        .description("Tes playlists épinglées : un toucher les lance dans Kaona.")
+        .description("Tes playlists épinglées : un toucher les lance dans Kaolu.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -259,11 +259,11 @@ struct KaonaPlayPauseControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "KaonaPlayPause") {
             ControlWidgetButton(action: KaonaTogglePlaybackIntent()) {
-                Label("Kaona", systemImage: "playpause.fill")
+                Label("Kaolu Player", systemImage: "playpause.fill")
             }
         }
-        .displayName("Kaona : lecture ou pause")
-        .description("Met Kaona en lecture ou en pause.")
+        .displayName("Kaolu : lecture ou pause")
+        .description("Met Kaolu en lecture ou en pause.")
     }
 }
 
@@ -276,7 +276,7 @@ struct KaonaTrackRadioControl: ControlWidget {
                 Label("Radio de ce titre", systemImage: "dot.radiowaves.left.and.right")
             }
         }
-        .displayName("Kaona : radio de ce titre")
+        .displayName("Kaolu : radio de ce titre")
         .description("Lance une radio dans l'esprit du titre en cours.")
     }
 }

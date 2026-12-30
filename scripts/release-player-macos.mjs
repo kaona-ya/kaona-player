@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kaona Player for the Mac, from this PC: assembles the app's web half here (Kaona Music and
+// Kaolu Player for the Mac, from this PC: assembles the app's web half here (Kaona Music and
 // Kaona Video in one shell, as release-player.mjs does for Windows), sends the commit and what
 // git does not carry to the Mac, then opens scripts/release-player-macos.command in the Mac's
 // Terminal, which builds, signs for Apple and notarizes (scripts/release-player-macos-build.mjs).
@@ -13,7 +13,7 @@
 //   node scripts/release-player-macos.mjs --no-check  without the tests
 //   node scripts/release-player-macos.mjs --no-send   nothing sent to the Mac: build what it has
 //   node scripts/release-player-macos.mjs --version=0.2.53-1
-//                                                     a number of Kaona Player's own (release-player.mjs)
+//                                                     a number of Kaolu Player's own (release-player.mjs)
 //
 // The Mac (KAONA_MAC_HOST, a name ssh knows) builds in a folder of its own, KAONA_MAC_DIR (a clone
 // of this repository there, made once, apart from any other build's). It need not reach GitHub: the commit goes from
@@ -40,7 +40,7 @@ const send = !argv.includes('--no-send');
 const check = send && !argv.includes('--no-check');
 const asked = (argv.find((a) => a.startsWith('--version=')) || '').slice('--version='.length);
 
-// On the Mac: Kaona Player's folder, the files this script and the .command share, the lock.
+// On the Mac: Kaolu Player's folder, the files this script and the .command share, the lock.
 const MAC_DIR = String(process.env.KAONA_MAC_DIR || '').trim();
 const COMMAND = `${MAC_DIR}/scripts/release-player-macos.command`;
 const LOG = '~/kaona-player-macos-release.log';
@@ -56,7 +56,7 @@ const POLL_SECONDS = 30;
 const SSH = ['-o', 'ConnectTimeout=15', '-o', 'BatchMode=yes'];
 // The Mac's name for ssh (a host or an alias of ~/.ssh/config): no default.
 const MAC = String(process.env.KAONA_MAC_HOST || '').trim();
-if (!MAC || !MAC_DIR) { console.error('✗ KAONA_MAC_HOST (le Mac, pour ssh) et KAONA_MAC_DIR (son dossier de Kaona Player) doivent être définis'); process.exit(1); }
+if (!MAC || !MAC_DIR) { console.error('✗ KAONA_MAC_HOST (le Mac, pour ssh) et KAONA_MAC_DIR (son dossier de Kaolu Player) doivent être définis'); process.exit(1); }
 if (!/^[A-Za-z0-9_.@-]+$/.test(MAC) || MAC.startsWith('-')) { console.error('✗ KAONA_MAC_HOST invalide (nom d’hôte ou alias ssh attendu)'); process.exit(1); }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 class Stop extends Error {}
@@ -121,7 +121,7 @@ function cleanup() {
 async function main() {
     for (const a of argv) if (!/^--(dry-run|no-check|no-send|version=.+)$/.test(a)) fail(`option inconnue : ${a}`);
     if (process.platform === 'darwin') fail('à lancer sur le PC ; sur le Mac, c’est scripts/release-player-macos.command qui construit');
-    if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaona Player seul est une pré-version (x.y.z-n)`);
+    if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaolu Player seul est une pré-version (x.y.z-n)`);
 
     let branch = '', head = '', musicVersion = '';
     if (send) {
@@ -141,7 +141,7 @@ async function main() {
         head = git('rev-parse', 'HEAD');
     }
     const version = asked || musicVersion;
-    console.log(`→ Kaona Player${version ? ' ' + version : ''} pour macOS (darwin-aarch64)${dry ? ', essai' : ''} : ${send ? `${branch} ${head.slice(0, 7)}` : 'ce que le Mac a déjà (--no-send)'}`);
+    console.log(`→ Kaolu Player${version ? ' ' + version : ''} pour macOS (darwin-aarch64)${dry ? ', essai' : ''} : ${send ? `${branch} ${head.slice(0, 7)}` : 'ce que le Mac a déjà (--no-send)'}`);
 
     // Les adresses du Jellyfin et du Seerr par défaut viennent de video/.env.local du PC (servers-env.mjs), avant le Mac.
     if (send) requireServersEnv(path.resolve(process.env.KAONA_VIDEO_DIR || path.join(root, 'video')), { who: 'release-player-macos' });
@@ -296,8 +296,8 @@ async function runOnMac() {
     const tail = ssh(`tail -n 25 ${LOG}`);
     if (tail.out.trim()) console.log(`\n--- fin du journal du Mac (${LOG}) ---\n${tail.out.trimEnd()}\n---`);
     if (end === 'OK') {
-        console.log(`✓ OK${dry ? ' (essai)' : ''} : Kaona Player pour macOS construite, signée pour Apple, notarisée et vérifiée ; rien n’est publié`);
-        console.log(`  copie à installer à la main sur le Mac : ${MAC_DIR}/livraison/Kaona Player.app`);
+        console.log(`✓ OK${dry ? ' (essai)' : ''} : Kaolu Player pour macOS construite, signée pour Apple, notarisée et vérifiée ; rien n’est publié`);
+        console.log(`  copie à installer à la main sur le Mac : ${MAC_DIR}/livraison/Kaolu Player.app`);
         if (!dry) takeBack();
         return 0;
     }
@@ -315,7 +315,7 @@ function takeBack() {
     fs.mkdirSync(to, { recursive: true });
     for (const f of made.files) {
         // The name goes into a command on the Mac and a path here.
-        if (!/^KaonaPlayer_[0-9A-Za-z.-]+_darwin-aarch64\.(app\.tar\.gz|zip)$/.test(String(f.name))) fail(`nom de fichier inattendu sur le Mac : ${f.name}`);
+        if (!/^KaoluPlayer_[0-9A-Za-z.-]+_darwin-aarch64\.(app\.tar\.gz|zip)$/.test(String(f.name))) fail(`nom de fichier inattendu sur le Mac : ${f.name}`);
         const dest = path.join(to, f.name);
         // A .sig of an earlier build of this version would not match the new file.
         for (const old of [dest, `${dest}.sig`]) fs.rmSync(old, { force: true });

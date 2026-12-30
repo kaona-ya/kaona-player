@@ -1,5 +1,5 @@
-// The Kaona Player profile (Lucas, 17 Nov.: « quand on clique sur l'icône de profil en haut à droite, ça
-// n'ouvre pas les paramètres, mais ça ouvre son profil Kaona Player » ; docs/PROFIL-KAONA.md of kaona-app).
+// The Kaolu Player profile (Lucas, 17 Nov.: « quand on clique sur l'icône de profil en haut à droite, ça
+// n'ouvre pas les paramètres, mais ça ouvre son profil Kaolu Player » ; docs/PROFIL-KAONA.md of kaona-app).
 // #/profile: his own; #/u/<handle>: someone else's.
 //
 // Music (his tops, his listens, a calendar of them), films
@@ -24,6 +24,7 @@ import { artistNameRoute } from './sc-artist-view.js';
 import { trackRoute, viewArtists } from './views.js';
 import { startBlend, loadBlends, blendIdOf, blendRoute } from './social.js';
 import './profile.css';
+import './hub.css';
 import { profileMessageActions, inboxEntryButton } from './share-hook.js';
 import { olderKept, keepOlder, periodAhead } from './lastfm-days-cache.js';
 import { listenSourceOf, hasAccountStats } from './listen-source.js';
@@ -34,6 +35,9 @@ import { compatPill } from './compat.js';
 import { recentMusic, withRecentSongs, foundMoreSongs } from './profile-recent.js';
 import { listenBrainzUser } from './history-view.js';
 import { listenBrainzSource } from './history.js';
+import { peopleToFollow } from './people-list.js';
+import { personCard } from './people.js';
+import { activitySection } from './activity-feed.js';
 
 const DAY = 86400000;
 const tmdb = (path, size = 'w342') => (path ? (String(path).startsWith('http') ? path : `https://image.tmdb.org/t/p/${size}${path}`) : '');
@@ -350,7 +354,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     const me = kaona && kaona.me ? kaona.me() : null;
     if (!me) {
         return h('div', { class: 'page' }, h('div', { class: 'empty' }, h('strong', null, t('profile.signIn')), h('p', null, t('profile.signInSub')),
-            h('button', { class: 'btn btn--primary', onclick: () => go('/settings?tab=account') }, t('profile.signInBtn'))));
+            h('button', { class: 'btn btn--primary', onclick: () => go('/settings?tab=general') }, t('profile.signInBtn'))));
     }
     const handle = String(handleArg || me.handle || '').replace(/^@/, '');
     const self = !handleArg || handle.toLowerCase() === String(me.handle || '').toLowerCase();
@@ -449,7 +453,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     lfFriendsP.then((r) => {
         if (!r) return;
         lfFriends = r;
-        if (page.isConnected && tab === 'friends') setTab(tab);
+        if (page.isConnected && tab === 'friends' && friendsRepaint) friendsRepaint();
     });
     // Compact (Lucas, 18 Nov.: « ça prend trop de hauteur comparé à la taille de l'avatar »): the name, the @
     // and the counts beside the picture, the buttons on the right, the bio under the counts in one line.
@@ -523,8 +527,8 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
         const own = !x.cover && x.album ? albumsByKey(library).get(albumLikeKey({ artist: x.artist, title: x.album })) : null;
         const cover = x.cover || (own && own.cover) || (x.artist ? knownCover({ artist: x.artist, album: x.album || '', title: x.title }) : '') || '';
         const route = x.artist ? artistRouteOf(x.artist) : null;
-        const row = activityRow({ cover, verb: t('profile.act.listened'),
-            title: [x.artist ? textLink(x.artist, () => { if (route) go(route); }) : null, x.artist ? ' — ' : null, textLink(x.title || '', () => openTrack(() => namedOf({ ...x, cover })))],
+        const row = activityRow({ cover, q: x, verb: t('profile.act.listened'),
+            title: [x.artist ? textLink(x.artist, () => { if (route) go(route); }) : null, x.artist ? ' - ' : null, textLink(x.title || '', () => openTrack(() => namedOf({ ...x, cover })))],
             at: x.at, live: !!x.live, onclick: player ? () => playNamed(x) : null });
         rowTools(row, () => namedOf({ ...x, cover }));
         return row;
@@ -544,10 +548,21 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     let tab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'overview';
     const bar = h('div', { class: 'pf-tabs', role: 'tablist' });
     const body = h('div', { class: 'pf-body' });
+    // A tab he opened is in the address: the page drawn again, or come back to, opens on it.
+    function pickTab(k) {
+        const [path] = location.hash.split('?');
+        if (/^#\/(profile|u\/)/.test(path)) history.replaceState(history.state, '', path + (k === 'overview' ? '' : '?tab=' + k));
+        setTab(k);
+    }
     function setTab(k) {
         tab = k;
-        bar.replaceChildren(...tabs.map(([key, label]) => h('button', { type: 'button', role: 'tab', class: 'pf-tab' + (key === tab ? ' is-on' : ''), 'aria-selected': key === tab ? 'true' : 'false', onclick: () => setTab(key) }, label)));
+        bar.replaceChildren(...tabs.map(([key, label]) => h('button', { type: 'button', role: 'tab', class: 'pf-tab' + (key === tab ? ' is-on' : ''), 'aria-selected': key === tab ? 'true' : 'false', onclick: () => pickTab(key) }, label)));
         body.replaceChildren(...(PAINT[tab] || PAINT.overview)());
+        // A phone's row of tabs scrolls: the open one is in sight.
+        requestAnimationFrame(() => {
+            const on = bar.querySelector('.is-on');
+            if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+        });
     }
 
     // Favourite films: the four he chose (synced, or the server's), else his best rated liked ones. Someone
@@ -577,9 +592,9 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     const PAINT = {
         artists() {
             // La page Artistes elle-même (views.js viewArtists, tri compris), dans le corps du profil.
-            const box = h('div', { class: 'pf-artists' });
+            const box = h('div', { class: 'pf-artistspage' });
             viewArtists({ library, go, platform, db, rerender: () => { if (tab === 'artists') setTab('artists'); } })
-                .then((el) => { if (tab === 'artists' && box.isConnected) box.replaceChildren(el); })
+                .then((el) => { box.replaceChildren(el); })
                 .catch(() => {});
             return [box];
         },
@@ -619,7 +634,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
             const side = h('aside', { class: 'pf-side' }, self ? numbersCard() : null, calCard, monthCard);
             const main = h('div', { class: 'pf-main' }, ...[
                 favRow,
-                !self && listening ? section(listening.live ? t('profile.nowListening') : t('profile.lastListened'), activityRow({ cover: listening.cover, title: [listening.artist, listening.title].filter(Boolean).join(' — '), sub: listening.album || '', at: listening.at, live: listening.live })) : null,
+                !self && listening ? section(listening.live ? t('profile.nowListening') : t('profile.lastListened'), activityRow({ cover: listening.cover, q: listening, title: [listening.artist, listening.title].filter(Boolean).join(' - '), sub: listening.album || '', at: listening.at, live: listening.live })) : null,
                 recent.length ? section(t('profile.recent'), h('div', { class: 'pf-feed' }, recent.slice(0, 10).map((x) => {
                     if (x.kind === 'lastfm') return scrobbleRow(x.x);
                     if (x.kind !== 'music') {
@@ -628,8 +643,8 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     // « a écouté Artiste — Titre » (Lucas, 18 Nov.), not the artist alone; the artist opens his page
                     // and the title the song's (20 Nov.), the row's background plays it, as before.
                     const tr = x.tr;
-                    const row = activityRow({ cover: tr.cover, verb: t('profile.act.listened'),
-                        title: [tr.artist ? textLink(tr.artist, () => go(artistRouteOf(tr.artist))) : null, tr.artist ? ' — ' : null, textLink(tr.title || '', () => openTrack(() => tr))],
+                    const row = activityRow({ cover: tr.cover, q: tr, verb: t('profile.act.listened'),
+                        title: [tr.artist ? textLink(tr.artist, () => go(artistRouteOf(tr.artist))) : null, tr.artist ? ' - ' : null, textLink(tr.title || '', () => openTrack(() => tr))],
                         at: x.at, onclick: player ? () => player.playTracks([tr.id], 0, 'profile', name) : null });
                     rowTools(row, () => tr);
                     return row;
@@ -696,7 +711,8 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     u.albums ? tileOf(t('profile.stats.albums'), nf(u.albums), '') : null,
                     u.tracks ? tileOf(t('profile.stats.tracks'), nf(u.tracks), '') : null,
                     days ? tileOf(t('profile.stats.perDay'), nf(Math.round(u.playcount / days)), t('profile.stats.perDaySub')) : null)));
-                if ((lfStats.years || []).length) out.push(section(t('profile.stats.years'), bars(lfStats.years.map((y) => [String(y.year), y.count]))));
+                // One year alone says nothing its months do not: the months then.
+                if ((lfStats.years || []).length > 1 || ((lfStats.years || []).length && !(lfStats.months || []).length)) out.push(section(t('profile.stats.years'), bars(lfStats.years.map((y) => [String(y.year), y.count]))));
                 if ((lfStats.months || []).length) out.push(section(t('profile.stats.months'), bars(lfStats.months.map((m) => [new Date(m.month + '-15T12:00:00').toLocaleDateString(getLang(), { month: 'short' }), m.count]))));
             } else {
                 out.push(section(t('profile.stats.music'), h('div', { class: 'astats__grid pf-filmstats' }, tileOf(t('profile.num.plays', { year: new Date().getFullYear() }), nf(yearPlays), ''))));
@@ -746,7 +762,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
     let diaryKind = 'music';
     // A day of his journal (day-sheet.js): a square of the grid, a year of « Il y a un an ».
     function openDay(date) { openDaySheet({ date, kaona, library, player, toast, platform }); }
-    // The music diary: his Last.fm scrobbles when he linked it (18 Nov.: the diary showed only Kaona Player's
+    // The music diary: his Last.fm scrobbles when he linked it (18 Nov.: the diary showed only Kaolu Player's
     // few listens; Last.fm has every device's), 50 a page with « Voir plus », day by day; Kaona's own listens
     // meanwhile, and when Last.fm is not linked or does not answer (kaona-api scrobble.js recent).
     // `lfDiary`: the pages read, kept while the profile is open (tabs drawn again).
@@ -840,11 +856,11 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     if (q && !cover) fillCover(pic, q);
                     const route = artistRouteOf(x.artist);
                     const artistLink = x.artist ? textLink(x.artist, () => { if (route) go(route); }) : null;
-                    const row = h('div', { class: 'pf-diary__row pf-diary__row--music pf-diary__row--lf', role: 'button', tabindex: '0', title: [x.artist, x.title].filter(Boolean).join(' — ') },
+                    const row = h('div', { class: 'pf-diary__row pf-diary__row--music pf-diary__row--lf', role: 'button', tabindex: '0', title: [x.artist, x.title].filter(Boolean).join(' - ') },
                         h('span', { class: 'pf-diary__d' }, i && rs[i - 1].dk === r.dk ? '' : String(Number(r.dk.slice(8, 10)))),
                         pic,
                         // « Artiste — Titre », as the overview (Lucas, 19 Nov.); the title opens the song's page (20 Nov.).
-                        h('span', { class: 'pf-diary__t' }, artistLink, artistLink ? ' — ' : null, textLink(x.title, () => openTrack(() => namedOf({ ...x, cover })))),
+                        h('span', { class: 'pf-diary__t' }, artistLink, artistLink ? ' - ' : null, textLink(x.title, () => openTrack(() => namedOf({ ...x, cover })))),
                         rowEnd(h('span', { class: 'pf-diary__c' + (x.live ? ' is-live' : '') }, x.live ? t('profile.live') : x.at ? ago(x.at) : '')));
                     // The song playing now has no date yet: nothing to hide.
                     rowTools(row, () => namedOf({ ...x, cover }));
@@ -877,10 +893,10 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                         if (q && !cover) fillCover(pic, q);
                         const route = artistRouteOf(x.artist);
                         const artistLink = x.artist ? textLink(x.artist, () => { if (route) go(route); }) : null;
-                        const row = h('div', { class: 'pf-diary__row pf-diary__row--music pf-diary__row--lf', role: 'button', tabindex: '0', title: [x.artist, x.title].filter(Boolean).join(' — ') },
+                        const row = h('div', { class: 'pf-diary__row pf-diary__row--music pf-diary__row--lf', role: 'button', tabindex: '0', title: [x.artist, x.title].filter(Boolean).join(' - ') },
                             h('span', { class: 'pf-diary__d' }, i && rs[i - 1].dk === r.dk ? '' : String(Number(r.dk.slice(8, 10)))),
                             pic,
-                            h('span', { class: 'pf-diary__t' }, artistLink, artistLink ? ' — ' : null, textLink(x.title, () => openTrack(() => namedOf({ ...x, cover })))),
+                            h('span', { class: 'pf-diary__t' }, artistLink, artistLink ? ' - ' : null, textLink(x.title, () => openTrack(() => namedOf({ ...x, cover })))),
                             rowEnd(h('span', { class: 'pf-diary__radio' }, x.stationName + ' · ' + hour(x.at))));
                         rowTools(row, () => namedOf({ ...x, cover }));
                         return diaryRow(row, { title: x.title, artist: x.artist, cover, play: () => playNamed(x), route });
@@ -888,7 +904,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
         }).catch(() => box.replaceChildren(h('p', { class: 'muted' }, t('radioKeep.diaryEmpty'))));
         return [box];
     }
-    // His listens in Kaona Player: the albums he played, day by day (every one: recentListens).
+    // His listens in Kaolu Player: the albums he played, day by day (every one: recentListens).
     function kaonaDiary(repaint = () => setTab('diary')) {
         const rows = [];
         const seen = new Set();
@@ -917,12 +933,12 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                 const cover = r.tr.cover || (q && knownCover(q)) || '';
                 const pic = art(thumb(cover, 96), { cls: 'pf-diary__p pf-diary__p--sq', alt: '' });
                 if (q && !cover) fillCover(pic, q);
-                const row = h('div', { class: 'pf-diary__row pf-diary__row--music', role: 'button', tabindex: '0', title: [r.tr.artist, r.album ? r.tr.album : r.tr.title].filter(Boolean).join(' — ') },
+                const row = h('div', { class: 'pf-diary__row pf-diary__row--music', role: 'button', tabindex: '0', title: [r.tr.artist, r.album ? r.tr.album : r.tr.title].filter(Boolean).join(' - ') },
                     h('span', { class: 'pf-diary__d' }, i && rs[i - 1].dk === r.dk ? '' : String(Number(r.dk.slice(8, 10)))),
                     pic,
                     // The artist opens his page; the title its album's page, or the song's (20 Nov.).
                     h('span', { class: 'pf-diary__t' },
-                        r.tr.artist ? textLink(r.tr.artist, () => go(artistRouteOf(r.tr.artist))) : null, r.tr.artist ? ' — ' : null,
+                        r.tr.artist ? textLink(r.tr.artist, () => go(artistRouteOf(r.tr.artist))) : null, r.tr.artist ? ' - ' : null,
                         r.album
                             ? (albumId ? textLink(r.tr.album, () => go('/album/' + encodeURIComponent(albumId))) : r.tr.album)
                             : textLink(r.tr.title, () => openTrack(() => (r.tr.id ? r.tr : namedOf(r.tr))))),
@@ -1122,6 +1138,7 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     h('span', { class: 'pf-diary__l' }, f.liked ? icon('liked', { size: 13 }) : ''),
                     h('span', { class: 'pf-diary__w' }, f.rewatch ? icon('refresh', { size: 13 }) : '')))));
     }
+    let friendsRepaint = null;
     Object.assign(PAINT, {
         friends() {
             const box = h('div', { class: 'pf-friends' }, h('p', { class: 'muted' }, t('profile.loading')));
@@ -1138,9 +1155,31 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                     try { const r = await kaona.searchPeople(q); found.replaceChildren(...(r.people || []).map((p) => personRow(p, go)), ...(!(r.people || []).length ? [h('p', { class: 'muted' }, t('profile.nobody'))] : [])); } catch (e) { found.replaceChildren(h('p', { class: 'muted' }, e.message || String(e))); }
                 }, 250);
             });
+            // The members to follow, his Blends and what his friends do: made once, their places kept as the lists come.
+            const discover = h('section', { class: 'section pf-sec', hidden: true });
+            const blends = h('div', { hidden: true });
+            const ctx = { library, kaona, db, go, toast, player, platform, rerender };
+            const activity = activitySection(ctx);
+            // A phone has no right panel: what his friends play now is here.
+            const live = platform && platform.mobile && typeof window !== 'undefined' ? window.__kaonaFriends : null;
+            const now = live && typeof live.inline === 'function' ? section(t('friends.title'), live.inline()) : null;
+            peopleToFollow(kaona).then((people) => {
+                if (!people) return;
+                discover.hidden = false;
+                discover.replaceChildren(h('h2', { class: 'section__title' }, t('people.title')), h('p', { class: 'muted pf-discover__sub' }, t(people.length ? 'people.sub' : 'people.none')),
+                    ...(people.length ? [h('div', { class: 'hub-grid' }, people.map((p) => personCard(p, ctx)))] : []));
+            });
+            loadBlends(db).then((list) => {
+                if (!list.length) return;
+                blends.hidden = false;
+                blends.replaceChildren(h('button', { type: 'button', class: 'hub-blends', onclick: () => go('/blend') },
+                    icon('blend', { size: 16 }), h('span', null, t('hub.blends', { n: list.length })), icon('next', { size: 14 })));
+            }).catch(() => {});
             // His friends only (Lucas, 18 Nov.: no « 0 abonnés », « 0 abonnements »): a list shown when it has
             // someone, Kaona's and Last.fm's; nobody anywhere, one quiet line.
+            let lastFollows = null;
             const paintFriends = (r) => {
+                lastFollows = r;
                 const following = (r && r.following) || [];
                 const followers = (r && r.followers) || [];
                 const lf = (lfFriends && lfFriends.friends) || [];
@@ -1151,14 +1190,21 @@ export async function viewProfile(handleArg, { library, kaona, db, go, toast, pl
                 ].filter(Boolean);
                 box.replaceChildren(...[
                     h('div', { class: 'pf-invite' }, search, found),
+                    blends,
+                    now,
                     r && (r.pending || []).length ? section(t('profile.requests'), h('div', { class: 'pf-people' }, r.pending.map((p) => personRow(p, go, h('span', { class: 'pf-people__acts' },
                         h('button', { class: 'btn', onclick: async () => { await kaona.answerFollower(p.handle, true); rerender && rerender(); } }, t('profile.accept')),
                         h('button', { class: 'btn', onclick: async () => { await kaona.answerFollower(p.handle, false); rerender && rerender(); } }, t('profile.decline'))))))) : null,
                     ...lists,
-                    !lists.length && !(r && (r.pending || []).length) ? h('p', { class: 'muted pf-friends__none' }, t('profile.friendsNone')) : null].filter(Boolean));
+                    r && !lists.length && !(r.pending || []).length ? h('p', { class: 'muted pf-friends__none' }, t('profile.friendsNone')) : null,
+                    discover,
+                    activity].filter(Boolean));
             };
-            // Kaona's lists unreadable: his Last.fm friends all the same.
-            kaona.follows().then(paintFriends).catch(() => { if (lfFriends && (lfFriends.friends || []).length) paintFriends(null); else box.replaceChildren(socialSoon()); });
+            // His Last.fm friends come later, or never: only the lists are drawn again.
+            friendsRepaint = () => { if (box.isConnected && painted) paintFriends(lastFollows); };
+            let painted = false;
+            // Kaolu's lists unreadable: the rest of the tab all the same.
+            kaona.follows().then((r) => r, () => null).then((r) => { painted = true; paintFriends(r); });
             return [box];
         },
     });
@@ -1381,9 +1427,10 @@ const rowEnd = (...kids) => h('span', { class: 'pf-row-end' }, ...kids);
 // One line (Lucas, 18 Nov.): « a écouté Artiste — Titre », « a vu Film (année) ★★★★ », and « il y a X jours ».
 // `title`: text, or nodes (the artist's and the song's links). A row that plays is a div, not a button: links and
 // the song's buttons sit in it.
-export function activityRow({ cover, verb = '', title, sub = '', extra = '', at, when = '', live = false, film = false, onclick = null }) {
+/** `q` { artist, album, title }: a song without its cover, looked up by its name as in the journal. */
+export function activityRow({ cover, q = null, verb = '', title, sub = '', extra = '', at, when = '', live = false, film = false, onclick = null }) {
     const row = h('div', { class: 'pf-act' + (film ? ' pf-act--film' : '') + (onclick ? ' is-playable' : ''), role: onclick ? 'button' : null, tabindex: onclick ? '0' : null },
-        cover ? h('img', { class: 'pf-act__art', src: thumb(cover, 120), alt: '', loading: 'lazy' }) : h('span', { class: 'pf-act__art' }),
+        activityPicture(cover, q),
         h('span', { class: 'pf-act__txt' },
             h('span', { class: 'pf-act__t' }, verb ? h('span', { class: 'pf-act__v' }, verb + ' ') : null, h('b', null, ...[].concat(title || '')), extra ? h('span', { class: 'pf-act__x' }, ' ' + extra) : null),
             sub ? h('span', { class: 'pf-act__s' }, sub) : null),
@@ -1395,12 +1442,22 @@ export function activityRow({ cover, verb = '', title, sub = '', extra = '', at,
     return row;
 }
 
+function activityPicture(cover, song) {
+    if (!song) return cover ? h('img', { class: 'pf-act__art', src: thumb(cover, 120), alt: '', loading: 'lazy' }) : h('span', { class: 'pf-act__art' });
+    const q = !cover && song.artist ? { artist: song.artist, album: song.album || '', title: song.title || '' } : null;
+    const known = cover || (q && knownCover(q)) || '';
+    const pic = art(thumb(known, 120), { cls: 'pf-act__art', alt: '' });
+    if (q && !known) fillCover(pic, q);
+    return pic;
+}
+
 // Bars, one per [label, count] (the statistics' years and months).
 function bars(list) {
     const max = Math.max(1, ...list.map((x) => Number(x[1]) || 0));
     return h('div', { class: 'pf-bars' }, list.map(([label, n]) => h('div', { class: 'pf-bars__c', title: `${label} · ${nf(n)}` },
         h('span', { class: 'pf-bars__n' }, nf(n)),
-        h('i', { style: { height: Math.max(2, Math.round(((Number(n) || 0) / max) * 100)) + '%' } }),
+        // Its share of what the number and the label leave.
+        h('i', { style: { height: `calc((100% - 40px) * ${Math.max(0.02, (Number(n) || 0) / max).toFixed(3)})` } }),
         h('span', { class: 'pf-bars__l' }, label))));
 }
 

@@ -29,10 +29,10 @@ export function webNoticesPage(names) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Kaona Player : licences</title>
+<title>Kaolu Player : licences</title>
 </head>
 <body>
-<h1>Kaona Player</h1>
+<h1>Kaolu Player</h1>
 <p>© 2026 Lucas Moreau (Kaonaya). Logiciel libre sous ${link('licenses/GPL-3.0.txt', 'licence GNU GPL 3')}, sans aucune garantie. ${link(SOURCE_URL, 'Code source')}.</p>
 <p lang="en">Free software under the ${link('licenses/GPL-3.0.txt', 'GNU GPL 3')}, without any warranty. ${link(SOURCE_URL, 'Source code')}.</p>
 <h2>Bibliothèques et licences / <span lang="en">Libraries and licenses</span></h2>

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kaona Player under Xvfb, in the image kaona-player-linux-test
+# Kaolu Player under Xvfb, in the image kaona-player-linux-test
 # (scripts/linux-player.mjs --run <trial>). /w/steps says what to do, one step
 # a line; /w/js/ holds the trial's scripts; /w/out/ gets what was seen: the
 # app's output (app.log: its console, the self-test), the screenshots, and
@@ -20,7 +20,7 @@
 # /w/before.sh, when the trial has one, runs before the app starts, as the trial's user (default applications…).
 set -u
 # One session bus for the whole trial: a second launch (a link, a song opened by `run gio open …`) reaches
-# the Kaona Player already open through single-instance, as on a desktop.
+# the Kaolu Player already open through single-instance, as on a desktop.
 if [ -z "${TRIAL_BUS:-}" ]; then
     export TRIAL_BUS=1
     exec dbus-run-session -- sh "$0" "$@"
@@ -64,7 +64,7 @@ mkdir -p "$HOME/cmd"
 export KAONA_WEBKIT_CONSOLE=1 KAONA_TEST_JS_DIR="$HOME/cmd" NO_AT_BRIDGE=1
 # A trial may ask for a diagnosis of the film's layers (linux_render.rs, test builds): KAONA_FILM_DEBUG.
 export KAONA_FILM_DEBUG="${KAONA_FILM_DEBUG:-}"
-APP=${APP:-/t/debug/kaona-player}
+APP=${APP:-/t/debug/kaolu-player}
 log "app: $APP"
 # An AppImage runs here without FUSE, as Lucas runs it (no libfuse2 on his network drive): extracted, then run.
 case "$APP" in *.AppImage) export APPIMAGE_EXTRACT_AND_RUN=1 ;; esac
@@ -83,7 +83,7 @@ start_app
 win() {
     best=""
     most=0
-    for w in $(xdotool search --onlyvisible --class kaona-player 2>/dev/null); do
+    for w in $(xdotool search --onlyvisible --class kaolu-player 2>/dev/null); do
         WIDTH=0
         HEIGHT=0
         eval "$(xdotool getwindowgeometry --shell "$w" 2>/dev/null)"

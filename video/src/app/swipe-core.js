@@ -219,7 +219,7 @@ export function appendDeck(s, deck) {
 /** Combien ont été gardées aujourd'hui (le mot de fin). */
 export const keptCount = (s) => (s ? s.history.filter((h) => h.action === 'keep').length : 0);
 
-/** La clé du paquet en mémoire : le profil (son jeton Jellyfin, son Kaona ID) et le jour. */
+/** La clé du paquet en mémoire : le profil (son jeton Jellyfin, son Kaolu Account) et le jour. */
 export function deckKey(profile, now = new Date()) {
     const d = now instanceof Date ? now : new Date(now);
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

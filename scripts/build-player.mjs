@@ -1,4 +1,4 @@
-// Kaona Player: the web half, built into dist-player/ (docs/KAONA-PLAYER.md).
+// Kaolu Player: the web half, built into dist-player/ (docs/KAONA-PLAYER.md).
 //
 //   node scripts/build-player.mjs [--date <text>] [--platform <ios|windows|linux|…>] [--selftest]
 //
@@ -47,6 +47,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tauriAlias, TAURI_ALIAS_PLATFORMS, TITLEBAR_PLATFORMS, bootTag as makeBootTag } from '../player/shell-lib.js';
+import { withoutPublishSecrets } from './publish-target.mjs';
 import { readServersEnv, serverProblems } from '../video/scripts/servers-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,7 +68,7 @@ const argv = process.argv.slice(2);
 const option = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const flag = (name) => argv.includes(name);
 
-const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'server-secrets.js', 'shell-config.js', 'round-window.js', 'shell.css', 'frame-boot.js'];
+const SHELL_FILES = ['index.html', 'shell.js', 'shell-lib.js', 'brand.js', 'server-secrets.js', 'shell-config.js', 'round-window.js', 'shell.css', 'frame-boot.js'];
 const SHELL_FONTS = ['inter-latin.woff2', 'inter-latin-ext.woff2', 'OFL.txt'];
 const MODULE_TAG = /<script\b[^>]*\btype\s*=\s*"module"/;
 const APPS = [
@@ -83,9 +84,9 @@ const inside = (parent, child) => { const r = path.relative(parent, child); retu
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-// The variables a build would read, none of them from this shell.
+// The variables a build would read, none of them from this shell; no release key, no publication token.
 function buildEnv() {
-    const env = { ...process.env };
+    const env = withoutPublishSecrets(process.env);
     const dropped = [];
     for (const key of Object.keys(env)) {
         if (/^(VITE_|TAURI_ENV_)/i.test(key)) { dropped.push(key); delete env[key]; }

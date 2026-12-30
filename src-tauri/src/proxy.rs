@@ -110,7 +110,7 @@ pub(crate) fn target_of(uri: &str) -> Result<(tauri::Url, Vec<(String, String)>)
     }
     match upstream.and_then(|u| tauri::Url::parse(&u).ok()) {
         Some(u) if crate::net_guard::may_fetch(&u) => Ok((u, extra)),
-        Some(u) if u.scheme() == "https" || u.scheme() == "http" => Err("adresse refusée par Kaona (lien local)"),
+        Some(u) if u.scheme() == "https" || u.scheme() == "http" => Err("adresse refusée par Kaolu Player (lien local)"),
         _ => Err("seules les adresses http(s) passent"),
     }
 }

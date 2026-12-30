@@ -27,7 +27,7 @@ import SpotifyiOS
 
 final class KaonaSpotify: NSObject {
     static let shared = KaonaSpotify()
-    // Kaona Player's scheme (project.yml; kaona-player:// is Kaona Music's). Not
+    // Kaolu Player's scheme (project.yml; kaona-player:// is Kaona Music's). Not
     // used while the app switch is off (spotify-app.js, `switchApp`).
     static let redirect = URL(string: "kaonaplayer://spotify-callback")!
 

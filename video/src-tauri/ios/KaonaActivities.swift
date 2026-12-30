@@ -31,7 +31,7 @@ final class KaonaActivities: NSObject {
         let kind = msg["kind"] as? String ?? "download"
         let action = msg["action"] as? String ?? "update"
         let state = KaonaActivityAttributes.ContentState(
-            title: msg["title"] as? String ?? "Kaona Video",
+            title: msg["title"] as? String ?? "Kaolu Player",
             subtitle: msg["subtitle"] as? String ?? "",
             progress: msg["progress"] as? Double ?? -1,
             detail: msg["detail"] as? String ?? "",

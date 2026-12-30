@@ -36,7 +36,7 @@ function button(cls, icon, label, onClick) {
 }
 
 /**
- * La section « TV du salon » : null si rien à montrer (pas connecté au Kaona ID, ou client sans ces appels).
+ * La section « TV du salon » : null si rien à montrer (pas connecté au Kaolu Account, ou client sans ces appels).
  * `getToken()` : le jeton Jellyfin du profil (kaona-api vérifie à chaque fois qu'il administre le lecteur réseau).
  * `defaults()` : l'adresse et l'entrée de la box que connaît l'ordinateur (réglages tv:lgIp, tv:lgInput), pour
  * préremplir le réglage.

@@ -164,13 +164,15 @@
 /* « Appareils connectés » (sessions-view.js), dans le même bloc que les personnes bloquées. */
 .ksessions__note { font-size: 12px; margin: 0 0 8px; }
 .ksessions__actions { margin-top: 8px; }
-/* Long device names (« Kaona Capture · DESKTOP-… (PC Windows) ») stay on one cut line: without this the settings'
+/* Long device names (« Kaolu Clip · DESKTOP-… (PC Windows) ») stay on one cut line: without this the settings'
    grid took their full width and the page scrolled sideways on a phone (28 Nov.). */
 .kinbox-blocked { min-width: 0; }
 .kinbox-blocked__row > .btn { flex: none; }
 .kinbox-blocked__list { display: flex; flex-direction: column; gap: 6px; }
 .kinbox-blocked__row { display: flex; align-items: center; gap: 10px; }
 .kinbox-blocked__row .kshare-person__txt { flex: 1 1 auto; }
+/* Its drawing: on the sheet's Réglages only (settings-sheet.css). */
+.ksessions__ico { display: none; }
 /* The other apps' devices, folded under one line (sessions-view.js): its arrow, its words, how many. */
 .ksessions__sum { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; list-style: none; user-select: none; transition: background-color .15s ease; }
 .ksessions__sum::-webkit-details-marker { display: none; }

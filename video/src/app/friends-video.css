@@ -45,7 +45,7 @@ html.is-vfp-resizing .vfp, html.is-vfp-resizing .kaona__main { transition: none 
     .vfp__grip { display: none; }
 }
 
-/* Son bouton, allumé quand il est ouvert (plus précis que les couleurs des boutons de la barre dans Kaona Player). */
+/* Son bouton, allumé quand il est ouvert (plus précis que les couleurs des boutons de la barre dans Kaolu Player). */
 html[data-in-player='1'] .kaona[data-nav] .nav-actions .nav-icon.vfp-btn.is-on { color: var(--k-accent-ink, var(--k-accent)); }
 
 /* Letterboxd (Lucas, 21 nov.) : ses trois points, vert, orange, bleu, avant le « quand ». */

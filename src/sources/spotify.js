@@ -1,5 +1,5 @@
 // Spotify as a source of playlists, not of sound: the liked songs and the
-// playlists of the account linked to the Kaona ID. kaona-api holds the OAuth
+// playlists of the account linked to the Kaolu Account. kaona-api holds the OAuth
 // link (client secret and refresh token never reach a device) and hands out a
 // fresh access token; this client calls api.spotify.com with it, read only.
 //
@@ -629,7 +629,7 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
             return { status: 'ok' };
         },
         /// A new playlist of his at Spotify (Lucas, 22 Nov.: « créer des playlists Spotify […] directement depuis
-        /// Kaona Player »), private. -> its Spotify id. Needs playlist-modify, as the other writes.
+        /// Kaolu Player »), private. -> its Spotify id. Needs playlist-modify, as the other writes.
         async createPlaylist(name) {
             const r = await call('/me/playlists', { method: 'POST', body: { name: String(name), public: false } });
             if (!r || !r.id) throw new Error(t('spotify.notFound'));
@@ -637,7 +637,7 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
             return r.id;
         },
         /// Songs added to his playlist at Spotify (Lucas, 18 Nov.: « une chanson que j'ajoute à ma playlist
-        /// Kaona Player doit aussi être ajoutée à ma playlist Spotify »), at `position` among its rows (none: at
+        /// Kaolu Player doit aussi être ajoutée à ma playlist Spotify »), at `position` among its rows (none: at
         /// its end). The 2026 path (/items), the older one (/tracks) where Spotify does not know it yet.
         async addToPlaylist(playlistId, songIds, { position } = {}) {
             const uris = songIds.map((id) => 'spotify:track:' + id);

@@ -139,7 +139,7 @@ export async function spotifyMirrorTests(test) {
         const e = explainCount({ total: read.total, rows: read.rows, extras: read.extras, copy: first.add.length });
         assert.deepEqual({ ...e }, { total: 201, read: 201, songs: 196, duplicates: 1, local: 1, episode: 1, unavailable: 1, missing: 1, copy: 199, notRead: 0 });
         assert.equal(e.copy + e.duplicates + e.missing, e.total, 'what is left is told: one song twice, one empty row');
-        assert.match(explainLine('Crépuscule', e), /^Crépuscule : 201 à Spotify, 199 dans Kaona \(1 doublon/);
+        assert.match(explainLine('Crépuscule', e), /^Crépuscule : 201 à Spotify, 199 dans Kaolu \(1 doublon/);
 
         // His copy as it was (189: lost songs, no named rows), mended: what is missing comes in next to its
         // neighbours, but a song he took out (T7) stays out.
@@ -337,7 +337,7 @@ export async function spotifyMirrorTests(test) {
         assert.ok(adds.every(([, o]) => o.quiet === true), 'never sent back to Spotify');
         assert.equal(settings.get(MIRROR_KEY).KY.v, 2);
         assert.deepEqual(settings.get(MIRROR_KEY).KY.x, ['L2'], 'its removals kept');
-        assert.ok(lines.some((l) => /^Crépuscule : 6 à Spotify, 6 dans Kaona/.test(l)), lines.join('\n'));
+        assert.ok(lines.some((l) => /^Crépuscule : 6 à Spotify, 6 dans Kaolu/.test(l)), lines.join('\n'));
         // What the copy still misses, kept on the device for its page: L2, taken out by him.
         const gaps = await readGaps(db, 'sp_KY');
         assert.deepEqual(gaps.items.map((x) => [x.key, x.why, x.prev]), [['L2', 'removed', 'sub:c1:S2']]);

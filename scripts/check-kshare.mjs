@@ -65,6 +65,8 @@ export async function kshareTests(test) {
         assert.equal(card.coverQuery({ kind: 'album', title: 'S', artist: 'A', cover: 'https://x/c.jpg' }), null);
         assert.equal(card.shareCodeOf('kaona://k/Ab3dEf7hJk'), 'Ab3dEf7hJk');
         assert.equal(card.shareCodeOf('kaonaplayer://k/Ab3dEf7hJk'), 'Ab3dEf7hJk');
+        assert.equal(card.shareCodeOf('kaoluplayer://k/Ab3dEf7hJk'), 'Ab3dEf7hJk');
+        assert.equal(card.shareCodeOf('kaoplayer://k/Ab3dEf7hJk'), 'Ab3dEf7hJk');
         assert.equal(card.shareCodeOf('https://api.example.com/k/Ab3dEf7hJk'), 'Ab3dEf7hJk');
         assert.equal(card.shareCodeOf('kaona://ensemble/room#tok'), '', 'listening together stays as it is');
         assert.equal(card.cardLine({ kind: 'track', title: 'Alison', artist: 'Slowdive' }), 'Alison · Slowdive');

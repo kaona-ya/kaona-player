@@ -1,6 +1,6 @@
 # Kaona Video Player
 
-> **Depuis le 28 nov. 2026, ce dossier est l'onglet Vidéo de Kaona Player** (dépôt `kaona-player`, dossier `video/`). L'ancien dépôt `kaona-video` est archivé. Installation depuis la racine de Kaona Player : `npm run setup:video`, tests : `npm run check:video`. Ce qui suit décrit encore l'appli Kaona Video seule, dont les installations existantes reçoivent une dernière version qui renvoie vers Kaona Player.
+> **Depuis le 28 nov. 2026, ce dossier est l'onglet Vidéo de Kaolu Player** (dépôt `kaona-player`, dossier `video/`). L'ancien dépôt `kaona-video` est archivé. Installation depuis la racine de Kaolu Player : `npm run setup:video`, tests : `npm run check:video`. Ce qui suit décrit encore l'appli Kaona Video seule, dont les installations existantes reçoivent une dernière version qui renvoie vers Kaolu Player.
 
 Lecteur vidéo de bureau (**Windows** et **macOS**, propulsé par **Tauri 2** et **`libmpv` `gpu-next` / `libplacebo`**) conçu pour regarder les bibliothèques vidéo d'un serveur **Jellyfin** en **Direct Play** ainsi que les **fichiers vidéo locaux**, avec prise en charge native du **Dolby Vision (Profils 5, 7 et 8)** et du **HDR10** (calibré pour **LG OLED C3**).
 

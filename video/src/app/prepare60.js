@@ -5,6 +5,7 @@
 // scripts/check.mjs.
 
 import { L } from './i18n.js';
+import { BRAND, FORMER_BRANDS } from './brand.js';
 import { resolveOfflineDownload } from '../sources/jellyfin.js';
 
 export const PREPARE60_DIR_KEY = 'kaona:prepare60:dir';
@@ -166,6 +167,9 @@ export function visibleNotes(notes, dismissed = []) {
     const out = new Set(dismissed || []);
     return (notes || []).filter((n) => n && n.key && !out.has(n.key));
 }
+const FORMER_AT_END = new RegExp(`( )(?:${FORMER_BRANDS.join('|')})$`);
+/** Les clés gardées avec les mots d'une version d'avant (« … sur Kaona ») : ceux d'aujourd'hui, une notification retirée le reste. Pur. */
+export const currentKeys = (keys) => (keys || []).map((k) => String(k).replace(FORMER_AT_END, `$1${BRAND}`));
 /** Combien n'ont pas encore été vues (la liste ouverte les marque toutes vues). Pur. */
 export function unseenNotes(notes, seen = []) {
     const known = new Set(seen || []);
@@ -196,7 +200,7 @@ export function createPrepare60(deps) {
     // « Regarder » : la fenêtre d'attente ouverte (la lecture part toute seule à la bonne avance) et le film suivi.
     let watchSheet = null;
     let live = null; // { jobId, timer, held, reloaded }
-    // Dans Kaona Player, les événements de Tauri n'arrivent pas toujours jusqu'au cadre Vidéo (Lucas, 26 nov. : la
+    // Dans Kaolu Player, les événements de Tauri n'arrivent pas toujours jusqu'au cadre Vidéo (Lucas, 26 nov. : la
     // fenêtre restait à 0 % pendant que le film se calculait) : la file est aussi relue tant qu'un calcul tourne.
     let pollTimer = null;
     const bells = new Set();
@@ -222,7 +226,7 @@ export function createPrepare60(deps) {
             /* stockage plein ou absent */
         }
     };
-    const shownNotes = () => visibleNotes(notes, readKeys(DISMISSED_KEY));
+    const shownNotes = () => visibleNotes(notes, currentKeys(readKeys(DISMISSED_KEY)));
 
     const marked = (attr, id) => (typeof document !== 'undefined' && document.querySelectorAll ? Array.from(document.querySelectorAll(`[${attr}]`)).filter((el) => el.getAttribute(attr) === id) : []);
 
@@ -466,7 +470,7 @@ export function createPrepare60(deps) {
     };
     function paintBells() {
         for (const b of [...bells]) if (!b.isConnected) bells.delete(b);
-        const n = bellCount(jobs, seenAt()) + unseenNotes(shownNotes(), readKeys(NOTES_SEEN_KEY));
+        const n = bellCount(jobs, seenAt()) + unseenNotes(shownNotes(), currentKeys(readKeys(NOTES_SEEN_KEY)));
         for (const b of bells) {
             const dot = b.querySelector('.p60-bell__dot');
             dot.textContent = n > 9 ? '9+' : String(n);
@@ -563,7 +567,7 @@ export function createPrepare60(deps) {
         place(bellPop);
         setTimeout(() => document.addEventListener('pointerdown', outsideBell, true), 0);
     }
-    /** Le bouton de la barre du haut (ordinateur, Kaona Player ou Kaona Video). */
+    /** Le bouton de la barre du haut (ordinateur, Kaolu Player ou Kaona Video). */
     function bell() {
         start();
         if (!hasBridge && !(typeof deps.showBell === 'function' && deps.showBell())) return null;
@@ -633,10 +637,10 @@ export function createPrepare60(deps) {
                     { class: 'p60-where', role: 'radiogroup', 'aria-label': 'Où calculer' },
                     h('span', { class: 'p60-where__label' }, 'Calcul'),
                     h('button', { class: 'p60-where__opt is-on', type: 'button', role: 'radio', 'aria-checked': 'true' }, 'Ce PC (carte graphique)'),
-                    h('button', { class: 'p60-where__opt', type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, title: 'Le calcul sur le serveur Kaona arrive bientôt' }, 'Kaona (serveur) · bientôt')
+                    h('button', { class: 'p60-where__opt', type: 'button', role: 'radio', 'aria-checked': 'false', disabled: true, title: 'Le calcul sur le serveur Kaolu arrive bientôt' }, 'Kaolu (serveur) · bientôt')
                 ),
                 h('p', { class: 'dl-sheet__note' }, L('Environ {taille}, et {duree} de calcul quand la carte graphique est libre (plus si un jeu ou une autre appli s’en sert).', { taille: fmtBytes(p.estimateBytes), duree: fmtSpan(p.estimateSeconds) })),
-                h('p', { class: 'dl-sheet__note' }, L('Le film est calculé une fois sur ce PC, puis il se lit tel quel, sans filtre. Kaona fermé, le calcul s’arrête et reprend où il en était. Enregistré dans {dossier}.', { dossier: where })),
+                h('p', { class: 'dl-sheet__note' }, L('Le film est calculé une fois sur ce PC, puis il se lit tel quel, sans filtre. Kaolu fermé, le calcul s’arrête et reprend où il en était. Enregistré dans {dossier}.', { dossier: where })),
                 h('p', { class: 'dl-sheet__note' }, '« Regarder » commence dès que le calcul a assez d’avance : quelques minutes quand la carte est libre, plus si elle travaille déjà.'),
                 h(
                     'div',

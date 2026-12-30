@@ -13,7 +13,7 @@
 import { h, clear } from './dom.js';
 import { t } from './i18n.js';
 import { icon } from './icons.js';
-import { STATIONS, PREFIX, CUSTOM_KEY, CUSTOM_MAX, customStation, stationTrack, stationCover, withEdit, orderStations, stationArt, retiredStation, hlsUrl, HLS_PREFIX, adFreeUrl, groupStations, liveWay } from './live-radios.js';
+import { STATIONS, PREFIX, CUSTOM_KEY, CUSTOM_MAX, customStation, stationTrack, stationCover, withEdit, orderStations, stationArt, retiredStation, hlsUrl, HLS_PREFIX, feedWay, feedUrls, adFreeUrl, groupStations, liveWay } from './live-radios.js';
 import { createLiveNow, nextAskIn } from './live-now.js';
 import { openActionSheet } from './mobile.js';
 import { attachRadioTouch } from './live-touch.js';
@@ -213,16 +213,17 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
         const st = byId(String(id || ''));
         if (!st) return null;
         const n = nowOf(st.id);
-        return stationTrack(st, { liveWord: t('live.live'), goneWord: t('live.gone'), now: n && artMode === 'station' ? { ...n, cover: '' } : n, songArt: artMode === 'song', hls: useHls, relay: way.relay });
+        return stationTrack(st, { liveWord: t('live.live'), goneWord: t('live.gone'), now: n && artMode === 'station' ? { ...n, cover: '' } : n, songArt: artMode === 'song', hls: useHls, relay: way.relay, feed: fed });
     }
     // FIP by HLS and the local relay: Windows and the iPhone (live-radios.js liveWay).
     const way = liveWay(platform);
     const useHls = way.hls;
+    const fed = feedWay(platform);
     /** The player's `kaona-stream:radio:<id>`: its HLS address, or its Icecast stream when the playlist does not answer. */
     async function resolveStream(placeholder) {
         const st = byId(String(placeholder || '').slice(HLS_PREFIX.length));
         if (!st || st.retired) throw new Error(t('live.gone'));
-        const url = hlsUrl(st);
+        const url = useHls ? hlsUrl(st) : '';
         if (url) {
             const ctl = typeof AbortController === 'function' ? new AbortController() : null;
             const timer = ctl ? setTimeout(() => ctl.abort(), 6000) : null;
@@ -231,7 +232,7 @@ export function createLiveRadios({ db, getPlayer, toast = () => {}, platform = n
                 if (r.ok && /#EXTM3U/.test(await r.text())) return { url, hls: true };
             } catch { /* the Icecast stream below */ } finally { if (timer) clearTimeout(timer); }
         }
-        return { url: st.url, hls: false };
+        return { url: st.url, hls: false, ...(fed ? { feed: feedUrls(st, way.relay) } : {}) };
     }
     function play(st) {
         const player = getPlayer();

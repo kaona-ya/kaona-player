@@ -42,13 +42,13 @@ export function showEmailSignIn({ kaona, email, text, check, doc = document, par
     });
 }
 
-/** The whole of it: the window, then Kaona Player told that the session changed. → 'same' | 'other' | ''. */
+/** The whole of it: the window, then Kaolu Player told that the session changed. → 'same' | 'other' | ''. */
 export function emailSignIn({ kaona, device = '', text, doc, parent }) {
     return signInAgain({
         kaona, device,
         askCode: (email, check) => showEmailSignIn({ kaona, email, text, check, doc, parent }),
         onSignedIn: () => {
-            try { if (window.parent !== window && window.parent.kaonaPlayer) window.parent.kaonaPlayer.notifySync('music'); } catch { /* not in Kaona Player */ }
+            try { if (window.parent !== window && window.parent.kaonaPlayer) window.parent.kaonaPlayer.notifySync('music'); } catch { /* not in Kaolu Player */ }
         },
     });
 }

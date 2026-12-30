@@ -12,7 +12,7 @@ import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialo
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import Database from '@tauri-apps/plugin-sql';
 import { androidBridge, isAndroidTv, androidHost } from './android-video.js';
-// La session Kaona ID dans le trousseau, comme celle de Musique : la même règle de lecture,
+// La session Kaolu Account dans le trousseau, comme celle de Musique : la même règle de lecture,
 // de migration et de repli (player/shell-lib.js secureSessionStore), une entrée à part (secret_store.rs VIDEO_SESSION).
 import { secureSessionStore } from '../../../player/shell-lib.js';
 // Les jetons des serveurs, dans le trousseau eux aussi : les mêmes règles pour les deux bases.
@@ -22,13 +22,14 @@ import { releasingFetch } from '../../../player/native-fetch.js';
 import { ownHostFetch } from '../../../player/own-host.js';
 import { addressMoved } from '../sources/answer-within.js';
 import { L } from '../app/i18n.js';
+import { PLAYER_NAME } from '../app/brand.js';
 
-// Kaona Player sur iPhone : les dossiers choisis dans l'app Fichiers sont tenus par le natif de l'appli
+// Kaolu Player sur iPhone : les dossiers choisis dans l'app Fichiers sont tenus par le natif de l'appli
 // (KaonaFolders, KaonaAudio.swift de kaona-player) : un signet gardé, l'accès repris à chaque lancement,
 // la même liste que celle de Kaona Music mais à part (`kind: 'video'`). Sa commande est « native_audio »,
 // une commande de l'appli et non du plugin « video » : elle passe par le pont de la page du lecteur, que
 // frame-boot.js ne préfixe pas. Réponses : window.__kaonaVideoFolders({ id, … }) (VIDEO_NAMES de
-// player/shell-lib.js). Sans ce pont (hors Kaona Player) : null. Sans réponse dans `ms` (0 : attendre, le
+// player/shell-lib.js). Sans ce pont (hors Kaolu Player) : null. Sans réponse dans `ms` (0 : attendre, le
 // sélecteur est à l'écran) : null.
 function deviceFolderChannel() {
     let shell = null;
@@ -147,7 +148,7 @@ export async function createTauriPlatform() {
         },
 
         async pickFolder() {
-            // iPhone (Kaona Player) : le sélecteur de dossiers du système, et un signet gardé par l'appli.
+            // iPhone (Kaolu Player) : le sélecteur de dossiers du système, et un signet gardé par l'appli.
             if (folderChannel) {
                 const r = await folderChannel('folders-pick', {});
                 if (r && r.error) throw new Error('iOS n’a pas donné accès à ce dossier. Réessayez, ou choisissez-en un autre.');
@@ -168,7 +169,7 @@ export async function createTauriPlatform() {
         },
 
         // Les dossiers de l'iPhone, là où iOS les donne aujourd'hui ([{ key, name, path, missing }]) ; null : pas
-        // de réponse (ou hors Kaona Player). `forgetDeviceFolder` rend son signet. app.js syncDeviceFolders.
+        // de réponse (ou hors Kaolu Player). `forgetDeviceFolder` rend son signet. app.js syncDeviceFolders.
         ...(folderChannel
             ? {
                   async deviceFolders() {
@@ -294,7 +295,7 @@ export async function createTauriPlatform() {
         },
 
         async setWindowTitle(title) {
-            await appWindow.setTitle(title || 'Kaona Player');
+            await appWindow.setTitle(title || PLAYER_NAME);
         },
 
         // Windows : la fenêtre n'a pas de barre de titre (tauri.windows.conf.json), ses trois
@@ -389,7 +390,7 @@ export async function createTauriPlatform() {
     return bridge ? Object.assign(host, androidHost(bridge, invoke)) : host;
 }
 
-// Le jeton Kaona ID de Vidéo dans le trousseau du système (Windows, Mac, iPhone, Android) : dans Kaona Player, les commandes
+// Le jeton Kaolu Account de Vidéo dans le trousseau du système (Windows, Mac, iPhone, Android) : dans Kaolu Player, les commandes
 // session_secret_* du plugin « video » (frame-boot.js les préfixe), qui ne joignent que l'entrée de Vidéo.
 // `available` : ce que répond le côté Rust.
 async function videoSessionSecret(call = invoke) {

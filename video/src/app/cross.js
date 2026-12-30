@@ -1,4 +1,4 @@
-// Kaona Player (une seule appli, Musique et Vidéo) : ce que les deux modes se disent, côté Vidéo.
+// Kaolu Player (une seule appli, Musique et Vidéo) : ce que les deux modes se disent, côté Vidéo.
 // Les deux applis sont deux cadres d'une même page ; elles se parlent par la coquille au-dessus d'elles
 // (window.parent.kaonaPlayer.cross), et rien de tout cela ne quitte l'appareil.
 //

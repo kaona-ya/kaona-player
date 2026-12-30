@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Kaona Player on the Mac: builds the app, signs it with the Developer ID certificate and has Apple
+// Kaolu Player on the Mac: builds the app, signs it with the Developer ID certificate and has Apple
 // notarize it. It publishes nothing: the update archive and the .zip to download by hand are left in
 // livraison/, with their SHA-256, and scripts/release-player.mjs --artifact signs the update and
-// sends it to Kaona Player's own channel, /v1/updates/player/ (darwin-aarch64, where
+// sends it to Kaolu Player's own channel, /v1/updates/player/ (darwin-aarch64, where
 // tauri.player.macos.conf.json has the installed app ask). It runs on the Mac, from
 // scripts/release-player-macos.command in Terminal (codesign and notarytool need the session's
 // keychain); scripts/release-player-macos.mjs, on the PC, sends what it builds from: the commit,
@@ -13,7 +13,7 @@
 //   node scripts/release-player-macos-build.mjs             build, sign for Apple, notarize
 //   node scripts/release-player-macos-build.mjs --dry-run   the same, files not committed are accepted
 //   node scripts/release-player-macos-build.mjs --version=0.2.53-1
-//                                                           a number of Kaona Player's own (release-player.mjs)
+//                                                           a number of Kaolu Player's own (release-player.mjs)
 //
 // Needs, on the Mac, as release-desktop.mjs (environment only: a NAME_FILE variable names a file to read instead):
 //   APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID  the « Developer ID Application » certificate of the keychain
@@ -50,7 +50,7 @@ const tauri = path.join(root, 'node_modules/@tauri-apps/cli/tauri.js');
 
 // --run=… is the PC's mark of its launch: the .command writes it in the log's first line.
 for (const a of argv) if (!/^--(dry-run|version=.+|run=[0-9a-f]+)$/.test(a)) fail(`option inconnue : ${a}`);
-if (process.platform !== 'darwin' || process.arch !== 'arm64') fail(`Kaona Player pour Mac se construit sur le Mac (Apple silicon), pas ici (${process.platform}/${process.arch})`);
+if (process.platform !== 'darwin' || process.arch !== 'arm64') fail(`Kaolu Player pour Mac se construit sur le Mac (Apple silicon), pas ici (${process.platform}/${process.arch})`);
 const platformKey = 'darwin-aarch64';
 if (!fs.existsSync(tauri)) fail('CLI de Tauri absente : npm ci d’abord (le .command le fait)');
 
@@ -84,11 +84,11 @@ function compareVersions(a, b) {
     if (!y.pre) return -1;
     return x.pre > y.pre ? 1 : -1;
 }
-if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaona Player seul est une pré-version (x.y.z-n)`);
+if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaolu Player seul est une pré-version (x.y.z-n)`);
 if (asked && compareVersions(asked, musicVersion) <= 0) fail(`--version=${asked} n’est pas plus récente que ${musicVersion}`);
 const version = asked || musicVersion;
 
-// Where the installed app will ask for its updates: Kaona Player's channel, never Kaona Music's
+// Where the installed app will ask for its updates: Kaolu Player's channel, never Kaona Music's
 // (tauri.conf.json), whose archive would put Kaona Music in its place.
 try { playerUpdateEndpoints(root); } catch (e) { fail(e.message); }
 
@@ -185,14 +185,14 @@ const libRecord = path.join(targetDir, 'kaona-player-libmpv.json');
 let dylibs = [];
 try { dylibs = fs.readdirSync(libFrom).filter((f) => f.endsWith('.dylib') && fs.statSync(path.join(libFrom, f)).isFile()).sort(); } catch { /* said below */ }
 if (!dylibs.includes('libmpv.2.dylib')) fail(`libmpv.2.dylib absent de ${libFrom} (Kaona Video pour Mac, KAONA_VIDEO_MAC_DIR)`);
-// Only an LGPL libmpv, with libraries that may go with Kaona Player's licence (FFmpeg without --enable-gpl,
+// Only an LGPL libmpv, with libraries that may go with Kaolu Player's licence (FFmpeg without --enable-gpl,
 // nothing under the GPL only, nothing unknown): video/scripts/libmpv-licence.mjs, as setup-mpv.mjs checks
 // them. IINA's libmpv is GPL: until an LGPL build replaces it, this stops every macOS release, the trial
 // (--dry-run) included.
 {
     const licence = checkMacLibraries(libFrom);
     console.log(describeMacCheck(licence));
-    if (!licence.ok) fail(`libmpv et ses bibliothèques (${libFrom}) ne peuvent pas partir avec Kaona Player : aucune construction`);
+    if (!licence.ok) fail(`libmpv et ses bibliothèques (${libFrom}) ne peuvent pas partir avec Kaolu Player : aucune construction`);
 }
 fs.mkdirSync(libTo, { recursive: true });
 for (const f of fs.readdirSync(libTo)) {
@@ -263,7 +263,7 @@ if (env.APPLE_CERTIFICATE) {
 }
 
 // The app only, as Kaona Music on the Mac. Not tauri.release.conf.json: its beforeBuildCommand would
-// build Kaona Music's own page, where Kaona Player takes dist-player/ as it is. The update archive is
+// build Kaona Music's own page, where Kaolu Player takes dist-player/ as it is. The update archive is
 // made below, from the notarized app.
 const appPath = path.join(bundleDir, `${product}.app`);
 console.log(`→ build de ${product} ${version}, sans signature de mise à jour`);
@@ -311,8 +311,8 @@ const started = Date.now();
 // is stapled on the app (it opens without a network too), then the update archive is made from it.
 // Names without spaces, unique per version and platform: the ones the channel serves.
 const delivery = path.join(root, 'livraison');
-const tgzName = `KaonaPlayer_${version}_${platformKey}.app.tar.gz`;
-const zipName = `KaonaPlayer_${version}_${platformKey}.zip`;
+const tgzName = `KaoluPlayer_${version}_${platformKey}.app.tar.gz`;
+const zipName = `KaoluPlayer_${version}_${platformKey}.zip`;
 const tgz = path.join(delivery, tgzName);
 const handZip = path.join(delivery, zipName);
 fs.mkdirSync(delivery, { recursive: true });
@@ -320,7 +320,7 @@ fs.mkdirSync(delivery, { recursive: true });
 for (const f of [tgz, `${tgz}.sig`, handZip]) fs.rmSync(f, { force: true });
 {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kaona-player-notary-'));
-    const zip = path.join(tmp, 'KaonaPlayer.zip');
+    const zip = path.join(tmp, 'KaoluPlayer.zip');
     execFileSync('ditto', ['-c', '-k', '--keepParent', appPath, zip]);
     console.log('→ notarisation par Apple (quelques minutes)…');
     const r = spawnSync('xcrun', ['notarytool', 'submit', zip, ...notary, '--wait', '--output-format', 'json'], { encoding: 'utf8' });

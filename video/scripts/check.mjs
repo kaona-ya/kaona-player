@@ -47,7 +47,7 @@ import { setLang } from '../src/app/i18n.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
 import { probeMedia, deviceSections } from '../src/app/device.js';
 import { pickTracksForProfile, sameLang, normalizeProfilePrefs, langShort, langName, trackName } from '../src/app/profile.js';
-// Kaona Player : recommandations croisées et minuteur de veille commun (ses essais tournent à l'import).
+// Kaolu Player : recommandations croisées et minuteur de veille commun (ses essais tournent à l'import).
 import './check-cross.mjs';
 // Kaona Swipe : « À découvrir » sur l'accueil Vidéo.
 import './check-swipe.mjs';
@@ -244,7 +244,7 @@ assert.equal(cue.backgroundPosition, '-1600px -360px');
 assert.ok(cue.sheetUrl.includes('/Videos/ep42/Trickplay/320/1.jpg'));
 // Le confort du lecteur (barre de lecture au doigt, recherche d'une réplique, qualité automatique) : à part.
 await import('./check-lecteur.mjs');
-// Le panneau des films des amis (Kaona Player) : à part, avec son propre petit DOM.
+// Le panneau des films des amis (Kaolu Player) : à part, avec son propre petit DOM.
 await import('./check-friends-video.mjs');
 
 // 9. Intro Skipper & MediaSegments
@@ -625,7 +625,7 @@ assert.match(themeCss, /@media \(max-width: 900px\) \{(?:\s+\/\*[^*]*\*\/)?\s+\.
     const tops = [...css.matchAll(/([^{}]+)\{\s*--winbar-h: ([^;]+);\s*\}/g)].map((m) => [m[1].trim(), m[2]]);
     assert.deepEqual(tops, [['.kaona', 'var(--k-sa-top, env(safe-area-inset-top, 0px))'], ['.kaona.has-winbar', '30px']]);
 }
-// Téléphone, dans Kaona Player : sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo ».
+// Téléphone, dans Kaolu Player : sans carrousel en tête, l'Accueil commence sous la pilule « Musique | Vidéo ».
 assert.ok(appJs.includes("main.classList.toggle('is-home', route.name === 'home')"), 'app.js doit marquer la page d’accueil');
 const homePad = themeCss.match(/\.kaona__main\.is-home:not\(\.has-hero-top\) \{\s*padding-top: calc\(var\(--k-sa-top, env\(safe-area-inset-top, 0px\)\) \+ (\d+)px\);/);
 assert.ok(homePad && Number(homePad[1]) >= 50, 'l’Accueil doit laisser la place de la pilule (6 px + 40 px)');
@@ -989,11 +989,11 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
 
     // 16. Kaona Video Rename + Kaona Music Living Cover & Anti-Spoiler Policy
     const tauriConf = JSON.parse(fs.readFileSync(path.join(__dirname, '../src-tauri/tauri.conf.json'), 'utf8'));
-    // 13 nov. : le nom affiché devient « Kaona Player » (Lucas : « partout ») ; productName reste « Kaona Video »,
+    // 13 nov. : le nom affiché devient « Kaolu Player » (Lucas : « partout ») ; productName reste « Kaona Video »,
     // l'identité de l'installation Windows (dossier, raccourci) que les mises à jour remplacent.
     assert.equal(tauriConf.productName, 'Kaona Video', 'productName reste "Kaona Video" (installation Windows)');
-    assert.equal(tauriConf.app.windows[0].title, 'Kaona Player', 'Le titre de la fenêtre doit être "Kaona Player"');
-    assert.ok(indexHtml.includes('<title>Kaona Player</title>'), 'index.html doit avoir <title>Kaona Player</title>');
+    assert.equal(tauriConf.app.windows[0].title, 'Kaolu Player', 'Le titre de la fenêtre doit être "Kaolu Player"');
+    assert.ok(indexHtml.includes('<title>Kaolu Player</title>'), 'index.html doit avoir <title>Kaolu Player</title>');
 
     // Verify 7 Kaona Themes, 9 Swatches & Living Cover palette extraction
     assert.equal(THEMES.length, 7);
@@ -1445,7 +1445,7 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     assert.ok(appJs.includes("'video:adminColumns'") && appJs.includes('openColumnsMenu(e, draw)') && appJs.includes('onContextmenu'), 'Les colonnes au clic droit, retenues sur l’appareil');
 }
 
-// Client Kaona ID : le profil ouvert par le compte Jellyfin, ses préférences, les routes admin sur leur port.
+// Client Kaolu Account : le profil ouvert par le compte Jellyfin, ses préférences, les routes admin sur leur port.
 {
     const store = new Map();
     const fakeDb = { settings: { get: async (k, d) => (store.has(k) ? store.get(k) : d), set: async (k, v) => { store.set(k, v); } } };
@@ -1656,7 +1656,7 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     assert.equal(await updates.due(), false, 'déjà cherché aujourd’hui');
     assert.deepEqual(toasts, []);
     await updates.check();
-    assert.deepEqual(toasts, ['Kaona Player est à jour']);
+    assert.deepEqual(toasts, ['Kaolu Player est à jour']);
 
     // Une version attend : un seul bandeau, même après deux recherches.
     next = { version: '0.3.0', current: '0.2.0', notes: 'Import de l’export Letterboxd' };
@@ -1664,7 +1664,7 @@ assert.ok(appJs.includes('osd-pip-btn') && appJs.includes('webkitSetPresentation
     await updates.check({ quiet: true });
     const banners = () => document.body.querySelectorAllByClass('update-banner');
     assert.equal(banners().length, 1);
-    assert.match(banners()[0].textContent, /Kaona Player 0\.3\.0 est disponible\./);
+    assert.match(banners()[0].textContent, /Kaolu Player 0\.3\.0 est disponible\./);
     assert.equal(updates.available.version, '0.3.0');
     assert.equal(await updates.due(), false, 'une version attend déjà');
 
@@ -1731,7 +1731,7 @@ for (const [error, phrase] of JSON.parse(process.argv[1])) {
     none.startup();
     assert.equal(await none.check(), null);
 
-    // Kaona Player sur un téléphone Android : le bouton cherche et installe, rien ne part seul, pas de bandeau.
+    // Kaolu Player sur un téléphone Android : le bouton cherche et installe, rien ne part seul, pas de bandeau.
     const said = [];
     let found = { version: '0.5.0', current: '0.4.0', notes: '' };
     let asked = 0;
@@ -1758,7 +1758,7 @@ for (const [error, phrase] of JSON.parse(process.argv[1])) {
     assert.equal(put, 1);
     found = null;
     await phone.check();
-    assert.equal(said.at(-1), 'Kaona Player est à jour');
+    assert.equal(said.at(-1), 'Kaolu Player est à jour');
 
     // L'hôte Android : ce téléphone garde les commandes de l'hôte Tauri ; la TV et Kaona Video seule, les leurs.
     const { androidHost } = await import('../src/hosts/android-video.js');
@@ -1773,7 +1773,7 @@ for (const [error, phrase] of JSON.parse(process.argv[1])) {
     };
     try {
         const own = build({ tv: false, inPlayer: true });
-        assert.ok(names.every((n) => !(n in own)), 'le téléphone demande à Kaona Player');
+        assert.ok(names.every((n) => !(n in own)), 'le téléphone demande à Kaolu Player');
         assert.ok(own.canUpdate && own.updatesOnDemand);
         assert.equal(build({ tv: false, inPlayer: true, store: 'play' }).canUpdate, false, 'Google Play met à jour la sienne');
         for (const other of [build({ tv: true, inPlayer: true }), build({ tv: false, inPlayer: false })]) {
@@ -2004,7 +2004,7 @@ console.log(
     assert.equal(journalSummary(films), '3 films · 2 notés (moyenne 3,3) · 1 aimé');
     assert.equal(starsLabel(4.5), '★★★★½');
     assert.equal(starsLabel(null), '');
-    assert.equal(sourcesLabel(['letterboxd', 'jellyfin']), 'Letterboxd · vu sur Kaona');
+    assert.equal(sourcesLabel(['letterboxd', 'jellyfin']), 'Letterboxd · vu sur Kaolu');
     assert.equal(runtimeLabel(169), '2 h 49');
     const appJs = fs.readFileSync(new URL('../src/app/app.js', import.meta.url), 'utf8');
     assert.ok(appJs.includes("'Mes favoris'") && appJs.includes("route.name === 'film') renderFilmSheet(route.tmdbId)"), '« Mes favoris » (le journal) et la fiche d’un film');
@@ -2685,7 +2685,7 @@ console.log(
     assert.equal(sent[0].positionSec, 1690);
     assert.ok(!JSON.stringify(sent[0]).includes('ApiKey'), 'jamais l’adresse du flux');
     assert.equal(await reportIncident(kaona, { session: { ...session, sourceKind: 'local' }, kind: 'network' }), false, 'un fichier local : rien');
-    assert.equal(await reportIncident({ isSignedIn: () => false, reportIncident: async () => {} }, { session, kind: 'network' }), false, 'sans Kaona ID : rien');
+    assert.equal(await reportIncident({ isSignedIn: () => false, reportIncident: async () => {} }, { session, kind: 'network' }), false, 'sans Kaolu Account : rien');
     console.log('✓ Tableau de bord : séances en clair, démarrage, incidents sans rien de sensible');
 }
 
@@ -2798,7 +2798,7 @@ console.log(
     assert.equal(progressPercent({ progress: 0.999 }), 99, 'jamais 100 % avant la fin');
     assert.equal(progressPercent({}), null);
     assert.equal(progressView({ stage: 'attente' }).text, 'En attente…');
-    assert.equal(progressView({ stage: 'rangement' }).text, 'Arrivée sur Kaona…');
+    assert.equal(progressView({ stage: 'rangement' }).text, 'Arrivée sur Kaolu…');
     assert.equal(progressView({ stage: 'probleme', problem: 'aucune source' }).text, 'Problème : aucune source');
     assert.equal(progressView({ stage: 'probleme', problem: 'aucune source' }).tone, 'red');
     assert.equal(progressView({ stage: 'disponible' }).text, 'Disponible');
@@ -2865,7 +2865,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     // Les sources : Auto et le serveur pour un film du Jellyfin relié ; Local grisé « bientôt » sur PC.
     const film = { sourceKind: 'jellyfin', serverId: 'jf_nas', rawId: 'abc', itemId: 'jf_nas:abc' };
     const linked = { linkedLocalServerId: 'jf_nas', linkedJellyfinServerId: 'f00dcafe', serverUrl: 'http://192.0.2.10:8096' };
-    assert.equal(sm.nasEligible(film, linked), true, 'Le serveur qui a ouvert le profil Kaona ID (son ServerId)');
+    assert.equal(sm.nasEligible(film, linked), true, 'Le serveur qui a ouvert le profil Kaolu Account (son ServerId)');
     assert.equal(sm.nasEligible(film, { serverUrl: 'https://jellyfin.example:8920', nasHost: 'jellyfin.example' }), true, 'Second signe : l’adresse du NAS');
     assert.equal(sm.nasEligible(film, { serverUrl: '', nasHost: '' }), false, 'Sans adresse du NAS connue (construction sans VITE_KAONA_JELLYFIN_URL) : pas de second signe');
     assert.equal(sm.nasEligible(film, { serverUrl: 'pas une adresse', nasHost: '' }), false, 'Une adresse illisible et aucun hôte connu : non');
@@ -3094,7 +3094,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     assert.deepEqual(sm.fileTracksFor(meta, { audioIndex: 1, subIndex: null }, { native: false }), { aid: '1', sid: 'no', extSubUrl: '' });
     assert.deepEqual(sm.fileTracksFor(meta, { audioIndex: 1, subIndex: 5 }, { native: false }), { aid: '1', sid: '5', extSubUrl: '' });
 
-    // Le client Kaona ID : les routes, le jeton Jellyfin, l'URL d'état signée sans session jointe.
+    // Le client Kaolu Account : les routes, le jeton Jellyfin, l'URL d'état signée sans session jointe.
     const calls = [];
     const fakeFetch = async (url, init = {}) => {
         calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null });
@@ -3229,7 +3229,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     const nodes = smooth.section();
     const all = nodes.map(textOf).join(' | ');
     assert.ok(all.includes('Mode Smooth (60 i/s)') && all.includes('désactivé'), all);
-    assert.ok(all.includes('Auto') && all.includes('Serveur Kaona') && !all.includes('Local'), all);
+    assert.ok(all.includes('Auto') && all.includes('Serveur Kaolu') && !all.includes('Local'), all);
     assert.ok(all.includes('Préchargement'), all);
     // Allumé : retenu par l'appareil, le lecteur réseau est demandé avec le son et la position, le flux lu depuis son début.
     nodes[1].click();
@@ -3281,7 +3281,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
         sl.section(); // lit l'état du local
         await new Promise((r) => setTimeout(r, 5));
         const txt = sl.section().map(textOf).join(' | ');
-        assert.ok(txt.includes('Local (GPU)') && txt.includes('Auto') && !txt.includes('Serveur Kaona'), txt);
+        assert.ok(txt.includes('Local (GPU)') && txt.includes('Auto') && !txt.includes('Serveur Kaolu'), txt);
         assert.ok(txt.includes('temps réel, pas de préchargement') && !txt.includes('Préchargement'), txt);
         sl.section()[1].click();
         for (let i = 0; i < 50 && !sl.localOn(film); i++) await new Promise((r) => setTimeout(r, 10));
@@ -3441,7 +3441,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
             s8.sessionStarted(film);
             assert.ok(await until(() => s8.localOn(film)), how);
             if (how === 'serveur choisi') {
-                const nas = s8.section().map((n) => button(n, 'Serveur Kaona')).find(Boolean);
+                const nas = s8.section().map((n) => button(n, 'Serveur Kaolu')).find(Boolean);
                 assert.doesNotThrow(() => nas.click(), `${how}, ${rendered} i/s`);
             } else await until(() => asked > 1);
             assert.doesNotThrow(() => { s8.section(); s8.popover(); }, `${how}, ${rendered} i/s : la fenêtre se dessine`);
@@ -3598,8 +3598,11 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     const sums = {
         'kaona-motion.css': '53fc7ead4e5fb3c8ccb274f5d6082ed5a1f302d1876b546b93a00b62dd0490e6',
         'kaona-motion.js': 'a80d486cf5d75a5fcb6acf574a4f37d53ade088e7743ec1b37560a6ea55966b1',
-        'kaona-sons.js': 'ce1a436c2957b99a01c5169ea792ed09e071e391d835e82c59ffc0f2e0761ff1',
-        'kaona-sons-reglages.js': '33146430391163873b8210b7a23424c804e646894f5323482f3ec6909553a4bf',
+        'kaona-sons.js': '17bcf5b9385801977771e5ce35404d773be44179d4175ba94d84b932f64940ef',
+        'kaona-sons-collections.js': '9992080ef4ab7a3d800b8862408c4491ecfe2f0933967713fdcdfb0d9bd7076c',
+        'kaona-sons-textes.js': '34815ec7f469283290982da91972b519ea425b69ed3cbe54a33b9aa00e67f1df',
+        'kaona-sons-reglages.js': '4e14c6054d3eb3988f57f448a3763e3e3c0c000f33840f020cc445b494801e60',
+        'kaona-sons-reglages.css': '01407b8f141117cb7460155bff76c995ebcb0e3fdc523273b08e30213bb9791d',
     };
     for (const [name, sum] of Object.entries(sums)) {
         const bytes = fs.readFileSync(new URL('vendor/kaona-kit/1.3.0/' + name, root));
@@ -3612,6 +3615,8 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     const at = (x) => mainJs.indexOf(x);
     assert.ok(at("'../vendor/kaona-kit/1.3.0/kaona-motion.css'") > 0 && at("'../vendor/kaona-kit/1.3.0/kaona-motion.js'") > 0, 'Le kit 1.3.0 est chargé');
     assert.ok(at("'../vendor/kaona-kit/1.3.0/kaona-sons.js'") > 0 && at("'../vendor/kaona-kit/1.3.0/kaona-sons.js'") < at("'../vendor/kaona-kit/1.3.0/kaona-motion.js'"), 'Les sons avant les gestes');
+    // Les sons de Kaolu Player et leurs textes avant la garde, qui les emporte dans sa copie de KaonaSons.
+    for (const f of ['kaona-sons-collections.js', 'kaona-sons-textes.js']) assert.ok(at("import '../vendor/kaona-kit/1.3.0/" + f) > at("'../vendor/kaona-kit/1.3.0/kaona-sons.js'"), f + ' chargé au départ');
     // Le bloc « Interface sounds » après la garde des sons : il retient le KaonaSons qu'il trouve (la garde, donc).
     assert.ok(at('installSounds();') > 0 && at('installSounds();') < at("import('../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js')"), 'Le bloc des réglages après la garde des sons');
     assert.ok(at('installSounds();') > 0 && at('installSounds();') < at('await app.init();'), 'La garde des sons avant le premier écran');
@@ -3676,6 +3681,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     gated.volume(1);
     assert.equal(vol, 0.5, 'Le volume ne dépasse jamais 0,5');
     assert.equal(kg.installSounds(), gated, 'Posée une seule fois');
+    assert.equal(kg.soundAllowed('like', { wanted: true, playing: false }), false, 'Sans les sons de Kaolu Player : la goutte');
     delete globalThis.KaonaSons;
     // Sans page ni kit : l'état final, rien d'autre.
     assert.equal(kg.likeGesture(null, true), false);
@@ -3763,7 +3769,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     assert.deepEqual(fitNavTabs({ widths, core, keep: [0, 5], gap: 2, room: 400, plus: 55 }), { hidden: [3, 4], plus: true }, 'La page à l’écran reste un onglet');
     assert.deepEqual(fitNavTabs({ widths, core, keep: [0], gap: 2, room: 10, plus: 55 }), { hidden: [1, 2, 3, 4, 5], plus: true }, 'Accueil reste toujours');
 
-    // tabletFolds : une tablette couchée dans Kaona Player, en français, un serveur relié (places mesurées dans l'appli
+    // tabletFolds : une tablette couchée dans Kaolu Player, en français, un serveur relié (places mesurées dans l'appli
     // Android). Il reste au moins la place de la pilule entre « Plus » et les boutons ronds, et l'onglet ouvert reste.
     const tabletTabs = [78, 62, 70, 79, 96, 109];
     const tablet = (width, keep, rtl = false) => {
@@ -3781,19 +3787,27 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
         assert.deepEqual(tablet(1180, [0], rtl), [4, 5]);
     }
 
+    // Une fiche du relais (sans compte) : tout ce que la page lit y est, même quand le relais ne le donne pas.
+    {
+        const { createMovieRelay: relayOf } = await import('../src/sources/movie-relay.js');
+        const relay = relayOf({ url: 'https://relais.example.com', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ title: 'Night Ferry' }) }) });
+        const f = await relay.film(1);
+        for (const list of [f.cast, f.close, f.genres, f.directors, f.mine.sources, f.mine.viewings]) assert.deepEqual(list, [], 'Fiche du relais : une liste, même vide');
+    }
+
     const appJs = fs.readFileSync(new URL('../src/app/app.js', import.meta.url), 'utf8');
     const between = (a, b) => appJs.slice(appJs.indexOf(a), appJs.indexOf(b, appJs.indexOf(a)));
     const fitTablet = between('function fitTabletNav()', 'function openNavMore(btn');
     assert.ok(fitTablet.includes('tabletFolds({') && fitTablet.includes('kaonaPlayer.placePill()'), 'La tablette plie ses onglets, puis la pilule prend sa place');
     assert.ok(appJs.includes('for (const it of folded) add(it.hash, it.icon, it.label);'), 'Les onglets pliés sont en tête de « Plus »');
     const entries = between('function deskNavEntries()', 'function openDeskNavMore(');
-    for (const gone of ["'#/resume'", "'#/remote'", "'#/en-ligne'", "'#/hebdo'", "'#/pour-vous'", "'#/atelier'"]) assert.ok(!entries.includes(gone), 'Ordinateur : plus de ' + gone + ' dans la barre ni « Plus »');
-    for (const kept of ["'#/a-voir'", "'#/hub'", "'#/demandes'", "'#/offline'", "'#/admin'", "'Fichiers locaux'", '#/library/']) assert.ok(entries.includes(kept), 'Ordinateur : ' + kept);
+    for (const gone of ["'#/resume'", "'#/remote'", "'#/en-ligne'", "'#/hebdo'", "'#/pour-vous'", "'#/atelier'", "'#/hub'"]) assert.ok(!entries.includes(gone), 'Ordinateur : plus de ' + gone + ' dans la barre ni « Plus »');
+    for (const kept of ["'#/a-voir'", "'#/demandes'", "'#/offline'", "'#/admin'", "'Fichiers locaux'", '#/library/']) assert.ok(entries.includes(kept), 'Ordinateur : ' + kept);
     assert.ok(appJs.includes("const deskNav = () => !platform.tv && !platform.android && platform.os !== 'ios';"), 'L’ordinateur seulement');
     // La box et le téléphone gardent leur menu (la télécommande sur le téléphone, pas sur la box).
     const oldMenu = between('function openNavMore(btn', 'function renderCompactNav(');
     assert.ok(oldMenu.includes("if (!platform.tv && clients.size) add('#/remote', 'tv', 'Télécommande');"));
-    // La place de la pilule : mesurée depuis les boutons ronds (.nav-actions, la cloche ou la recherche en tête), dans Kaona Player.
+    // La place de la pilule : mesurée depuis les boutons ronds (.nav-actions, la cloche ou la recherche en tête), dans Kaolu Player.
     const fit = between('function fitDeskNav(', '// Le menu « Plus » des navigations N1 à N3');
     assert.ok(fit.includes("sidebar.querySelector('.nav-actions')") && fit.includes('ar.left - PILL_RESERVE - nr.left') && fit.includes("dataset.inPlayer === '1'"));
     assert.ok(fit.includes('kaonaPlayer.placePill()'), 'La pilule replacée tout de suite');
@@ -3807,10 +3821,11 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     assert.ok(refit.includes("it.el.style.display = ''") && refit.includes('b.folded.length = 0') && refit.includes('fitDeskNav(b.style, b.items, b.more, b.folded)'));
     // Les notifications : les demandes du profil, retirables d'un clic, revenues quand leur état change.
     const p60 = await import('../src/app/prepare60.js');
-    const notes = [{ key: 'req:1:Disponible sur Kaona' }, { key: 'req:2:À valider par l’administrateur' }];
-    assert.deepEqual(p60.visibleNotes(notes, ['req:1:Disponible sur Kaona']).map((n) => n.key), ['req:2:À valider par l’administrateur'], 'Retirée : plus dans la liste');
-    assert.equal(p60.visibleNotes([{ key: 'req:1:Refusée' }], ['req:1:Disponible sur Kaona']).length, 1, 'Un autre état : elle revient');
-    assert.equal(p60.unseenNotes(notes, ['req:1:Disponible sur Kaona']), 1);
+    const notes = [{ key: 'req:1:Disponible sur Kaolu' }, { key: 'req:2:À valider par l’administrateur' }];
+    assert.deepEqual(p60.visibleNotes(notes, ['req:1:Disponible sur Kaolu']).map((n) => n.key), ['req:2:À valider par l’administrateur'], 'Retirée : plus dans la liste');
+    assert.deepEqual(p60.currentKeys(['req:1:Disponible sur Kaona', 'req:3:En partie sur Kao', 'req:4:Disponible sur Kaolu', 'req:2:Refusée']), ['req:1:Disponible sur Kaolu', 'req:3:En partie sur Kaolu', 'req:4:Disponible sur Kaolu', 'req:2:Refusée'], 'Retirée sous les mots d’avant : elle le reste');
+    assert.equal(p60.visibleNotes([{ key: 'req:1:Refusée' }], ['req:1:Disponible sur Kaolu']).length, 1, 'Un autre état : elle revient');
+    assert.equal(p60.unseenNotes(notes, ['req:1:Disponible sur Kaolu']), 1);
     assert.deepEqual(p60.keepKeys(['a', 'b'], ['b', 'c'], 2), ['b', 'c'], 'Sans double, les plus récentes');
     assert.ok(appJs.includes("{ label: 'Toutes mes demandes', open: () => go('#/demandes') }"), 'La page des demandes en bas de la liste');
     // « Pour vous » en rangée sur l'accueil, gardée (pas une requête à chaque dessin), et « Tout voir ».
@@ -3821,7 +3836,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     assert.ok(row.includes('FOR_YOU_TTL') && row.includes("go('#/pour-vous')") && row.includes('kaona.isSignedIn()'));
     // « Prochainement » en rangée, juste après « Pour vous » : la lecture de la page #/hebdo (loadHebdoData), gardée une
     // demi-heure, une seule à la fois ; pas sur le téléphone ni l'iPhone (#/hebdo y est la recherche) ; pas la liste d'exemple.
-    assert.ok(home.indexOf('homeForYou()') < home.indexOf('homeUpcoming()') && home.indexOf('homeUpcoming()') < home.indexOf("// Kaona Player : « Parce que vous écoutez"), 'Prochainement juste après Pour vous');
+    assert.ok(home.indexOf('homeForYou()') < home.indexOf('homeUpcoming()') && home.indexOf('homeUpcoming()') < home.indexOf("// Kaolu Player : « Parce que vous écoutez"), 'Prochainement juste après Pour vous');
     const upcoming = between('function homeUpcoming()', 'function homeDiscover()');
     assert.ok(upcoming.includes("if (platform.mobile || platform.os === 'ios') return null;") && upcoming.includes("go('#/hebdo')") && upcoming.includes('HEBDO_HOME_TTL') && upcoming.includes("data.source !== 'curated'"));
     assert.ok(upcoming.includes('discoverCard(') && upcoming.includes('resolveNasStatus(item, allCachedItems)'), 'Les cartes de Découvrir, l’état du NAS');

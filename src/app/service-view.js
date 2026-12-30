@@ -1,10 +1,10 @@
 // The SoundCloud and Spotify sections of Sources. Both are reached through
-// the Kaona ID: « Connecter … » asks kaona-api for the authorization page,
+// the Kaolu Account: « Connecter … » asks kaona-api for the authorization page,
 // opens it (the system browser in the desktop and phone apps, the same tab on
 // the web), then asks the account until the link is made. « Déconnecter »
 // removes the link from the account, so from every device.
 
-import { spotifyAllowed } from './spotify-allowed.js';
+import { spotifyAllowed, spotifyAccessPage } from './spotify-allowed.js';
 import { askConfirm } from './dialog.js';
 import { h } from './dom.js';
 import { openExternal, soundcloudMark, spotifyMark } from './attribution.js';
@@ -83,7 +83,7 @@ function serviceSection(kind, { library, platform, kaona, toast, rerender, go })
     async function render() {
         if (!kaona.isSignedIn()) {
             fill(h('span', { class: 'muted' }, t('serviceView.signInFirst', { name: sv.name })),
-                go ? h('button', { class: 'btn', onclick: () => go('/settings') }, t('serviceView.signIn')) : null);
+                go ? h('button', { class: 'btn', onclick: () => go('/settings?tab=general') }, t('serviceView.signIn')) : null);
             return;
         }
         if (kaona.kind === 'mock') { fill(h('span', { class: 'muted' }, t('serviceView.mock', { name: sv.name }))); return; }
@@ -136,7 +136,7 @@ function serviceSection(kind, { library, platform, kaona, toast, rerender, go })
             return;
         }
         const btn = h('button', { class: 'btn ' + sv.btn, onclick: () => connect(btn) }, sv.mark(), t('serviceView.connect', { name: sv.name }));
-        fill(btn, st.error ? err(t('serviceView.lastTry', { msg: st.error })) : null);
+        fill(...(kind === 'spotify' ? askAccess({ kaona, platform, toast }) : []), btn, st.error ? err(t('serviceView.lastTry', { msg: st.error })) : null);
     }
 
     // Back from the service on the web: the link should be there already.
@@ -158,4 +158,17 @@ function serviceSection(kind, { library, platform, kaona, toast, rerender, go })
 
 export const soundcloudSection = (ctx) => serviceSection('soundcloud', ctx);
 // Spotify: only for the accounts kaona-api opens it to (spotify-allowed.js); nothing at all for the others.
-export const spotifySection = (ctx) => (spotifyAllowed(ctx.kaona, ctx.library) ? serviceSection('spotify', ctx) : null);
+// On a computer they are told so, with the way to ask for it.
+export function spotifySection(ctx) {
+    if (spotifyAllowed(ctx.kaona, ctx.library)) return serviceSection('spotify', ctx);
+    const ask = askAccess(ctx);
+    return ask.length ? h('div', { class: 'section' }, h('h2', { class: 'section__title' }, 'Spotify'), h('div', { class: 'sc-connect' }, ask)) : null;
+}
+function askAccess({ kaona, platform, toast }) {
+    const page = document.documentElement.classList.contains('k-sheet') ? spotifyAccessPage(kaona) : '';
+    if (!page) return [];
+    return [
+        h('p', { class: 'muted', style: { width: '100%', margin: 0 } }, t('spotifyAsk.sub')),
+        h('button', { type: 'button', class: 'btn', onclick: () => { openExternal(platform, page); toast(t('spotifyAsk.opened'), 4000); } }, t('spotifyAsk.btn')),
+    ];
+}

@@ -4,7 +4,7 @@
 //
 //   { key: { v, at } | { gone: true, at } }
 //
-// Used by what follows the Kaona ID entry by entry (account-prefs.js: the
+// Used by what follows the Kaolu Account entry by entry (account-prefs.js: the
 // equalizer's own presets, the artists' photos chosen by hand, the lyrics'
 // offsets, the fallback's choices, the radios kept). Pure: values in, values
 // out, the same answer whichever side merges.

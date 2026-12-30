@@ -1,6 +1,6 @@
 // « Écouter sur ce PC » : la box (ou un téléphone Android) garde l'image et coupe son son ; ce PC joue la
 // même piste audio dans mpv, sur la sortie choisie (casque Bluetooth, carte son et enceintes…), calée
-// sur la position que la box diffuse sur le réseau local (AudioShare.kt, http://<box>:47830/sync).
+// sur la position que la box diffuse sur le réseau local (AudioShare.kt, http://<box>:47830/sync/<jeton>).
 //
 // Le calage :
 // - l'écart d'horloge : chaque message porte l'heure de la box ; (heure d'arrivée ici − heure de la box)

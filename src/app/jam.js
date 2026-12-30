@@ -1,7 +1,7 @@
 // Jam Kaona (docs/JAM-KAONA.md), the host's side: a jukebox for a party.
 // This device (the TV, side Musique) opens a room on kaona-api (src/jam.js)
 // with the token of kaona-api's own Jellyfin server, which kaona-api keeps for the room's
-// life and never hands to a guest; no Kaona ID is needed (the TV's Music is
+// life and never hands to a guest; no Kaolu Account is needed (the TV's Music is
 // not signed in, on purpose). Its QR code (jam-qr.js, jam-view.js) opens the
 // guests' page; every few seconds this side tells kaona-api what plays, its
 // queue (who added what) and what its list plays after, and takes the songs

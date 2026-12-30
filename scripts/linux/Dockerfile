@@ -15,9 +15,9 @@ ENV APPIMAGE_EXTRACT_AND_RUN=1
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 WORKDIR /src
 
-# The sound of Kaona Player's AppImage (tauri.player.linux.conf.json: bundleMediaFramework). An AppImage reads
+# The sound of Kaolu Player's AppImage (tauri.player.linux.conf.json: bundleMediaFramework). An AppImage reads
 # no GStreamer plugin of the system: those the pages need are copied into it from GSTREAMER_PLUGINS_DIR.
-# Ubuntu's FFmpeg is a GPL build, which Kaona Player does not ship: the same sources (Ubuntu's, with its fixes)
+# Ubuntu's FFmpeg is a GPL build, which Kaolu Player does not ship: the same sources (Ubuntu's, with its fixes)
 # are built here without their GPL parts, decoders only, then gst-libav on them (AAC, ALAC).
 # scripts/linux/appimage-sound.sh checks the finished AppImage.
 RUN sed -n 's/^deb /deb-src /p' /etc/apt/sources.list > /etc/apt/sources.list.d/kaona-src.list \
@@ -45,6 +45,6 @@ RUN cd /tmp/kaona-sound/gst-libav1.0-*/ \
       for s in ffmpeg gst-libav1.0; do v="$(sed -n 's/^Version: //p' /tmp/kaona-sound/${s}_*.dsc | head -1)"; \
         echo "- $s $v: https://launchpad.net/ubuntu/+source/$s/$v"; done; \
       echo "FFmpeg's configuration: $(sed -n 's/^#define FFMPEG_CONFIGURATION //p' /tmp/kaona-sound/ffmpeg-*/config.h)"; \
-      echo "Build script: scripts/linux/Dockerfile in Kaona Player's sources."; } > /opt/kaona-sound/SOURCE.txt \
+      echo "Build script: scripts/linux/Dockerfile in Kaolu Player's sources."; } > /opt/kaona-sound/SOURCE.txt \
     && cat /opt/kaona-sound/SOURCE.txt && rm -rf /tmp/kaona-sound /var/lib/apt/lists/*
 ENV GSTREAMER_PLUGINS_DIR=/opt/kaona-sound/plugins

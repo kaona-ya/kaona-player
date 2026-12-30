@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- WorkManager (androidx.work:work-runtime, the offline downloads of KaonaDownloads.kt) brings
          RECEIVE_BOOT_COMPLETED into the merged manifest, to take a queued download up again right after the
-         phone restarts. Kaona Player starts nothing at boot: the permission is taken out (hand-over note 25
+         phone restarts. Kaolu Player starts nothing at boot: the permission is taken out (hand-over note 25
          §3.11, 27 Nov. 2026). A download still waiting is taken up again when the app is next opened
          (WorkManager reschedules its work when it starts). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
@@ -26,7 +26,7 @@
     <!-- A Google TV has no touch screen (the remote, MainActivity.dispatchKeyEvent, tv.js). -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- allowBackup="false" (2 déc. 2026) : les bases de l'appli et ses préférences portent des jetons (Kaona ID,
+    <!-- allowBackup="false" (2 déc. 2026) : les bases de l'appli et ses préférences portent des jetons (Kaolu Account,
          serveurs), elles ne partent pas dans la sauvegarde du compte Google. Comme l'ancienne Kaona Video.
          dataExtractionRules : ni le transfert d'appareil à appareil d'Android 12 et plus. -->
     <application
@@ -51,7 +51,7 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- « Ok Google, mets … sur Kaona Player » (MainActivity.handle). -->
+            <!-- « Ok Google, mets … sur Kaolu Player » (MainActivity.handle). -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -61,9 +61,11 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kaoluplayer" android:host="ensemble" />
+                <data android:scheme="kaoplayer" android:host="ensemble" />
                 <data android:scheme="kaona" android:host="ensemble" />
             </intent-filter>
-            <!-- « Partager › Kaona Player » from another app (MainActivity.handle, share.js). -->
+            <!-- « Partager › Kaolu Player » from another app (MainActivity.handle, share.js). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

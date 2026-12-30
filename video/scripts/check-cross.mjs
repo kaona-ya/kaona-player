@@ -1,4 +1,4 @@
-// Kaona Player, côté Vidéo : les recommandations croisées (src/app/cross-match.js, src/app/cross.js, les
+// Kaolu Player, côté Vidéo : les recommandations croisées (src/app/cross-match.js, src/app/cross.js, les
 // deux recherches légères du client Jellyfin) et le minuteur de veille commun (ce que app.js demande à la
 // coquille). Lancé par scripts/check.mjs, ou seul : node scripts/check-cross.mjs
 
@@ -260,21 +260,21 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // ----- app.js : le minuteur commun et les emplacements, lus dans le code --------------------------
 {
     const app = fs.readFileSync(path.join(ROOT, 'src/app/app.js'), 'utf8').replace(/\r\n/g, '\n');
-    // Dans Kaona Player, le minuteur est celui de la coquille : rien n'est armé ici.
+    // Dans Kaolu Player, le minuteur est celui de la coquille : rien n'est armé ici.
     const apply = app.slice(app.indexOf('    function applySleepTimer(val) {'), app.indexOf('    function applyTheme('));
     assert.ok(apply.indexOf('const shared = joinSharedSleep();') < apply.indexOf('clearTimeout(sleepTimeout);'), 'la coquille d’abord');
     assert.match(apply, /if \(shared\) \{[\s\S]*?shared\.cancel\(\);[\s\S]*?shared\.set\(\{ end: true \}, 'video'\);[\s\S]*?shared\.set\(\{ minutes: mins \}, 'video'\);[\s\S]*?return;\n        \}\n        clearTimeout\(sleepTimeout\);/);
     assert.match(app, /shared\.join\('video', \{[\s\S]*?onChange\(st\)[\s\S]*?stop\(\) \{\s*if \(!activeSession\) return false;\s*closePlayback\(\);/, 'à l’échéance : le lecteur se ferme, comme avant');
     assert.equal(app.split("sharedSleep()?.ended('video');").length, 3, 'la fin du programme est dite à la coquille (mpv et la page)');
-    // Seule, Kaona Video garde ses choix ; dans Kaona Player, ceux des deux modes.
+    // Seule, Kaona Video garde ses choix ; dans Kaolu Player, ceux des deux modes.
     assert.match(app, /sharedSleep\(\) \? null : h\('option', \{ value: '90'/);
     assert.match(app, /\['off', 'Désactivée'\], \['end', sleepEndLabel\(\)\], \['15', '15 min'\], \['30', '30 min'\], \['45', '45 min'\], \['60', '60 min'\]\]/);
     assert.match(app, /: \[\['off', 'Désactivée'\], \['end', 'Fin du programme'\], \['15', '15 min'\], \['30', '30 min'\], \['60', '60 min'\], \['90', '90 min'\]\];/);
     assert.match(app, /if \(!shared\) return 'Fin du programme';/);
-    // Les recommandations : après l'affichage de l'Accueil, et seulement dans Kaona Player.
+    // Les recommandations : après l'affichage de l'Accueil, et seulement dans Kaolu Player.
     assert.match(app, /if \(cross\.active && clients\.size > 0\) \{\s*crossHomeSlot = h\('div', \{ class: 'cross-home' \}\);\s*main\.append\(crossHomeSlot\);\s*fillCrossHome\(\);\s*cross\.homeShown\(\);/);
     assert.match(app, /if \(cross\.active && \(item\.type === 'Movie' \|\| item\.type === 'Series'\)\) wrap\.append\(crossSoundtrack\(item\)\);/);
     const css = fs.readFileSync(path.join(ROOT, 'src/theme.css'), 'utf8');
     assert.match(css, /\.cross-home:empty,\s*\.cross-ost-slot:empty \{\s*display: none;/, 'vide, l’emplacement ne prend aucune place');
-    console.log('✓ Kaona Player : le minuteur de veille passe par la coquille, les emplacements des recommandations');
+    console.log('✓ Kaolu Player : le minuteur de veille passe par la coquille, les emplacements des recommandations');
 }

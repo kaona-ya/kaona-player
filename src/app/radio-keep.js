@@ -3,7 +3,7 @@
 //     sur ses sources comme « Écouter avec » (sa copie à lui, sinon Spotify et ses serveurs, sinon le titre connu
 //     par son nom) ; le « + » l'ajoute à la playlist « Entendu à la radio », faite la première fois ;
 //   - le journal des radios : chaque titre entendu au moins 30 s (titre, artiste, radio, heure), sur cet appareil
-//     puis sur son Kaona ID (kaona-api radio-log.js) ; le journal du profil l'affiche (profile-view.js, « Radios »).
+//     puis sur son Kaolu Account (kaona-api radio-log.js) ; le journal du profil l'affiche (profile-view.js, « Radios »).
 // La radio elle-même reste un titre de passage (host-common.js) : ni écoute, ni scrobble, ni like à son nom.
 
 import { t } from './i18n.js';
@@ -177,7 +177,7 @@ export function createRadioKeep({ library, liveRadios, getPlayer, kaona = null, 
     }
     if (liveRadios && typeof liveRadios.onChange === 'function') liveRadios.onChange((what) => { if (what === 'now') tick(); });
 
-    /** The journal: his Kaona ID's lines (every device) with this device's not sent yet, newest first. */
+    /** The journal: his Kaolu Account's lines (every device) with this device's not sent yet, newest first. */
     async function entries({ before = 0, limit = 200 } = {}) {
         await ready;
         let remote = [];

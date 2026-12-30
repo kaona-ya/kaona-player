@@ -23,7 +23,7 @@ const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const libDir = join(rootDir, 'src-tauri', 'lib');
 mkdirSync(libDir, { recursive: true });
 
-// LGPL builds only: the others are GPL, which cannot go with Kaona Player's licence.
+// LGPL builds only: the others are GPL, which cannot go with Kaolu Player's licence.
 const WINDOWS = {
     release: '2026-12-24-af4a2cd749',
     x86_64: {
@@ -167,12 +167,12 @@ async function setupMac() {
 }
 
 // IINA itself is GPL: a GPL libmpv, or a GPL library loaded by it (FFmpeg built with --enable-gpl, libdvdnav…),
-// cannot go with Kaona Player's licence. As on Windows, the setup fails (exit code 1); the libraries stay in
+// cannot go with Kaolu Player's licence. As on Windows, the setup fails (exit code 1); the libraries stay in
 // src-tauri/lib/ for a local try, and release-player-macos-build.mjs refuses to build with them.
 function checkMac() {
     const result = checkMacLibraries(libDir);
     console.log(describeMacCheck(result).split('\n').map((l) => `[setup:mpv] ${l}`).join('\n'));
-    if (!result.ok) throw new Error('libmpv du Mac non distribuable avec Kaona Player (voir ci-dessus) : la release macOS la refusera');
+    if (!result.ok) throw new Error('libmpv du Mac non distribuable avec Kaolu Player (voir ci-dessus) : la release macOS la refusera');
 }
 
 main().catch((err) => {

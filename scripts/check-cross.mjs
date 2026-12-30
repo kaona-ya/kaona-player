@@ -1,4 +1,4 @@
-// Kaona Player, Kaona Music's side of what the two modes share:
+// Kaolu Player, Kaona Music's side of what the two modes share:
 //   - the cross recommendations' matching (src/app/cross-match.js: the artists
 //     listened to most, an album that is a film's soundtrack) and what Music
 //     answers and asks through the shell (src/app/cross.js);
@@ -347,7 +347,7 @@ export async function crossTests(test) {
         late.cancel(true);
     });
 
-    await test('sleep: Kaona Music alone keeps its timer and its choices; inside Kaona Player, the shared choices', async () => {
+    await test('sleep: Kaona Music alone keeps its timer and its choices; inside Kaolu Player, the shared choices', async () => {
         assert.equal(sleepOptions().length, 15, 'alone: all of them');
         globalThis.document = { documentElement: { dataset: { inPlayer: '1' } } };
         try {

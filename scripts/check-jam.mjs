@@ -97,7 +97,7 @@ export async function jamTests(test) {
         assert.deepEqual(jamQrSegments('https://api.example.com/jam'), [['https://api.example.com/jam', 'Byte']]);
     });
 
-    await test('jam: the room opens with kaona-api’s Jellyfin token, to kaona-api only, without Kaona ID', async () => {
+    await test('jam: the room opens with kaona-api’s Jellyfin token, to kaona-api only, without Kaolu Account', async () => {
         const { jam, calls, player, syncs } = setup();
         assert.equal(jam.supported, true);
         player.play('sub:nas:' + A);

@@ -26,7 +26,7 @@
 //! est rattrapé sur la trame d'avant, et l'amorce que le décodeur jette (`CodecDelay`) est sautée par le
 //! montage. Une piste qui commence après l'autre commence par un vide : l'image et le son restent ensemble.
 //!
-//! Ce module ne dépend que de fmp4.rs, son voisin (copié avec lui dans Kaona Player).
+//! Ce module ne dépend que de fmp4.rs, son voisin (copié avec lui dans Kaolu Player).
 
 use super::fmp4;
 use std::fs::{self, File};

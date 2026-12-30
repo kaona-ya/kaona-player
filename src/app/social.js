@@ -461,7 +461,7 @@ export async function viewBlend({ library, player, kaona, db, toast, go, trackRo
                     h('button', { type: 'button', class: 'bl-btn bl-btn--quiet', onclick: async () => { if (await remove(b)) { paintList(); forgetKept(); } } }, tr('blend.delete')));
             })) : h('div', { class: 'bl-empty' },
                 h('p', null, tr('blend.none')),
-                h('button', { type: 'button', class: 'bl-btn', onclick: () => go('/hub') }, tr('blend.findPeople'))));
+                h('button', { type: 'button', class: 'bl-btn', onclick: () => go('/profile?tab=friends') }, tr('friends.find'))));
         paintList();
         return pageEl;
     }

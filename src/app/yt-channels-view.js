@@ -6,6 +6,7 @@
 // no blur nor veil; the accent by var(--k-accent)). « BETA » without an accent, in every language.
 
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { ytChannels } from './yt-channels.js';
 import { playlistIdOf } from './yt-channels-core.js';
@@ -26,8 +27,30 @@ function statusLine(svc, c) {
     return '';
 }
 
-/** The section, drawn at once and kept up to date by the service's news. `go` opens a channel's playlist. */
-export function ytChannelsSection({ toast = () => {}, go = null } = {}) {
+/** « Ajouter une chaîne YouTube », a window: the address or the name, and the channels already there under it. */
+export function openYtChannels({ toast = () => {}, go = null } = {}) {
+    if (!ytChannels()) return;
+    const prev = document.activeElement;
+    document.querySelectorAll('dialog.sheet').forEach((d) => d.remove());
+    const dlg = h('dialog', { class: 'sheet ytch-sheet', 'aria-label': t('ytch.addOne') });
+    const close = () => {
+        try { dlg.close(); } catch { /* already closed */ }
+        dlg.remove();
+        if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus();
+    };
+    dlg.append(
+        h('div', { class: 'sheet__head ytch-sheet__head' }, icon('youtube', { size: 18 }), h('span', null, t('ytch.addOne')),
+            h('button', { type: 'button', class: 'ytch-sheet__x', 'aria-label': t('common.close'), title: t('common.close'), onclick: close }, icon('close', { size: 15 }))),
+        ytChannelsSection({ toast, go: go ? (to) => { close(); go(to); } : null, popup: true }));
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    dlg.querySelector('.ytch__input').focus();
+}
+
+/** The section, drawn at once and kept up to date by the service's news. `go` opens a channel's playlist; `popup`: in the window above. */
+export function ytChannelsSection({ toast = () => {}, go = null, popup = false } = {}) {
     const svc = ytChannels();
     if (!svc) return null;
     const list = h('div', { class: 'ytch__list', role: 'list' });
@@ -71,7 +94,11 @@ export function ytChannelsSection({ toast = () => {}, go = null } = {}) {
         r.el.classList.toggle('is-busy', !!s.busy);
         r.open.hidden = !(on && s.count);
     }
-    const paintCount = () => { tickedCount.textContent = t('ytch.ticked', { n: svc.ticked().length }); };
+    let foot = null; // the window's: the channels' count and « Mettre à jour », with a list only
+    const paintCount = () => {
+        tickedCount.textContent = t('ytch.ticked', { n: svc.ticked().length });
+        if (foot) foot.hidden = list.hidden = !svc.channels().length;
+    };
     function rebuild() {
         rows.clear();
         list.replaceChildren(...svc.channels().map(row));
@@ -96,6 +123,7 @@ export function ytChannelsSection({ toast = () => {}, go = null } = {}) {
             rebuild();
         } catch (ex) {
             addMsg.textContent = ex && ex.code === 'bad' ? t('ytch.addBad') : ex && ex.code === 'handle' ? t('ytch.addHandle') : ex && ex.code === 'unavailable' ? t('ytch.unavailable') : t('ytch.addNotFound');
+            addInput.focus();
         } finally { addBtn.disabled = false; }
     } },
         h('span', { class: 'ytch__label' }, t('ytch.addLabel')),
@@ -109,12 +137,15 @@ export function ytChannelsSection({ toast = () => {}, go = null } = {}) {
         refreshBtn.textContent = busy ? t('ytch.refreshing') : t('ytch.refresh');
     };
 
-    const section = h('div', { class: 'section ytch', id: YT_SECTION_ID },
+    if (popup) foot = h('div', { class: 'ytch__foot' }, tickedCount, refreshBtn);
+    const section = popup ? h('div', { class: 'ytch ytch--popup' },
+        h('p', { class: 'muted ytch__intro' }, svc.canFetch() ? t('ytch.addNote') : t('ytch.unavailable')),
+        addForm, foot, list) : h('div', { class: 'section ytch', id: YT_SECTION_ID },
         h('div', { class: 'ytch__head' },
             h('h2', { class: 'section__title' }, t('ytch.title'), h('span', { class: 'ytch__beta' }, 'BETA')),
             tickedCount,
             refreshBtn),
-        h('p', { class: 'muted ytch__intro' }, t('ytch.intro')),
+        h('p', { class: 'muted ytch__intro' }, t('ytch.introList') + ' ' + t('ytch.intro')),
         svc.canFetch() ? (svc.viaAccount() ? null : h('p', { class: 'muted ytch__intro' }, t('ytch.rssOnly'))) : h('p', { class: 'muted ytch__intro' }, t('ytch.unavailable')),
         addForm,
         list);
@@ -129,9 +160,5 @@ export function ytChannelsSection({ toast = () => {}, go = null } = {}) {
     svc.ready.then(() => { rebuild(); paintBusy(); });
     rebuild();
     paintBusy();
-    // Opened from the Kaona folder's menu (#/settings?…&yt=1): brought into view.
-    try {
-        if (typeof location !== 'undefined' && /[?&]yt=1\b/.test(location.hash)) setTimeout(() => section.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
-    } catch { /* no location */ }
     return section;
 }

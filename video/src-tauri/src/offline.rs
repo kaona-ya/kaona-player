@@ -224,7 +224,7 @@ pub struct PendingDownload {
     pub context: Option<serde_json::Value>,
 }
 
-/// Ce que l'hôte veut savoir d'un téléchargement (Kaona Player sur iPhone : la tâche continuée en
+/// Ce que l'hôte veut savoir d'un téléchargement (Kaolu Player sur iPhone : la tâche continuée en
 /// arrière-plan, sa barre dans le système, le journal). `kind` : « start », « progress », « log »,
 /// « stopped » (arrêté, de quoi reprendre gardé), « done », « failed », « cancelled ».
 #[derive(Serialize, Clone, Debug, Default)]

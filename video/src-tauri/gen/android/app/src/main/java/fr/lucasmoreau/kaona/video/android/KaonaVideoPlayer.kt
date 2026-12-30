@@ -2222,12 +2222,11 @@ object KaonaVideoPlayer {
         }
 
         // « Écouter sur… » (AudioShare.kt) : le son part sur un autre appareil du réseau local.
-        // Rend « ip:port » du flux de position, ou « » si le réseau local est introuvable.
+        // Rend « ip:port/sync/<jeton> » du flux de position, ou « » si le réseau local est introuvable.
         @JavascriptInterface
         fun startAudioShare(delayMs: Int): String {
             AudioShare.setDelay(delayMs)
-            val where = AudioShare.start { exoPlayer }
-            return if (where.startsWith(":")) "" else where
+            return AudioShare.start { exoPlayer }
         }
 
         @JavascriptInterface
@@ -2242,6 +2241,10 @@ object KaonaVideoPlayer {
 
         @JavascriptInterface
         fun isAudioShared(): Boolean = AudioShare.active
+
+        // Un appareil suit la lecture et joue le son.
+        @JavascriptInterface
+        fun isAudioShareFollowed(): Boolean = AudioShare.followed
 
         @JavascriptInterface
         fun getAudioShareOutputs(): String = AudioShare.peerOutputs

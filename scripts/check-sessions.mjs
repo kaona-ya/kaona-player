@@ -24,7 +24,7 @@ async function signedIn(fetchImpl) {
 export async function sessionsTests(test) {
     const list = [
         { id: 's_tv', device: 'Kaona Video · Télé du salon', createdAt: 1, lastSeenAt: 300, expiresAt: 9e12, scope: 'media', current: false },
-        { id: 's_pc', device: 'Kaona Player · PC', createdAt: 1, lastSeenAt: 100, expiresAt: 9e12, scope: 'all', current: true },
+        { id: 's_pc', device: 'Kaolu Player · PC', createdAt: 1, lastSeenAt: 100, expiresAt: 9e12, scope: 'all', current: true },
         { id: 's_ph', device: 'iPhone\u0007​ de Test', createdAt: 1, lastSeenAt: 500, expiresAt: 9e12, scope: 'all', current: false },
     ];
 
@@ -101,16 +101,16 @@ export async function sessionsTests(test) {
         assert.match(src('sessions-view.js'), /for \(const s of g\.sessions\) await kaona\.closeSession\(s\.id\);/, 'a device signed out closes every session of its name');
     });
 
-    await test('sessions: Kaona Player lists its own devices, the other apps apart, no session lost', () => {
+    await test('sessions: Kaolu Player lists its own devices, the other apps apart, no session lost', () => {
         const s = (id, device, app = null, more = {}) => ({ id, device, app, lastSeenAt: 10, scope: 'all', current: false, ...more });
         const player = [
             s('s_1', 'Kaona web · Linux', null, { current: true }), s('s_2', 'Kaona bureau · Windows'), s('s_3', 'Kaona mobile · iOS'),
-            s('s_4', 'Kaona Video (PC)', null, { scope: 'media' }), s('s_5', 'Kaona Video Android'), s('s_6', 'Kaona TV'), s('s_7', 'Téléphone du salon', 'kaona-player'),
+            s('s_4', 'Kaona Video (PC)', null, { scope: 'media' }), s('s_5', 'Kaona Video Android'), s('s_6', 'Kaona TV'), s('s_7', 'Téléphone du salon', 'kaona-player'), s('s_16', 'Kao Player · iOS'), s('s_17', 'Kaolu Player · Windows'),
         ];
         const others = [
-            s('s_8', 'Kaona Flow · Poste', 'kaona-flow'), s('s_9', 'Kaona Studio Web Desktop'), s('s_10', 'Kaona Webhook'), s('s_11', 'example.com/ecoute'),
+            s('s_8', 'Kaolu Voice · Poste', 'kaona-flow'), s('s_9', 'Kaona Studio Web Desktop'), s('s_10', 'Kaona Webhook'), s('s_11', 'example.com/ecoute'),
             // The app the session says it is wins over its name; a kaona-api without the field: `app` absent.
-            s('s_12', 'Kaona bureau · Windows', 'kaona-files'), { id: 's_13', device: 'Kaona Lens · Mac' }, s('s_14', ''),
+            s('s_12', 'Kaona bureau · Windows', 'kaona-files'), { id: 's_13', device: 'Kaolu Cam · Mac' }, s('s_14', ''),
         ];
         assert.ok(player.every(isPlayerSession));
         assert.deepEqual(others.filter(isPlayerSession), []);
@@ -119,9 +119,11 @@ export async function sessionsTests(test) {
         assert.equal(l.player[0].sessions[0].id, 's_1', 'this device first');
         assert.deepEqual([...l.player, ...l.others].flatMap((g) => g.sessions.map((x) => x.id)).sort(), [...player, ...others].map((x) => x.id).sort());
         assert.deepEqual(sessionLists(undefined), { player: [], others: [] });
-        assert.equal(shownName('Kaona bureau · Windows'), 'Kaona Player · Windows');
-        assert.equal(shownName('Kaona web · Linux'), 'Kaona Player (web) · Linux');
-        assert.equal(shownName('Kaona Video (PC)'), 'Kaona Video (PC)');
+        assert.equal(shownName('Kaona bureau · Windows'), 'Kaolu Player · Windows');
+        assert.equal(shownName('Kaona web · Linux'), 'Kaolu Player (web) · Linux');
+        for (const own of ['Kaona Video (PC)', 'Kaona Video Player', 'Kaona Music · Mac']) assert.equal(shownName(own), own, 'an app of its own keeps its name');
+        assert.equal(shownName('Kao Player · iOS'), 'Kaolu Player · iOS');
+        for (const [then, now] of [['Kaona TV', 'Kaolu TV'], ['Kao Lens · Mac', 'Kaolu Cam · Mac'], ['Kaona Speech · Poste', 'Kaolu Voice · Poste'], ['Kaona Studio Web', 'Kaolu Suite Web'], ['Kaolu Player · Windows', 'Kaolu Player · Windows'], ['Kaonaya PC', 'Kaonaya PC'], ['Le Kaona du salon', 'Le Kaona du salon']]) assert.equal(shownName(then), now, then);
         assert.equal(shownName(''), '');
     });
 }

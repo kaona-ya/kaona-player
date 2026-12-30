@@ -1,4 +1,4 @@
-// Hearts and listens back from the Kaona ID (src/app/account-history.js): the
+// Hearts and listens back from the Kaolu Account (src/app/account-history.js): the
 // plans (pure), the run against an account that has the routes of
 // kaona-api-retrouver-likes-ecoutes.patch and against one that has not
 // (nothing asked beyond the first question), and the real library with the

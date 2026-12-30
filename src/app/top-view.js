@@ -10,6 +10,7 @@
 // months, 1 000 deep, worked out by the account). Last.fm's tops are the
 // periods it offers, 50 songs each, so a period is an approximation.
 
+import { LASTFM_LINK } from './lastfm-link.js';
 import { h } from './dom.js';
 import { trackRows } from './views.js';
 import { t as tr, dateLocale } from './i18n.js';
@@ -95,7 +96,8 @@ export async function viewTopLastfm({ kaona, library, player, toast, go, prepare
         body.replaceChildren(chips, status);
         let s;
         try { s = forgotten ? { tracks: await forgottenClassics(kaona, span, prepared) } : await kaona.lastfmStats({ period }); } catch (e) {
-            status.replaceWith(h('div', { class: 'empty' }, h('strong', null, /Relie Last\.fm/.test(String(e.message)) ? tr('topView.link') : tr('topView.down')), String(e.message || e),
+            const unlinked = /Relie Last\.fm/.test(String(e.message));
+            status.replaceWith(h('div', { class: 'empty' }, h('strong', null, !unlinked ? tr('topView.down') : LASTFM_LINK ? tr('topView.link') : tr('statsLastfm.emptyTitle')), unlinked && !LASTFM_LINK ? tr('statsLastfm.emptyText') : String(e.message || e),
                 go ? h('div', { style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => go('/settings') }, tr('common.settings'))) : null));
             return;
         }

@@ -1,7 +1,7 @@
 // An album's tags corrected in Kaona (Lucas, 21 Nov.: « pas mal d'albums avec artistes inconnus […] corriger ces
 // erreurs d'assignement d'artistes […] le bon artiste et le bon titre d'album », and covers missing): its title, its
 // artist and its cover, kept in the settings, never written to the server or the files: the names in
-// `albums:edits` (synced with the Kaona ID), the covers in `albums:covers` (on this device: a picture is too heavy
+// `albums:edits` (synced with the Kaolu Account), the covers in `albums:covers` (on this device: a picture is too heavy
 // for a synced value, 16 KB). The library shows the album, and its songs, with them (library.js `sortedAlbums`,
 // `getTrackSync`). Pure.
 

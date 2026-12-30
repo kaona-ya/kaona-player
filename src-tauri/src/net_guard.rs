@@ -65,7 +65,7 @@ pub(crate) fn may_fetch(u: &tauri::Url) -> bool {
 pub(crate) fn keep_allowed(addrs: Vec<SocketAddr>) -> Result<Vec<SocketAddr>, &'static str> {
     let kept: Vec<SocketAddr> = addrs.into_iter().filter(|a| !refused_ip(a.ip())).collect();
     if kept.is_empty() {
-        Err("adresse refusée par Kaona (lien local)")
+        Err("adresse refusée par Kaolu Player (lien local)")
     } else {
         Ok(kept)
     }

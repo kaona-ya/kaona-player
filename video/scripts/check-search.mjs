@@ -3,7 +3,8 @@
 // principale du film, pas la première (un FLAC 2.0 de commentaire ne fait plus « FLAC »).
 
 import assert from 'node:assert/strict';
-import { createLatest, externalGroups, searchSectionOrder } from '../src/app/search-core.js';
+import { askable, createLatest, externalGroups, searchSectionOrder } from '../src/app/search-core.js';
+import { createKaonaClient } from '../src/kaona-client/index.js';
 import { pickMainAudio, mainAudioTag, audioRank, inspectMediaStreams } from '../src/sources/jellyfin.js';
 import { formatLogoList, formatLogoRowHtml } from '../src/app/format-logos.js';
 
@@ -43,6 +44,35 @@ assert.deepEqual(searchSectionOrder({ external: false }), ['local']);
     ]);
     assert.deepEqual(externalGroups([{ tmdbId: 218, mediaType: 'movie', status: 0 }], local), []);
     assert.deepEqual(externalGroups(null, null), []);
+}
+
+// ----- « Demander » : un titre absent, là en partie ou effacé ; ni demandé, ni en cours, ni là, ni bloqué -----
+assert.deepEqual([null, 0, undefined, 4, 7].map(askable), [true, true, true, true, true]);
+assert.deepEqual([2, 3, 5, 6].map(askable), [false, false, false, false]);
+
+// ----- La recherche : une connexion qui échoue est retentée une fois, une erreur du serveur jamais -----
+{
+    const db = { settings: { get: async (k, d = null) => (k === 'kaona:session' ? { token: 't', user: { id: 'u1' } } : d), set: async () => {} } };
+    const run = async (answers) => {
+        let calls = 0;
+        const client = createKaonaClient({
+            db,
+            baseUrl: 'https://api.test',
+            fetchImpl: async (url) => {
+                if (!String(url).includes('/v1/video/recherche')) return { ok: true, status: 200, json: async () => ({}) };
+                const a = answers[calls++];
+                if (a === 'coupé') throw new TypeError('coupé');
+                return { ok: a === 200, status: a, json: async () => (a === 200 ? { results: [1] } : { error: 'panne' }) };
+            },
+        });
+        await client.load();
+        const out = await client.searchTitles({ q: 'abc' }).catch((e) => e.message);
+        return [calls, out.results ? 'ok' : 'erreur'];
+    };
+    const [once, twice, server] = await Promise.all([run(['coupé', 200]), run(['coupé', 'coupé', 200]), run([502, 200])]);
+    assert.deepEqual(once, [2, 'ok']);
+    assert.deepEqual(twice, [2, 'erreur']);
+    assert.deepEqual(server, [1, 'erreur']);
 }
 
 // ----- Le son de la fiche : la piste principale -----

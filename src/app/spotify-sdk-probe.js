@@ -3,6 +3,7 @@
 // `ready` (a device exists) or the SDK's error. It never plays anything and never touches the audio.
 // The answer is only shown; nothing is kept and no other feature depends on it.
 
+
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js';
 const ERRORS = ['initialization_error', 'authentication_error', 'account_error', 'playback_error'];
 

@@ -1,6 +1,6 @@
 // Digging: Lucas's MyDiscover page (mydiscover-view.js) with its corner of
 // Kaona's side bar, the albums he saved on Spotify and the playlists he owns
-// there, each opened in the page. For his Kaona ID only (canMyDiscover): the
+// there, each opened in the page. For his Kaolu Account only (canMyDiscover): the
 // caller asks.
 //
 // The albums cost ONE request to Spotify (/me/albums, the first 50, as the

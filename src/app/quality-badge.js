@@ -106,7 +106,7 @@ export function setupQualityBadge({ bar = null, getPlayer, getAudioOut = () => n
         const holder = root ? root.querySelector('.mu-np__acts') : null;
         if (!holder) return null;
         const like = holder.querySelector('[data-mu="like-current"]');
-        if (!pill || !holder.contains(pill) || pill.nextElementSibling !== like) {
+        if (!pill || !holder.contains(pill) || (like && pill.nextElementSibling !== like)) {
             if (!pill) pill = makeQualityPill(() => { const t = current(); if (t && openInfo) openInfo(t); }, 'np-fmt np-fmt--bar');
             holder.insertBefore(pill, like || holder.firstChild);
         }

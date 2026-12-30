@@ -32,15 +32,21 @@ import './app/search-view.css';
 // Masquer une rubrique de l'accueil (app/home-rows-hide.js).
 import './app/home-rows-hide.css';
 // Kaona Kit 1.3.0 (kaona-studio fiche de passation 35) : copié tel quel dans vendor/. Les sons d'abord, enveloppés tout de suite par
-// app/kaona-gestes.js (seulement « drop », 0,5 au plus, jamais pendant une vidéo, Réglages › Sons), puis les gestes.
+// app/kaona-gestes.js (seulement le j'aime et l'ajout, 0,5 au plus, jamais pendant une vidéo, Réglages › Sons), puis les gestes.
 // Le bloc des réglages (kaona-sons-reglages.js) est chargé dans boot(), APRÈS installSounds() : il retient le KaonaSons
 // qu'il trouve, et doit retenir la garde (ses sons d'essai suivent alors les règles du module).
 import '../vendor/kaona-kit/1.3.0/kaona-sons.js';
+import '../vendor/kaona-kit/1.3.0/kaona-sons-collections.js';
+import '../vendor/kaona-kit/1.3.0/kaona-sons-textes.js';
 import { installSounds } from './app/kaona-gestes.js';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.css';
+import '../vendor/kaona-kit/1.3.0/kaona-sons-reglages.css';
 import '../vendor/kaona-kit/1.3.0/kaona-motion.js';
 import './app/kaona-kit.css';
 import './app/light-video.css';
+// Kaolu Player sur l'ordinateur : la barre partagée avec Musique, puis la feuille de Vidéo, par-dessus tout le reste.
+import '../../player/sheet-bar.css';
+import './app/sheet-video.css';
 import { detectPlatform } from './platform.js';
 import { createApp } from './app/app.js';
 import { applyTvViewport, detectTvPanel } from './app/tv.js';
@@ -55,11 +61,11 @@ async function boot() {
     installSounds();
     setupAura();
     await import('../vendor/kaona-kit/1.3.0/kaona-sons-reglages.js').catch((e) => console.error(e));
-    // La langue (celle de Kaona Player, sinon kaona:locale, sinon le système) avant le premier écran (app/i18n.js).
+    // La langue (celle de Kaolu Player, sinon kaona:locale, sinon le système) avant le premier écran (app/i18n.js).
     await startLang().catch((e) => console.error(e));
     const platform = await detectPlatform();
-    // La passerelle vers Kaona Player (app/passerelle.js) : seulement dans l'appli Kaona Video publiée par
-    // ses propres scripts (VITE_KAONA_PASSERELLE=1), jamais dans Kaona Player (ni variable VITE_*, et
+    // La passerelle vers Kaolu Player (app/passerelle.js) : seulement dans l'appli Kaona Video publiée par
+    // ses propres scripts (VITE_KAONA_PASSERELLE=1), jamais dans Kaolu Player (ni variable VITE_*, et
     // data-in-player). Avant l'appli : elle paraît même si l'appli ne démarre pas.
     if (import.meta.env.VITE_KAONA_PASSERELLE === '1' && document.documentElement.dataset.inPlayer !== '1') {
         import('./app/passerelle.js').then((m) => m.showPasserelle({ platform })).catch((e) => console.error(e));
@@ -83,7 +89,7 @@ async function boot() {
     }
     // Les rangées horizontales défilent aussi en cliquant-glissant à la souris (pas sur la TV).
     if (!platform.tv) installDragScroll();
-    // Les barres de défilement qui n'apparaissent qu'en défilant (theme.css ne s'en sert que dans Kaona Player).
+    // Les barres de défilement qui n'apparaissent qu'en défilant (theme.css ne s'en sert que dans Kaolu Player).
     if (!platform.tv) installScrollReveal();
     const db = await platform.openDb();
 
@@ -107,5 +113,5 @@ async function boot() {
 boot().catch((err) => {
     console.error(err);
     const el = document.getElementById('app');
-    if (el) el.replaceChildren(bootErrorView(err, { title: L('Kaona n’a pas pu démarrer'), help: L('Rien n’a été effacé. Réessayez ; si cela recommence, redémarrez l’appareil.'), retry: L('Réessayer'), details: L('Détails techniques') }));
+    if (el) el.replaceChildren(bootErrorView(err, { title: L('Kaolu n’a pas pu démarrer'), help: L('Rien n’a été effacé. Réessayez ; si cela recommence, redémarrez l’appareil.'), retry: L('Réessayer'), details: L('Détails techniques') }));
 });

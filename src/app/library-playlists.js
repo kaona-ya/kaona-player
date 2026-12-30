@@ -12,6 +12,7 @@
 import { playlistArt } from './playlist-art.js';
 import { mirroredIds } from './spotify-mirror.js';
 import { t } from './i18n.js';
+import { BRAND } from '../config/brand.js';
 
 // A function: the labels follow the interface's language.
 export const SORTS = () => [
@@ -39,10 +40,13 @@ export function playlistEntries(library, me = '') {
     // « Titres likés » (Lucas, 3 Nov.): every like, as a playlist among Kaona's
     // own, on Home and in the library; pinned like any other, never renamed nor deleted.
     if (typeof library.likedTracks === 'function') {
+        const at = typeof library.lovedAt === 'function' ? library.lovedAt(library.playlists.map((p) => p.id)) : 0;
         out.push({
+            // `after`: how many of Kaona's playlists come before it, when he dragged it lower in the side bar.
+            after: at,
             id: 'liked', route: '/liked', title: t('common.liked'), owner: me || t('libraryPlaylists.owner.you'),
             // The list as shown (each song once, library.js likedEverywhere) when made; else every liked copy.
-            count: likedCount(library), cover: null, icon: '♥\uFE0E', source: { key: 'kaona', kind: 'kaona', name: 'Kaona' },
+            count: likedCount(library), cover: playlistArt(library, 'liked') || null, icon: '♥\uFE0E', source: { key: 'kaona', kind: 'kaona', name: BRAND },
             locked: true, liked: true, added: 0, idx: -1,
         });
     }
@@ -50,11 +54,12 @@ export function playlistEntries(library, me = '') {
         id: p.id, route: '/playlist/' + encodeURIComponent(p.id), title: p.title, owner: me || t('libraryPlaylists.owner.you'),
         // Its own picture (playlist-art.js: the one he chose, or its Spotify playlist's), else its songs' covers.
         count: p.count || 0, cover: playlistArt(library, p.id) || null, covers: typeof library.playlistCovers === 'function' ? library.playlistCovers(p.id) : null,
-        source: { key: 'kaona', kind: 'kaona', name: 'Kaona' },
+        source: { key: 'kaona', kind: 'kaona', name: BRAND },
         locked: false, added: p.createdAt || p.updatedAt || 0, idx: i,
         // Made on this device lately (library.js playlistMadeAt): « Récents » counts it as played then.
         made: typeof library.playlistMadeAt === 'function' ? library.playlistMadeAt(p.id) : 0,
     })));
+    if (out.length && out[0].liked && out[0].after) out.splice(out[0].after, 0, out.shift());
     for (const g of library.playlistGroups()) {
         g.playlists.forEach((p, i) => {
         // A Spotify playlist followed, not the account's: Spotify gives none
@@ -160,3 +165,20 @@ export function folders(entries) {
     return [...map.values()].sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2) || fold(a.name).localeCompare(fold(b.name), 'fr'));
 }
 
+// ----- The page « Playlists » of Kaolu Player's sheet (playlists-page.js) -----
+
+/// How many playlists a row holds, as he sets it.
+export const COLS = { min: 3, max: 14, def: 7 };
+export const colsOf = (v) => (Number.isInteger(v) ? Math.max(COLS.min, Math.min(COLS.max, v)) : COLS.def);
+
+/** What the page shows, in order: the pinned ones, « Titres likés », then the rest as sorted. Pure (tested). */
+export function pageEntries(pls, { src = '', hidden = new Set() } = {}) {
+    const shown = (e) => !hidden.has('pl:' + e.id) && (src || !hidden.has('folder:' + e.source.key));
+    const sorted = sortEntries(pls.entries, pls.sort, pls).filter(shown);
+    if (src) return [...sorted.filter((e) => e.source.key === src && e.liked), ...sorted.filter((e) => e.source.key === src && !e.liked)];
+    const pinned = pls.pinned.map((id) => sorted.find((e) => e.id === id)).filter(Boolean);
+    const first = new Set(pinned);
+    const liked = sorted.filter((e) => e.liked && !first.has(e));
+    for (const e of liked) first.add(e);
+    return [...pinned, ...liked, ...sorted.filter((e) => !first.has(e))];
+}

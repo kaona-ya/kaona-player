@@ -2,7 +2,7 @@
 // une recherche discrète au lancement (au plus une fois par jour), puis chaque heure tant que l'appli
 // reste ouverte, un bandeau quand une version attend, et la même recherche dans Réglages. Le travail
 // est fait en Rust (src-tauri/src/update.rs) ; ici, seulement ce que voit l'utilisateur.
-// `platform.updatesOnDemand` (Kaona Player sur un téléphone Android) : seulement le bouton des Réglages. Rien ne se
+// `platform.updatesOnDemand` (Kaolu Player sur un téléphone Android) : seulement le bouton des Réglages. Rien ne se
 // cherche ni ne s'installe seul, et pas de bandeau : la recherche du jour est celle de Musique.
 
 import { L } from './i18n.js';
@@ -33,7 +33,7 @@ export function createUpdates({
         banner = h(
             'div',
             { class: 'update-banner', role: 'status' },
-            h('span', null, L('Kaona Player {v} est disponible.', { v: available.version })),
+            h('span', null, L('Kaolu Player {v} est disponible.', { v: available.version })),
             h('button', { class: 'btn btn--primary', type: 'button', onClick: () => install() }, platform.android ? 'Installer' : 'Installer et relancer'),
             h('button', { class: 'btn', type: 'button', onClick: () => hideBanner() }, 'Plus tard')
         );
@@ -52,11 +52,11 @@ export function createUpdates({
             available = await platform.checkUpdate();
             await db.settings.set(LAST_CHECK, Date.now());
             if (platform.updatesOnDemand) {
-                if (!available && !quiet) toast('Kaona Player est à jour');
+                if (!available && !quiet) toast('Kaolu Player est à jour');
             } else if (available && isAuto() && !isBusy()) {
                 later(() => install(), 1500);
             } else if (available) showBanner();
-            else if (!quiet) toast('Kaona Player est à jour');
+            else if (!quiet) toast('Kaolu Player est à jour');
             return available;
         } catch (e) {
             if (!quiet) toast(L('Vérification impossible : {e}', { e: e.message || e }));
@@ -84,7 +84,7 @@ export function createUpdates({
         } catch (e) {
             const msg = String(e.message || e);
             // Android : l'accord pour installer des applis n'est pas donné (KaonaPlugin.kt, code « permission »).
-            const why = msg.startsWith('[permission]') ? 'autorise Kaona Player à installer des applis, puis relance la mise à jour' : msg;
+            const why = msg.startsWith('[permission]') ? 'autorise Kaolu Player à installer des applis, puis relance la mise à jour' : msg;
             // L(why) : les phrases de l'appli native qui ont leur traduction (update.rs, STALLED).
             toast(L('Mise à jour impossible : {e}', { e: L(why) }));
         } finally {

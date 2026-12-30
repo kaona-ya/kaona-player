@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Kaona Player on Linux: built on a Linux host (scripts/linux-player.mjs: Docker,
+// Kaolu Player on Linux: built on a Linux host (scripts/linux-player.mjs: Docker,
 // Ubuntu 22.04, in ~/kaona-player-linux), then copied back here. This script only builds: it signs
 // nothing and publishes nothing. Each file is then signed and published by scripts/release-player.mjs
-// --artifact (the commands are printed at the end), in Kaona Player's own channel, /v1/updates/player/:
+// --artifact (the commands are printed at the end), in Kaolu Player's own channel, /v1/updates/player/:
 // the AppImage under linux-x86_64, the .deb under linux-x86_64-deb (the installed app asks with
 // ?bundle=, tauri.player.linux.conf.json).
 // It refuses to start with the updater's key in the environment, and its children get no token.
@@ -11,7 +11,7 @@
 //   node scripts/release-player-linux.mjs --dry-run   a trial build: files not committed are accepted
 //   node scripts/release-player-linux.mjs --no-check  without the tests
 //   node scripts/release-player-linux.mjs --version=0.2.53-4
-//                                                     a number of Kaona Player's own (release-player.mjs)
+//                                                     a number of Kaolu Player's own (release-player.mjs)
 //
 // Needs:
 //   KAONA_VIDEO_DIR  Kaona Video (default video/ of this repository), committed
@@ -35,7 +35,7 @@ const fail = (msg) => { console.error('✗ ' + msg); process.exit(1); };
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
 if (args.has('--no-build')) fail('--no-build n’existe plus : signer et publier chaque fichier construit avec release-player.mjs --artifact=<fichier>');
-if (process.platform !== 'win32' || process.arch !== 'x64') fail(`Kaona Player pour Linux se construit depuis Windows x64 (ici ${process.platform}/${process.arch})`);
+if (process.platform !== 'win32' || process.arch !== 'x64') fail(`Kaolu Player pour Linux se construit depuis Windows x64 (ici ${process.platform}/${process.arch})`);
 {
     const present = signingKeyVarsIn(localEnv(root));
     if (present.length) fail(buildKeyMessage(present));
@@ -46,7 +46,7 @@ try { playerUpdateEndpoints(root); } catch (e) { fail(e.message); }
 // A stray quote in the system PATH keeps cmd.exe from finding node (CLAUDE.md, « État connu »).
 for (const k of Object.keys(env)) if (k.toUpperCase() === 'PATH') env[k] = env[k].replace(/"/g, '');
 
-// One number everywhere, the music code's; a pre-release of the next one for Kaona Player alone.
+// One number everywhere, the music code's; a pre-release of the next one for Kaolu Player alone.
 const conf = readJson('src-tauri/tauri.conf.json');
 const musicVersion = conf.version;
 const product = readJson('src-tauri/tauri.player.conf.json').productName;
@@ -62,7 +62,7 @@ function compareVersions(a, b) {
     return x.pre > y.pre ? 1 : -1;
 }
 const asked = (process.argv.find((a) => a.startsWith('--version=')) || '').slice('--version='.length);
-if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaona Player seul est une pré-version (x.y.z-n)`);
+if (asked && !/^\d+\.\d+\.\d+-[0-9A-Za-z.]+$/.test(asked)) fail(`--version=${asked} : un numéro de Kaolu Player seul est une pré-version (x.y.z-n)`);
 if (asked && compareVersions(asked, musicVersion) <= 0) fail(`--version=${asked} n'est pas plus récente que ${musicVersion}`);
 const version = asked || musicVersion;
 

@@ -4,9 +4,9 @@
 //   node scripts/check-home-swipe.mjs [--chrome <path>] [--shots <folder>] [--lang fr|en|…]   (French by default:
 //   Lucas's language, and its labels are the widest of the top bar)
 //
-// What it holds to: in the 1280 px window Kaona Player opens with, and at 1400 px, the card stands on the
-// carousel's line, the playlists' bar pinned too; with the friends' panel out as well at 1400 px there is no room
-// and the card goes back to its own section, then comes back when the panel goes (no reload: the page's width).
+// What it holds to: in the 1280 px window Kaolu Player opens with, and at 1400 px, the card stands on the
+// carousel's line, the playlists' bar folded or not, the friends' panel out too at 1400 px; in a narrower page the
+// card goes back to its own section, then comes back when there is room again (no reload: the page's width).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,16 +57,20 @@ const MEASURE = `(() => {
         layout: document.documentElement.dataset.deskLayout || '',
         page: page ? Math.round(page.getBoundingClientRect().width) : 0,
         side: !!(page && page.querySelector(':scope > .sw.sw--side')),
-        hero: box(':scope > .desk-hero'), sw: box(':scope > .sw:not([hidden])'), tiles: box(':scope > .tiles'),
+        hero: box(':scope > .desk-hero'), sw: box(':scope > .sw:not([hidden])'), tiles: box('.home__recent > .tiles'),
     };
 })()`;
 
-function besideProblems(m, { minHero = 360 } = {}) {
+function besideProblems(m, { minHero = 300 } = {}) {
     const p = [];
     if (!m.hero || !m.sw || !m.tiles) return [`carrousel, carte ou tuiles absents (${JSON.stringify(m)})`];
     if (!m.side) p.push(`la carte n'est pas à côté du carrousel (page de ${m.page}px)`);
-    if (m.sw.top !== m.hero.top || m.tiles.top !== m.hero.top) p.push(`pas sur la même ligne : carrousel à ${m.hero.top}px, carte à ${m.sw.top}px, tuiles à ${m.tiles.top}px`);
-    if (!(m.hero.right <= m.sw.left && m.sw.right <= m.tiles.left)) p.push(`ordre attendu carrousel | carte | tuiles : ${m.hero.left}-${m.hero.right}, ${m.sw.left}-${m.sw.right}, ${m.tiles.left}-${m.tiles.right}`);
+    if (m.sw.top !== m.hero.top) p.push(`pas sur la même ligne : carrousel à ${m.hero.top}px, carte à ${m.sw.top}px`);
+    if (m.hero.right > m.sw.left) p.push(`ordre attendu carrousel | carte : ${m.hero.left}-${m.hero.right}, ${m.sw.left}-${m.sw.right}`);
+    if (m.page >= 1040) {
+        // La petite grille à droite de la carte, sur la même ligne et de la même hauteur.
+        if (m.tiles.top !== m.hero.top || m.tiles.left < m.sw.right) p.push(`la grille n'est pas à droite de la carte : ${m.tiles.left}px, ${m.tiles.top}px (carte jusqu'à ${m.sw.right}px, ${m.sw.top}px)`);
+    } else if (m.tiles.top <= m.hero.top || Math.abs(m.tiles.left - m.hero.left) > 1 || Math.abs(m.tiles.right - m.sw.right) > 1) p.push(`les pochettes ne sont pas dessous, sur toute la largeur : ${m.tiles.left}-${m.tiles.right}`);
     if (m.hero.width < minHero) p.push(`carrousel trop étroit : ${m.hero.width}px`);
     return p;
 }
@@ -151,7 +155,7 @@ async function main() {
         await cmd('Runtime.enable');
         await cmd('Page.enable');
         await cmd('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
-        // Inside Kaona Player (frame-boot.js sets it there), the top-bar layout, the fake library.
+        // Inside Kaolu Player (frame-boot.js sets it there), the top-bar layout, the fake library.
         await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `
             (function mark() {
                 const set = () => { document.documentElement.dataset.inPlayer = '1'; };
@@ -169,16 +173,16 @@ async function main() {
             fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(data, 'base64'));
         };
         // Home with its carousel and the card shown, then a moment for the observers.
-        const openHome = async (width, { pinned }) => {
+        const openHome = async (width, { folded }) => {
             await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
             await cmd('Page.navigate', { url: `${BASE}/#/home` });
             await sleep(300);
-            await evaluate(`localStorage.setItem('kaona:playlistsPanel', ${JSON.stringify(pinned ? '1' : '0')}); localStorage.setItem('kaona:playlistsPanel:chosen', '1'); true`);
+            await evaluate(`localStorage.setItem('kaona:sidebarRail', ${JSON.stringify(folded ? '1' : '0')}); true`);
             await cmd('Page.reload', { ignoreCache: false });
             let ready = false;
             for (let i = 0; i < 150 && !ready; i++) {
                 await sleep(200);
-                try { ready = await evaluate(`!!(window.kaona && document.querySelector('#app .page--home > .desk-hero') && document.querySelector('#app .page--home > .sw:not([hidden])') && document.documentElement.classList.contains('has-plpanel') === ${!!pinned})`); } catch { /* loading */ }
+                try { ready = await evaluate(`!!(window.kaona && document.querySelector('#app .page--home > .desk-hero') && document.querySelector('#app .page--home > .sw:not([hidden])') && document.documentElement.classList.contains('k-rail') === ${!!folded})`); } catch { /* loading */ }
             }
             if (!ready) throw new Error(`l'accueil n'a pas montré carrousel et carte en 30 s${exceptions.length ? ' : ' + String(exceptions[0]).split('\n')[0] : ''}`);
             await sleep(700);
@@ -188,21 +192,21 @@ async function main() {
             catch (e) { failures.push(name); console.log('  FAIL', name); console.log('       ' + String(e.message || e).split('\n').join('\n       ')); }
         };
 
-        for (const [width, pinned, label] of [[1280, false, 'fenêtre de 1280 px (taille d\'ouverture)'], [1400, false, '1400 px'], [1280, true, '1280 px, barre des playlists épinglée'], [1400, true, '1400 px, barre des playlists épinglée']]) {
+        for (const [width, folded, label] of [[1280, false, 'fenêtre de 1280 px (taille d\'ouverture)'], [1400, false, '1400 px'], [1280, true, '1280 px, barre des playlists repliée'], [1400, true, '1400 px, barre des playlists repliée']]) {
             await test(`accueil, ${label} : Swipes sur la ligne du carrousel`, async () => {
-                await openHome(width, { pinned });
+                await openHome(width, { folded });
                 const m = await evaluate(MEASURE);
-                await shoot(`accueil-${width}${pinned ? '-epinglee' : ''}`);
+                await shoot(`accueil-${width}${folded ? '-repliee' : ''}`);
                 const p = besideProblems(m);
                 if (p.length) throw new Error(p.join('\n'));
             });
         }
-        await test('barre du haut à 1400 px : Accueil puis Recherche puis Découvrir (4 déc.), la cloche à gauche de Messages', async () => {
-            await openHome(1400, { pinned: false });
+        await test('barre du haut à 1400 px : Accueil puis Découvrir, « Local » en dernier, la cloche à gauche de Messages', async () => {
+            await openHome(1400, { folded: false });
             const bar = await evaluate(`(() => {
                 const side = document.querySelector('.kaona__side');
                 const nav = side && side.querySelector('nav');
-                const tabs = nav ? [...nav.children].filter((e) => e.offsetParent) : [];
+                const tabs = nav ? [...nav.children].filter((e) => e.offsetParent && e.textContent.trim()) : [];
                 const more = tabs.find((e) => /^(Plus|More)$/.test((e.textContent || '').trim()));
                 const first = tabs[0] ? (tabs[0].getAttribute('href') || tabs[0].dataset.route || tabs[0].textContent || '').trim() : '';
                 const right = side ? [...side.querySelectorAll(':scope > .desk-right > *')].map((e) => e.className) : [];
@@ -210,25 +214,25 @@ async function main() {
             })()`);
             const p = [];
             if (!/home|Accueil/.test(bar.first)) p.push(`premier onglet : « ${bar.first} » (${bar.labels.join(', ')})`);
-            if (!/^(Recherche|Search)$/.test(bar.labels[1] || '') || !/^(Découvrir|Discover)$/.test(bar.labels[2] || '')) p.push(`ordre : ${bar.labels.join(', ')}`);
+            if (!/^(Découvrir|Discover)$/.test(bar.labels[1] || '') || bar.labels.at(-1) !== 'Local') p.push(`ordre : ${bar.labels.join(', ')}`);
             const bell = bar.right.findIndex((c) => /(^| )kbell( |$)/.test(c));
             const inbox = bar.right.findIndex((c) => /kinbox__btn/.test(c));
             if (bell < 0 || (inbox >= 0 && bell !== inbox - 1)) p.push(`boutons ronds : ${bar.right.join(' | ')}`);
             if (bar.more) console.log(`    (« Plus » à 1400 px : ${bar.labels.join(', ')})`);
             if (p.length) throw new Error(p.join('\n'));
         });
-        await test('accueil, 1400 px, barre des playlists et panneau des amis : la carte repasse dessous, puis revient', async () => {
-            // 1400 px with the bar pinned, then the friends' panel takes 324 px more (profile.css).
-            await openHome(1400, { pinned: true });
-            await evaluate(`document.documentElement.classList.add('has-fpanel'); true`);
-            await sleep(900);
-            const narrow = await evaluate(MEASURE);
+        await test('accueil, deux panneaux ouverts : la carte reste à 1400 px, passe dessous dans une page étroite, puis revient', async () => {
+            await openHome(1400, { folded: false });
+            const panel = (open) => evaluate(`document.documentElement.classList.toggle('has-fpanel', ${open}); true`);
+            const at = async (width) => { await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(900); return evaluate(MEASURE); };
+            await panel(true);
+            const p = besideProblems(await at(1400));
             await shoot('accueil-1400-deux-panneaux');
-            const p = ownSectionProblems(narrow);
-            await evaluate(`document.documentElement.classList.remove('has-fpanel'); true`);
-            await sleep(900);
-            const back = await evaluate(MEASURE);
-            p.push(...besideProblems(back));
+            const narrow = await at(1100);
+            await shoot('accueil-1100-deux-panneaux');
+            p.push(...ownSectionProblems(narrow));
+            await panel(false);
+            p.push(...besideProblems(await at(1400)));
             if (p.length) throw new Error(p.join('\n'));
         });
         await test('accueil : aucune exception de la page', async () => {

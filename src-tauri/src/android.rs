@@ -160,7 +160,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     // Older downloads go: only the one being installed stays.
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let target = dir.join(format!("kaona-player-{}.apk", found.info.version));
+    let target = dir.join(format!("kaolu-player-{}.apk", found.info.version));
 
     let client = client()?;
     let mut resp = client.get(&found.url).send().await.map_err(|e| e.to_string())?;

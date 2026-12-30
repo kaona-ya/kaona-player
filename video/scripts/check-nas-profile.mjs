@@ -1,5 +1,5 @@
 // Le profil s'ouvre avec le Jellyfin du serveur des comptes, et avec lui seul (src/app/nas-profile.js) : le vrai client
-// Kaona ID, un serveur des comptes simulé qui répond dans l'ordre du vrai (l'identifiant du serveur, puis le jeton).
+// Kaolu Account, un serveur des comptes simulé qui répond dans l'ordre du vrai (l'identifiant du serveur, puis le jeton).
 // Serveurs, jetons et comptes inventés. Importé par check.mjs.
 
 import assert from 'node:assert/strict';
@@ -28,7 +28,7 @@ function setup({ nasId = 'Serveur-Maison', cut = () => false, ids = { [HOME.url]
         if (path === '/v1/auth/magic-link/verify') return answer(200, { token: 'session-mail', user: { id: 'u_mail', email: 'camille@example.org', handle: 'camille' }, expiresAt: 2 });
         if (path === '/v1/auth/logout') return answer(200, { ok: true });
         assert.equal(path, '/v1/auth/jellyfin');
-        if (body.serverId !== world.nasId) return answer(400, { error: "ce serveur Jellyfin n'est pas celui du NAS : seul le sien ouvre un Kaona ID" });
+        if (body.serverId !== world.nasId) return answer(400, { error: "ce serveur Jellyfin n'est pas celui du NAS : seul le sien ouvre un Kaolu Account" });
         if (body.token !== HOME.token) return answer(400, { error: 'Jellyfin refuse ce jeton : reconnecte ton serveur dans Kaona' });
         const jellyfin = { serverId: world.nasId, userId: 'jf1', name: 'Camille', admin: false };
         return auth

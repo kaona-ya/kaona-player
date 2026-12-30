@@ -10,7 +10,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.webkit.WebView
 
-// Kaona Player sur Google TV (docs/KAONA-PLAYER-TV.md, étape TV2) : le natif de Kaona Video (lecteur ExoPlayer,
+// Kaolu Player sur Google TV (docs/KAONA-PLAYER-TV.md, étape TV2) : le natif de Kaona Video (lecteur ExoPlayer,
 // Accueil Kaona, veille, LG, « toujours prêt ») dans l'appli de Kaona Music. Il n'y a qu'une activité, celle de
 // Kaona Music (fr.lucasmoreau.kaona.player.MainActivity) : elle appelle ces crochets aux mêmes moments que la
 // MainActivity de Kaona Video, et le reste du natif vidéo la voit sous son nom habituel (MainActivityLink.kt).

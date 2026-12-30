@@ -20,15 +20,15 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter};
 
 const NAME: &str = "org.mpris.MediaPlayer2.kaona";
-/// Kaona Player's own (linux.rs, is_player): with Kaona Music open beside it, each has its entry.
+/// Kaolu Player's own (linux.rs, is_player): with Kaona Music open beside it, each has its entry.
 const PLAYER_NAME: &str = "org.mpris.MediaPlayer2.kaonaplayer";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const ROOT: &str = "org.mpris.MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 /// The .deb's desktop file (src-tauri/linux/kaona.desktop, installed as Kaona.desktop).
 const DESKTOP_ENTRY: &str = "Kaona";
-/// Kaona Player's (src-tauri/linux/kaona-player.desktop, installed as « Kaona Player.desktop »).
-const PLAYER_DESKTOP_ENTRY: &str = "Kaona Player";
+/// Kaolu Player's (src-tauri/linux/kaolu-player.desktop, installed as « Kaolu Player.desktop »).
+const PLAYER_DESKTOP_ENTRY: &str = crate::brand::PLAYER;
 
 fn bus_name() -> &'static str {
     if crate::linux::is_player() { PLAYER_NAME } else { NAME }

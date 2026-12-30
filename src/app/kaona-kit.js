@@ -1,4 +1,4 @@
-// Kaona Kit 1.2.0 integration for Kaona Player (Desktop, iPhone WKWebView, Android, Google TV).
+// Kaona Kit 1.2.0 integration for Kaolu Player (Desktop, iPhone WKWebView, Android, Google TV).
 //
 // Strict rules arbitrated by Lucas (hand-over note 21 + ordres-s23/kaona-player.md):
 //   1. Interface sound volume capped at 0.5 max (important on Google TV / living-room TV).
@@ -114,7 +114,7 @@ export function playUiSound(id, opts = {}, deps = {}) {
     const api = deps.sons || sonsApi();
     if (!api || typeof api.jouer !== 'function') return false;
     // The kit's own jouer, before guardKitSounds wrapped it (never the wrapper: it calls back here).
-    const play = api[RAW_JOUER] || api.jouer.bind(api);
+    const play = deps.play || api[RAW_JOUER] || api.jouer.bind(api);
     if (typeof api.couper === 'function' && api.couper()) return false;
     const normId = String(id || '').trim().toLowerCase();
     const checkTv = typeof deps.isTv === 'function' ? deps.isTv : isAndroidTv;
@@ -133,6 +133,30 @@ export function playUiSound(id, opts = {}, deps = {}) {
 
 const RAW_JOUER = Symbol.for('kaona-player.rawJouer');
 
+/** The clicks of Kaolu Player: tabs and menus have their own sound in the collections. */
+const CLICK_TARGETS = {
+    'click-tab': '.nav__item, .tabbar__btn, .p-switch__seg, .p-rubrics__seg',
+    'click-menu': '.menu__item, .k-menu button, .asheet__item, .desk-menu__item, [role="menu"], [role^="menuitem"]',
+};
+
+/**
+ * The sounds of Kaolu Player and the user's own choices (KaonaSons.collections), on a computer with a mouse: the
+ * phone and Google TV keep the kit's sounds. Volume 100 is UI_SOUND_MAX_VOLUME: a choice only goes down from there.
+ */
+export function activateSoundCollections({ mobile = false, tv = isAndroidTv(), api = sonsApi(), finePointer = hasFinePointer() } = {}) {
+    if (mobile || tv || !finePointer || !api || typeof api.collections !== 'function') return false;
+    return !!api.collections('player', { volume: 100, clics: Object.keys(CLICK_TARGETS), cibles: CLICK_TARGETS });
+}
+
+function hasFinePointer() {
+    try { return !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; }
+}
+
+/** A sound of Kaolu Player ('add', 'like') when its collections are on; otherwise the kit's own (`true`). */
+export function ownSound(id, api = sonsApi()) {
+    return api && typeof api.collections === 'function' && api.collections() ? id : true;
+}
+
 /**
  * Rule 7: the kit calls KaonaSons.jouer itself (KaonaMotion.select: `hover` on an option, `click` on a
  * choice; a toast: `notify`). Those calls go through playUiSound too: silent while music or video plays,
@@ -143,6 +167,11 @@ export function guardKitSounds(api = sonsApi(), deps = {}) {
     const raw = api.jouer.bind(api);
     Object.defineProperty(api, RAW_JOUER, { value: raw, configurable: true });
     api.jouer = (id, opts) => playUiSound(id, opts, { ...deps, sons: api });
+    // The settings' « listen » buttons play through jouerBrut: the same rules.
+    if (typeof api.jouerBrut === 'function') {
+        const rawBrut = api.jouerBrut.bind(api);
+        api.jouerBrut = (id, opts) => playUiSound(id, opts, { ...deps, sons: api, play: rawBrut });
+    }
     return api;
 }
 
@@ -273,11 +302,12 @@ export function attachPlayerMotion(bar, player) {
 }
 
 /** One-time initialization called during boot in src/main.js. */
-export function initKaonaKit() {
+export function initKaonaKit({ mobile = false } = {}) {
     if (initialized) return;
     initialized = true;
     setUiSoundVolume(UI_SOUND_MAX_VOLUME);
     guardKitSounds();
+    activateSoundCollections({ mobile });
     // Google TV box is low-power: set data-perf="low" unless explicitly overridden
     if (typeof document !== 'undefined' && document.documentElement && isAndroidTv() && !document.documentElement.dataset.perf) {
         document.documentElement.dataset.perf = 'low';

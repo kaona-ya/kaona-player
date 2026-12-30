@@ -8,7 +8,7 @@ const SHOWN_PER_LANE = 15; // cards per lane (top 8 + 7 drawn from ranks 9 to 50
 const LANES = LANE_ORDER.filter((k) => k !== 'radio');
 
 /// The song a name stands for: his copy, SoundCloud's track, else its ghost.
-function idOfName(library, n) {
+export function idOfName(library, n) {
     if (n.own && library.getTrackSync(n.own)) return n.own;
     if (n.sc) return n.sc;
     const g = library.namedTrack ? library.namedTrack({ title: n.title, artist: n.artist }) : null;

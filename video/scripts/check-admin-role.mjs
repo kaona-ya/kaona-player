@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { adminOf, adminDecision, resolveAccountAdmin, createKaonaClient, VIDEO_ADMIN_KEY } from '../src/kaona-client/index.js';
+import { adminOf, adminDecision, resolveAccountAdmin, createKaonaClient, VIDEO_ADMIN_KEY, VIDEO_REQUEST_KEY } from '../src/kaona-client/index.js';
 
 assert.equal(adminOf({ isAdmin: true }), true);
 assert.equal(adminOf({ isAdmin: false, user: { isAdmin: true } }), false, 'la réponse du haut l’emporte');
@@ -58,6 +58,27 @@ const kaona = createKaonaClient({ db, baseUrl: 'https://api.test', fetchImpl });
 await kaona.load();
 assert.deepEqual(await kaona.accountRole(), { isAdmin: null }, 'une réponse sans isAdmin : rien de dit');
 assert.deepEqual(await kaona.accountRole(), { isAdmin: true });
+
+// « Demander » : seulement quand kaona-api l'ouvre à ce compte ; sa dernière réponse vaut quand il ne répond pas,
+// jamais pour un autre compte.
+{
+    const of = async (id, fetchImpl) => {
+        const c = createKaonaClient({ db: { settings: { get: async (k, d) => (k === 'kaona:session' ? { token: `t-${id}`, user: { id } } : d), set: async () => {} } }, baseUrl: 'https://api.test', fetchImpl });
+        await c.load();
+        await c.accountRole().catch(() => {});
+        return c;
+    };
+    const says = (body) => async () => ({ ok: true, status: 200, json: async () => body });
+    const down = async () => { throw new Error('hors ligne'); };
+    const kept = fakeStore();
+    assert.equal((await of('u1', says({ isAdmin: false }))).canRequest(kept), false, 'kaona-api ne le dit pas : non');
+    assert.equal((await of('u1', says({ isAdmin: false, canRequest: true }))).canRequest(kept), true);
+    assert.equal(kept.getItem(VIDEO_REQUEST_KEY), 'u1:1');
+    assert.equal((await of('u1', down)).canRequest(kept), true, 'injoignable : la réponse gardée');
+    assert.equal((await of('u1', says({ canRequest: false }))).canRequest(kept), false);
+    assert.equal((await of('u2', down)).canRequest(fakeStore({ [VIDEO_REQUEST_KEY]: 'u1:1' })), false, 'un autre compte : non');
+    assert.ok(fs.readFileSync(new URL('../src/app/app.js', import.meta.url), 'utf8').includes('const mayRequest = () => (isRealAdmin() || kaona.canRequest()) &&'), 'mayRequest');
+}
 
 // Les cinq endroits de l'appli qui disent qui est administrateur ne lisent que le rôle du compte : le vrai rôle
 // (isRealAdmin), « Lire sur la TV » (canPlayOnTv), la tuile « Mon ordinateur » de la box (syncTvAdmin), la pastille

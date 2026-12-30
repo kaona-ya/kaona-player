@@ -1,4 +1,4 @@
-// « À voir » dans Kaona Video (Lucas, 21 nov.) : la liste de son Kaona ID (kaona-api towatch.js), remplie depuis la
+// « À voir » dans Kaona Video (Lucas, 21 nov.) : la liste de son Kaolu Account (kaona-api towatch.js), remplie depuis la
 // carte d'un film reçu d'un ami (boîte des messages de Kaona Music), depuis une fiche (bouton « À voir ») ou en
 // gardant une carte de « À découvrir » (swipe-video.js). Elle a sa page (#/a-voir), une rangée sur l'accueil quand
 // elle n'est pas vide, et reste en tête de « Mes favoris » (Lucas, 25 nov. : il ne trouvait pas où allaient les films

@@ -195,7 +195,7 @@ final class KaonaAudio: NSObject {
         case "yield":
             setYield(msg["on"] as? Bool ?? false)
             return
-        // Kaona Player's sleep timer (sleep-shared.js): the time to stop at, or « at the end of this
+        // Kaolu Player's sleep timer (sleep-shared.js): the time to stop at, or « at the end of this
         // song », kept here because the page sleeps behind a locked screen (setSleep, below).
         case "sleep":
             setSleep(msg)
@@ -599,7 +599,7 @@ final class KaonaAudio: NSObject {
         if abs(player.volume - v) > 0.0005 { player.volume = v }
     }
 
-    // ----- the sleep timer (Kaona Player, sleep-shared.js) ----------------------------------
+    // ----- the sleep timer (Kaolu Player, sleep-shared.js) ----------------------------------
     // The page's own timer never comes behind a locked screen (the page sleeps while this plays): the
     // page says here when to stop (`at`, the wall clock's milliseconds, with the seconds of the fade
     // before it) or « at the end of this song » (`track`), and neither to cancel. The time is looked at
@@ -2505,9 +2505,9 @@ private typealias KaonaSceneConnectFn = @convention(c) (AnyObject, Selector, UIS
 final class KaonaEntry {
     static let shared = KaonaEntry()
     private static let prefix = "fr.lucasmoreau.kaona.player."
-    /// Kaona Player's URL scheme (project.yml, CFBundleURLSchemes).
-    static let scheme = "kaonaplayer"
-    /// The shell of Kaona Player shows its Music side; nothing in Kaona Music alone.
+    /// Kaolu Player's URL schemes (project.yml, CFBundleURLSchemes): its own and the older ones.
+    static let schemes: Set<String> = ["kaoluplayer", "kaoplayer", "kaonaplayer"]
+    /// The shell of Kaolu Player shows its Music side; nothing in Kaona Music alone.
     static let showMusic = "if (window.kaonaPlayer && typeof window.kaonaPlayer.setMode === 'function' && window.kaonaPlayer.mode !== 'music') window.kaonaPlayer.setMode('music');"
     private var originalOpen: IMP?
     private var originalShortcut: IMP?
@@ -2574,13 +2574,13 @@ final class KaonaEntry {
         return nil
     }
 
-    /// A link of ours: true when it was taken. kaonaplayer:// is Kaona Player's
-    /// scheme (project.yml); kaona:// is Kaona Music's, which iOS hands to that app.
+    /// A link of ours: true when it was taken. kaoluplayer://, kaoplayer:// and kaonaplayer:// are
+    /// Kaolu Player's (project.yml); kaona:// is Kaona Music's, which iOS hands to that app.
     func open(_ url: URL) -> Bool {
-        // A file of the Files app (« Ouvrir avec Kaona Player »): openFile, below.
+        // A file of the Files app (« Ouvrir avec Kaolu Player »): openFile, below.
         if url.isFileURL { return openFile(url) }
         let scheme = url.scheme?.lowercased() ?? ""
-        guard scheme == "kaona" || scheme == Self.scheme else { return false }
+        guard scheme == "kaona" || Self.schemes.contains(scheme) else { return false }
         if url.host == "ensemble" {
             kaonaLog("entrée : lien d’écoute à deux (\(scheme)://)")
             run("if (!(window.kaona.joinTogether && window.kaona.joinTogether(\(Self.quote(url.absoluteString))))) return 'err:lien d’écoute non reconnu par la page';", music: true)
@@ -2593,16 +2593,16 @@ final class KaonaEntry {
             run("if (!(window.kaona.openShared && window.kaona.openShared(\(Self.quote(code))))) return 'err:carte partagée non reconnue par la page';", music: true)
             return true
         }
-        // « Partager › Kaona Player » (KaonaShare): what was shared waits in the
+        // « Partager › Kaolu Player » (KaonaShare): what was shared waits in the
         // App Group, the link only brings the app to the front (ShareBridge.swift).
-        if scheme == Self.scheme, url.host == "share" {
+        if Self.schemes.contains(scheme), url.host == "share" {
             kaonaLog("entrée : partage")
             kaonaShareArrived()
             return true
         }
         // Back from the Spotify app after a wake (SpotifyBridge.swift): the app is
         // in front again, the page drives Spotify by the Web API.
-        if scheme == Self.scheme, url.host == "spotify-callback" {
+        if Self.schemes.contains(scheme), url.host == "spotify-callback" {
             kaonaLog("entrée : retour de Spotify")
             return true
         }
@@ -2639,7 +2639,7 @@ final class KaonaEntry {
     }
 
     // The page, once `window.kaona` is there; one script after the other.
-    // `music`: a link for the Music side. In Kaona Player the page is the shell
+    // `music`: a link for the Music side. In Kaolu Player the page is the shell
     // (player/shell.js) and `window.kaona` its Music frame's: Music is put on
     // screen first, whatever mode was shown (a cold start included: the shell is
     // there before its frame's `window.kaona`).
@@ -2678,7 +2678,7 @@ final class KaonaEntry {
     // ----- An audio file opened with the app (Files › Ouvrir avec, Partager) ----------
     // The file is copied into the app's temporary folder while iOS gives it (a file opened in
     // place is only readable between « start » and « stop »), then handed to the page with the
-    // place it came from, on the Music side of Kaona Player (src/app/opened-files.js).
+    // place it came from, on the Music side of Kaolu Player (src/app/opened-files.js).
     private static let openedDir = FileManager.default.temporaryDirectory.appendingPathComponent("opened", isDirectory: true)
     private static let audioExtensions: Set<String> = ["mp3", "flac", "wav", "m4a", "aac", "aiff", "aif", "ogg", "opus", "wma", "ape", "alac"]
     private var lastOpened: (path: String, at: Date)?
@@ -2729,7 +2729,7 @@ final class KaonaEntry {
 // object's. The page asks where the folders are today (`folders`), picks one (`folders-pick`;
 // with `key`, the folder picked takes the key of one that was lost) and gives one back
 // (`folders-remove`). Answers go to window.__kaonaFolders({ id, … }).
-// Kaona Video (Kaona Player) keeps its own folders here too, with `kind: "video"` in each
+// Kaona Video (Kaolu Player) keeps its own folders here too, with `kind: "video"` in each
 // command: a list of its own, never given to the music, answered through
 // window.__kaonaVideoFolders (player/shell-lib.js VIDEO_NAMES). A folder without kind is music's.
 

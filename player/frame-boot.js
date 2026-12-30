@@ -1,4 +1,4 @@
-// Kaona Player: the first script of each frame. scripts/build-player.mjs puts
+// Kaolu Player: the first script of each frame. scripts/build-player.mjs puts
 // it in the <head> of /music/index.html and /video/index.html, before the app's
 // module, as a classic script: it has run when the app asks for Tauri.
 //
@@ -16,7 +16,7 @@
 // Étape 2 & 3 inside the shell:
 //   - isolated per-frame hash history (back in Music never rewinds Video);
 //   - CSS animations paused & rAF throttled while the frame is out of sight;
-//   - in Video's #/settings, duplicate General blocks (Kaona ID, global theme,
+//   - in Video's #/settings, duplicate General blocks (Kaolu Account, global theme,
 //     and duplicate Jellyfin server form) point to General.
 (function () {
     'use strict';
@@ -266,7 +266,7 @@
             // Music's (its muted colour, 18 px), the profile's letter where Music has it.
             '.kp-brand-light { font-weight: 300; }',
             // The profile round the same in both modes (Lucas, 16 Nov.): Music's colours, not Kaona Video's
-            // theme accent, and the Kaona ID's avatar over the letter.
+            // theme accent, and the Kaolu Account's avatar over the letter.
             'html[data-kp-desk="1"] .kaona[data-nav] .nav-avatar__dot { position: relative; overflow: hidden; background: linear-gradient(135deg, #c4a8ff, #6d4cff); color: #0b0c10; }',
             '.nav-avatar__dot img.kp-avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }',
             '.kp-ost-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; }',
@@ -290,6 +290,26 @@
             'html[data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) { position: absolute; top: 112px; left: 26px; z-index: 3; margin: 0 !important; }',
             'html[data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) .btn { background: rgba(11, 12, 16, 0.5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }',
             'html[data-theme="light"][data-kp-desk="1"] .kaona__main .detail-back:has(+ .detail-hero) .btn { background: rgba(255,255,255,0.55); color: #1c1e24; }',
+            // Kaolu Player's sheet: the three rubrics as its other tabs, the same row in both frames.
+            '.kp-set-head--sheet.kp-set-head { justify-content: flex-start; margin: 14px 0 0; }',
+            '.kp-set-head--sheet > .kp-set-rubrics.kp-set-rubrics { display: flex; gap: 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }',
+            // Their words start under the title's, and the one shown has the line of the bar's tabs (sheet-bar.css .ks-ul).
+            '.kp-set-head--sheet > .kp-set-rubrics.kp-set-rubrics { position: relative; gap: 28px; }',
+            'html .kp-set-head--sheet > .kp-set-rubrics > button { height: 34px; padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--ks-muted); font-size: 14px; font-weight: 550; line-height: 34px; }',
+            'html .kp-set-head--sheet > .kp-set-rubrics > button:is(:hover, .is-on) { background: none; box-shadow: none; color: var(--ks-fg); }',
+            '.kp-set-head--sheet .ks-ul { top: 32px; }',
+            // Video's rubric laid over Music's Réglages (shell.js): only its cards show, on Music's page and under Music's bar.
+            // Its title and tabs, at the very same place, take over once the line has slid (`kp-laid-head`).
+            'html.kp-laid, html.kp-laid body, html.kp-laid #app, html.kp-laid .kaona { background: none !important; transition: none !important; }',
+            'html.kp-laid body::before, html.kp-laid body::after, html.kp-laid .kaona::before, html.kp-laid .kaona::after { content: none !important; }',
+            'html.kp-laid .kaona > .kaona__side { visibility: hidden; }',
+            'html.k-sheet.kp-laid:not(#_) .kaona[data-nav] > .kaona__main { margin-bottom: var(--kp-under, 8px); background: none; box-shadow: none; }',
+            // Unseen, but the tabs still take the click.
+            'html.kp-laid:not(.kp-laid-head) .kv-setpage :is(.page__head, .kp-set-head) { opacity: 0; }',
+            // One rubric's cards for the other's in a single frame: only the line slides (a page drawn again stays still too).
+            'html.kp-laid .kaona > .kaona__main.view-enter > * { animation: none !important; }',
+            'html.kp-under .page--sheet { visibility: hidden; }',
+            'html.kp-over .page--sheet > .kset { display: none; }',
             '.kp-general-note { margin: 8px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12.5px; color: var(--k-muted, rgba(243,244,248,0.72)); }',
             '.kp-general-btn { display: inline-flex; align-items: center; height: 32px; padding: 1px 13px 0; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }',
             'html[data-theme="light"] .kp-general-btn { border-color: rgba(20,24,34,0.1); background: rgba(255,255,255,0.55); color: #1c1e24; }',
@@ -349,7 +369,7 @@
         }
     } catch (e) { /* ignore */ }
 
-    // 3. Video #/settings deduplication: General owns Kaona ID, Jellyfin servers,
+    // 3. Video #/settings deduplication: General owns Kaolu Account, Jellyfin servers,
     //    language and global theme; Video keeps playback OSD, profiles, offline & local files.
     if (mode === 'video') {
         var isVidSettings = function () {
@@ -374,7 +394,7 @@
                 var panel = panels[i];
                 var titleEl = panel.querySelector('.card-panel__title');
                 var title = titleEl ? String(titleEl.textContent || '').trim() : '';
-                if (title === 'Kaona ID' || title === 'Kaona Video') {
+                if (title === 'Kaolu Account' || title === 'Compte Kaolu' || title === 'Kaona Video') {
                     panel.dataset.kpHidden = '1';
                     continue;
                 }
@@ -435,7 +455,7 @@
                         note.className = 'kp-general-note';
                         try { note.dataset.lang = String((up && up.kaonaPlayer && up.kaonaPlayer.language) || ''); } catch (e) { /* the shell is going */ }
                         var span = document.createElement('span');
-                        span.textContent = (strings && strings.sharedSourcesNote) || 'Kaona ID & Jellyfin are shared in General.';
+                        span.textContent = (strings && strings.sharedSourcesNote) || 'Kaolu Account & Jellyfin are shared in General.';
                         var btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = 'kp-general-btn';
@@ -481,7 +501,8 @@
             var head = raw.split(/[/?]/)[0];
             if (head !== 'settings' && head !== 'reglages') return null;
             if (mode === 'video') return 'video';
-            return /[?&]tab=general(&|$)/.test(raw) ? 'general' : 'music';
+            var tab = /[?&]tab=(general|video)(&|$)/.exec(raw);
+            return tab ? tab[1] : 'music';
         };
         var visibleTitle = function () {
             var all = document.querySelectorAll('.page__title');
@@ -492,12 +513,38 @@
         var shellLang = function () {
             try { return String((up && up.kaonaPlayer && up.kaonaPlayer.language) || ''); } catch (e) { return ''; }
         };
+        // The line under the rubric shown, as under the bar's tabs (sheet-bar.js sheetUnderline): it slides to the one chosen.
+        var slideRubric = function (group, still) {
+            var line = group.querySelector('.ks-ul');
+            var tab = group.querySelector('button.is-on');
+            if (!line || !tab || !tab.offsetWidth) return;
+            var left = tab.offsetLeft;
+            var same = line.dataset.left === String(left);
+            if (same && !still) return;
+            line.classList.toggle('is-still', !!still || !line.dataset.left);
+            line.classList.toggle('is-back', Number(line.dataset.left || 0) > left);
+            line.style.left = left + 'px';
+            line.style.right = (group.clientWidth - left - tab.offsetWidth) + 'px';
+            line.dataset.left = String(left);
+        };
+        var markRubric = function (row, rubric) {
+            var tabs = row.querySelectorAll('.kp-set-rubrics button');
+            for (var k = 0; k < tabs.length; k++) {
+                var on = ['general', 'music', 'video'][k] === rubric;
+                tabs[k].className = on ? 'is-on' : '';
+                tabs[k].setAttribute('aria-selected', String(on));
+            }
+            slideRubric(row.querySelector('.kp-set-rubrics'), false);
+        };
         var settingsHead = function (rubric) {
             var s = shellStrings() || {};
             var row = document.createElement('div');
             row.className = 'kp-set-head';
             row.dataset.rubric = rubric;
             row.dataset.lang = shellLang();
+            // The sheet: its own row (the page ends with « Signaler un bug », settings-sheet.js).
+            var sheet = document.documentElement.classList.contains('k-sheet');
+            if (sheet) row.classList.add('kp-set-head--sheet');
             var group = document.createElement('div');
             group.className = 'kp-set-rubrics';
             group.setAttribute('role', 'tablist');
@@ -510,17 +557,27 @@
                 if (r === rubric) b.className = 'is-on';
                 b.textContent = s[r] || ({ general: 'Général', music: 'Musique', video: 'Vidéo' })[r];
                 b.addEventListener('click', function () {
-                    if (r === settingsRubric()) return;
+                    // Laid over Music's page, « Vidéo » may be on its way out, or this frame just left under the click:
+                    // the rubric asked for comes (shell.js).
+                    var laid = document.documentElement.classList.contains('kp-laid');
+                    var here = !laid && !(up && up.kaonaPlayer && up.kaonaPlayer.mode !== mode);
+                    if (r === settingsRubric() && here) return;
                     // At once, while the other rubric is drawn (in the other frame, hidden till then: shell.js).
-                    var all = group.querySelectorAll('button');
-                    for (var k = 0; k < all.length; k++) {
-                        all[k].className = all[k] === b ? 'is-on' : '';
-                        all[k].setAttribute('aria-selected', String(all[k] === b));
-                    }
+                    if (!laid) markRubric(row, r);
                     try { if (up && up.kaonaPlayer && typeof up.kaonaPlayer.openSettings === 'function') up.kaonaPlayer.openSettings(r); } catch (e) { /* ignore */ }
                 });
                 group.appendChild(b);
             });
+            row.appendChild(group);
+            if (sheet) {
+                var line = document.createElement('i');
+                line.className = 'ks-ul is-still';
+                line.setAttribute('aria-hidden', 'true');
+                group.appendChild(line);
+                // Its first place, and again when the words change width (the font arrived).
+                if (typeof ResizeObserver === 'function') new ResizeObserver(function () { slideRubric(group, true); }).observe(group);
+                return row;
+            }
             var bug = document.createElement('button');
             bug.type = 'button';
             bug.className = 'kp-set-bug';
@@ -531,7 +588,6 @@
             bug.addEventListener('click', function () {
                 try { if (up && up.kaonaPlayer && typeof up.kaonaPlayer.openBugModal === 'function') up.kaonaPlayer.openBugModal(); } catch (e) { /* ignore */ }
             });
-            row.appendChild(group);
             row.appendChild(bug);
             return row;
         };
@@ -557,14 +613,25 @@
             var anchor = title ? (title.closest('.page__head') || title) : null;
             var lang = shellLang();
             for (var i = 0; i < rows.length; i++) {
-                if (anchor && rows[i].previousElementSibling === anchor && rows[i].dataset.rubric === rubric && rows[i].dataset.lang === lang) { anchor = null; continue; }
+                if (anchor && rows[i].previousElementSibling === anchor && rows[i].dataset.lang === lang) {
+                    if (rows[i].dataset.rubric === rubric) { anchor = null; continue; }
+                    // The sheet's page stays from one rubric to the next (app.js): the row too. It says the rubric drawn under it.
+                    var page = anchor.closest('.page--sheet');
+                    if (page) {
+                        markRubric(rows[i], rubric);
+                        rows[i].dataset.rubric = page.dataset.rubric || rubric;
+                        anchor = null;
+                        continue;
+                    }
+                }
                 rows[i].remove();
             }
             if (anchor) anchor.insertAdjacentElement('afterend', settingsHead(rubric));
             retitleVideoSettings(title);
         };
         var placeVideoSearchTab = function () {
-            if (mode !== 'video') return;
+            // The sheet's bar has its own search (sheet-bar.js).
+            if (mode !== 'video' || document.documentElement.classList.contains('k-sheet')) return;
             var bar = document.querySelector('.kaona[data-nav="barre"]');
             if (!bar) return;
             var tabs = bar.querySelector('.nav-tabs');
@@ -600,14 +667,14 @@
         var lightenVideoBrand = function () {
             if (mode !== 'video') return;
             var name = document.querySelector('.nav-brand__name');
-            if (!name || name.querySelector('.kp-brand-light') || String(name.textContent || '').trim() !== 'Kaona Player') return;
-            name.textContent = 'Kaona ';
+            if (!name || name.querySelector('.kp-brand-light') || String(name.textContent || '').trim() !== 'Kaolu Player') return;
+            name.textContent = 'Kaolu ';
             var light = document.createElement('span');
             light.className = 'kp-brand-light';
             light.textContent = 'Player';
             name.appendChild(light);
         };
-        // The Kaona ID's avatar chosen on Kaona OS (Music's settings-sync.js keeps it, same storage) in Kaona
+        // The Kaolu Account's avatar chosen on Kaolu Suite (Music's settings-sync.js keeps it, same storage) in Kaona
         // Video's profile round, as in Music's (Lucas, 16 Nov.); the letter stays under it.
         var paintVideoAvatar = function () {
             if (mode !== 'video') return;
@@ -628,7 +695,7 @@
             }
             img.src = url;
         };
-        // The profile round, as Music's (desk-layout.js): a click opens his Kaona Player profile, Music's
+        // The profile round, as Music's (desk-layout.js): a click opens his Kaolu Player profile, Music's
         // #/profile, Music coming on screen (Lucas, 20 Nov.: it opened Réglages › Général); signed out, that
         // page says how to sign in. A right click: Réglages › Général, as before (Kaona Video's own opened
         // Sources, the pill staying and moving: Lucas, 17 Nov.).
@@ -694,20 +761,18 @@
         // row says this frame's rubric again (seen in the bench: « Vidéo » still lit back in « Général »).
         window.addEventListener('kaona:mode', function () {
             var rows = document.querySelectorAll('.kp-set-head');
-            for (var i = 0; i < rows.length; i++) {
-                var tabs = rows[i].querySelectorAll('.kp-set-rubrics button');
-                for (var k = 0; k < tabs.length; k++) {
-                    var on = ['general', 'music', 'video'][k] === rows[i].dataset.rubric;
-                    tabs[k].className = on ? 'is-on' : '';
-                    tabs[k].setAttribute('aria-selected', String(on));
-                }
-            }
+            var now = settingsRubric();
+            for (var i = 0; i < rows.length; i++) markRubric(rows[i], (rows[i].closest('.page--sheet') && now) || rows[i].dataset.rubric);
         });
         var startDesk = function () {
             deskPass();
             if (typeof MutationObserver === 'function' && document.body) {
                 new MutationObserver(function () {
-                    try { retitleVideoSettings(); } catch (e) { /* the page changed under us */ }
+                    try {
+                        retitleVideoSettings();
+                        // Réglages drawn again without its rubrics: they are back before the screen shows it.
+                        if (settingsRubric() && !document.querySelector('.kp-set-head')) placeSettingsHead();
+                    } catch (e) { /* the page changed under us */ }
                     deskSoon();
                 }).observe(document.body, { childList: true, subtree: true });
             }

@@ -21,10 +21,10 @@ object ApkRules {
     incomingCerts: Set<String>,
   ): String? = when {
     incomingPackage == null -> "fichier de mise à jour illisible, rien n'est installé"
-    incomingPackage != appPackage -> "ce n'est pas Kaona Player, rien n'est installé"
+    incomingPackage != appPackage -> "ce n'est pas Kaolu Player, rien n'est installé"
     incomingVersion <= installedVersion -> "cette version n'est pas plus récente que celle installée"
     incomingCerts.isEmpty() || installedCerts.isEmpty() -> "certificats illisibles, rien n'est installé"
-    incomingCerts != installedCerts -> "signé par une autre clé que Kaona Player, rien n'est installé"
+    incomingCerts != installedCerts -> "signé par une autre clé que Kaolu Player, rien n'est installé"
     else -> null
   }
 }

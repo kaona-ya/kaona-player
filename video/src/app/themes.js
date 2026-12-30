@@ -3,7 +3,7 @@
 // exact same visual identity, 6 skins, 9 accent swatches, and 3-blob Living Cover ambient glow.
 
 export const THEMES = [
-    { id: 'default', label: 'Sombre (Kaona)' },
+    { id: 'default', label: 'Sombre (Kaolu)' },
     { id: 'light', label: 'Clair' },
     { id: 'oled', label: 'Noir OLED' },
     { id: 'warm', label: 'Ambre chaud' },

@@ -18,12 +18,12 @@ export default {
     // library.js › account services (SoundCloud, Spotify)
     'library.service.unknown': ['service inconnu : {kind}', 'unknown service: {kind}'],
     'library.service.timeout': ['{name} n\'a pas répondu à temps : relance « Connecter {name} »', '{name} didn\'t answer in time: try “Connect {name}” again'],
-    'library.service.notConfigured': ['{name} n\'est pas configuré sur le serveur Kaona', '{name} isn\'t set up on the Kaona server'],
+    'library.service.notConfigured': ['{name} n\'est pas configuré sur le serveur Kaolu', '{name} isn\'t set up on the Kaolu server'],
     'library.service.notLinked': ['{name} n\'est pas relié à ton compte : « Connecter {name} » d\'abord', '{name} isn\'t linked to your account: use “Connect {name}” first'],
 
     // library.js › a server's own playlists
-    'library.serverPlaylist.cantRename': ['ce serveur ne permet pas de renommer ses playlists depuis Kaona', "this server doesn't let Kaona rename its playlists"],
-    'library.serverPlaylist.cantDelete': ['ce serveur ne permet pas de supprimer ses playlists depuis Kaona', "this server doesn't let Kaona delete its playlists"],
+    'library.serverPlaylist.cantRename': ['ce serveur ne permet pas de renommer ses playlists depuis Kaolu', "this server doesn't let Kaolu rename its playlists"],
+    'library.serverPlaylist.cantDelete': ['ce serveur ne permet pas de supprimer ses playlists depuis Kaolu', "this server doesn't let Kaolu delete its playlists"],
     'library.serverPlaylist.theServer': ['Le serveur', 'The server'],
     'library.serverPlaylist.refusedRename': ['{server} refuse : ton compte n’a pas le droit de renommer cette playlist', "{server} refused: your account isn't allowed to rename this playlist"],
     'library.serverPlaylist.refusedDelete': ['{server} refuse : ton compte n’a pas le droit de supprimer cette playlist', "{server} refused: your account isn't allowed to delete this playlist"],
@@ -118,9 +118,9 @@ export default {
     'youtube.noKey': ['aucune clé API YouTube dans les Réglages', 'no YouTube API key in Settings'],
 
     // kaona-client/index.js › the Kaona server
-    'kaonaClient.serverDown': ['le serveur Kaona ne répond pas : {msg}', "the Kaona server isn't responding: {msg}"],
-    'kaonaClient.http': ['Kaona : HTTP {status}', 'Kaona: HTTP {status}'],
-    'kaonaClient.needSession': ['Connecte-toi à Kaona ID : SoundCloud passe par ton compte', 'Sign in to Kaona ID: SoundCloud goes through your account'],
+    'kaonaClient.serverDown': ['le serveur Kaolu ne répond pas : {msg}', "the Kaolu server isn't responding: {msg}"],
+    'kaonaClient.http': ['Kaolu : HTTP {status}', 'Kaolu: HTTP {status}'],
+    'kaonaClient.needSession': ['Connecte-toi avec Kaolu ID : SoundCloud passe par ton compte', 'Sign in with Kaolu ID: SoundCloud goes through your account'],
     'kaonaClient.invalidEmail': ['Adresse e-mail invalide', 'Invalid email address'],
     'kaonaClient.accountKept': ['connexion annulée, rien n’a changé sur cet appareil', 'sign-in cancelled, nothing changed on this device'],
     'kaonaClient.signInFirst': ['Connecte-toi d’abord sur cet appareil', 'Sign in on this device first'],
@@ -128,8 +128,8 @@ export default {
     'kaonaClient.signInRequired': ['connexion requise', 'sign-in required'],
     'kaonaClient.pairing.expired': ['code expiré : recommence depuis le nouvel appareil', 'code expired: start again from the new device'],
     'kaonaClient.pairing.unknown': ['code inconnu ou expiré', 'unknown or expired code'],
-    'kaonaClient.needServer': ['{service} demande un serveur Kaona (VITE_KAONA_API)', '{service} needs a Kaona server (VITE_KAONA_API)'],
-    'kaonaClient.youtubeNeedsServer': ['YouTube par le compte demande un serveur Kaona', 'YouTube through the account needs a Kaona server'],
+    'kaonaClient.needServer': ['{service} demande un serveur Kaolu (VITE_KAONA_API)', '{service} needs a Kaolu server (VITE_KAONA_API)'],
+    'kaonaClient.youtubeNeedsServer': ['YouTube par le compte demande un serveur Kaolu', 'YouTube through the account needs a Kaolu server'],
     'kaonaClient.deviceOffline': ["cet appareil n'est plus en ligne", 'this device is no longer online'],
     'kaonaClient.badQuickConnect': ['demande Quick Connect invalide', 'invalid Quick Connect request'],
     'kaonaClient.secretSetting': ["{key} n'a rien à faire sur le compte", "{key} doesn't belong on the account"],
@@ -139,7 +139,7 @@ export default {
     'kaonaClient.incompleteSource': ['source incomplète', 'incomplete source'],
 
     // hosts/host-tauri.js, hosts/host-web.js › local folders
-    'hostTauri.folders.androidDenied': ['Kaona n’a pas accès à la musique du téléphone : Réglages Android › Applications › Kaona Player › Autorisations › Musique et audio.', 'Kaona doesn’t have access to phone music: Android Settings › Apps › Kaona Player › Permissions › Music and audio.'],
+    'hostTauri.folders.androidDenied': ['Kaolu n’a pas accès à la musique du téléphone : Réglages Android › Applications › Kaolu Player › Autorisations › Musique et audio.', 'Kaolu doesn’t have access to phone music: Android Settings › Apps › Kaolu Player › Permissions › Music and audio.'],
     'hostTauri.folders.mobile': ["Les dossiers de l'appareil arrivent plus tard sur mobile ; ajoute un serveur de musique.", 'Device folders are coming later on mobile; add a music server instead.'],
     'hostTauri.folders.pickerTitle': ['Dossiers de musique', 'Music folders'],
     'hostTauri.openExternal.refused': ['adresse refusée : {url}', 'address refused: {url}'],
@@ -165,10 +165,10 @@ export default {
     'library.address.changedSince': ["Cette adresse a changé entre-temps : relis-la avant d’accepter", "This address has changed in the meantime: read it again before accepting"],
     // Local music on the iPhone: folders chosen in the Files app, a file opened from it
     // (host-tauri.js, library.js, views.js viewSources, opened-files.js).
-    'localMusic.note': ['Ajoute un dossier de l’app Fichiers (Sur mon iPhone, iCloud Drive…), ou dépose des fichiers audio dans Fichiers › Sur mon iPhone › Kaona Player.', 'Add a folder from the Files app (On My iPhone, iCloud Drive…), or drop audio files into Files › On My iPhone › Kaona Player.'],
+    'localMusic.note': ['Ajoute un dossier de l’app Fichiers (Sur mon iPhone, iCloud Drive…), ou dépose des fichiers audio dans Fichiers › Sur mon iPhone › Kaolu Player.', 'Add a folder from the Files app (On My iPhone, iCloud Drive…), or drop audio files into Files › On My iPhone › Kaolu Player.'],
     'localMusic.addFolder': ['+ Dossier de musique', '+ Music folder'],
-    'localMusic.docs': ['Dossier Kaona Player', 'Kaona Player folder'],
-    'localMusic.docsPlace': ['Fichiers › Sur mon iPhone › Kaona Player', 'Files › On My iPhone › Kaona Player'],
+    'localMusic.docs': ['Dossier Kaolu Player', 'Kaolu Player folder'],
+    'localMusic.docsPlace': ['Fichiers › Sur mon iPhone › Kaolu Player', 'Files › On My iPhone › Kaolu Player'],
     'localMusic.missing': ['Introuvable : iOS ne donne plus accès à ce dossier. Ses titres sont gardés.', 'Not found: iOS no longer gives access to this folder. Its songs are kept.'],
     'localMusic.relink': ['Choisir à nouveau', 'Choose again'],
     'localMusic.notDownloaded': ['iCloud : {n} fichier(s) pas encore sur l’iPhone. Télécharge-les dans Fichiers pour les écouter.', 'iCloud: {n} file(s) not on the iPhone yet. Download them in Files to play them.'],

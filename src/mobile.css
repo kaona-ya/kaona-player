@@ -497,6 +497,7 @@ html, body { overscroll-behavior: none; }
 @media (max-width: 1000px) {
     #player-bar .k-devices { display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: none; color: rgba(255, 255, 255, 0.72); cursor: pointer; }
     .k-devices svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    html[data-theme="light"] #player-bar .k-devices:not(.is-remote) { color: var(--k-muted); }
     #player-bar .k-devices.is-remote, .k-devices.is-remote { color: #b58cff; }
     /* One line: the fallback's « lu depuis … » pill moves to « en cours ». */
     .mp-bar .k-via, .mp-bar .k-reco { display: none; }
@@ -851,22 +852,37 @@ img.is-fading { opacity: 0; }
 .missing__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .missing__txt small { color: var(--k-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ----- Mixes of the day (views.js mixCard, radio.js) ----- */
-.art--mix { aspect-ratio: 1; border-radius: 8px; display: flex; align-items: flex-end; padding: 10px; font: 800 17px/1.1 var(--k-font); color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
-.art--mix-mix { background: radial-gradient(circle at 30% 25%, #ff9ad5, transparent 55%), radial-gradient(circle at 80% 80%, #7b5cff, transparent 60%), #3a1f5c; }
-.art--mix-top { background: radial-gradient(circle at 25% 30%, #ffd27a, transparent 55%), radial-gradient(circle at 80% 75%, #ff6b6b, transparent 60%), #4a1d1d; }
-.art--mix-new { background: radial-gradient(circle at 30% 25%, #b9ff8a, transparent 55%), radial-gradient(circle at 75% 80%, #ff8ad8, transparent 60%), #2a1d3f; }
-.art--mix-discover { background: radial-gradient(circle at 70% 30%, #8fe8ff, transparent 55%), radial-gradient(circle at 20% 85%, #3bd6a0, transparent 60%), #123a3f; }
-.art--mix-hour { background: radial-gradient(circle at 25% 20%, #ffb86b, transparent 55%), radial-gradient(circle at 80% 85%, #5b6cff, transparent 60%), #1f2a5c; }
-/* The genre mixes of « Pour toi » (genre-mixes.js genreArt): eight colour pairs, a family keeps its own. */
-.art--mix-genre-0 { background: radial-gradient(circle at 28% 24%, #ffc2e2, transparent 55%), radial-gradient(circle at 78% 82%, #8a7bff, transparent 60%), #2b2350; }
-.art--mix-genre-1 { background: radial-gradient(circle at 70% 26%, #ff9f6b, transparent 55%), radial-gradient(circle at 22% 84%, #d9466f, transparent 60%), #3d1c2a; }
-.art--mix-genre-2 { background: radial-gradient(circle at 30% 28%, #9fe7ff, transparent 55%), radial-gradient(circle at 80% 80%, #3a6bd6, transparent 60%), #10223f; }
-.art--mix-genre-3 { background: radial-gradient(circle at 26% 22%, #7dffcf, transparent 55%), radial-gradient(circle at 80% 84%, #2a8cff, transparent 60%), #0f2b3a; }
-.art--mix-genre-4 { background: radial-gradient(circle at 72% 24%, #e6ff7a, transparent 55%), radial-gradient(circle at 20% 82%, #27b36b, transparent 60%), #16301f; }
-.art--mix-genre-5 { background: radial-gradient(circle at 30% 26%, #ff6b8a, transparent 55%), radial-gradient(circle at 78% 80%, #ffb340, transparent 60%), #3f1622; }
-.art--mix-genre-6 { background: radial-gradient(circle at 26% 24%, #ffe08a, transparent 55%), radial-gradient(circle at 80% 82%, #b05cff, transparent 60%), #2e1a45; }
-.art--mix-genre-7 { background: radial-gradient(circle at 70% 28%, #c9d1ff, transparent 55%), radial-gradient(circle at 24% 84%, #5f6b8a, transparent 60%), #1c2030; }
+/* ----- Mixes (mix-art.js): three sleeves in a fan, on a tile of the mix's colour ----- */
+:is(.mix-art--mix, .hero-card__bg--mix) { --mx: #8f7bff; }
+:is(.mix-art--top, .hero-card__bg--top) { --mx: #e39a5b; }
+:is(.mix-art--new, .hero-card__bg--new) { --mx: #7fcf8a; }
+:is(.mix-art--discover, .hero-card__bg--discover) { --mx: #4fb9c9; }
+:is(.mix-art--hour, .hero-card__bg--hour) { --mx: #6f8fe8; }
+:is(.mix-art--radio, .hero-card__bg--radio) { --mx: #a98be0; }
+:is(.mix-art--genre-0, .hero-card__bg--genre-0) { --mx: #c08be6; }
+:is(.mix-art--genre-1, .hero-card__bg--genre-1) { --mx: #e0785f; }
+:is(.mix-art--genre-2, .hero-card__bg--genre-2) { --mx: #5d9be0; }
+:is(.mix-art--genre-3, .hero-card__bg--genre-3) { --mx: #46bfa0; }
+:is(.mix-art--genre-4, .hero-card__bg--genre-4) { --mx: #a9c25a; }
+:is(.mix-art--genre-5, .hero-card__bg--genre-5) { --mx: #d96a86; }
+:is(.mix-art--genre-6, .hero-card__bg--genre-6) { --mx: #d9b04f; }
+:is(.mix-art--genre-7, .hero-card__bg--genre-7) { --mx: #8e9ab8; }
+:is(.mix-art, .hero-card__bg[class*="hero-card__bg--"]) { --mx-ink: #101018; background: linear-gradient(168deg, color-mix(in srgb, var(--mx, #8f7bff) 40%, var(--mx-ink)), color-mix(in srgb, var(--mx, #8f7bff) 13%, var(--mx-ink)) 78%); }
+.mix-art { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.mix-art__in { position: absolute; inset: 0; }
+/* `--fan-x`: how far the sleeves behind come out, `--fan-r`: how much they lean. */
+.mix-art__s { --fan-x: 38%; --fan-r: 7deg; position: absolute; top: 50%; left: 50%; width: 49%; aspect-ratio: 1; overflow: hidden; border-radius: 6%; background: color-mix(in srgb, var(--mx, #8f7bff) 52%, var(--mx-ink)); box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .12); transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+.mix-art__s--left { transform: translate(calc(-50% - var(--fan-x)), -50%) rotate(calc(-1 * var(--fan-r))); }
+.mix-art__s--right { transform: translate(calc(-50% + var(--fan-x)), -50%) rotate(var(--fan-r)); }
+.mix-art__s--front { width: 62%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--mx, #8f7bff) 74%, var(--mx-ink)); }
+.mix-art__s > .mix-art__img { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; object-fit: cover; }
+/* On a poster that has its own colour: the sleeves alone. */
+.mix-art--bare.mix-art--bare { background: none; overflow: visible; }
+@media (hover: hover) { .card--mix:hover .mix-art__s:not(.mix-art__s--front) { --fan-x: 45%; --fan-r: 10deg; } }
+@media (prefers-reduced-motion: reduce) { .mix-art__s { transition: none; } }
+html.kaona-calm .mix-art__s { transition: none; }
+html[data-theme="light"] :is(.mix-art, .hero-card__bg[class*="hero-card__bg--"]) { background: linear-gradient(168deg, color-mix(in srgb, var(--mx, #8f7bff) 34%, #fff), color-mix(in srgb, var(--mx, #8f7bff) 60%, #fff)); }
+html[data-theme="light"] .mix-art--bare.mix-art--bare { background: none; }
 
 /* ----- No outline on a tap (the keyboard keeps its focus ring) ----- */
 .card:focus:not(:focus-visible), .tile:focus:not(:focus-visible), .shelf:focus:not(:focus-visible),
@@ -892,11 +908,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .photo-pick__item { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--k-panel-2); aspect-ratio: 1; }
 .photo-pick__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-pick__item span { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 10px; }
-.art--mix { position: relative; overflow: hidden; }
-.art--mix__grid { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-.art--mix__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.art--mix.has-covers::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent 55%); }
-.art--mix > span { position: relative; z-index: 1; }
 
 /* ----- A card's text whole (two lines), no outline on a tap anywhere ----- */
 .card--mix .card__sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -925,7 +936,7 @@ button:focus:not(:focus-visible) { outline: none; }
     .card:hover { border-color: transparent; background: var(--k-panel); }
     .grid--carousel > .card:hover, .grid--cols > .card:hover { background: none; }
 }
-.page--mix .hero__art.art--mix { width: min(62vw, 260px); height: min(62vw, 260px); align-self: center; }
+.page--mix .hero__art.mix-art { width: min(62vw, 260px); height: min(62vw, 260px); align-self: center; }
 .mix__count { margin-left: 4px; font-size: 13px; }
 
 /* ----- Swipe far left to hide (library-playlists-ui.js swipeToHide) ----- */
@@ -1244,7 +1255,7 @@ html[data-theme="warm"] .k-rnp { background: #13100d; }
         pointer-events: none;
     }
     .kaona__top.is-bare > * { pointer-events: auto; }
-    /* His avatar (app.js profileAvatar): at the left, at the height of Kaona Player's « Musique | Vidéo » pill
+    /* His avatar (app.js profileAvatar): at the left, at the height of Kaolu Player's « Musique | Vidéo » pill
        (player/shell.css .p-switch: 6 px under the clock), a glass round. */
     .top-avatar {
         position: absolute; left: calc(16px + var(--k-sa-left, env(safe-area-inset-left))); top: calc(6px + var(--k-sa-top, env(safe-area-inset-top)));
@@ -1482,14 +1493,14 @@ html[data-theme="warm"] .k-rnp { background: #13100d; }
     .kaona__top.is-bare ~ .kaona__main > .ptr .ptr__spin { box-sizing: content-box; background: rgba(20, 20, 28, 0.6) padding-box; box-shadow: 0 0 0 7px rgba(20, 20, 28, 0.6), 0 6px 18px rgba(0, 0, 0, 0.3); }
 }
 
-/* Native iOS Liquid Glass UITabBar (KaonaBridge.m) + Kaona Player unified Settings bar.
+/* Native iOS Liquid Glass UITabBar (KaonaBridge.m) + Kaolu Player unified Settings bar.
    --k-tabs-room: what the native bar covers. The height it reports, never less than a tab bar's own (49 px over the
    safe area): a report of 0, or one from before the safe area was known, put the player bar behind it.
    --k-mini-h: the player bar's own height, taller under a Spotify song's logo (mobile.js measureMini). */
 html.has-native-tabbar {
     --k-tabs-room: max(var(--native-tabbar-h, 83px), calc(49px + var(--k-sa-bottom, env(safe-area-inset-bottom, 0px))));
 }
-/* A wide tablet: the side panel and the page start under the system's bar (the clock); in Réglages inside Kaona Player,
+/* A wide tablet: the side panel and the page start under the system's bar (the clock); in Réglages inside Kaolu Player,
    under the shell's rubrics too (player/shell.css, .p-settings-bar: 52 px under the clock). Nothing moves on a computer:
    no such bar there (0), and its layouts (data-desk-layout) are left out of the second rule. */
 @media (min-width: 861px) {
@@ -1515,7 +1526,7 @@ html.has-native-tabbar {
 /* A notice is read over the « now playing » screen too, under its header on a phone, and lets the taps through. */
 .toast { z-index: 9700; }
 .toast:not(.toast--act) { pointer-events: none; }
-/* The update banner (updates.js) on a phone inside Kaona Player: under the shell's « Musique | Vidéo » (player/shell.css:
+/* The update banner (updates.js) on a phone inside Kaolu Player: under the shell's « Musique | Vidéo » (player/shell.css:
    6 px under the clock, 40 px high), which covered its buttons. No room beside the words: the two buttons go under them,
    together. */
 html[data-in-player='1']:not([data-desk-layout]):not(.is-tv) .update-banner {
@@ -1600,7 +1611,7 @@ html .mp-npfs.np-phone.is-on ~ .toast { top: calc(var(--k-sa-top, env(safe-area-
 @media (prefers-reduced-motion: reduce) {
     .mp-npfs.np-phone .npfs__art, .mp-npfs.np-phone.np-paused .npfs__art { transition: none; }
 }
-/* Touch targets of the 17 Nov. additions (Kaona Player Windows): Suivre, its bell, Noter cet album, at a finger's size. */
+/* Touch targets of the 17 Nov. additions (Kaolu Player Windows): Suivre, its bell, Noter cet album, at a finger's size. */
 @media (max-width: 860px) {
     .settings__profile { width: 100%; margin: 4px 0 10px; min-height: 44px; }
     .artist-follow { min-height: 40px; }

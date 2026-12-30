@@ -1211,7 +1211,7 @@ export function createJellyfinClient({
         const directors = people.filter((p) => p.Type === 'Director').map((p) => p.Name);
         // Les acteurs (l'écran de pause du lecteur : « Avec … »).
         const cast = people.filter((p) => p.Type === 'Actor' || p.Type === 'GuestStar').slice(0, 10).map((p) => p.Name);
-        // Les compositeurs (Kaona Player : « La bande originale » de la fiche, cross.js).
+        // Les compositeurs (Kaolu Player : « La bande originale » de la fiche, cross.js).
         const composers = people.filter((p) => p.Type === 'Composer').map((p) => p.Name);
         const genres = Array.isArray(item.Genres) ? item.Genres : [];
         const tags = Array.isArray(item.Tags) ? item.Tags : [];
@@ -1527,7 +1527,7 @@ export function createJellyfinClient({
         },
 
         /**
-         * Kaona Player, recommandations croisées (cross.js) : ce que le serveur a autour d'un nom, celui
+         * Kaolu Player, recommandations croisées (cross.js) : ce que le serveur a autour d'un nom, celui
          * d'un artiste de la musique. Deux listes légères, sans adresse de flux ni clé : `credited`, les
          * titres où une personne de ce nom est créditée (avec leur distribution), et `named`, ceux que la
          * recherche par titre rend. `sameName(nom)` dit si une personne du serveur est bien cet artiste.
@@ -1668,7 +1668,7 @@ export function createJellyfinClient({
                     const ps = s.PlayState || {};
                     return {
                         sessionId: s.Id,
-                        name: s.DeviceName || 'Kaona',
+                        name: s.DeviceName || 'Kaolu',
                         controllable: !!s.SupportsRemoteControl,
                         item: {
                             rawId: it.Id,

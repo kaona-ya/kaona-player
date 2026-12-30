@@ -88,7 +88,7 @@ export function starsLabel(r) {
 export const ratingText = (r) => (Number(r) > 0 ? String(Number(r)).replace('.', ',') : '');
 
 // D'où le film vient dans le journal : « Letterboxd · vu sur le lecteur réseau ».
-const SOURCE_WORDS = { letterboxd: 'Letterboxd', kaona: 'marqué dans Kaona', jellyfin: 'vu sur Kaona' };
+const SOURCE_WORDS = { letterboxd: 'Letterboxd', kaona: 'marqué dans Kaolu', jellyfin: 'vu sur Kaolu' };
 export const sourcesLabel = (sources = []) => sources.map((s) => SOURCE_WORDS[s] || s).join(' · ');
 
 // L'en-tête : « 312 films · 250 notés (moyenne 3,6) · 14 aimés ».
