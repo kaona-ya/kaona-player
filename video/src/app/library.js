@@ -4,8 +4,8 @@
 // inspectMediaStreams, as in the player: same labels, same colours.
 
 import { inspectMediaStreams } from '../sources/jellyfin.js';
-import { langKey, langShort, langName } from './profile.js';
-import { L, dateLocale, getLang } from './i18n.js';
+import { langKey, langShort, langName, langInText } from './profile.js';
+import { L, dateLocale } from './i18n.js';
 import { fmtBytes, fmtRuntime } from './dom.js';
 
 const CHANNELS = { 1: '1.0', 2: '2.0', 3: '2.1', 6: '5.1', 7: '6.1', 8: '7.1' };
@@ -218,15 +218,8 @@ const TASK_STATES = {
 };
 export const taskStateLabel = (state) => TASK_STATES[state] ? L(TASK_STATES[state]) : String(state || '');
 
-// Le nom de la langue dans la phrase : en français, celui de profile.js ; ailleurs, celui du système.
-const inLang = (code) => {
-    const name = langName(code);
-    if (getLang() === 'fr') return name.toLowerCase();
-    const short = langShort(code);
-    return short === '?' ? L(name) : new Intl.DisplayNames([dateLocale()], { type: 'language' }).of(short.toLowerCase());
-};
 export const taskWhat = (t = {}) =>
-    t.kind === 'sous-titres' ? L('sous-titres en {langue}', { langue: inLang(t.lang) }) : t.lang ? L('version avec l’audio en {langue}', { langue: inLang(t.lang) }) : L('nouvelle version');
+    t.kind === 'sous-titres' ? L('sous-titres en {langue}', { langue: langInText(t.lang) }) : t.lang ? L('version avec l’audio en {langue}', { langue: langInText(t.lang) }) : L('nouvelle version');
 
 export function taskLine(t = {}) {
     const progress = t.state === 'telechargement' || t.state === 'bloquee' ? ` ${t.progress} %` : '';
@@ -235,11 +228,11 @@ export function taskLine(t = {}) {
 
 export function taskNoticeText(t = {}) {
     if (t.state === 'echec') return L('Échec : {e}.', { e: t.message || L('la tâche n’a pas abouti') });
-    if (t.kind === 'sous-titres') return L('Les sous-titres en {langue} sont prêts.', { langue: inLang(t.lang) });
+    if (t.kind === 'sous-titres') return L('Les sous-titres en {langue} sont prêts.', { langue: langInText(t.lang) });
     if (!t.lang) return L('La nouvelle version est prête.');
     return /^attention/.test(t.message || '')
-        ? L('La nouvelle version est prête, mais sans piste audio en {langue}.', { langue: inLang(t.lang) })
-        : L('La version avec l’audio en {langue} est prête.', { langue: inLang(t.lang) });
+        ? L('La nouvelle version est prête, mais sans piste audio en {langue}.', { langue: langInText(t.lang) })
+        : L('La version avec l’audio en {langue} est prête.', { langue: langInText(t.lang) });
 }
 
 export const bitrateLabel = (bps) => (Number(bps) > 0 ? `${Math.round(Number(bps) / 1e6)} Mb/s` : '');

@@ -2,6 +2,8 @@
 // /v1/me/profile-prefs): its preferences, applied when a playback starts and
 // nobody chose a track by hand.
 
+import { L, dateLocale, getLang } from './i18n.js';
+
 // Jellyfin writes languages in ISO 639-2 (B or T); a file may also carry the
 // two-letter code. Each group maps to its first code.
 const SYNONYMS = [
@@ -37,12 +39,38 @@ const NAMES = [
     ['nor', 'Norvégien', 'norwegian'], ['fin', 'Finnois', 'finnish'], ['tur', 'Turc', 'turkish'], ['heb', 'Hébreu', 'hebrew'],
 ];
 
-// A language's French name (« Français »); its short code when it has none here.
-export const langName = (code) => {
+// A language's French name (« Français »); its short code when it has none here. Icon packs match on it.
+export const langNameFr = (code) => {
     const n = NAMES.find((x) => x[0] === langKey(code));
     if (n) return n[1];
     const short = langShort(code);
     return short === '?' ? 'Langue inconnue' : short;
+};
+
+// The system's name for a language, in the interface's language; '' when it has none.
+export const systemLangName = (tag) => {
+    try {
+        const name = new Intl.DisplayNames([dateLocale()], { type: 'language', languageDisplay: 'standard', fallback: 'none' }).of(tag);
+        return name || '';
+    } catch {
+        return ''; // not a language tag, or a browser without Intl.DisplayNames
+    }
+};
+export const capital = (text) => text.charAt(0).toLocaleUpperCase(dateLocale()) + text.slice(1);
+
+// A language's name in the interface's language, as a label (« Français », « French », « Французский »).
+export const langName = (code) => {
+    const fr = langNameFr(code);
+    if (getLang() === 'fr') return fr;
+    const said = L(fr);
+    if (said !== fr || langShort(code) === '?') return said;
+    return capital(systemLangName(langShort(code).toLowerCase())) || fr;
+};
+
+// The same name inside a sentence, with the capital its language wants: « anglais », « английский », « Englisch ».
+export const langInText = (code) => {
+    if (getLang() === 'fr' || langShort(code) === '?') return langName(code).toLowerCase();
+    return systemLangName(langShort(code).toLowerCase()) || langName(code);
 };
 
 // The language a title names and nothing else (« English », « Français », « fre »), else ''.
@@ -52,14 +80,14 @@ export const langOfName = (text) => {
     return n ? n[0] : CANON.get(t) || '';
 };
 
-// A track as the player lists it: its language in French, then its own title when that says
+// A track as the player lists it: its language, then its own title when that says
 // more (« VFF », « Commentaire du réalisateur ») than the language, or Jellyfin's long
 // « French - Dolby Digital - 5.1 - Default ».
 export function trackName({ lang = '', title = '', forced = false } = {}) {
     const own = String(title || '').trim();
     const known = langKey(lang) && langKey(lang) !== 'und' ? lang : langOfName(own) || lang;
     const extra = own && !own.includes(' - ') && !langOfName(own) ? own : '';
-    return [langName(known), extra, forced ? 'forcés' : ''].filter(Boolean).join(' · ');
+    return [langName(known), extra, forced ? L('forcés') : ''].filter(Boolean).join(' · ');
 }
 
 export const DEFAULT_PROFILE_PREFS = {

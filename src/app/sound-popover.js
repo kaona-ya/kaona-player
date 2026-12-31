@@ -12,6 +12,18 @@ if (typeof document !== 'undefined') import('./sound-popover.css').catch(() => {
 
 const SLIDERS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 4v7M6 16v4M12 4v3M12 12v8M18 4v9M18 18v2"/><circle cx="6" cy="13.5" r="2.3"/><circle cx="12" cy="9.5" r="2.3"/><circle cx="18" cy="15.5" r="2.3"/></svg>';
 
+const eqIn = (audioOut) => !!(audioOut && audioOut.supports && audioOut.supports.eq);
+const fxIn = (fx) => !!(fx && fx.supported);
+
+/** What this device has of the two, in words: « Égaliseur · Vitesse et effets »; '' when it has neither. */
+export const soundTitle = (audioOut, fx) => [eqIn(audioOut) ? tr('eqPopover.title') : '', fxIn(fx) ? tr('fxView.title') : ''].filter(Boolean).join(' · ');
+
+/** The equalizer over the speed and its effects, for the bar's window and a phone's sheet (mobile.js soundSheet). */
+export const soundPanels = ({ audioOut, fx, toast, ask = null, isPlaying = () => false }) => [
+    eqIn(audioOut) ? audioOutputSection({ audioOut, toast, ask, popup: true }) : null,
+    fxIn(fx) ? speedPanel({ fx, isPlaying }) : null,
+].filter(Boolean);
+
 export function setupSoundPopover({ bar, getAudioOut, getFx, toast, isPlaying = () => false, ask = null }) {
     if (!bar) return { refresh: () => {}, destroy: () => {} };
     let btn = null;
@@ -19,9 +31,9 @@ export function setupSoundPopover({ bar, getAudioOut, getFx, toast, isPlaying = 
     let off = null;
     let offEq = null;
 
-    const eqOk = () => { const a = getAudioOut(); return !!(a && a.supports && a.supports.eq); };
-    const title = () => [eqOk() ? tr('eqPopover.title') : '', fxOk() ? tr('fxView.title') : ''].filter(Boolean).join(' · ');
-    const fxOk = () => { const fx = getFx(); return !!(fx && fx.supported); };
+    const eqOk = () => eqIn(getAudioOut());
+    const fxOk = () => fxIn(getFx());
+    const title = () => soundTitle(getAudioOut(), getFx());
 
     function close() {
         if (!panel) return;
@@ -38,8 +50,7 @@ export function setupSoundPopover({ bar, getAudioOut, getFx, toast, isPlaying = 
         if (!eqOk() && !fxOk()) { toast(tr('eqPopover.unavailable')); return; }
         close();
         panel = h('div', { class: 'k-devmenu k-soundpop', role: 'dialog', 'aria-label': title() },
-            eqOk() ? audioOutputSection({ audioOut: getAudioOut(), toast, ask, popup: true }) : null,
-            fxOk() ? speedPanel({ fx: getFx(), isPlaying }) : null);
+            ...soundPanels({ audioOut: getAudioOut(), fx: getFx(), toast, ask, isPlaying }));
         document.body.append(panel);
         const r = btn.getBoundingClientRect();
         const top = Math.min(r.top, bar.getBoundingClientRect().top);

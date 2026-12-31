@@ -172,7 +172,7 @@ export function toWatchSection({ kaona, go, page = false }) {
         sec.replaceChildren();
         if (!shown.length) {
             sec.hidden = !page;
-            if (page) sec.append(el('p', 'lib-dim', items === null ? L('Lecture de la liste impossible pour l’instant.') : L('Rien pour l’instant. Gardez des films dans « À découvrir » sur l’accueil (glisser à droite), ou touchez « + À voir » sur une fiche : ils arrivent ici.')));
+            if (page) sec.append(el('p', 'lib-dim', items === null ? L('Lecture de la liste impossible pour l’instant.') : L('Rien pour l’instant. Garde des films dans « À découvrir » sur l’accueil (glisser à droite), ou touche « + À voir » sur une fiche : ils arrivent ici.')));
             return;
         }
         sec.hidden = false;

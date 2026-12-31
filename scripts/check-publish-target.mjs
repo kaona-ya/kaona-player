@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage, signingKeyVarsIn, withoutPublishSecrets, dropPublishSecrets, buildKeyMessage, channelToken, SIGNING_KEY_VARS } from './publish-target.mjs';
+import { publishTarget, checkAdminUrl, describeTarget, ensureReachable, putUpdate, envValue, loadUpdaterKey, missingTokenMessage, missingKeyMessage, signingKeyVarsIn, withoutPublishSecrets, dropPublishSecrets, buildKeyMessage, channelToken, SIGNING_KEY_VARS, updateBases, onlineFileProblem } from './publish-target.mjs';
 import { signedVersion, signedVersionProblem } from './signed-version.mjs';
 import { openPrivateKey, signUpdate, signatureProblem, updateSignature } from './update-signature.mjs';
 import { releaseKey, signedApk } from './android-sign.mjs';
@@ -299,6 +299,32 @@ export async function publishTargetTests(test) {
         await putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async (u, o) => { seen.push([u, o.method, o.redirect, o.headers.Authorization]); return { ok: true, text: async () => 'ok' }; } });
         assert.deepEqual(seen, [[ADMIN + '/v1/updates/player/manifest', 'PUT', 'error', 'Bearer p']]);
         await assert.rejects(() => putUpdate(t, '/v1/updates/player/manifest', '{}', 'application/json', { fetchImpl: async () => ({ ok: false, status: 403, text: async () => 'refusé' }) }), /HTTP 403 refusé/);
+    });
+
+    await test('publication Android : une version qui refuserait les fichiers en ligne ne part pas', async () => {
+        const files = 'https://files.kaona.test';
+        assert.deepEqual(updateBases({ KAONA_API: PUBLIC_API + '/', KAONA_UPDATE_FILES_URL: files }), [PUBLIC_API, files]);
+        assert.deepEqual(updateBases({ KAONA_API: PUBLIC_API, KAONA_UPDATE_FILES_URL: PUBLIC_API }), [PUBLIC_API], 'un serveur à un seul nom');
+        assert.throws(() => updateBases({ KAONA_API: PUBLIC_API }), /KAONA_UPDATE_FILES_URL absent/);
+        assert.throws(() => updateBases({ KAONA_UPDATE_FILES_URL: files }), /KAONA_API absent/);
+        assert.throws(() => updateBases({ KAONA_API: PUBLIC_API, KAONA_UPDATE_FILES_URL: 'files' }), /KAONA_UPDATE_FILES_URL/);
+        for (const bad of ['http://127.0.0.1:8080', 'https://files.kaona.test:8443']) assert.throws(() => updateBases({ KAONA_API: PUBLIC_API, KAONA_UPDATE_FILES_URL: bad }), /sans port ni chemin/, bad);
+        const asked = [];
+        const online = (status, url) => ({ fetchImpl: async (u) => { asked.push(u); return { status, json: async () => ({ url }) }; } });
+        const at = files + '/v1/updates/files/a.apk';
+        assert.equal(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API, files], online(200, at)), '');
+        assert.deepEqual(asked, [PUBLIC_API + '/v1/updates/android/aarch64/0.0.0']);
+        assert.match(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API], online(200, at)), /refuserait les fichiers en ligne/);
+        assert.match(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API, files], online(200, undefined)), /sans adresse/);
+        assert.equal(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API], online(204)), '', 'rien en ligne');
+        assert.match(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API], online(502)), /HTTP 502/);
+        assert.match(await onlineFileProblem(PUBLIC_API, 'android/aarch64', [PUBLIC_API], { fetchImpl: async () => { throw new Error('coupé'); } }), /coupé/);
+        for (const f of ['scripts/release-android.mjs', 'video/scripts/release-android.mjs']) {
+            const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+            const seen = src.indexOf('await onlineFileProblem(');
+            assert.ok(seen > 0 && seen < src.indexOf('= signedApk(') && seen < src.indexOf('tokenOrExit('), f + ' : avant de signer et d’envoyer');
+            assert.match(src, /bases = updateBases\(/, f);
+        }
     });
 
     await test('publication : chaque script envoie par publish-target.mjs, jamais une adresse admin dans un manifeste', () => {

@@ -1023,6 +1023,7 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+    gap: 12px;
     margin-bottom: 14px;
 }
 .section__title {
@@ -1037,7 +1038,8 @@ body.is-unfocused .k-winbtn.k-winbtn--update:not(:hover) {
 }
 /* Ordinateur : suivie d'un bouton, la phrase reste près de son titre. */
 html.k-sheet .section__head > .section__sub:not(:last-child) {
-    margin: 0 auto 0 12px;
+    margin: 0;
+    margin-inline: 12px auto;
 }
 
 /* Kaolu Player, recommandations croisées (cross.js) : les étagères « Parce que vous écoutez … » de
@@ -6900,7 +6902,7 @@ html.is-tv .sub-style__chip.tv-focused {
     text-decoration: underline;
 }
 .section__more {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 4px 8px;
     border: 0;
     border-radius: 8px;
@@ -8451,7 +8453,7 @@ html.is-tv .rq-season.tv-focused {
     align-items: baseline;
 }
 .disc-more {
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 .disc-row {
     display: flex;
@@ -8775,10 +8777,10 @@ html.is-tv .disc-card.tv-focused .disc-card__art {
     transform: scale(1.06);
 }
 .hero-cards__nav.is-prev {
-    left: 40px;
+    inset-inline-start: 40px;
 }
 .hero-cards__nav.is-next {
-    right: 40px;
+    inset-inline-end: 40px;
 }
 .hero-cards.is-wide .hero-cards__dots {
     margin-top: 4px;
@@ -13717,13 +13719,17 @@ html[dir='rtl'] :is(#theater, .kv-logos, .kv-logo, .card-logos) {
 html[dir='rtl'] :is(.hero-card__meta, .poster-card__meta, .section__sub, .detail-hero__meta > span, .theater__stats-title, .theater__stats-key, .theater__stats-val, .osd-popover *, select, option) {
     unicode-bidi: plaintext;
 }
-/* Les rangées qui défilent de côté (carrousel « À la une », affiches, sous-onglets) : leur défilement est
-   calculé de gauche à droite (scrollLeft, offsetLeft) ; elles le restent, leurs cartes s'écrivent en arabe. */
-html[dir='rtl'] :is(.ios-subnav, .hero-cards__track, .home-req-row, .disc-more, .disc-row, .poster-row, .video-row) {
+/* Sous une affiche et sur une fiche, « 15 min » garde son ordre, et un titre latin s'aligne du même côté que sa ligne
+   de détails. */
+html[dir='rtl'] :is(.poster-card__meta, .detail-hero__meta-row) > span {
+    unicode-bidi: plaintext;
+}
+/* Le texte d'un logo dessiné (« 1080P ») part de sa gauche : sans cela, il sort de son cadre. */
+html[dir='rtl'] svg text {
     direction: ltr;
 }
-html[dir='rtl'] :is(.ios-subnav, .hero-cards__track, .home-req-row, .disc-more, .disc-row, .poster-row, .video-row) > * {
-    direction: rtl;
+html[dir='rtl'] :is(.poster-card__title, .disc-card__title, .home-req__title) {
+    text-align: right;
 }
 
 /* Les films à découvrir : le titre, la phrase et « Masquer » ne se touchent jamais ; sur un téléphone, la phrase

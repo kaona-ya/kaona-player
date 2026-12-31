@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Oynatma</string>
+    <string name="playback_channel_desc">Çalan şarkı ve denetimleri</string>
+    <string name="action_prev">Önceki</string>
+    <string name="action_play">Oynat</string>
+    <string name="action_pause">Duraklat</string>
+    <string name="action_next">Sonraki</string>
+    <string name="action_radio">Bu şarkıdan radyo</string>
+    <string name="action_like">Favorilere ekle</string>
+    <string name="action_unlike">Favorilerden kaldır</string>
+    <string name="recent_title">Son dinlenenler</string>
+    <string name="pinned_title">Sabitlenenler</string>
+    <string name="pinned_empty">Sabitlenenler · kitaplıkta bir çalma listesini sabitle</string>
+    <string name="pinned_desc">Sabitlediğin çalma listeleri, tek dokunuşla</string>
+    <string name="recent_desc">Son dinlediklerin, tek dokunuşla</string>
+    <string name="widget_desc">Çalan şarkı ve denetimleri</string>
+    <string name="sc_liked">Favoriler</string>
+    <string name="sc_liked_long">Favorileri çal</string>
+    <string name="sc_resume">Sürdür</string>
+    <string name="sc_resume_long">Oynatmayı sürdür</string>
+    <string name="sc_search">Ara</string>
+    <string name="sc_pin_unsupported">Ana ekranın kısayolları kabul etmiyor</string>
+    <string name="auto_recent">Son dinlenenler</string>
+    <string name="auto_liked">Favoriler</string>
+    <string name="auto_pinned">Sabitlenenler</string>
+    <string name="auto_playlists">Çalma listeleri</string>
+    <string name="auto_artists">Sanatçılar</string>
+    <string name="auto_albums">Albümler</string>
+    <string name="auto_open_app">Telefonda Kaolu Player’ı aç</string>
+    <string name="cast_title">Şurada dinle</string>
+    <string name="cast_tv">Chromecast, TV veya hoparlör (Google Cast)</string>
+    <string name="cast_phone">Bu telefon, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d şarkı</item>
+        <item quantity="other">%d şarkı</item>
+    </plurals>
+</resources>

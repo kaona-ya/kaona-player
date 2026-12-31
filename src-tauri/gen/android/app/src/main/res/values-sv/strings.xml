@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Uppspelning</string>
+    <string name="playback_channel_desc">Låten som spelas och dess kontroller</string>
+    <string name="action_prev">Föregående</string>
+    <string name="action_play">Spela</string>
+    <string name="action_pause">Pausa</string>
+    <string name="action_next">Nästa</string>
+    <string name="action_radio">Radio från den här låten</string>
+    <string name="action_like">Lägg till i Gillade låtar</string>
+    <string name="action_unlike">Ta bort från Gillade låtar</string>
+    <string name="recent_title">Senaste</string>
+    <string name="pinned_title">Fästa</string>
+    <string name="pinned_empty">Fästa · fäst en spellista i biblioteket</string>
+    <string name="pinned_desc">Dina fästa spellistor, med ett tryck</string>
+    <string name="recent_desc">Det du lyssnat på nyligen, med ett tryck</string>
+    <string name="widget_desc">Låten som spelas och dess kontroller</string>
+    <string name="sc_liked">Gillade låtar</string>
+    <string name="sc_liked_long">Spela Gillade låtar</string>
+    <string name="sc_resume">Återuppta</string>
+    <string name="sc_resume_long">Återuppta uppspelningen</string>
+    <string name="sc_search">Sök</string>
+    <string name="sc_pin_unsupported">Din hemskärm tar inte emot genvägar</string>
+    <string name="auto_recent">Senaste</string>
+    <string name="auto_liked">Gillade låtar</string>
+    <string name="auto_pinned">Fästa</string>
+    <string name="auto_playlists">Spellistor</string>
+    <string name="auto_artists">Artister</string>
+    <string name="auto_albums">Album</string>
+    <string name="auto_open_app">Öppna Kaolu Player på telefonen</string>
+    <string name="cast_title">Lyssna på</string>
+    <string name="cast_tv">Chromecast, tv eller högtalare (Google Cast)</string>
+    <string name="cast_phone">Den här telefonen, Bluetooth …</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d låt</item>
+        <item quantity="other">%d låtar</item>
+    </plurals>
+</resources>

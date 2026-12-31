@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "${applicationName} uygulamasında ${item} çal";
+"Joue ${item} sur ${applicationName}" = "${applicationName} ile ${item} çal";
+"Mets ${item} dans ${applicationName}" = "${applicationName} uygulamasında ${item} aç";
+"Écoute ${item} sur ${applicationName}" = "${applicationName} ile ${item} dinle";
+
+"Joue de la musique dans ${applicationName}" = "${applicationName} uygulamasında müzik çal";
+"Cherche une chanson dans ${applicationName}" = "${applicationName} uygulamasında şarkı ara";
+
+"Mets mon mix du jour dans ${applicationName}" = "${applicationName} uygulamasında günün miksini aç";
+"Joue mon mix du jour dans ${applicationName}" = "${applicationName} uygulamasında günün miksini çal";
+"Lance mon mix du jour sur ${applicationName}" = "${applicationName} ile günün miksini başlat";
+
+"Joue mes découvertes dans ${applicationName}" = "${applicationName} uygulamasında keşiflerimi çal";
+"Lance mes découvertes du jour sur ${applicationName}" = "${applicationName} ile günün keşiflerini başlat";
+
+"Joue Loved dans ${applicationName}" = "${applicationName} uygulamasında Favoriler’i çal";
+"Joue mes favoris dans ${applicationName}" = "${applicationName} uygulamasında favorilerimi çal";
+"Lance mes favoris sur ${applicationName}" = "${applicationName} ile favorilerimi başlat";
+
+"Reprends ${applicationName}" = "${applicationName} devam et";
+"Lecture ${applicationName}" = "${applicationName} oynat";
+
+"Mets ${applicationName} en pause" = "${applicationName} duraklat";
+"Pause ${applicationName}" = "${applicationName} uygulamasında müziği durdur";
+
+"Titre suivant dans ${applicationName}" = "${applicationName} uygulamasında sonraki parça";
+"Suivant sur ${applicationName}" = "${applicationName} ile bu parçayı atla";
+
+"Radio de ce titre dans ${applicationName}" = "${applicationName} uygulamasında bu parçadan radyo";
+"Lance la radio de ce titre sur ${applicationName}" = "${applicationName} ile bu parçadan radyo başlat";

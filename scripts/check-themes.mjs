@@ -27,6 +27,7 @@ export async function themesTests(test) {
         assert.equal(resolveAccentColors('purple').hex, '#9b8cff', 'kept by whoever had it');
         assert.deepEqual(lookPartsShown(true), LOOK_PARTS.filter((p) => !['rail', 'topbar', 'pane'].includes(p)), 'the sheet has its own bars');
         assert.deepEqual(lookPartsShown(false), LOOK_PARTS);
+        assert.deepEqual(lookPartsShown(false, true), [], 'none on a phone');
         assert.deepEqual(hexToRgb('#0a84ff'), [10, 132, 255]);
         assert.equal(rgbToHex([10, 132, 255]), '#0a84ff');
 

@@ -18,7 +18,19 @@ const BY_CLASS = [
     ['home-requests', 'demandes', 'Mes demandes'],
 ];
 // Les titres qui changent d'une visite à l'autre : une seule rubrique pour toutes leurs variantes.
-const BY_TITLE = [[/^parce-que-vous-ecoutez/, 'parce-que-vous-ecoutez', 'Parce que vous écoutez…']];
+const BY_TITLE = [[/^parce-que-(vous-ecoutez|tu-ecoutes)/, 'parce-que-vous-ecoutez', 'Parce que tu écoutes…']];
+// Les titres qui ont changé de formulation : l'identité reste celle de l'ancien titre, déjà retenue par des appareils.
+const RENAMED = [
+    [/^pour-toi$/, 'pour-vous'],
+    [/^tes-bibliotheques-jellyfin$/, 'vos-bibliotheques-jellyfin'],
+    [/^tes-films-sur-/, 'vos-films-sur-'],
+];
+// Leur libellé retenu, remis à la formulation d'aujourd'hui.
+const RELABELED = [
+    [/^Pour vous$/, 'Pour toi'],
+    [/^Vos (?=bibliothèques Jellyfin$|films sur )/, 'Tes '],
+    [/^Parce que vous écoutez…$/, 'Parce que tu écoutes…'],
+];
 
 /**
  * L'identité stable d'une rubrique : `data-home-row` (et `data-home-row-label`) quand la rubrique le donne,
@@ -31,7 +43,7 @@ export function rowIdentity({ dataId = '', dataLabel = '', classes = [], title =
     for (const [c, id, label] of BY_CLASS) if (cls.has(c)) return { id, label };
     const s = slug(t);
     for (const [re, id, label] of BY_TITLE) if (re.test(s)) return { id, label };
-    return s ? { id: `titre:${s}`, label: t } : { id: '', label: '' };
+    return s ? { id: `titre:${RENAMED.reduce((x, [re, old]) => x.replace(re, old), s)}`, label: t } : { id: '', label: '' };
 }
 
 /** La clé de l'appareil pour ce profil. */
@@ -54,7 +66,8 @@ export function parseHiddenRows(raw) {
         const id = x && typeof x.id === 'string' ? x.id : '';
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        out.push({ id, label: typeof x.label === 'string' && x.label ? x.label : id });
+        const label = typeof x.label === 'string' && x.label ? x.label : id;
+        out.push({ id, label: RELABELED.reduce((t, [re, now]) => t.replace(re, now), label) });
     }
     return out;
 }

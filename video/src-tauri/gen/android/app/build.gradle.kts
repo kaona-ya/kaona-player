@@ -51,9 +51,15 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "200").toInt()
-        // Where the app may fetch its updates from: the public address of kaona-api given at build time
-        // (-PkaonaUpdatePrefix=https://…/v1/updates/, or the KAONA_API variable). Empty: no update is accepted.
-        buildConfigField("String", "KAONA_UPDATE_PREFIX", "\"" + ((project.findProperty("kaonaUpdatePrefix") as String?) ?: System.getenv("KAONA_API")?.trimEnd('/')?.let { "$it/v1/updates/" } ?: "") + "\"")
+        // Where the app may fetch its updates from, separated by commas (UpdateAddress.kt): the public address of
+        // kaona-api (the KAONA_API variable) and the one its answers give the files (KAONA_UPDATE_FILES_URL), or
+        // -PkaonaUpdatePrefix=https://…/v1/updates/ in their place. Empty: no update is accepted.
+        val updatePrefixes = (project.findProperty("kaonaUpdatePrefix") as String?)
+            ?: listOf("KAONA_API", "KAONA_UPDATE_FILES_URL")
+                .mapNotNull { System.getenv(it)?.trim()?.trimEnd('/')?.takeIf(String::isNotEmpty) }
+                .distinct()
+                .joinToString(",") { "$it/v1/updates/" }
+        buildConfigField("String", "KAONA_UPDATE_PREFIXES", "\"$updatePrefixes\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "0.2.0")
     }
     buildTypes {

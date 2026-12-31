@@ -425,7 +425,7 @@ export const isKaonaClient = (client) => /^Kaona Video( Player)?$/.test(String(c
 
 // Le message d'une réponse refusée par Jellyfin : 401 et 403 disent l'essentiel (le chemin brut, avec
 // l'identifiant du compte, n'aidait personne) ; les autres gardent le code et ce qui était demandé.
-export const ACCESS_DENIED_MESSAGE = 'Accès refusé par le serveur. Vérifiez votre connexion au serveur et l’accès à distance de votre compte.';
+export const ACCESS_DENIED_MESSAGE = 'Accès refusé par le serveur. Vérifie ta connexion au serveur et l’accès à distance de ton compte.';
 export function jellyfinError(status, what = '') {
     if (status === 401 || status === 403) return Object.assign(new Error(ACCESS_DENIED_MESSAGE), { status });
     return Object.assign(new Error(`Jellyfin HTTP ${status}${what ? ` (${what})` : ''}`), { status });
@@ -739,7 +739,7 @@ export async function startQuickConnect({ url, deviceId = 'kaona-video', fetchIm
             headers: { Accept: 'application/json', Authorization: clientHeader(deviceId) },
         });
     }
-    if (res.status === 429) throw new Error('trop d’essais de connexion en une minute : réessayez dans une minute.');
+    if (res.status === 429) throw new Error('trop d’essais de connexion en une minute : réessaie dans une minute.');
     if (!res.ok) throw new Error('Quick Connect indisponible sur ce serveur Jellyfin.');
     const r = await res.json();
     return { code: String(r.Code), secret: r.Secret };
@@ -799,7 +799,7 @@ export async function waitQuickConnect({ url, secret, deviceId = 'kaona-video', 
             if (e && e.movedTo) throw e;
         }
     }
-    throw new Error('personne n’a validé le code à temps. Demandez-en un nouveau.');
+    throw new Error('personne n’a validé le code à temps. Demandes-en un nouveau.');
 }
 
 // A commentary, an audio description or an isolated score is never the film's main sound.

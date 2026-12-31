@@ -19,6 +19,7 @@ export const COVER_SELECTOR = [
     '.mp-npfs.is-on',
     '.k-rnp.is-on',
     '.asheet-wrap.is-on',
+    '.pset-sheet-wrap.is-on',
     'dialog[open]',
     '.ask-veil',
     '#kaona.is-menu-open',

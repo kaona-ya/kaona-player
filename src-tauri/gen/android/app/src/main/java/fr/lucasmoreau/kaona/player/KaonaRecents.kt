@@ -57,6 +57,8 @@ abstract class KaonaGrid : AppWidgetProvider() {
       return (0 until minOf(arr.length(), CELLS)).mapNotNull { arr.optJSONObject(it) }
     }
 
+    fun refreshAll(context: Context) { for (s in specs) refresh(context, s) }
+
     fun refresh(context: Context, spec: Spec) {
       val manager = AppWidgetManager.getInstance(context)
       val ids = manager.getAppWidgetIds(ComponentName(context, spec.cls))

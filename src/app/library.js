@@ -22,7 +22,7 @@ import { mergePlaylists } from './playlist-merge.js';
 import { note as journal } from './journal.js';
 import { rankAlternatives, rankVideos, titleKey, cleanTitle, normalizeTitle, fold as foldName } from './match.js';
 import { createYouTubeSearch, videoTrack } from '../sources/youtube.js';
-import { clockUrl } from './silent-clock.js';
+import { clockRef } from './silent-clock.js';
 import { createCoverFinder } from '../sources/coverart.js';
 import { EDITS_KEY as ALBUM_EDITS_KEY, COVERS_KEY as ALBUM_COVERS_KEY, UNKNOWN_ARTIST, readEdits, editFrom, editedAlbum, editedTrack } from './album-edits.js';
 import { serverCreditsOf } from './credits.js';
@@ -136,6 +136,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // The fallback (see "Fallback" below).
     const downServers = new Set();    // serverId of the servers that did not answer
     const failed = new Set();         // track ids that refused to play in this session
+    const failedAtSpotify = new Set(); // their ids at Spotify: another row of the same Spotify song is refused too
     const searched = new Set();       // unplayable ids already searched for, in vain
     const ytTracks = new Map();       // 'yt:<videoId>' -> YouTube video as a track
     let choices = {};                 // trackId -> { id, auto, snapshot, refused, none, at }
@@ -166,10 +167,60 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (s.startsWith('sub:')) {
             const rest = s.slice(4);
             const i = rest.indexOf(':');
-            return { kind: 'sub', serverId: rest.slice(0, i), songId: rest.slice(i + 1) };
+            return { kind: 'sub', serverId: liveRow(rest.slice(0, i)), songId: rest.slice(i + 1) };
         }
         if (s.startsWith('local:')) return { kind: 'local' };
         return { kind: 'unknown' };
+    }
+
+    // ----- A service linked again --------------------------------------------
+    // Spotify and SoundCloud name a song the same way for everyone, but the row of the service is a new one each
+    // time it is added. What the device keeps (playlists, queue, hearts, choices) names its songs by the row of
+    // then: a row that is gone stands for the service's row of today. The ids kept stay as they are.
+    const GONE_ROWS = 'sources:gone-rows';
+    const ROW_KINDS = ['spotify', 'soundcloud'];
+    let goneRows = {}; // the id of a row that is gone -> its service
+    let goneRowsTimer = null;
+    // Its songs as they were when the service left, for the lists still on show (this session only).
+    const leftSongs = new Map();
+    function liveRow(rowId) {
+        const kind = goneRows[rowId];
+        if (!kind || servers.some((s) => s.id === rowId)) return rowId;
+        const row = servers.find((s) => s.kind === kind);
+        return row ? row.id : rowId;
+    }
+    const formerRow = (id) => { const m = /^sub:([^:]+):/.exec(String(id || '')); return !!m && !!goneRows[m[1]]; };
+    function saveGoneRows() {
+        clearTimeout(goneRowsTimer);
+        goneRowsTimer = setTimeout(() => db.settings.set(GONE_ROWS, goneRows).catch(() => {}), 500);
+        if (goneRowsTimer && goneRowsTimer.unref) goneRowsTimer.unref();
+    }
+    function rememberRow(rowId, kind) {
+        if (!rowId || !ROW_KINDS.includes(kind) || goneRows[rowId] === kind) return;
+        goneRows[rowId] = kind;
+        saveGoneRows();
+    }
+    /// The snapshot kept with a song says which service its row was, for a row gone before this was written down.
+    function learnRow(id, snapshot) {
+        const m = /^sub:(c[^:]*):./.exec(String(id || ''));
+        if (m && snapshot && !goneRows[m[1]] && !servers.some((s) => s.id === m[1])) rememberRow(m[1], snapshot.service);
+    }
+    /// The songs kept from before play from the row that has just come.
+    function backToService(kind) {
+        for (const [id, it] of [...ghostItems]) {
+            const p = parseId(id);
+            if (p.kind !== 'sub' || !it.snapshot || it.snapshot.service !== kind || !serverById(p.serverId)) continue;
+            ghosts.delete(id);
+            ghostItems.delete(id);
+            itemTrack(it);
+        }
+        for (const [id, t] of [...leftSongs]) {
+            if (t.service !== kind) continue;
+            leftSongs.delete(id);
+            itemTrack({ trackId: id, snapshot: t });
+        }
+        if (likedMemo) likedMemo.at = 0;
+        changed();
     }
 
     function fromScanned(t) {
@@ -254,6 +305,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // The servers' list first: a playlist item of a server song resolves to
         // that server (itemTrack), not to a « ghost » kept for the session.
         servers = named(await db.servers.list());
+        const rowsKept = await db.settings.get(GONE_ROWS, null).catch(() => null);
+        goneRows = rowsKept && typeof rowsKept === 'object' ? { ...rowsKept } : {};
         musicOff = new Set(listOf(await db.settings.get(MUSIC_OFF_KEY, []).catch(() => [])));
         noDownload = new Set(listOf(await db.settings.get(NO_DOWNLOAD_KEY, []).catch(() => [])));
         await timed('playlists', () => loadPlaylists());
@@ -2036,6 +2089,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         await db.servers.add(server);
         servers = named(await db.servers.list());
         connect(server);
+        goneSpotify.delete(server.id);
+        backToService(kind);
         emit('servers');
         pushSource(server);
         await loadServerAlbums(server.id);
@@ -2058,13 +2113,19 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         // Spotify leaving a strict account (here or on another device): what this device kept of it goes too
         // (spotify-purge.js). Never for the administrator (spotifyStrictOn is false for him).
         const gone = serverById(id);
-        if (gone && gone.kind === 'spotify' && spotifyStrictOn()) await purgeSpotifyOf(gone).catch(() => {});
+        const purged = !!gone && gone.kind === 'spotify' && spotifyStrictOn();
+        if (purged) await purgeSpotifyOf(gone).catch(() => {});
+        else if (gone && ROW_KINDS.includes(gone.kind)) {
+            rememberRow(gone.id, gone.kind);
+            for (const [tid, t] of subTracks) if (t.serverId === id) leftSongs.set(tid, t);
+        }
         await db.servers.remove(id);
         servers = named(await db.servers.list());
         clients.delete(id);
         // Its downloaded files go with it.
         await removeOffline([...offline.keys()].filter((k) => k.startsWith(`sub:${id}:`)));
         dropServerMusic(id);
+        if (likedMemo) likedMemo.at = 0;
         clearSongIndex(id).catch(() => {});
         if (musicOff.has(id)) { const next = new Set(musicOff); next.delete(id); await saveMusicOff(next).catch(() => {}); }
         moved.delete(id);
@@ -2092,6 +2153,14 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         altCache.clear();
         for (const id of [...unsent.keys()]) if (id.startsWith(`sub:${server.id}:`)) unsent.delete(id);
         forgetJournal(); // its lines name songs
+        leftSongs.clear();
+        // The rows it had before go the same way.
+        for (const rowId of Object.keys(goneRows)) {
+            if (goneRows[rowId] !== 'spotify') continue;
+            await purgeSpotifyDevice({ db, serverId: rowId, log: (m) => console.info(m) }).catch(() => {});
+            delete goneRows[rowId];
+        }
+        saveGoneRows();
         return purgeSpotifyDevice({ db, serverId: server.id, accountIds: accountIdsOf(server), playlistIds: [...ids], log: (m) => console.info(m) });
     }
 
@@ -3191,6 +3260,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // 'elsewhere'), which the fallback finds in the device's other sources,
     // the way it plays a Spotify song.
     const ghosts = new Map(); // id -> track made from a snapshot
+    const ghostItems = new Map(); // id -> the item it was made from (backToService)
     function itemTrack(it) {
         let id = String(it.trackId);
         if (id.startsWith('src:')) id = idFromRef(id) || id;
@@ -3201,6 +3271,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             ytTracks.set(id, t);
         }
         if (!t && it.snapshot) {
+            learnRow(id, it.snapshot);
             const p = parseId(id);
             if (p.kind === 'sub' && serverById(p.serverId)) {
                 t = { ...it.snapshot, id, source: 'sub', serverId: p.serverId, subId: p.songId };
@@ -3209,6 +3280,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 const access = it.snapshot.access && it.snapshot.access !== 'playable' ? it.snapshot.access : 'elsewhere';
                 t = { ...it.snapshot, id, source: 'ghost', serverId: undefined, subId: undefined, access };
                 ghosts.set(id, t);
+                if (p.kind === 'sub') ghostItems.set(id, { trackId: id, snapshot: it.snapshot });
             }
         }
         return t ? { ...t, id, ...(it.snapshot && it.snapshot.inListAt ? { listAddedAt: it.snapshot.inListAt } : {}) } : null;
@@ -4430,7 +4502,15 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             compare(a.albumArtist || a.artist, b.albumArtist || b.artist) || compare(a.album, b.album) || trackSort(a, b));
     }
 
-    const rawTrack = (id) => local.get(id) || subTracks.get(id) || indexed.get(id) || ghosts.get(id) || ytTracks.get(id) || null;
+    const rawTrack = (id) => local.get(id) || subTracks.get(id) || indexed.get(id) || underLiveRow(id) || ghosts.get(id) || ytTracks.get(id) || null;
+    // A song named by a row that is gone (liveRow): the one of the row of today, under the id asked for.
+    function underLiveRow(id) {
+        const m = /^sub:([^:]+):(.+)$/.exec(String(id || ''));
+        if (!m || !goneRows[m[1]]) return null;
+        const now = subTrackId(liveRow(m[1]), m[2]);
+        const t = now === id ? null : subTracks.get(now) || indexed.get(now);
+        return t ? { ...t, id } : null;
+    }
     // A song of an album he corrected (album-edits.js): shown with the album's new title and artist, a copy made
     // at each call (what is written on the song afterwards, its quality or its length, is in the next one).
     function withAlbumEdit(t) {
@@ -4719,10 +4799,22 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // The engine of the computers and the web (spotify-engine.js) starts each song by the Web API
     // (/me/player/play): while Spotify pauses Kaona's requests (a 429, « quota de l'app atteint »), a
     // Spotify song cannot play there, so it is not playable, and what stands for a song (a name of a
-    // channel's playlist) goes to the other sources at once (Lucas, 26 Nov.: « Suivant », the toast,
+    // channel's playlist) goes to the other sources at once (else: « Suivant », the toast,
     // and the playback stopped). The iPhone's Spotify app (spotify-app.js) is not that engine.
     let spotifyViaApi = false;
-    const spotifyOk = (t) => !!t && t.service === 'spotify' && !!spotifyCan && spotifyCan() && !failed.has(t.id) && !(spotifyViaApi && spotifyBlocked('player'));
+    // Its id at Spotify is needed: a song of a source that is not here (itemTrack) has none.
+    const spotifyOk = (t) => !!t && t.service === 'spotify' && !!t.subId && !!spotifyCan && spotifyCan() && !failed.has(t.id) && !failedAtSpotify.has(t.subId) && !(spotifyViaApi && spotifyBlocked('player'));
+    // Spotify on its way (the app starts, its server answers again): `spotifySoon` waits for it a moment at most.
+    let spotifyComing = null; // { pending(), wait() }
+    function setSpotifyComing(c) { spotifyComing = c || null; }
+    const spotifyOnItsWay = (t) => !!t && t.service === 'spotify' && !!t.subId && !!spotifyComing && !failed.has(t.id) && !offlineNow() && !spotifyOk(t) && spotifyComing.pending();
+    /// True once this Spotify song can play from Spotify after all.
+    async function spotifySoon(id) {
+        const t = getTrackSync(id);
+        if (!spotifyOnItsWay(t)) return false;
+        await spotifyComing.wait();
+        return spotifyOk(getTrackSync(id));
+    }
     function setSpotifyPlayable(fn, { webApi = false } = {}) { spotifyCan = fn || null; spotifyViaApi = !!(fn && webApi); changed(); }
     // The Spotify account linked is not Premium (said by Spotify): it plays nothing in Kaona.
     let spotifyNeedsPremium = false;
@@ -4768,12 +4860,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
 
     function streamFor(t) {
         if (t.source === 'local') return platform.fileUrl(t.path);
-        if (spotifyOk(t)) return clockUrl((t.durationMs || 300000) / 1000);
+        if (spotifyOk(t)) return clockRef((t.durationMs || 300000) / 1000);
         const off = offline.get(t.id);
         if (off) return platform.fileUrl(off.path);
         // A YouTube video plays in YouTube's embedded player; the engine gets
         // a silent clock of the same length (silent-clock.js).
-        if (t.source === 'youtube') return clockUrl((t.durationMs || 600000) / 1000);
+        if (t.source === 'youtube') return clockRef((t.durationMs || 600000) / 1000);
         const c = client(t.serverId);
         if (c && typeof c.resolveStream === 'function') return STREAM_PREFIX + t.id;
         // Bit-perfect (Windows' engine, host-tauri.js): the server's file as it
@@ -4840,6 +4932,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const t = getTrackSync(id);
         if (!t) return null;
         const alt = activeAlternative(t);
+        // YouTube comes last: another source may have the song by now, so it is looked for first (the error starts it).
+        if (alt && (youtubeToCheck(t, alt) || (alt.source === 'youtube' && spotifyOnItsWay(t)))) return { ...toPlayer(t), streamUrl: '', previewUrl: '', audio: '' };
         if (alt) return viaPlayer(t, alt);
         // A SoundCloud preview or a blocked track is searched for before it
         // plays: no stream until the search has run (the error starts it).
@@ -4865,7 +4959,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             try { raw = await c.song(p.songId); serverUp(p.serverId); } catch (e) { serverDown(p.serverId, e); throw e; }
             const nt = normalizeSong(p.serverId, raw);
             subTracks.set(nt.id, nt);
-            return playerTrackSync(nt.id);
+            return playerTrackSync(id) || playerTrackSync(nt.id);
         }
         return null;
     }
@@ -4950,8 +5044,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         for (const c of Object.values(choices)) {
             const snap = c && c.snapshot;
             if (!snap || !snap.id) continue;
+            learnRow(snap.id, snap);
             if (snap.source === 'youtube') ytTracks.set(snap.id, snap);
-            else if (snap.source !== 'local' && !subTracks.has(snap.id)) subTracks.set(snap.id, snap);
+            else if (snap.source !== 'local' && !subTracks.has(snap.id)) {
+                const p = parseId(snap.id);
+                subTracks.set(snap.id, p.kind === 'sub' && snap.serverId ? { ...snap, serverId: p.serverId } : snap);
+            }
         }
     }
     // (told to account-prefs.js: the user's own choices follow the Kaolu Account, as names of songs)
@@ -5033,18 +5131,21 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     function markFailed(id) {
         if (!id || failed.has(id)) return;
         failed.add(id);
+        const t = getTrackSync(id);
+        const atSpotify = t && t.service === 'spotify' && t.subId ? t.subId : '';
+        if (atSpotify) failedAtSpotify.add(atSpotify);
         changed();
         // A Spotify song that would not start (Spotify still waking up, a device asleep) is tried by
         // Spotify again ten minutes later, not given to YouTube for the whole session (Lucas, 17 Nov.).
-        const t = getTrackSync(id);
         if (t && (t.service === 'spotify' || t.serverId)) {
-            const again = setTimeout(() => { if (failed.delete(id)) changed(); }, 10 * 60000);
+            const again = setTimeout(() => { if (atSpotify) failedAtSpotify.delete(atSpotify); if (failed.delete(id)) changed(); }, 10 * 60000);
             if (again && again.unref) again.unref();
         }
     }
     /// Spotify ready (spotify-engine.js): its songs that failed before play from Spotify again.
     function forgetSpotifyFailures() {
-        let n = 0;
+        let n = failedAtSpotify.size;
+        failedAtSpotify.clear();
         for (const id of [...failed]) { const t = getTrackSync(id); if (t && t.service === 'spotify') { failed.delete(id); n++; } }
         if (n) changed();
     }
@@ -5062,6 +5163,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     function sourceRank(t) {
         if (t.source === 'local') return 6;
         const kind = ((t.serverId && serverById(t.serverId)) || {}).kind || t.source;
+        // Its source is not here: any copy that is comes before it.
+        if (kind === 'ghost') return 0.25;
         if (kind === 'subsonic' || kind === 'jellyfin' || kind === 'emby' || kind === 'plex' || kind === 'sub') return 4;
         if (kind === 'uppwind') return 3;
         // Spotify and SoundCloud. Where Spotify plays in the app itself (a computer), it comes first. On the
@@ -5398,6 +5501,23 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         return best.track;
     }
 
+    // A YouTube video picked by itself is asked about again when the song is played: once a session, unless every
+    // source answered « no » less than a week ago (`checked`).
+    const YT_CHECK_MS = 7 * 24 * 3600 * 1000;
+    const ytChecked = new Set();
+    function youtubeToCheck(t, alt) {
+        if (!alt || alt.source !== 'youtube' || !fallbackOn || offlineNow() || isNamed(t.id) || ytChecked.has(t.id)) return false;
+        const c = choices[t.id];
+        return !!c && !!c.auto && c.id === alt.id && !(Date.now() - (c.checked || 0) < YT_CHECK_MS);
+    }
+    // Every source could be asked: none missed, none paused by its quota.
+    const allAsked = (missed) => !missed.length && !soundcloudBlocked() && !(serviceServer('spotify') && (!spotifyCan || spotifyBlocked('player')));
+    function noteChecked(id) {
+        if (!choices[id]) return;
+        choices[id] = { ...choices[id], checked: Date.now() };
+        saveChoices();
+    }
+
     /// What will stand for `id` now that it would not play: the remembered
     /// choice, another source (searched), then YouTube when it is on. null when
     /// nothing does; the track then plays as it can (a preview), or not.
@@ -5409,15 +5529,28 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const choice = choices[id];
         if (choice && choice.none) return null;
         const now = activeAlternative(t);
-        if (now) return now;
+        const again = youtubeToCheck(t, now);
+        if (now && !again) return now;
+        const missed = [];
         if (fallbackOn) {
-            const found = await findAlternatives(t, { remote: true, spotify: true });
+            const found = (await findAlternatives(t, { remote: true, spotify: true, onMissed: (s) => missed.push(s) })).filter((r) => r.track && r.track.source !== 'youtube');
             if (found.length) { remember(id, found[0].track, { auto: true }); return found[0].track; }
+        }
+        if (again) {
+            ytChecked.add(id);
+            if (allAsked(missed)) noteChecked(id);
+            changed();
+            return now;
         }
         try {
             if (ytOn && youtube) {
                 const vids = await youtubeAlternatives(t, { strict: true });
-                if (vids.length) { remember(id, vids[0].track, { auto: true }); return vids[0].track; }
+                if (vids.length) {
+                    remember(id, vids[0].track, { auto: true });
+                    ytChecked.add(id);
+                    if (allAsked(missed)) noteChecked(id);
+                    return vids[0].track;
+                }
             }
         } finally {
             if (!activeAlternative(t) && (youtube || !ytOn)) { searched.add(id); changed(); }
@@ -5785,10 +5918,23 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // Jellyfin) stands for every liked copy of it (likedEverywhere): its heart is on,
     // and unliking it unlikes them all, on their platforms.
     let likeAliases = new Map();
-    const likedGroup = (id) => [id, ...(likeAliases.get(id) || []).filter((x) => x !== id)];
+    const likedGroup = (id) => {
+        const ids = new Set([id, ...(likeAliases.get(id) || [])]);
+        // The same song under the rows its service had (liveRow).
+        if (likes.size && Object.keys(goneRows).length) for (const x of [...ids]) {
+            const m = /^sub:([^:]+):(.+)$/.exec(String(x));
+            const row = m && serverById(liveRow(m[1]));
+            if (!row || !ROW_KINDS.includes(row.kind)) continue;
+            for (const r of [row.id, ...Object.keys(goneRows).filter((k) => goneRows[k] === row.kind)]) {
+                const other = subTrackId(r, m[2]);
+                if (likes.has(other)) ids.add(other);
+            }
+        }
+        return [...ids];
+    };
     const isLiked = (id) => likedGroup(id).some((x) => likes.has(x));
     /// The Spotify copy of a liked song shown as another one (a Spotify like played from Jellyfin or SoundCloud
-    /// in « Titres likés »): its id, or null. spotify-app.js sends it to Spotify (Lucas, 24 Nov.: only 2 songs
+    /// in « Titres likés »): its id, or null. spotify-app.js sends it to Spotify (else only 2 songs
     /// went, Next went back to the first).
     function spotifyTwin(id) {
         for (const x of likedGroup(id)) {
@@ -6058,7 +6204,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 if (strictSpotify(t)) continue; // never listed with, nor folded into, another source's song
                 const key = namedKey(t);
                 const had = byKey.get(key);
-                if (!had || sourceRank(t) > sourceRank(had)) byKey.set(key, t);
+                if (!had || sourceRank(t) > sourceRank(had) || (sourceRank(t) === sourceRank(had) && formerRow(had.id) && !formerRow(t.id))) byKey.set(key, t);
                 // The date stays with the song whichever copy is kept (a Spotify like played from Jellyfin).
                 const at = kaonaAt.get(t.id) || t.likedAt || 0;
                 if (at > (dated.get(key) || 0)) dated.set(key, at);
@@ -6218,7 +6364,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         addServer, addEmby, plexSignIn, addPlexServer, removeServer, removeFromDevice, serverById, refreshServers, refreshMetadata, spareUrl, setSpareUrl, serverBase: (id) => { const c = client(id); return c && c.base ? c.base : ''; }, quickConnectFromAccount, authorizeQuickConnect, quickConnectAvailable, autoConnectAccountJellyfin, jellyfinFor, jellyfinIsAdmin, onSourcesSynced,
         serverPlaylists, serverPlaylistById, serverPlaylistTracks, setServerPlaylistOrder, reloadServerOrders, cachedPlaylistTracks, keptPlaylistTracks, playlistGroups, genres, mixTrackIds, shuffleIds: (ids) => shuffle([...ids]),
         albums, artists, albumById, canOpenAlbum, openAlbum, albumYears, artistById, artistNamed, albumsOfArtist, albumTracks, allLocalTracks, getTrackSync, search, searchCatalogs, searchYouTube, rememberVideo,
-        playerTrackSync, playerTrack, fillQuality, defaultContext, rememberDuration,
+        playerTrackSync, playerTrack, spotifySoon, setSpotifyComing, fillQuality, defaultContext, rememberDuration,
         isLiked, toggleLike, likedTracks, resolveStream, unplayableReason, isPreviewOnly,
         linkService, waitForService, addService, unlinkService, serviceServer,
         linkSoundCloud: (o) => linkService('soundcloud', o), waitForSoundCloud: (o) => waitForService('soundcloud', o),

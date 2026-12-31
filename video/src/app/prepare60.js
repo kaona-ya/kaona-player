@@ -610,7 +610,7 @@ export function createPrepare60(deps) {
         } catch (e) {
             const msg = String((e && e.message) || e);
             // Kaona relancé : l'adresse Jellyfin n'est pas gardée sur le disque ; sans son serveur, pas de reprise.
-            if (!quiet) toast(/source du film est à redonner/.test(msg) ? 'Le serveur Jellyfin de ce film n’est pas joint : reconnectez-le, puis reprenez.' : msg);
+            if (!quiet) toast(/source du film est à redonner/.test(msg) ? 'Le serveur Jellyfin de ce film n’est pas joint : reconnecte-le, puis reprends.' : msg);
         }
     }
 

@@ -1,37 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android shows itself: the notification, the widgets, the shortcuts, Android Auto. English here, the other
+     languages of the app (i18n.js LANGS) in values-<language>/, the same names in each (scripts/check-android-strings.mjs).
+     The words the app has too are the app's own (src/app/strings). -->
 <resources>
     <string name="app_name">Kaolu Player</string>
-    <string name="main_activity_title">Kaolu Player</string>
-    <string name="playback_channel">Lecture</string>
-    <string name="playback_channel_desc">Le titre en cours et ses commandes</string>
-    <string name="action_prev">Précédent</string>
-    <string name="action_play">Lecture</string>
+    <string name="main_activity_title" translatable="false">Kaolu Player</string>
+    <string name="tile_label" translatable="false">Kaolu Player</string>
+    <string name="playback_channel">Playback</string>
+    <string name="playback_channel_desc">The song playing and its controls</string>
+    <string name="action_prev">Previous</string>
+    <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
-    <string name="action_next">Suivant</string>
-    <string name="action_radio">Radio de ce titre</string>
-    <string name="action_like">Ajouter aux favoris</string>
-    <string name="action_unlike">Retirer des favoris</string>
-    <string name="recent_title">Récents</string>
-    <string name="pinned_title">Épinglées</string>
-    <string name="pinned_empty">Épinglées · épingle une playlist dans la bibliothèque</string>
-    <string name="pinned_desc">Tes playlists épinglées, à lancer d’un toucher</string>
-    <string name="recent_desc">Ce que tu as écouté dernièrement, à relancer d’un toucher</string>
-    <string name="widget_desc">Le titre en cours et ses commandes</string>
-    <string name="tile_label">Kaolu Player</string>
-    <string name="sc_liked">Favoris</string>
-    <string name="sc_liked_long">Lire mes favoris</string>
-    <string name="sc_resume">Reprendre</string>
-    <string name="sc_resume_long">Reprendre la lecture</string>
-    <string name="sc_search">Rechercher</string>
-    <string name="sc_pin_unsupported">Ton écran d’accueil n’accepte pas les raccourcis</string>
-    <string name="auto_recent">Récents</string>
-    <string name="auto_liked">Favoris</string>
-    <string name="auto_pinned">Épinglées</string>
+    <string name="action_next">Next</string>
+    <string name="action_radio">Radio from this song</string>
+    <string name="action_like">Add to Loved</string>
+    <string name="action_unlike">Remove from Loved</string>
+    <string name="recent_title">Recent</string>
+    <string name="pinned_title">Pinned</string>
+    <string name="pinned_empty">Pinned · pin a playlist in the library</string>
+    <string name="pinned_desc">Your pinned playlists, played with one tap</string>
+    <string name="recent_desc">What you played lately, played again with one tap</string>
+    <string name="widget_desc">The song playing and its controls</string>
+    <string name="sc_liked">Loved</string>
+    <string name="sc_liked_long">Play Loved</string>
+    <string name="sc_resume">Resume</string>
+    <string name="sc_resume_long">Resume playback</string>
+    <string name="sc_search">Search</string>
+    <string name="sc_pin_unsupported">Your home screen doesn’t take shortcuts</string>
+    <string name="auto_recent">Recent</string>
+    <string name="auto_liked">Loved</string>
+    <string name="auto_pinned">Pinned</string>
     <string name="auto_playlists">Playlists</string>
-    <string name="auto_artists">Artistes</string>
+    <string name="auto_artists">Artists</string>
     <string name="auto_albums">Albums</string>
-    <string name="auto_open_app">Ouvre Kaolu Player sur le téléphone</string>
+    <string name="auto_open_app">Open Kaolu Player on the phone</string>
+    <string name="cast_title">Listen on</string>
+    <string name="cast_tv">Chromecast, TV or speaker (Google Cast)</string>
+    <string name="cast_phone">This phone, Bluetooth…</string>
     <plurals name="auto_tracks">
-        <item quantity="one">%d titre</item>
-        <item quantity="other">%d titres</item>
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
     </plurals>
 </resources>

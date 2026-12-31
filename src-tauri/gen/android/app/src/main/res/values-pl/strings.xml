@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Odtwarzanie</string>
+    <string name="playback_channel_desc">Odtwarzany utwór i jego sterowanie</string>
+    <string name="action_prev">Poprzedni</string>
+    <string name="action_play">Odtwórz</string>
+    <string name="action_pause">Pauza</string>
+    <string name="action_next">Następny</string>
+    <string name="action_radio">Radio na podstawie tego utworu</string>
+    <string name="action_like">Dodaj do ulubionych</string>
+    <string name="action_unlike">Usuń z ulubionych</string>
+    <string name="recent_title">Ostatnie</string>
+    <string name="pinned_title">Przypięte</string>
+    <string name="pinned_empty">Przypięte · przypnij playlistę w bibliotece</string>
+    <string name="pinned_desc">Twoje przypięte playlisty, włączane jednym dotknięciem</string>
+    <string name="recent_desc">To, czego ostatnio słuchasz, włączane jednym dotknięciem</string>
+    <string name="widget_desc">Odtwarzany utwór i jego sterowanie</string>
+    <string name="sc_liked">Ulubione</string>
+    <string name="sc_liked_long">Odtwórz Ulubione</string>
+    <string name="sc_resume">Wznów</string>
+    <string name="sc_resume_long">Wznów odtwarzanie</string>
+    <string name="sc_search">Szukaj</string>
+    <string name="sc_pin_unsupported">Twój ekran główny nie przyjmuje skrótów</string>
+    <string name="auto_recent">Ostatnie</string>
+    <string name="auto_liked">Ulubione</string>
+    <string name="auto_pinned">Przypięte</string>
+    <string name="auto_playlists">Playlisty</string>
+    <string name="auto_artists">Artyści</string>
+    <string name="auto_albums">Albumy</string>
+    <string name="auto_open_app">Otwórz Kaolu Player na telefonie</string>
+    <string name="cast_title">Słuchaj na</string>
+    <string name="cast_tv">Chromecast, telewizor lub głośnik (Google Cast)</string>
+    <string name="cast_phone">Ten telefon, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d utwór</item>
+        <item quantity="few">%d utwory</item>
+        <item quantity="many">%d utworów</item>
+        <item quantity="other">%d utworu</item>
+    </plurals>
+</resources>

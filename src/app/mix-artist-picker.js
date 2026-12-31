@@ -63,5 +63,6 @@ export function openMixArtistPicker({ current = '', recent = [], all = [], pick 
     document.addEventListener('keydown', onKey, true);
     document.body.append(wrap);
     requestAnimationFrame(() => wrap.classList.add('is-on'));
-    input.focus();
+    // A finger opened it: the keyboard waits for a tap on the field, it would cover the artists.
+    if (!window.matchMedia('(pointer: coarse)').matches) input.focus();
 }

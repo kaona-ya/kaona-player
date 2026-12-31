@@ -586,12 +586,12 @@ final class KaonaNotifications: NSObject, UNUserNotificationCenterDelegate, WKSc
                     return
                 }
                 let alert = UIAlertController(
-                    title: "Te prévenir des nouveautés ?",
-                    message: "Kaolu Player peut t’envoyer une notification quand un nouvel épisode arrive ou quand ce que tu as demandé est prêt. L’iPhone va te demander ton accord.",
+                    title: kaonaText("Te prévenir des nouveautés ?"),
+                    message: kaonaText("Kaolu Player peut t’envoyer une notification quand un nouvel épisode arrive ou quand ce que tu as demandé est prêt. L’iPhone va te demander ton accord."),
                     preferredStyle: .alert
                 )
-                alert.addAction(UIAlertAction(title: "Plus tard", style: .cancel) { _ in self.status(reply) })
-                alert.addAction(UIAlertAction(title: "Continuer", style: .default) { _ in
+                alert.addAction(UIAlertAction(title: kaonaText("Plus tard"), style: .cancel) { _ in self.status(reply) })
+                alert.addAction(UIAlertAction(title: kaonaText("Continuer"), style: .default) { _ in
                     center.requestAuthorization(options: [.alert]) { granted, _ in
                         self.log(granted ? "acceptées dans iOS" : "refusées dans iOS")
                         self.status(reply)

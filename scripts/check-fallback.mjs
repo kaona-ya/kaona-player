@@ -316,7 +316,7 @@ export async function runFallbackTests(run) {
             assert.equal(yp.via.kind, 'youtube');
             assert.equal(yp.youtube.videoId, 'ccccccccccc');
             assert.equal(yp.youtube.url, 'https://www.youtube.com/watch?v=ccccccccccc');
-            assert.ok(yp.streamUrl.startsWith('blob:'), 'the engine gets a silent clock, never YouTube audio');
+            assert.equal(yp.streamUrl, 'kaona-clock:211', 'the engine gets a silent clock, never YouTube audio');
             assert.equal(Math.round(yp.duration), 211);
             assert.equal(yt.calls.filter((c) => c.pathname.endsWith('/search')).length, 1);
 
@@ -512,5 +512,12 @@ export async function runFallbackTests(run) {
         assert.equal(library.activeAlternative(library.getTrackSync('local:gone')), null);
         assert.equal(await library.resolveFallback(one), null);
         assert.ok(library.isPlayable(library.getTrackSync(two)), 'the twin asked for itself still goes to the Spotify app');
+        // The same Spotify song under another row (a source linked again): refused once, refused there too.
+        library.setSpotifyOutside(false);
+        const [again] = library.adoptSongs('sp2', [song('a', 'Aurore')]);
+        assert.equal(library.isPlayable(library.getTrackSync(again)), false);
+        assert.equal((library.activeAlternative(library.getTrackSync(one)) || {}).id, two, 'another release of it may still stand for it');
+        library.forgetSpotifyFailures();
+        assert.ok(library.isPlayable(library.getTrackSync(again)), 'Spotify ready again: tried again');
     });
 }

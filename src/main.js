@@ -39,6 +39,8 @@ import './app/light-panels.css';
 import '../player/sheet-bar.css';
 import './app/sheet.css';
 import './app/settings-sheet.css';
+// Kaolu Player on a phone: Réglages (player/phone-set.js), the same cards as Video's.
+import '../player/phone-set.css';
 import { setupAura } from './app/aura-bind.js';
 // Scroll bars seen only while a box scrolls (theme.css draws them).
 import './app/scroll-reveal.js';
@@ -406,6 +408,8 @@ async function boot() {
         if (keys.includes('library:serverOrder')) await library.reloadServerOrders().catch(() => {});
         // The playlists placed in « Radios » on another device (radio-shelf.js).
         if (keys.includes('radios:playlists') && app.radioShelf) await app.radioShelf.load().catch(() => {});
+        // The names of the folders, given on another device (folder-names.js), and their order.
+        if (keys.includes('library:folderNames') || keys.includes('library:folderOrder')) await app.refreshFolderPrefs().catch(() => {});
         // Home's « récents » of another device: without Spotify's songs where Spotify is strict (recent-contexts.js).
         if (keys.includes('home:recent') && app.recent) await app.recent.leaveSpotify().catch(() => {});
         // An album corrected on another device (album-edits.js).
@@ -488,7 +492,8 @@ async function boot() {
         });
     }
     // At start, after each sync of the account's sources (sign-in included), every five minutes.
-    settingsSync.sync().catch((e) => console.warn('[réglages]', e.message || e));
+    // Read first: a name this device gave a folder long ago never takes the place of a newer one.
+    settingsSync.sync().then(() => (kaona.isSignedIn() ? app.shareFolderNames() : null)).catch((e) => console.warn('[réglages]', e.message || e));
     library.onChange((what) => { if (what === 'account-sources') settingsSync.schedule(500); });
     setInterval(() => settingsSync.schedule(0), 5 * 60 * 1000);
     // A source came or went: what the account keeps about its songs (lyrics'

@@ -11,7 +11,7 @@ import './sidebar-style.css';
 
 export const SIDE_LISTS = ['cover', 'title', 'mark'];
 export const SIDE_MARKS = ['bullet', 'dash', 'number', 'custom'];
-export const SIDE_ART = { min: 16, max: 48, def: 20 };
+export const SIDE_ART = { min: 16, max: 48, def: 28 };
 const KEY = 'kaona:sideList';
 
 /** What was kept, made whole and within its bounds. Pure (tested). */

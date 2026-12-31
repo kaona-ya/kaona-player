@@ -86,7 +86,7 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
             if (r.uncertain) {
                 // La liste relue montre si elle a été créée : rien n'est renvoyé tout seul.
                 editing = null;
-                toast('Pas de réponse du serveur : vérifiez la liste avant de l’ajouter à nouveau.');
+                toast('Pas de réponse du serveur : vérifie la liste avant de l’ajouter à nouveau.');
                 paint();
                 return;
             }
@@ -99,7 +99,7 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
             if (r.conflict) {
                 // La version du compte devient la base ; ce qui a été tapé reste dans le formulaire.
                 editing = { tv: r.server, values, note: r.fields.length
-                    ? 'Cette télé a été changée depuis un autre appareil. Vos changements sont gardés ci-dessous ; enregistrez pour les appliquer à sa nouvelle version.'
+                    ? 'Cette télé a été changée depuis un autre appareil. Tes changements sont gardés ci-dessous ; enregistre pour les appliquer à sa nouvelle version.'
                     : 'Cette télé a été changée depuis un autre appareil, de la même façon.' };
                 paint();
                 return;
@@ -155,7 +155,7 @@ export function tvProfilesSection({ getKaona, toast = () => {}, haptic = () => {
         if (mine) mine.addEventListener('click', () => { editing = { tv: null, values: draft, note: 'Préremplie avec la télé réglée sur cet appareil. Rien n’est envoyé avant « Ajouter ».' }; paint(); });
         body.replaceChildren(
             st.error && !st.tvs.length ? h('p', { class: 'tvs__hint' }, 'Liste indisponible pour le moment.') : '', // replaceChildren écrirait « null »
-            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de votre profil, gardées sur votre Compte Kaolu : chaque profil a les siennes.') : '',
+            !st.tvs.length && !st.error ? h('p', { class: 'tvs__hint' }, 'Les télés de ton profil, gardées sur ton Compte Kaolu : chaque profil a les siennes.') : '',
             ...list,
             add,
             mine || ''

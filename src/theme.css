@@ -454,6 +454,7 @@ img.is-none:not([src]), img.is-none[src=''] {
 .hero__kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--k-dim); }
 .hero__title { margin: 4px 0 6px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
 .hero__sub { color: var(--k-muted); }
+.hero__apart { display: block; margin-top: 4px; font-size: 13px; line-height: 1.45; }
 .hero__album { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 3px; }
 .hero__album:hover { color: var(--k-fg); }
 .hero__actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -522,7 +523,7 @@ img.is-none:not([src]), img.is-none[src=''] {
 
 .empty { padding: 40px 20px; text-align: center; color: var(--k-dim); border: 1px dashed var(--k-line); border-radius: var(--k-radius); }
 .empty strong { display: block; color: var(--k-muted); margin-bottom: 6px; }
-.lf-chips + .empty { margin-top: 14px; }
+.lf-chips + :is(.empty, .stat-grid) { margin-top: 14px; }
 .muted { color: var(--k-muted); }
 .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 14px; font-size: 13px; }
 .kv dt { color: var(--k-dim); }

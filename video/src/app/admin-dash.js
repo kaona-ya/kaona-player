@@ -181,7 +181,7 @@ export function adminDashboard({ get }) {
     }
     hist.head.append(pick, span);
     const loadHistory = () => {
-        if (!pick.value) { histTicket++; return empty(hist.body, 'Choisissez une personne.'); }
+        if (!pick.value) { histTicket++; return empty(hist.body, 'Choisis une personne.'); }
         hist.body.replaceChildren(el('p', 'kvdash__dim', L('Lecture du journal de Jellyfin…')));
         const ticket = ++histTicket;
         return get(`/historique?utilisateur=${encodeURIComponent(pick.value)}&jours=${span.value}`).then(
@@ -220,7 +220,7 @@ export function adminDashboard({ get }) {
                     o.value = u.id;
                     pick.append(o);
                 }
-                empty(hist.body, 'Choisissez une personne.');
+                empty(hist.body, 'Choisis une personne.');
             },
             (e) => fail(hist.body, e)
         );
@@ -268,7 +268,7 @@ const AGE_CHOICES = [['', 'Aucune limite'], ['6', '6 ans'], ['10', '10 ans'], ['
 export function ageLimitsCard({ list, save, applyJellyfin }) {
     const card = el('div', 'card-panel kvdash kvages');
     card.append(el('h2', 'card-panel__title', L('Âge des profils')));
-    card.append(el('p', 'card-panel__desc', L('Pour un profil d’enfant : la recherche, Découvrir, « Pour vous », « Prochainement » et les demandes ne gardent que les titres de son âge (classification française, sinon américaine). Le bouton « Jellyfin » règle aussi le contrôle parental de la bibliothèque.')));
+    card.append(el('p', 'card-panel__desc', L('Pour un profil d’enfant : la recherche, Découvrir, « Pour toi », « Prochainement » et les demandes ne gardent que les titres de son âge (classification française, sinon américaine). Le bouton « Jellyfin » règle aussi le contrôle parental de la bibliothèque.')));
     const body = el('div', 'kvdash__block');
     body.append(el('p', 'kvdash__dim', L('Lecture des profils…')));
     card.append(body);

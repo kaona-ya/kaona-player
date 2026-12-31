@@ -1,10 +1,10 @@
 /* The bar's sound window (sound-popover.js): the equalizer (audio-output-view.js) over the speed and its effects
    (speed-panel.js). Its glass is .k-soundpop's (theme.css). --snd-ink: the colour of its text, as three numbers; --snd-acc: the accent, dark enough on a
-   light glass. */
-.k-soundpop { --snd-ink: 255, 255, 255; --snd-acc: var(--k-accent); color: var(--k-fg); font-size: 12.5px; line-height: 18px; scrollbar-width: thin; }
-html[data-theme="light"] .k-soundpop { --snd-ink: 20, 24, 38; --snd-acc: var(--k-accent-ink, var(--k-accent)); }
-.k-soundpop .sig-eq__canvas { color: var(--snd-acc); } /* the curve's colour, read by audio-output-view.js */
-.snd__part + .snd__part, .k-soundpop > div + .snd__speed { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(var(--snd-ink), .09); }
+   light glass. .k-soundsheet: the same two in a phone's sheet, whose glass is the sheet's own (mobile.js soundSheet). */
+:is(.k-soundpop, .k-soundsheet) { --snd-ink: 255, 255, 255; --snd-acc: var(--k-accent); color: var(--k-fg); font-size: 12.5px; line-height: 18px; scrollbar-width: thin; }
+html[data-theme="light"] :is(.k-soundpop, .k-soundsheet) { --snd-ink: 20, 24, 38; --snd-acc: var(--k-accent-ink, var(--k-accent)); }
+:is(.k-soundpop, .k-soundsheet) .sig-eq__canvas { color: var(--snd-acc); } /* the curve's colour, read by audio-output-view.js */
+.snd__part + .snd__part, :is(.k-soundpop, .k-soundsheet) > div + .snd__speed { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(var(--snd-ink), .09); }
 .snd__head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
 .snd__t { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; }
 .snd__v { flex: none; min-width: 40px; color: var(--k-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: end; }
@@ -22,26 +22,26 @@ html[data-theme="light"] .k-soundpop { --snd-ink: 20, 24, 38; --snd-acc: var(--k
 .snd__chip.is-on { background: rgba(var(--snd-ink), .88); color: #15161d; }
 html[data-theme="light"] .snd__chip.is-on { color: #fff; }
 
-.k-soundpop .sig-eq__canvas-wrap { height: 148px; border: 0; border-radius: 12px; background: rgba(var(--snd-ink), .04); box-shadow: inset 0 0 0 1px rgba(var(--snd-ink), .07); }
-.k-soundpop .eq { justify-content: space-between; gap: 0; height: 148px; padding: 6px 4px 4px; box-sizing: border-box; overflow: hidden; }
-.k-soundpop .eq__band { min-width: 34px; gap: 4px; }
-.k-soundpop .eq__range { height: 92px; }
+:is(.k-soundpop, .k-soundsheet) .sig-eq__canvas-wrap { height: 148px; border: 0; border-radius: 12px; background: rgba(var(--snd-ink), .04); box-shadow: inset 0 0 0 1px rgba(var(--snd-ink), .07); }
+:is(.k-soundpop, .k-soundsheet) .eq { justify-content: space-between; gap: 0; height: 148px; padding: 6px 4px 4px; box-sizing: border-box; overflow: hidden; }
+:is(.k-soundpop, .k-soundsheet) .eq__band { min-width: 34px; gap: 4px; }
+:is(.k-soundpop, .k-soundsheet) .eq__range { height: 92px; }
 
 /* What works on the curve. */
 .snd__tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .snd__seg { display: inline-flex; padding: 2px; border-radius: 10px; background: rgba(var(--snd-ink), .07); }
-html .k-soundpop :is(.snd__tools, .snd__seg) .btn {
+html :is(.k-soundpop, .k-soundsheet) :is(.snd__tools, .snd__seg) .btn {
     display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 9px; font: 500 12px/18px var(--k-font, inherit); white-space: nowrap;
     color: var(--k-muted); background: rgba(var(--snd-ink), .07); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; transition: background .16s, color .16s;
 }
-html .k-soundpop .snd__seg .btn { height: 24px; min-height: 24px; padding: 0 9px; border-radius: 8px; background: none; }
-html .k-soundpop :is(.snd__tools, .snd__seg) .btn:hover { color: var(--k-fg); }
-html .k-soundpop .snd__tools .btn:not(.sig-eq__mode-btn):hover { background: rgba(var(--snd-ink), .13); }
-html .k-soundpop .snd__seg .btn.btn--primary { color: var(--k-fg); background: rgba(var(--snd-ink), .15); }
-html .k-soundpop .snd__tools > .btn.btn--primary { color: var(--snd-acc); background: rgba(var(--k-accent-rgb), .17); box-shadow: inset 0 0 0 1px rgba(var(--k-accent-rgb), .3); }
+html :is(.k-soundpop, .k-soundsheet) .snd__seg .btn { height: 24px; min-height: 24px; padding: 0 9px; border-radius: 8px; background: none; }
+html :is(.k-soundpop, .k-soundsheet) :is(.snd__tools, .snd__seg) .btn:hover { color: var(--k-fg); }
+html :is(.k-soundpop, .k-soundsheet) .snd__tools .btn:not(.sig-eq__mode-btn):hover { background: rgba(var(--snd-ink), .13); }
+html :is(.k-soundpop, .k-soundsheet) .snd__seg .btn.btn--primary { color: var(--k-fg); background: rgba(var(--snd-ink), .15); }
+html :is(.k-soundpop, .k-soundsheet) .snd__tools > .btn.btn--primary { color: var(--snd-acc); background: rgba(var(--k-accent-rgb), .17); box-shadow: inset 0 0 0 1px rgba(var(--k-accent-rgb), .3); }
 /* What Glue and FM hold back (--held, 0 to 1), a line along the foot of the button. */
-.k-soundpop :is(.sig-eq__glue-btn, .sig-eq__fm-btn) { position: relative; }
-.k-soundpop :is(.sig-eq__glue-btn, .sig-eq__fm-btn)::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 1.5px; border-radius: 1px; background: var(--snd-acc); transform: scaleX(var(--held, 0)); transition: transform .12s linear; }
+:is(.k-soundpop, .k-soundsheet) :is(.sig-eq__glue-btn, .sig-eq__fm-btn) { position: relative; }
+:is(.k-soundpop, .k-soundsheet) :is(.sig-eq__glue-btn, .sig-eq__fm-btn)::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 1.5px; border-radius: 1px; background: var(--snd-acc); transform: scaleX(var(--held, 0)); transition: transform .12s linear; }
 .snd__end { display: flex; gap: 2px; margin-inline-start: auto; }
 .snd__ico { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--k-muted); cursor: pointer; transition: background .16s, color .16s; }
 .snd__ico:hover { background: rgba(var(--snd-ink), .1); color: var(--k-fg); }
@@ -54,7 +54,7 @@ html .k-soundpop .snd__tools > .btn.btn--primary { color: var(--snd-acc); backgr
 .snd__sw input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 .snd__sw input:checked { background: color-mix(in srgb, var(--snd-acc) 74%, transparent); }
 .snd__sw input:checked::after { transform: translateX(13px); }
-.k-soundpop :is(button, input):focus-visible { outline: 2px solid var(--snd-acc); outline-offset: 2px; }
+:is(.k-soundpop, .k-soundsheet) :is(button, input):focus-visible { outline: 2px solid var(--snd-acc); outline-offset: 2px; }
 
 /* The tape: a mark every 8 px, a longer one every 24, the longest every 48; it runs under a playhead that stays, blue
    when the song is slowed, amber when it is sped up (speed-panel.js). */
@@ -78,8 +78,8 @@ html[data-theme="light"] .snd__tape[data-pace="fast"]::after { background: #c972
 .snd__line { display: flex; align-items: center; gap: 12px; min-height: 28px; }
 .snd__k { flex: none; color: var(--k-muted); font-size: 12px; }
 .snd__more > .snd__line > .snd__k { width: 84px; }
-.k-soundpop input.snd__range { flex: 1 1 auto; min-width: 0; margin: 0; }
-.k-soundpop input.snd__range:disabled { opacity: .4; }
+:is(.k-soundpop, .k-soundsheet) input.snd__range { flex: 1 1 auto; min-width: 0; margin: 0; }
+:is(.k-soundpop, .k-soundsheet) input.snd__range:disabled { opacity: .4; }
 .snd__wave { flex: 1 1 auto; min-width: 0; height: 24px; color: var(--snd-acc); opacity: .8; }
 .snd__wave svg { display: block; width: 100%; height: 100%; }
 .snd__sws { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
@@ -108,5 +108,23 @@ html[data-theme="light"] .snd__leaf { background: linear-gradient(90deg, #9aa0b2
 .snd__club.is-on .snd__sub { opacity: .85; }
 .snd__club.is-on .snd__top { opacity: clamp(0, calc(var(--door, 0) * 1.7 - var(--k, 0) * .42), 1); }
 
-html.kaona-calm .k-soundpop, html.kaona-calm .k-soundpop * { transition: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { .k-soundpop, .k-soundpop * { transition: none !important; animation: none !important; } }
+html.kaona-calm :is(.k-soundpop, .k-soundsheet), html.kaona-calm :is(.k-soundpop, .k-soundsheet) * { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { :is(.k-soundpop, .k-soundsheet), :is(.k-soundpop, .k-soundsheet) * { transition: none !important; animation: none !important; } }
+
+/* In a phone's sheet: the same controls, with room for a finger. */
+.k-soundsheet { padding: 2px 18px 8px; font-size: 14px; }
+.k-soundsheet .snd__t { font-size: 15px; }
+.k-soundsheet :is(.snd__k, .snd__v, .snd__note) { font-size: 13px; }
+.k-soundsheet .snd__chips { gap: 7px; margin: 12px 0; }
+.k-soundsheet .snd__chip button { height: 34px; padding: 0 13px; font: 500 13.5px/34px var(--k-font, inherit); }
+.k-soundsheet .snd__chip .snd__chipx { padding: 0 11px 0 0; }
+.k-soundsheet .snd__tools { flex-wrap: wrap; gap: 8px; }
+html .k-soundsheet :is(.snd__tools, .snd__seg) .btn { height: 36px; min-height: 36px; font: 500 13px/20px var(--k-font, inherit); }
+html .k-soundsheet .snd__seg .btn { height: 32px; min-height: 32px; }
+.k-soundsheet .snd__ico { width: 36px; height: 36px; }
+.k-soundsheet .snd__sw input { width: 44px; height: 26px; border-radius: 13px; }
+.k-soundsheet .snd__sw input::after { width: 20px; height: 20px; }
+.k-soundsheet .snd__sw input:checked::after { transform: translateX(18px); }
+.k-soundsheet .snd__sws { gap: 14px 24px; margin-top: 12px; }
+.k-soundsheet .snd__line { min-height: 40px; }
+.k-soundsheet .snd__more > .snd__line > .snd__k { width: 96px; }

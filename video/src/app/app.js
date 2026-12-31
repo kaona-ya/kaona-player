@@ -2,7 +2,7 @@
 // Living Cover (Affiche vivante), Kaona Music-style Desktop UX & Native Dolby Vision Theater OSD.
 
 import { isTauri } from '../platform.js';
-import { L, getLang, onLangChange, dateLocale } from './i18n.js';
+import { L, getLang, isRtl, onLangChange, dateLocale } from './i18n.js';
 import { showVideoTermsGate } from './terms-gate.js';
 import { showVideoEmailSignIn, verifyByEmail, restoreSession } from './email-sign-in.js';
 import { createDownloadRight } from './download-right.js';
@@ -169,6 +169,7 @@ import {
     hdrMetadataToKeep,
     sameLang,
     langShort,
+    langInText,
     langName,
     langKey,
     langOfName,
@@ -201,6 +202,8 @@ import { createAudioFollower } from './audio-follow.js';
 import { TRACKERS } from './services.js';
 import { createPressGuard } from './press-guard.js';
 import { androidOrder, hasAndroidOrders } from '../hosts/android-video.js';
+import { onPhoneSettings } from '../../../player/phone-set.js';
+import { phoneVideo, phoneVideoHead } from './phone-settings.js';
 import { videoRate, rateLabel, rateChange, fpsBadgeText, hzBadgeText, watchFrameRate } from './frame-rate.js';
 import { forYouLists, posterOf, letterboxdCsv, readAgoLabel, readLetterboxdExport, letterboxdImportLabel, seenMark, seenTitle, seenDateLabel } from './recos.js';
 import {
@@ -1052,7 +1055,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // vide et non null : `sidebar.append(null)` ou `main.append(null)` écrivent « null » dans la page.
     // Les réglages et boutons du PC (mpv, HDR de Windows, sortie audio, fichiers de l'ordinateur) : ni Android
     // ni l'iPhone (Lucas, 10 nov. : ils s'affichaient sur l'iPhone sans y servir).
-    const pcOnly = (node) => (platform.android || platform.os === 'ios' ? '' : node);
+    const pcOnly = (node) => (platform.android || platform.os === 'ios' || onPhoneSettings() ? '' : node);
     // Un événement souris né d'un toucher d'écran, à laisser aux gestes tactiles. Chromium le signale ;
     // Safari (iPhone) non : un mousemove ou un clic qui suit un toucher de moins de 800 ms en vient.
     // Sans ça, sur iPhone, le toucher affichait les commandes du lecteur et le geste les masquait aussitôt.
@@ -1528,7 +1531,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     async function init() {
         // Réglages › Langue de Kaolu Player changé : l'interface est redessinée dans la nouvelle langue (i18n.js).
-        onLangChange(() => render());
+        onLangChange(() => {
+            render();
+            // Les notifications sont écrites sans la page : ses phrases dans la nouvelle langue.
+            if (notif.available()) syncNotif();
+        });
         await themes.load();
         const urlWantsDemo =
             typeof location !== 'undefined' && /[?&]demo=1\b/.test(String(location.search || ''));
@@ -1606,7 +1613,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         }
         seerrClient = createSeerrClient({ ...seerrConfig, fetchImpl: platform.fetchImpl });
 
-        if (typeof platform.whenSaveFails === 'function') platform.whenSaveFails(() => toast('Le stockage du navigateur est plein : ce que vous ajoutez maintenant ne sera pas gardé.', 9000));
+        if (typeof platform.whenSaveFails === 'function') platform.whenSaveFails(() => toast('Le stockage du navigateur est plein : ce que tu ajoutes maintenant ne sera pas gardé.', 9000));
         mpvInfo = await platform.mpvStatus().catch(() => ({ available: false }));
         // If Window-only mode is active (default) and Windows 11 was left in global HDR by an earlier session,
         // automatically restore SDR on the LG C3 so desktop icons keep their normal brightness.
@@ -1776,7 +1783,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // seule n'a pas cette tâche : `standalone` dit ce qui vaut pour elle.
     function iosDownloadNote(standalone) {
         return playerShell()
-            ? 'Vous pouvez verrouiller l’iPhone ou passer à une autre app pendant le téléchargement. Mais ne fermez pas Kaolu Player depuis le sélecteur d’apps : iOS l’arrêterait (il reprendra où il en était).'
+            ? 'Tu peux verrouiller l’iPhone ou passer à une autre app pendant le téléchargement. Mais ne ferme pas Kaolu Player depuis le sélecteur d’apps : iOS l’arrêterait (il reprendra où il en était).'
             : standalone;
     }
 
@@ -2512,7 +2519,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             opened = await ensureProfile(preferred);
             profileError = opened || !servers.some((s) => s.kind === 'jellyfin' && s.token)
                 ? ''
-                : 'Le Compte Kaolu ne reconnaît aucun de vos serveurs Jellyfin.';
+                : 'Le Compte Kaolu ne reconnaît aucun de tes serveurs Jellyfin.';
         } catch (err) {
             profileError = err.message || String(err);
             console.warn('[profil]', err);
@@ -2664,9 +2671,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // La phrase puis la question d'iOS (une seule fois : ensuite iOS se souvient de la réponse).
             const missing =
                 key === 'episodes' && !notifServer()
-                    ? 'Connectez d’abord votre serveur Jellyfin dans « Sources ».'
+                    ? 'Connecte d’abord ton serveur Jellyfin dans « Sources ».'
                     : key === 'requests' && !(profileServer() && kaona.isSignedIn())
-                    ? 'Les demandes passent par votre profil Jellyfin : connectez-le d’abord.'
+                    ? 'Les demandes passent par ton profil Jellyfin : connecte-le d’abord.'
                     : '';
             const st = missing ? null : await notif.ask();
             const refused = missing || (st && st.auth === 'denied' ? 'Les notifications sont coupées pour Kaolu Player dans les Réglages de l’iPhone.' : '');
@@ -2685,7 +2692,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // part toujours) ; native sur la TV (kaona-gestes.js enhanceToggle).
     function withToggle(labelEl) {
         const box = labelEl && labelEl.querySelector ? labelEl.querySelector('input[type="checkbox"]') : null;
-        if (box) kg.enhanceToggle(box);
+        // Les Réglages d'un téléphone dessinent eux-mêmes l'interrupteur (player/phone-set.js, toggle).
+        if (box && !(route.name === 'settings' && onPhoneSettings())) kg.enhanceToggle(box);
         return labelEl;
     }
 
@@ -2955,7 +2963,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // le serveur du profil : l'administration passe par lui.
     function adminAccessNote() {
         if (!adminNeedsEmail() || previewNonAdmin() || !profileServer()) return null;
-        const text = L('Votre compte est administrateur, mais l’administration ne s’ouvre qu’après une connexion par e-mail sur cet appareil.');
+        const text = L('Ton compte est administrateur, mais l’administration ne s’ouvre qu’après une connexion par e-mail sur cet appareil.');
         const open = async () => {
             try {
                 await signInByEmail(text);
@@ -2996,11 +3004,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // compte créé pour l'utilisateur Jellyfin seul s'y fond (kaona-api).
     async function linkProfileEmail(email, code) {
         const srv = profileServer();
-        if (!srv) throw new Error('Connectez d’abord votre serveur Jellyfin dans « Sources ».');
+        if (!srv) throw new Error('Connecte d’abord ton serveur Jellyfin dans « Sources ».');
         // Le serveur reconnu d'abord : le code reçu par e-mail ne sert qu'une fois.
         const { answers, id } = await nasProfile.recognize(srv);
-        if (!answers) throw new Error('Le serveur Jellyfin ne répond pas, réessayez dans un instant.');
-        if (!id) throw new Error('Le Compte Kaolu ne reconnaît aucun de vos serveurs Jellyfin.');
+        if (!answers) throw new Error('Le serveur Jellyfin ne répond pas, réessaie dans un instant.');
+        if (!id) throw new Error('Le Compte Kaolu ne reconnaît aucun de tes serveurs Jellyfin.');
         const before = await verifyByEmail({ kaona, email, code, device: kaonaDevice() });
         try {
             await nasProfile.link(srv, id);
@@ -3530,7 +3538,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         for (const it of folded) add(it.hash, it.icon, it.label);
         add('#/hebdo', 'hebdo', 'Prochainement');
         if (!platform.tv) add('#/en-ligne', 'play', 'Vidéos en ligne');
-        if (kaona.isSignedIn()) add('#/pour-vous', 'sparkles', 'Pour vous');
+        if (kaona.isSignedIn()) add('#/pour-vous', 'sparkles', 'Pour toi');
         // « À voir » (Lucas, 25 nov.) : les films gardés dans « À découvrir » ou depuis une fiche.
         if (kaona.isSignedIn()) add('#/a-voir', 'plus', 'À voir');
         if (kaona.isSignedIn() && profileServer()) add('#/demandes', 'download', 'Mes demandes');
@@ -3594,7 +3602,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             return el;
         };
         // Les pages du menu « Plus » : quand on y est, son onglet prend leur nom.
-        const MORE_PAGES = { hebdo: 'Prochainement', 'pour-vous': 'Pour vous', 'a-voir': 'À voir', demandes: 'Mes demandes', resume: 'En cours', offline: 'Hors ligne', remote: 'Télécommande', local: 'Fichiers', admin: adminState.ok ? 'Administration' : 'Espace VIP' };
+        const MORE_PAGES = { hebdo: 'Prochainement', 'pour-vous': 'Pour toi', 'a-voir': 'À voir', demandes: 'Mes demandes', resume: 'En cours', offline: 'Hors ligne', remote: 'Télécommande', local: 'Fichiers', admin: adminState.ok ? 'Administration' : 'Espace VIP' };
         const lib = route.name === 'library' ? extraViews().find((v) => v.id === route.viewId) : null;
         const moreName = desk ? (desk.folded.find((en) => en.active) || {}).label || '' : lib ? lib.name : MORE_PAGES[route.name] || '';
         const more = h(
@@ -3744,7 +3752,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 navItem('#/', 'home', 'Accueil', null, () => route.name === 'home'),
                 navItem('#/hebdo', 'hebdo', 'Prochainement', null, () => route.name === 'hebdo'),
                 platform.tv ? null : navItem('#/en-ligne', 'play', 'Vidéos en ligne', null, () => route.name === 'en-ligne'),
-                kaona.isSignedIn() ? navItem('#/pour-vous', 'sparkles', 'Pour vous', null, () => route.name === 'pour-vous') : null,
+                kaona.isSignedIn() ? navItem('#/pour-vous', 'sparkles', 'Pour toi', null, () => route.name === 'pour-vous') : null,
                 navItem('#/search', 'search', 'Recherche', null, () => route.name === 'search'),
                 kaona.isSignedIn() && profileServer() ? navItem('#/decouvrir', 'sparkles', 'Découvrir', null, () => route.name === 'decouvrir') : null,
                 kaona.isSignedIn() && profileServer() ? navItem('#/demandes', 'download', 'Mes demandes', null, () => route.name === 'demandes') : null,
@@ -4440,10 +4448,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         });
         const track = h('div', { class: 'hero-cards__track' }, cards);
         let currentIndex = 0;
+        // En arabe, la première carte est à droite et scrollLeft va de 0 vers les négatifs.
+        const rtl = isRtl(getLang());
         function goTo(i) {
             const n = (i + cards.length) % cards.length;
             const pad = parseFloat(getComputedStyle(track).paddingLeft) || 0;
-            track.scrollTo({ left: Math.max(0, cards[n].offsetLeft - pad), behavior: 'smooth' });
+            const card = cards[n];
+            const left = rtl ? Math.min(0, card.offsetLeft + card.offsetWidth + pad - track.clientWidth) : Math.max(0, card.offsetLeft - pad);
+            track.scrollTo({ left, behavior: 'smooth' });
         }
         const arrows = wide && items.length > 1
             ? [
@@ -4457,7 +4469,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             track.addEventListener('keydown', (e) => {
                 if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                     e.preventDefault();
-                    goTo(currentIndex + (e.key === 'ArrowRight' ? 1 : -1));
+                    goTo(currentIndex + ((e.key === 'ArrowRight') !== rtl ? 1 : -1));
                 }
             });
         }
@@ -4468,8 +4480,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const update = () => {
             frame = 0;
             // Sur la TV et le PC, les cartes se calent à gauche (pas de vide avant la première) : la carte en
-            // avant est celle du bord gauche. Ailleurs, celle du milieu.
-            const mid = startAligned ? track.scrollLeft + (cards[0]?.offsetWidth || 0) / 2 : track.scrollLeft + track.clientWidth / 2;
+            // avant est celle du bord gauche (du bord droit en arabe). Ailleurs, celle du milieu.
+            const half = (cards[0]?.offsetWidth || 0) / 2;
+            const mid = track.scrollLeft + (!startAligned ? track.clientWidth / 2 : rtl ? track.clientWidth - half : half);
             let current = 0;
             let bestDist = Infinity;
             cards.forEach((card, i) => {
@@ -4719,6 +4732,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         renderWindowQuickBar();
         renderBottomBar();
         renderBottomTabBar();
+        // Les Réglages d'un téléphone redessinés par un de leurs choix : la page reste où elle est.
+        const keepAt = route.name === 'settings' && onPhoneSettings() && main.querySelector('.pset') ? main.scrollTop : 0;
         clear(main);
         main.classList.remove('has-hero-top');
         // L'Accueil, seule page du téléphone où la pilule « Musique | Vidéo » se montre (theme.css lui garde sa place).
@@ -4727,7 +4742,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         main.classList.toggle('is-fiche', ['item', 'film', 'serie', 'personne'].includes(route.name));
         // Les pages de réglages (Réglages, Sources, Administration, Espace VIP, Hors-ligne) : leur mise en page de
         // téléphone (theme.css, « kv-setpage ») ne touche pas aux autres pages.
-        main.classList.toggle('kv-setpage', ['settings', 'sources', 'admin', 'offline', 'local'].includes(route.name));
+        main.classList.toggle('kv-setpage', ['settings', 'sources', 'admin', 'offline', 'local'].includes(route.name) && !(route.name === 'settings' && onPhoneSettings()));
         // Une nouvelle page part d'en haut : la barre N1 redevient transparente (le défilement la remettra pleine).
         if (main.scrollTop <= 8) rootEl?.classList?.remove('is-nav-solid');
         if (typeof document !== 'undefined' && document.body?.classList) document.body.classList.remove('is-scrolled');
@@ -4794,6 +4809,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 })
             );
         else renderHome();
+        if (keepAt > 0) {
+            main.scrollTop = keepAt;
+            // Une fois les onglets remis sous le titre (player/frame-boot.js), avant que l'écran ne se peigne.
+            Promise.resolve().then(() => { main.scrollTop = keepAt; });
+        }
         addOfflineTabs(); // Kaolu Player : Sur l'ordinateur | Téléchargés | Administration, sous le titre
         heroRoute = route.name; // après l'aiguillage : renderHome sait d'où l'on vient
         remote.afterRender();
@@ -4953,7 +4973,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function forgetDeviceVideo(item) {
         const copy = offlineCopyOf(item);
         if (copy && downloadingIds.has(copy.itemId)) {
-            toast(L('« {titre} » : téléchargement en cours, arrêtez-le d’abord', { titre: item.title }));
+            toast(L('« {titre} » : téléchargement en cours, arrête-le d’abord', { titre: item.title }));
             return;
         }
         await db.removeHistory?.(item.itemId).catch(() => {});
@@ -5087,7 +5107,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'hebdo-hero__sub' },
-                    'Les films et les séries qui sortent bientôt, rapprochés de votre bibliothèque : regardez la bande-annonce, lancez ce que vous avez déjà, demandez le reste à votre serveur.'
+                    'Les films et les séries qui sortent bientôt, rapprochés de ta bibliothèque : regarde la bande-annonce, lance ce que tu as déjà, demande le reste à ton serveur.'
                 )
             ),
             h(
@@ -5168,7 +5188,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         { class: 'card-panel__desc', style: { margin: 0 } },
                         hebdoData.unreachable
                             ? 'Seerr ne répond pas : ces titres sont des exemples, pas les sorties du moment.'
-                            : 'Exemples : ces titres ne sont pas les sorties du moment. Connectez votre Compte Kaolu ou Seerr pour voir les vraies.'
+                            : 'Exemples : ces titres ne sont pas les sorties du moment. Connecte ton Compte Kaolu ou Seerr pour voir les vraies.'
                     )
                 )
             );
@@ -5180,7 +5200,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'card-panel', style: { borderColor: 'rgba(143, 211, 255, 0.35)' } },
-                    h('h3', { class: 'card-panel__title' }, 'Téléchargements en direct sur votre serveur (Seerr)'),
+                    h('h3', { class: 'card-panel__title' }, 'Téléchargements en direct sur ton serveur (Seerr)'),
                     h(
                         'div',
                         { class: 'video-list', style: { marginTop: '10px' } },
@@ -5237,7 +5257,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     return;
                 }
                 if (!seerrClient.configured) {
-                    toast('Configurez votre clé API Seerr dans Sources & Serveurs pour demander un titre.');
+                    toast('Configure ta clé API Seerr dans Sources & Serveurs pour demander un titre.');
                     go('#/sources');
                     return;
                 }
@@ -5256,7 +5276,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         is4k: seerrConfig.auto4k,
                     });
                     item.mediaInfo = { status: 2 };
-                    toast(L('« {titre} » demandé à votre serveur', { titre: item.title }));
+                    toast(L('« {titre} » demandé à ton serveur', { titre: item.title }));
                     if (c) {
                         c.done();
                         setTimeout(() => render(), 900);
@@ -5462,7 +5482,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             h(
                                 'p',
                                 { class: 'card-panel__desc', style: { margin: 0, lineHeight: '1.5' } },
-                                'Testez la lecture vidéo directement dans le navigateur, avec les films ouverts de la Blender Foundation (licences Creative Commons) : films, une série, reprise, sous-titres et diagnostic vidéo (touche I). Vous pouvez aussi relier votre serveur Jellyfin ou glisser-déposer un fichier vidéo local.'
+                                'Teste la lecture vidéo directement dans le navigateur, avec les films ouverts de la Blender Foundation (licences Creative Commons) : films, une série, reprise, sous-titres et diagnostic vidéo (touche I). Tu peux aussi relier ton serveur Jellyfin ou glisser-déposer un fichier vidéo local.'
                             )
                         ),
                         h(
@@ -5495,7 +5515,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'card-panel server-down' },
                     h('h3', { class: 'card-panel__title' }, L('La connexion à {name} a expiré', { name: client.name })),
-                    h('p', { class: 'card-panel__desc' }, 'Le serveur n’accepte plus la session de cet appareil : reconnectez-vous pour retrouver vos films.'),
+                    h('p', { class: 'card-panel__desc' }, 'Le serveur n’accepte plus la session de cet appareil : reconnecte-toi pour retrouver tes films.'),
                     h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openReconnect(srvId) }, 'Se reconnecter')
                 )
             );
@@ -5544,8 +5564,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         'p',
                         { class: 'card-panel__desc' },
                         homeFromSnapshot
-                            ? 'Jellyfin ne répond pas : voici l’accueil de votre dernière visite. Les films téléchargés (Hors ligne) se lisent quand même. Kaolu Player réessaie toute seule.'
-                            : 'Jellyfin redémarre peut-être, ou le réseau est coupé. Kaolu Player réessaie toute seule et affichera vos films dès qu’il répondra.'
+                            ? 'Jellyfin ne répond pas : voici l’accueil de ta dernière visite. Les films téléchargés (Hors ligne) se lisent quand même. Kaolu Player réessaie toute seule.'
+                            : 'Jellyfin redémarre peut-être, ou le réseau est coupé. Kaolu Player réessaie toute seule et affichera tes films dès qu’il répondra.'
                     ),
                     h('button', { class: 'btn btn--primary', type: 'button', onClick: () => retryServerNow() }, icon('refresh', { size: 16 }), 'Réessayer')
                 )
@@ -5599,7 +5619,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (reused) {
                 const track = carousel.querySelector('.hero-cards__track');
                 const left = Number((track && track.dataset.left) || 0);
-                if (track && left > 0) {
+                if (track && left) {
                     track.style.scrollBehavior = 'auto';
                     track.scrollLeft = left;
                     requestAnimationFrame(() => (track.style.scrollBehavior = ''));
@@ -5611,13 +5631,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'card-panel', style: { borderColor: 'rgba(196, 168, 255, 0.28)' } },
-                    h('h2', { class: 'card-panel__title', style: { fontSize: '20px' } }, L('Regarder vos vidéos')),
+                    h('h2', { class: 'card-panel__title', style: { fontSize: '20px' } }, L('Regarder tes vidéos')),
                     // Kaona ne fournit aucun film : les vôtres viennent de votre serveur ou de cet appareil. Les deux
                     // chemins, en clair.
                     h(
                         'p',
                         { class: 'card-panel__desc', style: { maxWidth: '760px', lineHeight: '1.6' } },
-                        L('Kaolu Player ne fournit aucun film ni aucune série. Reliez votre propre serveur Jellyfin ou ajoutez les vidéos qui sont sur cet appareil.')
+                        L('Kaolu Player ne fournit aucun film ni aucune série. Relie ton propre serveur Jellyfin ou ajoute les vidéos qui sont sur cet appareil.')
                     ),
                     h(
                         'div',
@@ -5764,7 +5784,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'div',
                         { class: 'section__head' },
-                        h('h2', { class: 'section__title' }, 'Vos bibliothèques Jellyfin'),
+                        h('h2', { class: 'section__title' }, 'Tes bibliothèques Jellyfin'),
                         h('span', { class: 'section__sub' }, 'Direct Play sans transcodage')
                     ),
                     h(
@@ -5897,11 +5917,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h('div', { class: 'poster-row' }, cards)
             );
         for (const s of shelves) {
-            slot.append(shelf(L('Parce que vous écoutez {artiste}', { artiste: s.artist }), 'Dans votre vidéothèque', s.items.map((x) => crossCard(x, WHY_LABELS[x.why] || ''))));
+            slot.append(shelf(L('Parce que tu écoutes {artiste}', { artiste: s.artist }), 'Dans ta vidéothèque', s.items.map((x) => crossCard(x, WHY_LABELS[x.why] || ''))));
         }
         if (films.length) {
             const song = (f) => (f.songs && f.songs.length ? `${f.songs[0]}${f.songs.length > 1 ? ` +${f.songs.length - 1}` : ''}` : '');
-            slot.append(shelf('Des titres que vous aimez sont dans ces films', 'D’après leurs bandes originales', films.map((f) => crossCard(f, song(f)))));
+            slot.append(shelf('Des titres que tu aimes sont dans ces films', 'D’après leurs bandes originales', films.map((f) => crossCard(f, song(f)))));
         }
     }
     // La fiche d'un film : « La bande originale », quand la bibliothèque de Musique a son album. Un toucher
@@ -5918,7 +5938,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'section',
                         { class: 'section cross-ost' },
-                        h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, 'La bande originale'), isPhone() ? null : h('span', { class: 'section__sub' }, 'Dans votre musique')),
+                        h('div', { class: 'section__head' }, h('h2', { class: 'section__title' }, 'La bande originale'), isPhone() ? null : h('span', { class: 'section__sub' }, 'Dans ta musique')),
                         h(
                             'button',
                             { class: 'cross-ost__row', type: 'button', onClick: () => cross.openInMusic(ost.route) },
@@ -5930,7 +5950,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 { class: 'cross-ost__text' },
                                 h('div', { class: 'cross-ost__title' }, a.title),
                                 h('div', { class: 'cross-ost__sub' }, [a.artist, a.year || ''].filter(Boolean).join(' · ')),
-                                liked.length ? h('div', { class: 'cross-ost__liked' }, icon('heart', { size: 12 }), ' ', L('Vous aimez {titres}', { titres: liked.join(', ') })) : null
+                                liked.length ? h('div', { class: 'cross-ost__liked' }, icon('heart', { size: 12 }), ' ', L('Tu aimes {titres}', { titres: liked.join(', ') })) : null
                             ),
                             h('span', { class: 'cross-ost__go' }, icon('play', { size: 14 }), 'Écouter')
                         )
@@ -5981,7 +6001,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                   )
         );
         if (q.length < 2 && !genre && !searchDecade) {
-            wrap.append(h('p', { class: 'lib-dim' }, 'Tapez un titre : tous les films et séries existants s’affichent ici, à demander s’ils manquent à Kaolu.'));
+            wrap.append(h('p', { class: 'lib-dim' }, 'Tape un titre : tous les films et séries existants s’affichent ici, à demander s’ils manquent à Kaolu.'));
             return wrap;
         }
         const body = h('div', null, h('p', { class: 'lib-dim' }, 'Recherche dans TMDB…'));
@@ -6212,10 +6232,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     // Une page qui n'a rien à montrer : ce qui manque, et le bouton qui y mène.
     const emptyPanel = (text, label, hash) =>
         h('div', { class: 'card-panel empty-panel' }, h('p', { class: 'card-panel__desc' }, text), h('button', { class: 'btn', type: 'button', onClick: () => go(hash) }, label));
-    const needServer = (text = 'Connectez d’abord votre serveur Jellyfin dans « Sources ».') => emptyPanel(text, 'Ajouter une source', '#/sources');
+    const needServer = (text = 'Connecte d’abord ton serveur Jellyfin dans « Sources ».') => emptyPanel(text, 'Ajouter une source', '#/sources');
 
     function renderMyRequests() {
-        const list = h('div', { class: 'myreq-list' }, h('p', { class: 'lib-dim' }, 'Vos demandes…'));
+        const list = h('div', { class: 'myreq-list' }, h('p', { class: 'lib-dim' }, 'Tes demandes…'));
         main.append(
             h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Mes demandes'), h('button', { class: 'btn', type: 'button', onClick: () => go('#/search') }, icon('search', { size: 15 }), 'Demander autre chose')),
             list
@@ -6225,7 +6245,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const load = async () => {
             if (route.name !== 'demandes') return;
             if (!kaona.isSignedIn()) {
-                list.replaceChildren(emptyPanel('Connectez votre Compte Kaolu pour demander un film ou une série et suivre vos demandes.', 'Réglages', '#/settings'));
+                list.replaceChildren(emptyPanel('Connecte ton Compte Kaolu pour demander un film ou une série et suivre tes demandes.', 'Réglages', '#/settings'));
                 return;
             }
             let res;
@@ -6239,7 +6259,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const rows = (res && res.results) || [];
             clear(list);
             if (!rows.length) {
-                list.append(h('p', { class: 'lib-dim' }, 'Aucune demande pour l’instant. Cherchez un film ou une série dans « Rechercher », puis « Demander… ».'));
+                list.append(h('p', { class: 'lib-dim' }, 'Aucune demande pour l’instant. Cherche un film ou une série dans « Rechercher », puis « Demander… ».'));
                 return;
             }
             for (const r of rows) {
@@ -6350,7 +6370,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             clear(body);
             if (!list.length) {
                 // Sans source reliée, « Demander » ne s'ouvre pas : la phrase ne promet pas de demande.
-                body.append(h('p', { class: 'lib-dim' }, mayRequest() ? 'Tapez un titre ou choisissez un genre : tous les films et séries existants s’affichent ici, à demander s’ils manquent à Kaolu.' : L('Les sorties à venir apparaîtront ici.')));
+                body.append(h('p', { class: 'lib-dim' }, mayRequest() ? 'Tape un titre ou choisis un genre : tous les films et séries existants s’affichent ici, à demander s’ils manquent à Kaolu.' : L('Les sorties à venir apparaîtront ici.')));
                 return;
             }
             body.append(h('div', { class: 'seerr-search__grid' }, list.map(seerrCard)));
@@ -6482,7 +6502,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (!live()) return;
                 // Pas de relais (ou il ne répond pas) : un mot clair, jamais une erreur.
                 if (answer && answer.unavailable) return setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('fiches'), h('p', { class: 'lib-dim' }, 'La recherche de films et de séries n’est pas disponible pour le moment.')));
-                if (answer && answer.limited) return setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('fiches'), h('p', { class: 'lib-dim' }, 'Trop de recherches : réessayez dans un instant.')));
+                if (answer && answer.limited) return setSlot(externalSlot, h('section', { class: 'seerr-search' }, head('fiches'), h('p', { class: 'lib-dim' }, 'Trop de recherches : réessaie dans un instant.')));
                 const groups = externalGroups(results, local);
                 // Tout est déjà sur Kaona (ou rien dans TMDB) : la section se retire, sans rien déplacer au-dessus.
                 if (!groups.length) return setSlot(externalSlot);
@@ -6879,7 +6899,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     async function renderCatalog(itemType, pageTitle) {
         const gridWrap = h('div', null, skeleton('grid', 'Chargement du catalogue…'));
         let all = [];
-        const paint = () => paintCatalogGrid(gridWrap, all, 'Aucun média trouvé. Connectez votre serveur Jellyfin ou ajoutez un dossier local dans Sources.');
+        const paint = () => paintCatalogGrid(gridWrap, all, 'Aucun média trouvé. Connecte ton serveur Jellyfin ou ajoute un dossier local dans Sources.');
         posterSize = await db.settings.get(posterSizeKey(), 'm').catch(() => 'm');
         if (!POSTER_SIZES.some(([k]) => k === posterSize)) posterSize = 'm';
         main.append(h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, pageTitle), catalogControls(paint)), gridWrap);
@@ -6933,7 +6953,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 }
             }
         };
-        const paint = () => paintCatalogGrid(gridWrap, all, 'Aucun animé détecté pour le moment. Connectez votre serveur Jellyfin dans Sources.');
+        const paint = () => paintCatalogGrid(gridWrap, all, 'Aucun animé détecté pour le moment. Connecte ton serveur Jellyfin dans Sources.');
         fill();
         paint();
         onCatalog(gridWrap, () => {
@@ -7222,7 +7242,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   )
                               )
                           )
-                        : h('p', { class: 'lib-dim' }, 'Lancez un film depuis sa fiche avec « Lire sur la TV ».')
+                        : h('p', { class: 'lib-dim' }, 'Lance un film depuis sa fiche avec « Lire sur la TV ».')
                 );
             }
             const it = s.item;
@@ -7326,7 +7346,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     if (pad) pad.classList.toggle('is-off', !padTarget);
                     clear(body);
                     if (cards.length) body.append(...cards);
-                    else body.append(h('p', { class: 'lib-dim' }, 'Aucune TV Kaolu allumée. Ouvrez Kaolu Player sur la box : elle apparaîtra ici.'));
+                    else body.append(h('p', { class: 'lib-dim' }, 'Aucune TV Kaolu allumée. Ouvre Kaolu Player sur la box : elle apparaîtra ici.'));
                 } while (again);
             } finally {
                 busy = false;
@@ -7404,7 +7424,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // iPhone : le téléchargement suivi dans la Dynamic Island et sur l'écran verrouillé.
         const activityId = `dl:${item.id}`;
         const activityTitle = item.seriesName ? `${item.seriesName} · ${item.title}` : item.title;
-        liveActivity(activityId, { action: 'start', kind: 'download', title: activityTitle, subtitle: 'Téléchargement hors ligne', progress: 0, detail: '0 %' });
+        liveActivity(activityId, { action: 'start', kind: 'download', title: activityTitle, subtitle: L('Téléchargement hors ligne'), progress: 0, detail: L('{n} %', { n: 0 }) });
         let activityDone = false;
 
         try {
@@ -7484,9 +7504,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         action: 'update',
                         kind: 'download',
                         title: activityTitle,
-                        subtitle: entry.stage === 'convert' ? L('Conversion sur {appareil}…', { appareil: onThisDevice() }) : entry.totalBytes ? L('{a} sur {b}', { a: fmtBytes(entry.loadedBytes), b: fmtBytes(entry.totalBytes) }) : 'Téléchargement hors ligne',
+                        subtitle: entry.stage === 'convert' ? L('Conversion sur {appareil}…', { appareil: onThisDevice() }) : entry.totalBytes ? L('{a} sur {b}', { a: fmtBytes(entry.loadedBytes), b: fmtBytes(entry.totalBytes) }) : L('Téléchargement hors ligne'),
                         progress: Math.max(0, Math.min(1, (entry.percent || 0) / 100)),
-                        detail: `${Math.round(entry.percent || 0)} %`,
+                        detail: L('{n} %', { n: Math.round(entry.percent || 0) }),
                     });
                     if (typeof onProgressUpdate === 'function') onProgressUpdate(entry);
                     updateOfflineRows();
@@ -7550,7 +7570,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             await reloadLocalData();
             toast(missedSubs ? L(missedSubs > 1 ? '« {titre} » est prêt hors ligne ({n} sous-titres non récupérés)' : '« {titre} » est prêt hors ligne ({n} sous-titre non récupéré)', { titre: item.title, n: missedSubs }) : L('« {titre} » est prêt hors ligne', { titre: item.title }));
             activityDone = true;
-            liveActivity(activityId, { action: 'end', kind: 'download', title: activityTitle, subtitle: 'Prêt à regarder hors ligne', progress: 1, detail: 'Terminé', done: true });
+            liveActivity(activityId, { action: 'end', kind: 'download', title: activityTitle, subtitle: L('Prêt à regarder hors ligne'), progress: 1, detail: L('Terminé'), done: true });
             haptic('success');
             return res;
         } catch (err) {
@@ -7593,7 +7613,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             renderBottomTabBar();
             offlineChanged(item.id);
             if (route.name === 'offline') render();
-            if (!activityDone) liveActivity(activityId, { action: 'end', kind: 'download', title: activityTitle, subtitle: 'Téléchargement interrompu', progress: -1, detail: '' });
+            if (!activityDone) liveActivity(activityId, { action: 'end', kind: 'download', title: activityTitle, subtitle: L('Téléchargement interrompu'), progress: -1, detail: '' });
         }
     }
 
@@ -7816,7 +7836,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'dl-sheet dl-now', 'data-dl': itemId },
                 h('div', { class: 'dl-now__head' }, h('strong', { class: 'dl-now__pct', 'data-dl-pct': '' }, `${dl.percent} %`), h('span', { class: 'dl-now__sub', 'data-dl-sub': '' }, offlineProgressText(dl))),
                 h('div', { class: 'hebdo-dl-bar', style: { margin: 0 } }, h('span', { 'data-dl-bar': '', style: { width: `${dl.percent}%` } })),
-                platform.os === 'ios' ? h('p', { class: 'dl-sheet__note' }, iosDownloadNote('Gardez Kaolu ouvert : iOS met le téléchargement en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.')) : null,
+                platform.os === 'ios' ? h('p', { class: 'dl-sheet__note' }, iosDownloadNote('Garde Kaolu ouvert : iOS met le téléchargement en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.')) : null,
                 h(
                     'div',
                     { class: 'dl-sheet__actions dl-now__actions' },
@@ -8004,7 +8024,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         // Pendant que ce titre se télécharge (relancé depuis le lecteur, par exemple), son fichier est celui
         // qui s'écrit : le retirer effacerait le téléchargement en cours.
         if (downloadingIds.has(v.itemId)) {
-            toast(L('« {titre} » : téléchargement en cours, arrêtez-le d’abord', { titre: v.title }));
+            toast(L('« {titre} » : téléchargement en cours, arrête-le d’abord', { titre: v.title }));
             return;
         }
         await platform.removeOfflineFile(v.path).catch(() => {});
@@ -8165,7 +8185,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           )
                         : null,
                     platform.os === 'ios'
-                        ? h('p', { class: 'dl-sheet__note' }, iosDownloadNote('Gardez Kaolu ouvert et l’écran allumé pendant le téléchargement : iOS le met en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.'))
+                        ? h('p', { class: 'dl-sheet__note' }, iosDownloadNote('Garde Kaolu ouvert et l’écran allumé pendant le téléchargement : iOS le met en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.'))
                         : null,
                     h(
                         'div',
@@ -8224,11 +8244,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'card-panel' },
-                h('h3', { class: 'card-panel__title' }, L('Vos films sur {appareil}', { appareil: thisDeviceLabel() })),
+                h('h3', { class: 'card-panel__title' }, L('Tes films sur {appareil}', { appareil: thisDeviceLabel() })),
                 h(
                     'p',
                     { class: 'card-panel__desc', style: { margin: 0 } },
-                    'Téléchargez un film ou un épisode depuis sa fiche (« Télécharger hors ligne ») : il se lit ensuite sans connexion, dans le train ou en avion, avec la même qualité que sur Kaolu.'
+                    'Télécharge un film ou un épisode depuis sa fiche (« Télécharger hors ligne ») : il se lit ensuite sans connexion, dans le train ou en avion, avec la même qualité que sur Kaolu.'
                 )
             ),
             // Les films préparés en 60 i/s sur ce PC (prepare60.js) ; rien ailleurs.
@@ -8268,7 +8288,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           ? h(
                                 'p',
                                 { class: 'card-panel__desc', style: { margin: '10px 0 0' } },
-                                iosDownloadNote('Gardez Kaolu ouvert et l’écran allumé : iOS met le téléchargement en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.')
+                                iosDownloadNote('Garde Kaolu ouvert et l’écran allumé : iOS met le téléchargement en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.')
                             )
                           : null
                   )
@@ -8315,7 +8335,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           })
                       ),
                       platform.os === 'ios'
-                          ? h('p', { class: 'card-panel__desc', style: { margin: '10px 0 0' } }, iosDownloadNote('Gardez Kaolu ouvert et l’écran allumé pendant un téléchargement : iOS le met en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.'))
+                          ? h('p', { class: 'card-panel__desc', style: { margin: '10px 0 0' } }, iosDownloadNote('Garde Kaolu ouvert et l’écran allumé pendant un téléchargement : iOS le met en pause dès que l’appli passe à l’arrière-plan ou que l’iPhone se verrouille.'))
                           : null
                   )
                 : '',
@@ -8705,7 +8725,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     );
                 if (!isSeries && item.tmdbId && kaona.isSignedIn()) {
                     row.append(voteButtons(item));
-                    row.append(ficheIconButton({ icon: 'journal', label: 'Mon journal', title: 'Mon journal : marquer vu, noter, voir vos visionnages', onClick: () => go(`#/film/${item.tmdbId}`) }));
+                    row.append(ficheIconButton({ icon: 'journal', label: 'Mon journal', title: 'Mon journal : marquer vu, noter, voir tes visionnages', onClick: () => go(`#/film/${item.tmdbId}`) }));
                 }
                 if (!isSeries) {
                     const dl = offlineControl(item, client, { round: false });
@@ -8890,7 +8910,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                 : null,
                             !isSeries && item.tmdbId && kaona.isSignedIn() ? voteButtons(item) : null,
                             !isSeries && item.tmdbId && kaona.isSignedIn()
-                                ? h('button', { class: 'btn', type: 'button', title: 'Marquer vu, noter, voir vos visionnages', onClick: () => go(`#/film/${item.tmdbId}`) }, icon('journal', { size: 17 }), 'Mon journal')
+                                ? h('button', { class: 'btn', type: 'button', title: 'Marquer vu, noter, voir tes visionnages', onClick: () => go(`#/film/${item.tmdbId}`) }, icon('journal', { size: 17 }), 'Mon journal')
                                 : null
                         ),
                         dlProgressWrap
@@ -9107,7 +9127,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!localVideos.length) {
             main.append(
                 head(),
-                h('div', { class: 'local-drop' }, icon('folderAdd', { size: 24 }), h('b', null, 'Déposez vos fichiers ici'), h('p', null, 'Ou choisissez un dossier : Kaolu y lit vos vidéos sans les déplacer.'), h('div', { class: 'local-drop__acts' }, add, open)),
+                h('div', { class: 'local-drop' }, icon('folderAdd', { size: 24 }), h('b', null, 'Dépose tes fichiers ici'), h('p', null, 'Ou choisis un dossier : Kaolu y lit tes vidéos sans les déplacer.'), h('div', { class: 'local-drop__acts' }, add, open)),
                 title,
                 tools
             );
@@ -9180,8 +9200,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'p',
                     { class: 'card-panel__desc', style: { marginBottom: 0 } },
                     isPhone()
-                        ? 'Choisissez un fichier .mkv, .mp4, .mov ou .ts avec « Ouvrir un fichier… » : il se lit tout de suite.'
-                        : 'Glissez-déposez n’importe quel fichier .mkv, .mp4, .mov ou .ts directement dans la fenêtre Kaolu Player, ou cliquez sur « Ouvrir un fichier… » pour le lire tout de suite, Dolby Vision compris.'
+                        ? 'Choisis un fichier .mkv, .mp4, .mov ou .ts avec « Ouvrir un fichier… » : il se lit tout de suite.'
+                        : 'Glisse-dépose n’importe quel fichier .mkv, .mp4, .mov ou .ts directement dans la fenêtre Kaolu Player, ou clique sur « Ouvrir un fichier… » pour le lire tout de suite, Dolby Vision compris.'
                 )
             ),
             localVideos.length > 0
@@ -9271,7 +9291,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 if (!missing.length || !card.isConnected) return;
                 const status = h('p', { style: { color: 'var(--k-accent)', fontSize: '13px', margin: '8px 0 0' } });
                 card.append(
-                    h('h2', { class: 'card-panel__title' }, 'Serveurs de votre compte'),
+                    h('h2', { class: 'card-panel__title' }, 'Serveurs de ton compte'),
                     h(
                         'p',
                         { class: 'card-panel__desc' },
@@ -9304,7 +9324,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
     function renderSourcesView() {
         // Rien de prérempli : d'autres que la famille installent Kaona Video, l'adresse du lecteur réseau ne leur est pas donnée.
-        let srvName = 'Mon Jellyfin';
+        let srvName = L('Mon Jellyfin');
         let srvUrl = '';
         let srvUser = '';
         let srvPass = '';
@@ -9319,7 +9339,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const handleSignIn = async (e) => {
             e.preventDefault();
             if (!srvUrl.trim() || !srvUser.trim()) {
-                statusEl.textContent = L('Veuillez renseigner l’adresse du serveur Jellyfin et votre identifiant.');
+                statusEl.textContent = L('Indique l’adresse du serveur Jellyfin et ton identifiant.');
                 return;
             }
             statusEl.textContent = L('Connexion au serveur Jellyfin…');
@@ -9359,14 +9379,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
 
         const handleQuickConnect = async () => {
             if (!srvUrl.trim()) {
-                statusEl.textContent = L('Entrez d’abord l’adresse de votre serveur Jellyfin.');
+                statusEl.textContent = L('Entre d’abord l’adresse de ton serveur Jellyfin.');
                 return;
             }
             statusEl.textContent = L('Demande de code Quick Connect…');
             try {
                 const deviceId = await getDeviceId();
                 const qc = await startQuickConnect({ url: srvUrl, deviceId, fetchImpl: platform.fetchImpl });
-                statusEl.textContent = L('Code Quick Connect : {code} — Autorisez ce code dans votre interface Jellyfin…', { code: qc.code });
+                statusEl.textContent = L('Code Quick Connect : {code} — Autorise ce code dans ton interface Jellyfin…', { code: qc.code });
                 // Un nouveau code remplace le précédent.
                 const run = ++quickConnectRun;
                 const auth = await waitQuickConnect({
@@ -9403,7 +9423,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             e.preventDefault();
             const newKey = seerrKeyInput.trim() || seerrConfig.apiKey;
             if (!seerrUrlInput.trim()) {
-                seerrStatusEl.textContent = L('Indiquez l’adresse de votre Seerr.');
+                seerrStatusEl.textContent = L('Indique l’adresse de ton Seerr.');
                 return;
             }
             seerrUrlSaved = true;
@@ -9472,11 +9492,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'form',
                 { class: 'card-panel', onSubmit: handleSignIn },
-                h('h2', { class: 'card-panel__title' }, 'Connecter votre serveur Jellyfin'),
+                h('h2', { class: 'card-panel__title' }, 'Connecter ton serveur Jellyfin'),
                 h(
                     'p',
                     { class: 'card-panel__desc' },
-                    'Votre mot de passe ne sert qu’une fois pour obtenir un jeton d’accès local et n’est jamais enregistré.'
+                    'Ton mot de passe ne sert qu’une fois pour obtenir un jeton d’accès local et n’est jamais enregistré.'
                 ),
                 h(
                     'div',
@@ -9513,7 +9533,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h('input', {
                             class: 'text-input',
                             type: 'text',
-                            placeholder: 'votre identifiant Jellyfin',
+                            placeholder: 'ton identifiant Jellyfin',
                             onInput: (e) => { srvUser = e.target.value; },
                         })
                     ),
@@ -9541,7 +9561,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             type: 'button',
                             onClick: () => {
                                 if (!srvUrl.trim()) {
-                                    statusEl.textContent = L('Tapez d’abord l’adresse du serveur Jellyfin.');
+                                    statusEl.textContent = L('Tape d’abord l’adresse du serveur Jellyfin.');
                                     return;
                                 }
                                 const picker = openProfilePicker({
@@ -9581,7 +9601,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       h(
                           'p',
                           { class: 'card-panel__desc' },
-                          'Relie l’onglet « Prochainement » à Seerr pour demander un film ou une série sur votre serveur et suivre les téléchargements en direct. La clé API n’est jamais affichée en clair.'
+                          'Relie l’onglet « Prochainement » à Seerr pour demander un film ou une série sur ton serveur et suivre les téléchargements en direct. La clé API n’est jamais affichée en clair.'
                       ),
                       h(
                           'div',
@@ -9589,7 +9609,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           h(
                               'div',
                               { class: 'form-field' },
-                              h('label', null, 'Adresse de votre Seerr'),
+                              h('label', null, 'Adresse de ton Seerr'),
                               h('input', {
                                   class: 'text-input',
                                   type: 'text',
@@ -9606,7 +9626,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   class: 'text-input',
                                   type: 'password',
                                   autocomplete: 'off',
-                                  placeholder: seerrClient.configured ? '•••••••••••••••• (déjà enregistrée)' : 'Collez votre clé API Seerr…',
+                                  placeholder: seerrClient.configured ? '•••••••••••••••• (déjà enregistrée)' : 'Colle ta clé API Seerr…',
                                   onInput: (e) => { seerrKeyInput = e.target.value; },
                               })
                           ),
@@ -9660,7 +9680,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'card-panel__desc' },
-                    'Kaolu Player parcourt vos dossiers locaux (.mkv, .mp4, .mov, .ts) et détecte automatiquement les films Dolby Vision, HDR10 et 4K.'
+                    'Kaolu Player parcourt tes dossiers locaux (.mkv, .mp4, .mov, .ts) et détecte automatiquement les films Dolby Vision, HDR10 et 4K.'
                 ),
                 h(
                     'div',
@@ -9784,7 +9804,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (args.user && srv.username && String(args.user).toLowerCase() !== String(srv.username).toLowerCase()) return;
         const who = todaysName(args.name) || 'Un appareil';
         const ok = confirm(
-            `${L('{qui} demande l’accès à votre serveur Jellyfin « {serveur} ».', { qui: who, serveur: srv.name })}\n\n` +
+            `${L('{qui} demande l’accès à ton serveur Jellyfin « {serveur} ».', { qui: who, serveur: srv.name })}\n\n` +
                 L('Le code affiché sur cet appareil doit finir par {code}. Autoriser ?', { code: quickConnectCodeEnd(code) })
         );
         if (!ok) return;
@@ -9797,7 +9817,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     Authorization: `MediaBrowser Client="Kaona Video", Device="${platform.tv ? 'Kaona TV' : 'Kaona'}", DeviceId="${await getDeviceId()}", Version="${JELLYFIN_VERSION}", Token="${srv.token}"`,
                 },
             });
-            toast(res.ok ? L('{who} peut maintenant utiliser votre serveur Jellyfin', { who }) : L('Jellyfin a refusé ({status})', { status: res.status }));
+            toast(res.ok ? L('{who} peut maintenant utiliser ton serveur Jellyfin', { who }) : L('Jellyfin a refusé ({status})', { status: res.status }));
         } catch (err) {
             toast(L('Jellyfin injoignable : {e}', { e: err.message }));
         }
@@ -9846,7 +9866,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             onStatus('Demande d’un code à Jellyfin…');
             const qc = await startQuickConnect({ url, deviceId, fetchImpl: platform.fetchImpl });
             const others = ((await kaona.connectDevices().catch(() => null))?.devices || []).filter((d) => d.id !== deviceId);
-            if (!others.length) throw new Error('aucun autre appareil connecté : ouvrez Kaolu sur votre téléphone ou votre PC, puis réessayez');
+            if (!others.length) throw new Error('aucun autre appareil connecté : ouvre Kaolu sur ton téléphone ou ton PC, puis réessaie');
             const args = {
                 key: String(info.Id || '').replace(/-/g, ''),
                 url,
@@ -9855,7 +9875,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 user: source.username || '',
             };
             for (const d of others) await kaona.connectCommand({ from: deviceId, to: d.id, cmd: 'jellyfinQuickConnect', args }).catch(() => {});
-            onStatus(L('Validez sur votre téléphone ou votre PC : code {code} (il finit par {fin}).', { code: qc.code, fin: quickConnectCodeEnd(qc.code) }));
+            onStatus(L('Valide sur ton téléphone ou ton PC : code {code} (il finit par {fin}).', { code: qc.code, fin: quickConnectCodeEnd(qc.code) }));
             const saveQcServer = async (auth) => {
                 const saved = {
                     id: 'jf_' + Math.random().toString(36).slice(2, 9),
@@ -9905,7 +9925,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (servers.some((s) => s.kind === 'jellyfin' && s.token)) return;
         const missing = await accountServersMissing();
         if (!missing.length) return;
-        toast('Recherche de votre serveur Jellyfin sur votre compte…');
+        toast('Recherche de ton serveur Jellyfin sur ton compte…');
         requestAccountServer(missing[0], (t) => toast(t, 9000)).catch((err) => toast(L('Serveur du compte : {e}', { e: err.message }), 8000));
     }
 
@@ -9956,7 +9976,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const w = pairWait;
             if (!w || w.code !== r.code) return;
             if (Date.now() > w.expiresAt) {
-                w.status = 'Code expiré : demandez-en un nouveau.';
+                w.status = 'Code expiré : demandes-en un nouveau.';
                 if (route.name === 'settings') render();
                 return;
             }
@@ -9964,7 +9984,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const done = await kaona.pollDeviceSignIn(w.pollToken, w.code);
                 if (done && kaona.isSignedIn()) {
                     stopPairWait();
-                    toast('Cet appareil est connecté à votre Compte Kaolu');
+                    toast('Cet appareil est connecté à ton Compte Kaolu');
                     await syncProfile();
                     startConnect();
                     autoRequestAccountServer();
@@ -9973,7 +9993,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 }
             } catch (err) {
                 if (err.status === 410) {
-                    w.status = 'Code expiré : demandez-en un nouveau.';
+                    w.status = 'Code expiré : demandes-en un nouveau.';
                     if (route.name === 'settings') render();
                     return;
                 }
@@ -10014,14 +10034,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const lines = [];
         if (notice.otherNetwork) {
             lines.push(L('Attention : ce code a été demandé depuis un autre réseau.'));
-            lines.push(L('Ne le validez que si l’appareil est devant vous : sinon, quelqu’un connecterait son appareil à votre compte.'));
+            lines.push(L('Ne le valide que si l’appareil est devant toi : sinon, quelqu’un connecterait son appareil à ton compte.'));
             lines.push('');
         }
         if (notice.ageMs != null) {
             const n = ageMinutes(notice.ageMs);
             lines.push(n < 1 ? L('Code demandé il y a moins d’une minute.') : L('Code demandé il y a {n} min.', { n }));
         }
-        lines.push(L('Connecter « {name} » à votre Compte Kaolu ?', { name }));
+        lines.push(L('Connecter « {name} » à ton Compte Kaolu ?', { name }));
         if (notice.otherNetwork) statusEl.textContent = L('Attention : ce code a été demandé depuis un autre réseau.');
         if (!confirm(lines.join('\n'))) {
             statusEl.textContent = '';
@@ -10030,7 +10050,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         try {
             await kaona.approveDeviceCode(code, null);
             statusEl.textContent = L('« {name} » est connecté.', { name });
-            toast(L('{name} est connecté à votre Compte Kaolu', { name }));
+            toast(L('{name} est connecté à ton Compte Kaolu', { name }));
         } catch (err) {
             statusEl.textContent = L('Erreur : {e}', { e: err.message });
         }
@@ -10062,7 +10082,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       return;
                                   }
                                   scanBox.hidden = false;
-                                  status.textContent = L('Visez le QR code affiché par l’autre appareil.');
+                                  status.textContent = L('Vise le QR code affiché par l’autre appareil.');
                                   try {
                                       scanner = await scanPairQr(video, (code) => {
                                           scanner = null;
@@ -10087,7 +10107,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'card-panel__desc' },
-                    'Sur l’autre appareil (TV, PC, téléphone) : Réglages → Compte Kaolu → « Se connecter avec un autre appareil ». Tapez ici le code affiché, ou scannez son QR code.'
+                    'Sur l’autre appareil (TV, PC, téléphone) : Réglages → Compte Kaolu → « Se connecter avec un autre appareil ». Tape ici le code affiché, ou scanne son QR code.'
                 ),
                 h(
                     'form',
@@ -10123,7 +10143,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         type: 'button',
                         style: { marginTop: '14px' },
                         onClick: async () => {
-                            if (!confirm(L('Déconnecter cet appareil de votre Compte Kaolu ?'))) return;
+                            if (!confirm(L('Déconnecter cet appareil de ton Compte Kaolu ?'))) return;
                             stopConnect();
                             await kaona.signOut().catch(() => {});
                             forgetRemoteBox();
@@ -10149,7 +10169,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     status.textContent = L('Connexion…');
                     try {
                         await kaona.verify({ email: email.trim(), code: code.trim(), device: platform.tv ? 'Kaona TV' : kaonaDevice() });
-                        toast('Connecté à votre Compte Kaolu');
+                        toast('Connecté à ton Compte Kaolu');
                         await syncProfile();
                         startConnect();
                         autoRequestAccountServer();
@@ -10169,7 +10189,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         class: 'text-input',
                         type: 'email',
                         autocomplete: 'email',
-                        placeholder: 'vous@exemple.fr',
+                        placeholder: 'toi@exemple.fr',
                         onInput: (e) => {
                             email = e.target.value;
                         },
@@ -10220,7 +10240,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 await startPairWait();
             } catch (err) {
-                toast(err.status === 429 ? 'Trop de codes demandés : réessayez dans quelques minutes.' : L('Erreur : {e}', { e: err.message }));
+                toast(err.status === 429 ? 'Trop de codes demandés : réessaie dans quelques minutes.' : L('Erreur : {e}', { e: err.message }));
             } finally {
                 pairBusy = false;
             }
@@ -10242,7 +10262,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           h(
                               'p',
                               { class: 'card-panel__desc' },
-                              'Sur votre téléphone ou votre PC connecté : Réglages → Compte Kaolu → « Connecter un autre appareil ». Scannez ce QR code ou tapez le code. Il est valable 5 minutes.'
+                              'Sur ton téléphone ou ton PC connecté : Réglages → Compte Kaolu → « Connecter un autre appareil ». Scanne ce QR code ou tape le code. Il est valable 5 minutes.'
                           ),
                           pairWait.status ? h('p', { class: 'card-panel__desc', style: { color: 'var(--k-accent)' } }, pairWait.status) : null,
                           h('button', { class: 'btn', type: 'button', onClick: newCode }, 'Nouveau code')
@@ -10266,7 +10286,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             'div',
             { class: 'card-panel', id: 'kaona-id-card' },
             h('h2', { class: 'card-panel__title' }, 'Compte Kaolu'),
-            h('p', { class: 'card-panel__desc' }, 'Connectez cet appareil à votre compte Kaolu : vos préférences et vos appareils le suivent.'),
+            h('p', { class: 'card-panel__desc' }, 'Connecte cet appareil à ton compte Kaolu : tes préférences et tes appareils le suivent.'),
             // Sur la TV, le code et le QR d'abord (taper une adresse à la télécommande est pénible).
             platform.tv ? byDevice : byEmail,
             platform.tv ? h('div', { style: { marginTop: '18px' } }, byEmail) : byDevice,
@@ -10287,7 +10307,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const langSelect = (key, none) =>
             h(
                 'select',
-                { class: 'select', onChange: (e) => updateProfilePrefs({ [key]: e.target.value }) },
+                { 'data-set': key, class: 'select', onChange: (e) => updateProfilePrefs({ [key]: e.target.value }) },
                 h('option', { value: '', selected: !p[key] }, none),
                 PROFILE_LANGUAGES.map(([lang, name]) => h('option', { value: lang, selected: sameLang(p[key], lang) }, name)),
                 // Une langue venue des réglages de Jellyfin, hors de la liste.
@@ -10307,14 +10327,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             : profileError
               ? h(
                     'div',
-                    null,
+                    { 'data-set': 'who' },
                     h('p', { class: 'card-panel__desc', style: { color: 'var(--k-accent-ink, var(--k-accent))' } }, L('Le profil n’a pas pu s’ouvrir : {e}', { e: L(profileError) })),
                     h('button', { class: 'btn', type: 'button', onClick: () => syncProfile() }, 'Réessayer')
                 )
               : h(
                     'p',
-                    { class: 'card-panel__desc' },
-                    'Pas encore de profil : connectez votre serveur Jellyfin dans « Sources ». D’ici là, ces préférences restent sur cet appareil.'
+                    { class: 'card-panel__desc', 'data-set': 'who' },
+                    'Pas encore de profil : connecte ton serveur Jellyfin dans « Sources ». D’ici là, ces préférences restent sur cet appareil.'
                 );
 
         const emailLink =
@@ -10328,7 +10348,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               linkStatus.textContent = L('Liaison du compte…');
                               try {
                                   await linkProfileEmail(email.trim(), code.trim());
-                                  toast('Profil relié à votre Compte Kaolu');
+                                  toast('Profil relié à ton Compte Kaolu');
                                   render();
                               } catch (err) {
                                   linkStatus.textContent = L('Erreur : {e}', { e: err.message });
@@ -10339,14 +10359,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       h(
                           'p',
                           { class: 'card-panel__desc' },
-                          'Vous avez déjà un Compte Kaolu (Kaolu musique) ? Reliez-le : ce compte Jellyfin ouvrira désormais ce Compte Kaolu, et vos préférences le suivront.'
+                          'Tu as déjà un Compte Kaolu (Kaolu musique) ? Relie-le : ce compte Jellyfin ouvrira désormais ce Compte Kaolu, et tes préférences le suivront.'
                       ),
                       h(
                           'div',
                           { class: 'form-grid' },
                           field(
                               'Adresse e-mail',
-                              h('input', { class: 'text-input', type: 'email', placeholder: 'vous@exemple.fr', onInput: (e) => { email = e.target.value; } })
+                              h('input', { class: 'text-input', type: 'email', placeholder: 'toi@exemple.fr', onInput: (e) => { email = e.target.value; } })
                           ),
                           field(
                               'Code reçu par e-mail',
@@ -10386,12 +10406,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             who,
             adminAccessNote(),
             hasAdminAccess() && !previewNonAdmin() && !adminState.ok && adminState.error
-                ? h('p', { class: 'card-panel__desc', style: { color: 'var(--k-dim)' } }, L('Administration : {e}', { e: adminState.error }))
+                ? h('p', { class: 'card-panel__desc', 'data-set': 'who', style: { color: 'var(--k-dim)' } }, L('Administration : {e}', { e: adminState.error }))
                 : null,
             h(
                 'p',
-                { class: 'card-panel__desc' },
-                'Appliquées au lancement d’une lecture, sauf si vous choisissez une piste à la main. Quand l’audio est déjà dans la langue des sous-titres, seuls ses sous-titres forcés s’affichent. Barres noires : le serveur repère où est l’image de chaque film (la première fois, quelques minutes), puis le lecteur de Windows recadre.'
+                { class: 'card-panel__desc', 'data-set': 'applied' },
+                isPhone() || onPhoneSettings()
+                    ? 'Appliquées au lancement d’une lecture, sauf si tu choisis une piste à la main. Quand l’audio est déjà dans la langue des sous-titres, seuls ses sous-titres forcés s’affichent.'
+                    : 'Appliquées au lancement d’une lecture, sauf si tu choisis une piste à la main. Quand l’audio est déjà dans la langue des sous-titres, seuls ses sous-titres forcés s’affichent. Barres noires : le serveur repère où est l’image de chaque film (la première fois, quelques minutes), puis le lecteur de Windows recadre.'
             ),
             h(
                 'div',
@@ -10402,7 +10424,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'Sous-titres forcés seulement',
                     h(
                         'select',
-                        { class: 'select', onChange: (e) => updateProfilePrefs({ forcedOnly: e.target.value === 'yes' }) },
+                        { 'data-set': 'forcedOnly', class: 'select', onChange: (e) => updateProfilePrefs({ forcedOnly: e.target.value === 'yes' }) },
                         h('option', { value: 'no', selected: !p.forcedOnly }, 'Non : sous-titres complets'),
                         h('option', { value: 'yes', selected: p.forcedOnly }, 'Oui : seulement les passages dans une autre langue')
                     )
@@ -10423,7 +10445,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'Dolby Vision',
                     h(
                         'select',
-                        { class: 'select', onChange: async (e) => { await updateProfilePrefs({ dolbyVision: e.target.value === 'yes' }); render(); } },
+                        { 'data-set': 'dolbyVision', class: 'select', onChange: async (e) => { await updateProfilePrefs({ dolbyVision: e.target.value === 'yes' }); render(); } },
                         h('option', { value: 'yes', selected: p.dolbyVision }, 'Oui, quand le fichier en a'),
                         h('option', { value: 'no', selected: !p.dolbyVision }, 'Non : l’image HDR10 qui est dessous')
                     )
@@ -10432,7 +10454,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'HDR10+',
                     h(
                         'select',
-                        { class: 'select', onChange: async (e) => { await updateProfilePrefs({ hdr10Plus: e.target.value === 'yes' }); render(); } },
+                        { 'data-set': 'hdr10Plus', class: 'select', onChange: async (e) => { await updateProfilePrefs({ hdr10Plus: e.target.value === 'yes' }); render(); } },
                         h('option', { value: 'yes', selected: p.hdr10Plus }, 'Oui, quand le fichier en a'),
                         h('option', { value: 'no', selected: !p.hdr10Plus }, 'Non : l’HDR10 simple')
                     )
@@ -10442,7 +10464,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           'Quand un fichier a les deux',
                           h(
                               'select',
-                              { class: 'select', onChange: (e) => updateProfilePrefs({ hdrPriority: e.target.value }) },
+                              { 'data-set': 'hdrPriority', class: 'select', onChange: (e) => updateProfilePrefs({ hdrPriority: e.target.value }) },
                               HDR_PRIORITIES.map(([id, name]) => h('option', { value: id, selected: p.hdrPriority === id }, L('{name} d’abord', { name })))
                           )
                       )
@@ -10450,7 +10472,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ),
             h(
                 'p',
-                { class: 'card-panel__desc' },
+                { class: 'card-panel__desc', 'data-set': 'kept' },
                 'Dolby Vision et HDR10+ ne sont retirés que des fichiers qui en ont, et jamais d’un Dolby Vision de profil 5 : ses couleurs en dépendent. Sur PC, le Dolby Vision est converti pour l’écran, qui ne reçoit pas de signal Dolby Vision.'
             ),
             me ? renderTrackingBlock() : null,
@@ -10504,7 +10526,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             'div',
             { class: 'trackers', style: { marginTop: '16px' } },
             h('h3', { class: 'card-panel__title', style: { fontSize: '15px' } }, 'Suivis'),
-            h('p', { class: 'card-panel__desc' }, 'Les services reliés à votre profil. Choisissez un logo pour le régler.'),
+            h('p', { class: 'card-panel__desc' }, 'Les services reliés à ton profil. Choisis un logo pour le régler.'),
             h('div', { class: 'trackers__row' }, tiles),
             panel
         );
@@ -10560,14 +10582,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const show = (s, error = '') => {
             clearTimeout(timer);
             if (error) return box.replaceChildren(desc(`${svc.name} : ${L(error)}`), act('Réessayer', () => svc.get()));
-            if (!s) return box.replaceChildren(desc(L('Connectez votre Compte Kaolu pour relier {service}.', { service: svc.name })));
+            if (!s) return box.replaceChildren(desc(L('Connecte ton Compte Kaolu pour relier {service}.', { service: svc.name })));
             if (!s.configured) return box.replaceChildren(desc(L('{service} n’est pas encore configuré sur le serveur Kaolu.', { service: svc.name })));
             if (s.linked) {
                 const n = s.sent || { movies: 0, episodes: 0 };
                 const missed = s.missed ? ` ${L(s.missed > 1 ? '{n} titres inconnus de {service}, laissés de côté.' : '{n} titre inconnu de {service}, laissé de côté.', { n: s.missed, service: svc.name })}` : '';
                 return box.replaceChildren(
                     desc(
-                        L('Relié au compte {compte}. Les films et les épisodes que vous finissez sur Kaolu s’ajoutent à votre historique {service}.', { compte: s.username || svc.name, service: svc.name }) + ' ' +
+                        L('Relié au compte {compte}. Les films et les épisodes que tu finis sur Kaolu s’ajoutent à ton historique {service}.', { compte: s.username || svc.name, service: svc.name }) + ' ' +
                             (s.syncedAt ? L('{films} et {episodes} envoyés jusqu’ici.', { films: plural(n.movies, 'film'), episodes: plural(n.episodes, 'épisode') }) + missed : L('Premier envoi en cours…')) +
                             ' ' + L('Rien n’est jamais retiré de {service}.', { service: svc.name })
                     ),
@@ -10595,7 +10617,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'div',
                             null,
-                            desc(L('Sur votre téléphone ou votre ordinateur, ouvrez {adresse} (ou lisez le QR code), connectez-vous à {service}, puis tapez ce code :', { adresse: String(s.pending.url).replace('https://', ''), service: svc.name })),
+                            desc(L('Sur ton téléphone ou ton ordinateur, ouvre {adresse} (ou lis le QR code), connecte-toi à {service}, puis tape ce code :', { adresse: String(s.pending.url).replace('https://', ''), service: svc.name })),
                             h('div', { class: 'trakt-link__code' }, s.pending.code),
                             desc('Cette page se met à jour toute seule une fois le code tapé.')
                         )
@@ -10603,7 +10625,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 );
             }
             box.replaceChildren(
-                desc(L('Reliez votre compte {service} : les films et les épisodes que vous finissez sur Kaolu s’ajoutent à votre historique {service}, séries comprises. Jamais de mot de passe ici.', { service: svc.name })),
+                desc(L('Relie ton compte {service} : les films et les épisodes que tu finis sur Kaolu s’ajoutent à ton historique {service}, séries comprises. Jamais de mot de passe ici.', { service: svc.name })),
                 act(L('Relier mon compte {service}', { service: svc.name }), () => svc.link(), 'btn btn--primary')
             );
         };
@@ -10665,7 +10687,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 importState.textContent = L('Lecture de l’export…');
                 try {
                     const files = await readLetterboxdExport(await file.arrayBuffer());
-                    importState.textContent = L('Envoi de vos listes de films…');
+                    importState.textContent = L('Envoi de tes listes de films…');
                     showImport(await kaona.importLetterboxd(files));
                     journalChanged();
                     toast('Export Letterboxd importé');
@@ -10724,8 +10746,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 ? L('Aucun profil Letterboxd relié.')
                 : s.error
                 ? L('Profil {nom} : {detail}.', { nom: s.username, detail: s.error })
-                : L(s.entries > 1 ? 'Profil {nom} : {n} films de votre journal, {quand} (relu chaque jour).' : 'Profil {nom} : {n} film de votre journal, {quand} (relu chaque jour).', { nom: s.username, n: s.entries, quand: readAgoLabel(s.readAt) }) +
-                  (s.entries >= 50 && !s.import ? ' ' + L('Letterboxd n’en donne que les 50 derniers ; les suivants s’ajoutent chaque jour.') + ' ' + (platform.tv ? L('Pour tout votre historique, importez votre export depuis Kaolu Player sur le PC ou le téléphone.') : L('Pour tout votre historique, importez votre export ci-dessous.')) : '');
+                : L(s.entries > 1 ? 'Profil {nom} : {n} films de ton journal, {quand} (relu chaque jour).' : 'Profil {nom} : {n} film de ton journal, {quand} (relu chaque jour).', { nom: s.username, n: s.entries, quand: readAgoLabel(s.readAt) }) +
+                  (s.entries >= 50 && !s.import ? ' ' + L('Letterboxd n’en donne que les 50 derniers ; les suivants s’ajoutent chaque jour.') + ' ' + (platform.tv ? L('Pour tout ton historique, importe ton export depuis Kaolu Player sur le PC ou le téléphone.') : L('Pour tout ton historique, importe ton export ci-dessous.')) : '');
             showImport(s);
         };
         // « Enregistrer » attend la lecture du profil : enregistré trop tôt, le champ encore vide
@@ -10741,7 +10763,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 saveBtn.disabled = false;
             });
         const save = async () => {
-            state.textContent = typed.trim() ? L('Lecture de votre journal Letterboxd…') : L('Retrait du profil Letterboxd…');
+            state.textContent = typed.trim() ? L('Lecture de ton journal Letterboxd…') : L('Retrait du profil Letterboxd…');
             try {
                 show(await kaona.putLetterboxd(typed.trim()));
                 // Les marques des affiches et « Vus sur Letterboxd » suivent au prochain affichage.
@@ -10769,7 +10791,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'p',
                 { class: 'card-panel__desc' },
-                'Votre nom de profil public, celui de l’adresse letterboxd.com/<nom> : Kaolu reprend chaque jour votre journal public (notes, « j’aime »). Vos films vus sont dans « Pour vous » (Vus sur Letterboxd) et marqués ✓ sur les affiches de votre serveur ; ils guident vos recommandations sans jamais y revenir. Vos ♥ arrivent dans « Mes favoris », avec ceux de Jellyfin. Jamais de mot de passe, rien n’est écrit chez Letterboxd.'
+                'Ton nom de profil public, celui de l’adresse letterboxd.com/<nom> : Kaolu reprend chaque jour ton journal public (notes, « j’aime »). Tes films vus sont dans « Pour toi » (Vus sur Letterboxd) et marqués ✓ sur les affiches de ton serveur ; ils guident tes recommandations sans jamais y revenir. Tes ♥ arrivent dans « Mes favoris », avec ceux de Jellyfin. Jamais de mot de passe, rien n’est écrit chez Letterboxd.'
             ),
             h(
                 'div',
@@ -10787,7 +10809,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 : h(
                       'p',
                       { class: 'card-panel__desc', style: { marginTop: '12px' } },
-                      'Tout votre historique et votre liste « à voir » : sur letterboxd.com, Settings, Data, Export your data, puis choisissez ici le .zip reçu. Seules vos listes de films quittent l’appareil, jamais votre profil.'
+                      'Tout ton historique et ta liste « à voir » : sur letterboxd.com, Settings, Data, Export your data, puis choisis ici le .zip reçu. Seules tes listes de films quittent l’appareil, jamais ton profil.'
                   ),
             h(
                 'div',
@@ -10899,7 +10921,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'section__head' },
                 h('h2', { class: 'section__title' }, 'Vus sur Letterboxd'),
-                h('span', { class: 'section__sub' }, onNas ? L('vos {n} derniers films, dont {k} sur le serveur', { n: recents.length, k: onNas }) : L('vos {n} derniers films', { n: recents.length }))
+                h('span', { class: 'section__sub' }, onNas ? L('tes {n} derniers films, dont {k} sur le serveur', { n: recents.length, k: onNas }) : L('tes {n} derniers films', { n: recents.length }))
             ),
             grid,
             more
@@ -10947,7 +10969,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             paint(next);
             try {
                 await setVote(film, next);
-                toast(next === 1 ? 'Noté : vous avez aimé' : next === -1 ? 'Noté : pas pour vous' : 'Vote retiré');
+                toast(next === 1 ? 'Noté : tu as aimé' : next === -1 ? 'Noté : pas pour toi' : 'Vote retiré');
             } catch (err) {
                 paint(current);
                 toast(L('Vote impossible : {e}', { e: err.message }));
@@ -11013,11 +11035,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'page__head' },
                 h('h1', { class: 'page__title' }, 'À voir'),
-                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Les films et séries gardés dans « À découvrir » ou depuis une fiche, et ceux que vos amis vous envoient.')
+                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Les films et séries gardés dans « À découvrir » ou depuis une fiche, et ceux que tes amis t’envoient.')
             )
         );
         const sec = toWatchSection({ kaona, go, page: true });
-        main.append(sec || h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Connectez votre Compte Kaolu (Réglages) pour garder des films à voir.')));
+        main.append(sec || h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Connecte ton Compte Kaolu (Réglages) pour garder des films à voir.')));
     }
 
     async function renderJournalView() {
@@ -11026,7 +11048,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'div',
                 { class: 'page__head' },
                 h('h1', { class: 'page__title' }, 'Mes favoris'),
-                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Vos coups de cœur, puis tous vos films vus : votre Letterboxd, ce que vous marquez ici, et les films du serveur regardés jusqu’au bout. Pour vous seul.')
+                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'Tes coups de cœur, puis tous tes films vus : ton Letterboxd, ce que tu marques ici, et les films du serveur regardés jusqu’au bout. Pour toi seul.')
             )
         );
         // Les coups de cœur : les ♥ de Jellyfin, puis les films aimés sur Letterboxd (sans doublon).
@@ -11052,10 +11074,10 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo')) {
             const favs = await jfFavs;
             paintHearts(favs, []);
-            if (!favs.length) main.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Aucun favori pour l’instant : touchez le cœur d’une fiche. Connectez votre serveur Jellyfin (Réglages, Sources) pour retrouver aussi votre journal et Letterboxd.')));
+            if (!favs.length) main.append(h('div', { class: 'card-panel' }, h('p', { class: 'card-panel__desc' }, 'Aucun favori pour l’instant : touche le cœur d’une fiche. Connecte ton serveur Jellyfin (Réglages, Sources) pour retrouver aussi ton journal et Letterboxd.')));
             return;
         }
-        const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Lecture de votre journal (la première fois, jusqu’à une minute)…'));
+        const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Lecture de ton journal (la première fois, jusqu’à une minute)…'));
         main.append(wrap);
         let data;
         try {
@@ -11078,11 +11100,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'div',
                     { class: 'card-panel' },
-                    h('h2', { class: 'card-panel__title' }, 'Votre journal est vide'),
+                    h('h2', { class: 'card-panel__title' }, 'Ton journal est vide'),
                     h(
                         'p',
                         { class: 'card-panel__desc' },
-                        'Reliez votre profil Letterboxd et importez son export (le .zip de Settings, Data, Export your data) dans « Mon profil » : tout votre historique arrive ici. Vous pouvez aussi marquer un film vu depuis sa fiche ; les films du serveur regardés jusqu’au bout y entrent seuls.'
+                        'Relie ton profil Letterboxd et importe son export (le .zip de Settings, Data, Export your data) dans « Mon profil » : tout ton historique arrive ici. Tu peux aussi marquer un film vu depuis sa fiche ; les films du serveur regardés jusqu’au bout y entrent seuls.'
                     ),
                     h('button', { class: 'btn', type: 'button', onClick: () => go('#/settings') }, 'Mon profil')
                 )
@@ -11177,14 +11199,14 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     const tmdbImg = (size, path) => (path ? `https://image.tmdb.org/t/p/${size}${path}` : '');
     const regionName = (code) => {
         try {
-            return new Intl.DisplayNames(['fr'], { type: 'region' }).of(code) || code;
+            return new Intl.DisplayNames([dateLocale()], { type: 'region' }).of(code) || code;
         } catch {
             return code;
         }
     };
     const languageName = (code) => {
         try {
-            const n = new Intl.DisplayNames(['fr'], { type: 'language' }).of(code) || code;
+            const n = new Intl.DisplayNames([dateLocale()], { type: 'language' }).of(code) || code;
             return n.charAt(0).toUpperCase() + n.slice(1);
         } catch {
             return code;
@@ -11493,7 +11515,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     go(`#/item/${cItem.serverId}/${cItem.rawId}`);
                     return;
                 }
-                if (!jItem) throw new Error(movieRelay.configured ? 'le service des fiches ne répond pas, réessayez dans un instant' : 'Film hors du catalogue de démonstration');
+                if (!jItem) throw new Error(movieRelay.configured ? 'le service des fiches ne répond pas, réessaie dans un instant' : 'Film hors du catalogue de démonstration');
                 f = {
                     tmdbId: jItem.tmdbId,
                     title: jItem.title,
@@ -11770,7 +11792,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             if (now === 5) said.push(L('« {titre} » est disponible sur Kaolu', { titre: r.title }));
             else if (now === 9) said.push(L('Demande refusée : « {titre} »', { titre: r.title }));
             else if (now === 8) said.push(L('La demande de « {titre} » n’a pas pu partir au téléchargement', { titre: r.title }));
-            else if (now === 7) said.push(L(r.blocked === 'à l’arrêt' ? '« {titre} » : téléchargement à l’arrêt, changez de qualité dans Mes demandes' : '« {titre} » : aucune source dans cette qualité, changez-la dans Mes demandes', { titre: r.title }));
+            else if (now === 7) said.push(L(r.blocked === 'à l’arrêt' ? '« {titre} » : téléchargement à l’arrêt, change de qualité dans Mes demandes' : '« {titre} » : aucune source dans cette qualité, change-la dans Mes demandes', { titre: r.title }));
             else if (now === 3) said.push(L(was === 7 ? '« {titre} » : le téléchargement est reparti' : was ? '« {titre} » : le téléchargement a commencé' : 'Demande reçue : « {titre} » se télécharge', { titre: r.title }));
             else if (now === 2) said.push(L(was ? 'Demande validée : « {titre} » va se télécharger' : 'Demande reçue et validée : « {titre} »', { titre: r.title }));
             else if (now === 1) said.push(L('Demande reçue : « {titre} », en attente de validation', { titre: r.title }));
@@ -11823,7 +11845,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             save({ seen: true, liked: wanted }, wanted ? 'Film aimé' : 'J’aime retiré', {
                 optimistic: { seen: true, liked: wanted },
                 // Le ♥ de Letterboxd reste tant que kaona-api le fait passer avant celui de Kaona.
-                check: (mine) => (!!mine.liked !== wanted && !wanted ? 'Ce « j’aime » vient de votre Letterboxd : retirez-le sur Letterboxd' : ''),
+                check: (mine) => (!!mine.liked !== wanted && !wanted ? 'Ce « j’aime » vient de ton Letterboxd : retire-le sur Letterboxd' : ''),
             });
         };
         const paint = () => {
@@ -11832,15 +11854,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             clear(box);
             box.append(...[
                 h('h2', { class: 'card-panel__title' }, 'Mon journal'),
-                h('p', { class: 'card-panel__desc' }, m.seen ? `${L('Vu')} · ${sourcesLabel(m.sources)}` : 'Pas encore dans votre journal.'),
+                h('p', { class: 'card-panel__desc' }, m.seen ? `${L('Vu')} · ${sourcesLabel(m.sources)}` : 'Pas encore dans ton journal.'),
                 h(
                     'div',
                     { class: 'journal-filters' },
                     m.seen
                         ? fromLbx
                             ? null
-                            : h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => save({ seen: false }, 'Retiré de votre journal') }, 'Retirer de mon journal')
-                        : h('button', { class: 'btn btn--primary', type: 'button', onClick: () => save({ seen: true }, 'Ajouté à votre journal') }, icon('check', { size: 15 }), 'Marquer vu'),
+                            : h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => save({ seen: false }, 'Retiré de ton journal') }, 'Retirer de mon journal')
+                        : h('button', { class: 'btn btn--primary', type: 'button', onClick: () => save({ seen: true }, 'Ajouté à ton journal') }, icon('check', { size: 15 }), 'Marquer vu'),
                     h(
                         'label',
                         { class: 'journal-filter' },
@@ -11871,7 +11893,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     )
                 ),
                 m.viewings.length ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, L('Vu le {date}.', { date: m.viewings.map((d) => seenDateLabel(d)).join(', ') })) : null,
-                fromLbx ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, 'Ce film vient de votre Letterboxd : votre note ici passe avant la sienne, et rien n’est écrit chez Letterboxd.') : null,
+                fromLbx ? h('p', { class: 'lib-dim', style: { marginBottom: 0 } }, 'Ce film vient de ton Letterboxd : ta note ici passe avant la sienne, et rien n’est écrit chez Letterboxd.') : null,
             ].filter(Boolean));
         };
         paint();
@@ -12202,7 +12224,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'rq-alert is-red' },
                     h('strong', null, r.blocked === 'à l’arrêt' ? 'Téléchargement à l’arrêt : la version n’est plus disponible' : asked ? L('Aucune source en {q}', { q: qualityName(asked) }) : 'Aucune source dans la qualité demandée'),
-                    h('span', null, (isTv && (r.seasons || []).length ? `${L(r.seasons.length > 1 ? 'Saisons {n}' : 'Saison {n}', { n: r.seasons.join(', ') })} · ` : '') + L('choisissez une qualité disponible : le serveur relance la recherche.'))
+                    h('span', null, (isTv && (r.seasons || []).length ? `${L(r.seasons.length > 1 ? 'Saisons {n}' : 'Saison {n}', { n: r.seasons.join(', ') })} · ` : '') + L('choisis une qualité disponible : le serveur relance la recherche.'))
                 )
             );
         }
@@ -12361,7 +12383,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'rq-alert is-red' },
                     h('strong', null, st.state === 'refused' ? L('Le serveur refuserait toutes les versions {q}', { q: qualityName(q) }) : st.state === 'none' ? L('Aucune version de « {titre} » en {q}', { titre: r.title, q: qualityName(q) }) : L('« {titre} » n’est pas disponible en {q}', { titre: r.title, q: qualityName(q) })),
-                    h('span', null, (st.state === 'refused' && st.why ? `${st.why}. ` : '') + L('La demande resterait bloquée : choisissez une qualité disponible (point vert ou ambre).'))
+                    h('span', null, (st.state === 'refused' && st.why ? `${st.why}. ` : '') + L('La demande resterait bloquée : choisis une qualité disponible (point vert ou ambre).'))
                 );
             }
             const v = pickOf(found, st);
@@ -12658,7 +12680,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const pick = st && usableState(st) ? pickOf(found, st) : null;
             const blocked = !!found && !nothing && st && !usableState(st) && !q.is4k;
             sumMain.textContent = !q
-                ? L('Choisissez une qualité')
+                ? L('Choisis une qualité')
                 : [qualityName(q), isTv && mode === 'request' ? (seasons.length ? L(seasons.length > 1 ? 'Saisons {seasons}' : 'Saison {seasons}', { seasons: seasons.join(', ') }) : 'aucune saison choisie') : ''].filter(Boolean).join(' · ');
             sumSub.textContent = pick
                 ? L(isTv && pick.fullSeason ? 'Probablement {version} la saison' : 'Probablement {version}', { version: [pick.source, langText(pick), audioShort(audioInfo(pick)), fmtBytes(pick.size)].filter(Boolean).join(' · ') })
@@ -12871,7 +12893,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             c.done();
                             setTimeout(badge, 900);
                         } else badge();
-                        toast(L('« {titre} » demandé à votre serveur', { titre: f.title }));
+                        toast(L('« {titre} » demandé à ton serveur', { titre: f.title }));
                     } catch (err) {
                         if (c) c.fail();
                         else {
@@ -13284,7 +13306,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'section__head' },
-                h('h2', { class: 'section__title' }, 'Pour vous'),
+                h('h2', { class: 'section__title' }, 'Pour toi'),
                 h('button', { class: 'btn btn--ghost btn--sm disc-more', type: 'button', 'data-tv-key': 'disc-more:#/pour-vous', onClick: () => go('#/pour-vous') }, 'Tout voir')
             ),
             row
@@ -13411,7 +13433,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const r = route;
         if (r.liste) return renderDiscoverList(r);
         main.append(
-            h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir'), h('span', { class: 'page__count' }, 'Ce que le serveur n’a pas encore : touchez un titre pour sa fiche, puis « Demander ».')),
+            h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Découvrir'), h('span', { class: 'page__count' }, 'Ce que le serveur n’a pas encore : touche un titre pour sa fiche, puis « Demander ».')),
             seasonRow(h('div', { class: 'disc-season-slot' })),
             discoverRow('Tendances de la semaine', { liste: 'tendances' }, { more: '#/decouvrir/tendances' }),
             discoverRow('Films populaires', { liste: 'films-populaires' }, { more: '#/decouvrir/films-populaires' }),
@@ -13494,7 +13516,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const paintGrid = () => {
             clear(grid);
             const shown = discoverFilters.absent ? state.items.filter((t) => Number(t.status) !== 5) : state.items;
-            if (!shown.length && !state.busy) grid.append(h('p', { class: 'lib-dim' }, state.items.length ? 'Tout est déjà sur Kaolu ici : décochez « Pas encore sur Kaolu ».' : 'Rien ici avec ces filtres.'));
+            if (!shown.length && !state.busy) grid.append(h('p', { class: 'lib-dim' }, state.items.length ? 'Tout est déjà sur Kaolu ici : décoche « Pas encore sur Kaolu ».' : 'Rien ici avec ces filtres.'));
             grid.append(...shown.map(discoverCard));
             moreBtn.hidden = state.page >= state.pages;
             moreBtn.disabled = state.busy;
@@ -13586,15 +13608,15 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'div',
                 { class: 'page__head' },
-                h('h1', { class: 'page__title' }, 'Pour vous'),
-                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'D’après les films que vous avez aimés et votre journal Letterboxd. Chaque film dit pourquoi.')
+                h('h1', { class: 'page__title' }, 'Pour toi'),
+                h('p', { class: 'card-panel__desc', style: { margin: 0 } }, 'D’après les films que tu as aimés et ton journal Letterboxd. Chaque film dit pourquoi.')
             )
         );
         if (!kaona.isSignedIn() && !clients.has(DEMO_SERVER_ID) && !clients.has('jf_kaona_demo')) {
-            main.append(needServer('Connectez d’abord votre serveur Jellyfin dans « Sources » : vos pouces et vos recommandations suivent votre profil.'));
+            main.append(needServer('Connecte d’abord ton serveur Jellyfin dans « Sources » : tes pouces et tes recommandations suivent ton profil.'));
             return;
         }
-        const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Calcul de vos recommandations (la première fois, jusqu’à une minute)…'));
+        const wrap = h('div', null, h('p', { class: 'lib-dim' }, 'Calcul de tes recommandations (la première fois, jusqu’à une minute)…'));
         main.append(wrap);
         // Le journal Letterboxd vient en dernier, quoi qu'il arrive aux recommandations.
         const diaryP = letterboxdDiary();
@@ -13626,7 +13648,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'div',
                     { class: 'card-panel' },
                     h('h2', { class: 'card-panel__title' }, 'Pas encore de films aimés'),
-                    h('p', { class: 'card-panel__desc' }, 'Mettez un pouce en l’air dans la fiche des films que vous avez aimés, ou reliez votre profil Letterboxd (ou importez son export) dans « Mon profil » (Réglages) : vos recommandations partiront de là.'),
+                    h('p', { class: 'card-panel__desc' }, 'Mets un pouce en l’air dans la fiche des films que tu as aimés, ou relie ton profil Letterboxd (ou importe son export) dans « Mon profil » (Réglages) : tes recommandations partiront de là.'),
                     h('button', { class: 'btn', type: 'button', onClick: () => go('#/settings') }, 'Mon profil')
                 )
             );
@@ -13638,7 +13660,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'lib-dim', style: { marginTop: 0 } },
-                    L(src.votes > 1 ? 'D’après {n} votes et {journal}.' : 'D’après {n} vote et {journal}.', { n: src.votes, journal: src.letterboxd ? L('{n} films de votre journal Letterboxd', { n: src.letterboxd }) : L('aucun journal Letterboxd relié') })
+                    L(src.votes > 1 ? 'D’après {n} votes et {journal}.' : 'D’après {n} vote et {journal}.', { n: src.votes, journal: src.letterboxd ? L('{n} films de ton journal Letterboxd', { n: src.letterboxd }) : L('aucun journal Letterboxd relié') })
                 )
             );
         }
@@ -13657,8 +13679,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             ...[
                 src.liked ? section('Sur Kaolu', L(lists.surLeNas.length > 1 ? '{n} films à regarder' : '{n} film à regarder', { n: lists.surLeNas.length }), lists.surLeNas, true) : null,
                 // Leur raison serait la même partout : la section la dit.
-                lists.aVoir.length ? section('À voir', nas ? L('votre liste Letterboxd, dont {k} sur le serveur', { k: nas }) : L('votre liste Letterboxd'), lists.aVoir.map((f) => ({ ...f, why: [] })), null) : null,
-                src.liked && mayRequest() ? section('À demander', 'par Seerr, à votre nom', lists.aDemander, false) : null,
+                lists.aVoir.length ? section('À voir', nas ? L('ta liste Letterboxd, dont {k} sur le serveur', { k: nas }) : L('ta liste Letterboxd'), lists.aVoir.map((f) => ({ ...f, why: [] })), null) : null,
+                src.liked && mayRequest() ? section('À demander', 'par Seerr, à ton nom', lists.aDemander, false) : null,
             ].filter(Boolean)
         );
         await appendDiary();
@@ -13708,7 +13730,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         try {
                             await setVote(f, -1);
                             card.remove();
-                            toast(L('« {titre} » ne vous sera plus proposé', { titre: f.title }));
+                            toast(L('« {titre} » ne te sera plus proposé', { titre: f.title }));
                         } catch (err) {
                             toast(L('Impossible : {e}', { e: err.message }));
                         }
@@ -14599,7 +14621,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           'p',
                           null,
                           found.results.length
-                              ? L('Aucune des {n} versions trouvées n’a l’audio en {lang} selon le serveur.', { n: found.results.length, lang: langName(lang).toLowerCase() })
+                              ? L('Aucune des {n} versions trouvées n’a l’audio en {lang} selon le serveur.', { n: found.results.length, lang: langInText(lang) })
                               : 'Aucune version trouvée.'
                       )
                 : null;
@@ -14647,7 +14669,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                       draw(state, found, status.textContent);
                                   },
                               },
-                              L('Seulement en {lang}', { lang: langName(lang).toLowerCase() })
+                              L('Seulement en {lang}', { lang: langInText(lang) })
                           )
                         : null,
                     space ? h('span', { class: 'lib-dim' }, L('Disque : {freeGb} Go libres, {queuedGb} Go en cours, {reserveGb} Go gardés', { freeGb: space.freeGb, queuedGb: space.queuedGb, reserveGb: space.reserveGb })) : null
@@ -15018,7 +15040,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 const users = await publicJellyfinUsers({ url, fetchImpl: platform.fetchImpl });
                 if (!users.length) {
-                    show(h('p', { class: 'lib-dim' }, 'Ce serveur ne montre aucun profil : tapez l’identifiant dans le formulaire de connexion.'));
+                    show(h('p', { class: 'lib-dim' }, 'Ce serveur ne montre aucun profil : tape l’identifiant dans le formulaire de connexion.'));
                     return;
                 }
                 const buttons = users.map((u) =>
@@ -15271,8 +15293,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     // « Cet appareil » (étape 9) : ce qu'il sait lire et afficher (device.js), demandé à l'ouverture.
+    let deviceSeen = []; // la dernière analyse, montrée pendant la suivante
     function renderDeviceCard() {
-        const body = h('div', { class: 'kv-device' }, h('p', { class: 'lib-dim' }, 'Analyse de l’appareil…'));
+        const body = h('div', { class: 'kv-device' }, deviceSeen.length ? deviceSeen.map((x) => x.cloneNode(true)) : h('p', { class: 'lib-dim' }, 'Analyse de l’appareil…'));
         (async () => {
             const native = typeof window !== 'undefined' ? window.KaonaAndroidVideo : null;
             let androidCaps = null;
@@ -15308,6 +15331,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     )
                 )
             );
+            deviceSeen = [...body.childNodes];
         })();
         return h('div', { class: 'card-panel' }, h('h2', { class: 'card-panel__title' }, 'Cet appareil : ce qu’il sait lire'), body);
     }
@@ -15332,7 +15356,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const rows = servers.map((srv) =>
             h(
                 'button',
-                { class: 'sources-card__row', type: 'button', onClick: () => go('#/sources') },
+                { class: 'sources-card__row', type: 'button', 'data-server': srv.kind || '', onClick: () => go('#/sources') },
                 icon('server', { size: 18 }),
                 h(
                     'span',
@@ -15425,9 +15449,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             { class: 'sources-card__menu', hidden: true },
             h(
                 'button',
-                { class: 'sources-card__choice', type: 'button', onClick: () => go('#/sources') },
+                { class: 'sources-card__choice', type: 'button', 'data-server': 'jellyfin', onClick: () => go('#/sources') },
                 icon('server', { size: 18 }),
-                h('span', null, h('strong', null, 'Un serveur Jellyfin'), h('small', null, 'Son adresse et votre compte, ou un code Quick Connect'))
+                h('span', null, h('strong', null, 'Un serveur Jellyfin'), h('small', null, 'Son adresse et ton compte, ou un code Quick Connect'))
             ),
             // iPhone (Kaolu Player) : un dossier de Fichiers, suivi (ses vidéos dans la bibliothèque, tenues à jour),
             // et toujours un seul fichier, lu tout de suite.
@@ -15459,7 +15483,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           'span',
                           null,
                           h('strong', null, L('Des vidéos de {appareil}', { appareil: thisDeviceLabel() })),
-                          h('small', null, platform.os === 'ios' || platform.mobile ? 'Un film de l’app Fichiers, lu tout de suite' : 'Un .mkv ou un .mp4 de vos dossiers')
+                          h('small', null, platform.os === 'ios' || platform.mobile ? 'Un film de l’app Fichiers, lu tout de suite' : 'Un .mkv ou un .mp4 de tes dossiers')
                       )
                   )
         );
@@ -15592,7 +15616,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     function choiceTiles({ id, label, hint = '', current, options, onPick, wide = false, checkOnTitle = false }) {
         return h(
             'div',
-            { class: 'choice' + (wide ? ' choice--wide' : '') + (checkOnTitle ? ' choice--check-title' : '') },
+            { class: 'choice' + (wide ? ' choice--wide' : '') + (checkOnTitle ? ' choice--check-title' : ''), 'data-set': id },
             h('div', { class: 'choice__head' }, h('span', { class: 'choice__label' }, label), hint ? h('span', { class: 'choice__hint' }, hint) : null),
             h(
                 'div',
@@ -15789,7 +15813,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             tv: !!platform.tv,
             labels: {
                 title: L('Sons de l’interface'),
-                desc: L('Un son discret quand vous ajoutez un favori ou un titre à « À voir ». Jamais pendant une vidéo.'),
+                desc: L('Un son discret quand tu ajoutes un favori ou un titre à « À voir ». Jamais pendant une vidéo.'),
                 types: L('Types de sons'),
                 groups: {
                     hover: L('Survol (souris au-dessus)'),
@@ -15885,7 +15909,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     render();
                 },
             }),
-            h('div', { class: 'choice' }, h('div', { class: 'choice__head' }, h('span', { class: 'choice__label' }, 'Couleur d’accent'), h('span', { class: 'choice__hint' }, 'boutons, onglet choisi, barres de lecture')), accent),
+            h('div', { class: 'choice', 'data-set': 'accent' }, h('div', { class: 'choice__head' }, h('span', { class: 'choice__label' }, 'Couleur d’accent'), h('span', { class: 'choice__hint' }, 'boutons, onglet choisi, barres de lecture')), accent),
             choiceTiles({
                 id: 'names',
                 label: 'Nom des films et séries',
@@ -15927,7 +15951,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'select',
                         {
-                            class: 'select',
+                            'data-set': 'living', class: 'select',
                             onChange: async (e) => {
                                 const [bg, tint] = e.target.value.split('+');
                                 await themes.setLivingFlow(bg === 'flow');
@@ -15953,6 +15977,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           { class: 'form-field' },
                           intensityLabel,
                           h('input', {
+                              'data-set': 'livingAmount',
                               type: 'range',
                               min: '15',
                               max: '100',
@@ -15993,7 +16018,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'select',
                         {
-                            class: 'select',
+                            'data-set': 'antiSpoiler', class: 'select',
                             onChange: async (e) => {
                                 antiSpoiler = e.target.value === 'yes';
                                 await db.settings.set('video:antiSpoiler', antiSpoiler);
@@ -16042,7 +16067,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     'Heure dans le lecteur',
                     h(
                         'select',
-                        { class: 'select', onChange: (e) => saveDisplay({ clock12h: e.target.value === '12' }) },
+                        { 'data-set': 'clock', class: 'select', onChange: (e) => saveDisplay({ clock12h: e.target.value === '12' }) },
                         h('option', { value: '24', selected: !settings.clock12h }, `24 h (${fmtClockSample(false)})`),
                         h('option', { value: '12', selected: settings.clock12h }, `AM / PM (${fmtClockSample(true)})`)
                     )
@@ -16051,6 +16076,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     ? field(
                           'Adresse du pack',
                           h('input', {
+                              'data-set': 'badgePack',
                               class: 'text-input',
                               type: 'url',
                               placeholder: 'https://example.com/badges.json',
@@ -16071,31 +16097,36 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     : null
             ),
             settings.badgeStyle === 'pack'
-                ? h('p', { class: 'card-panel__desc', style: { marginTop: '8px' } }, 'Un manifeste JSON de pastilles, à l’adresse de votre choix : ses images sont lues depuis ce lien, rien n’est copié dans Kaolu. Sans adresse, les pastilles gardent le style Verre.')
+                ? h('p', { class: 'card-panel__desc', 'data-set': 'packNote', style: { marginTop: '8px' } }, 'Un manifeste JSON de pastilles, à l’adresse de ton choix : ses images sont lues depuis ce lien, rien n’est copié dans Kaolu. Sans adresse, les pastilles gardent le style Verre.')
                 : null
         );
     }
 
+    // Le repère d'une carte des Réglages : la page d'un téléphone les range autrement (phone-settings.js).
+    const mark = (key, node) => {
+        if (node && node.dataset) node.dataset.set = key;
+        return node;
+    };
     function renderSettingsView() {
         const disp = mpvInfo.displayHdr || {};
         const intensityPct = Math.round((themes.livingCoverIntensity || 0.72) * 100);
         const intensityLabel = h('span', null, L('Intensité de l’Affiche vivante ({n} %)', { n: intensityPct }));
 
-        main.append(
-            h('div', { class: 'page__head' }, h('h1', { class: 'page__title' }, 'Réglages')),
+        const title = h('h1', { class: 'page__title' }, 'Réglages');
+        const cards = [
 
             // Les sources (serveurs Jellyfin, vidéos de l'appareil) : la liste, et « + » pour en ajouter.
-            renderSourcesCard(),
+            mark('sources', renderSourcesCard()),
 
-            renderKaonaIdCard(),
-            renderProfileCard(),
+            mark('account', renderKaonaIdCard()),
+            mark('profile', renderProfileCard()),
             renderStaffSlot(),
 
             // Appli iPhone, si son natif connaît les notifications (ailleurs, la carte n'existe pas).
-            renderNotifCard(),
+            mark('notif', renderNotifCard()),
 
-            renderDeviceCard(),
-            renderSpeedTestCard(),
+            mark('device', renderDeviceCard()),
+            mark('speed', renderSpeedTestCard()),
 
             renderTvRemoteCard(),
 
@@ -16109,12 +16140,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // 1. Apparence : l'interface, puis la lecture (renderAppearanceCard)
             renderAppearanceCard({ intensityPct, intensityLabel }),
             // Les sons de l'interface (Kaona Kit 1.2.0, kaona-gestes.js).
-            renderSoundsCard(),
+            mark('sounds', renderSoundsCard()),
 
             // 2. Native Video Engine
             h(
                 'div',
-                { class: 'card-panel' },
+                { class: 'card-panel', 'data-set': 'engine' },
                 h(
                     'div',
                     { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' } },
@@ -16152,7 +16183,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                           h(
                               'select',
                               {
-                                  class: 'select',
+                                  'data-set': 'autoPip', class: 'select',
                                   id: 'set-auto-pip',
                                   onChange: async (e) => {
                                       await saveAutoPip(e.target.value === 'yes');
@@ -16176,11 +16207,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'select',
                         {
-                            class: 'select',
+                            'data-set': 'binge', class: 'select',
                             onChange: async (e) => {
                                 settings.bingeCountdown = Number(e.target.value);
                                 await db.settings.set('video:bingeCountdown', settings.bingeCountdown);
-                                toast(settings.bingeCountdown > 0 ? L('Épisode suivant après {n} s', { n: settings.bingeCountdown }) : 'L’épisode suivant attend votre choix');
+                                toast(settings.bingeCountdown > 0 ? L('Épisode suivant après {n} s', { n: settings.bingeCountdown }) : 'L’épisode suivant attend ton choix');
                             },
                         },
                         [[10, 'Après 10 s'], [15, 'Après 15 s (par défaut)'], [30, 'Après 30 s'], [0, 'Jamais tout seul (je choisis)']].map(([v, l]) =>
@@ -16196,7 +16227,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     h(
                         'select',
                         {
-                            class: 'select',
+                            'data-set': 'stillThere', class: 'select',
                             onChange: async (e) => {
                                 settings.stillWatchingAfter = Number(e.target.value);
                                 await db.settings.set('video:stillWatchingAfter', settings.stillWatchingAfter);
@@ -16222,7 +16253,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'endTime', class: 'select',
                                 onChange: async (e) => {
                                     settings.endTimeHint = e.target.value === 'yes';
                                     await db.settings.set('video:endTimeHint', settings.endTimeHint);
@@ -16240,7 +16271,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'formatFlash', class: 'select',
                                 onChange: async (e) => {
                                     settings.formatFlash = e.target.value === 'yes';
                                     await db.settings.set('video:formatFlash', settings.formatFlash);
@@ -16263,7 +16294,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'autoSkip', class: 'select',
                                 onChange: async (e) => {
                                     await saveDisplay({ autoSkip: e.target.value });
                                     toast(e.target.value === 'off' ? 'Le bouton « Passer » reste, rien n’est passé tout seul' : 'Les génériques seront passés tout seuls');
@@ -16281,7 +16312,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'seriesTracks', class: 'select',
                                 onChange: async (e) => {
                                     await saveDisplay({ rememberSeriesTracks: e.target.value === 'yes' });
                                     toast(e.target.value === 'yes' ? 'Le son et les sous-titres choisis suivront chaque série' : 'Chaque épisode reprend le son et les sous-titres du profil');
@@ -16308,7 +16339,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             // 3. Image HDR
             h(
                 'div',
-                { class: 'card-panel' },
+                { class: 'card-panel', 'data-set': 'hdr' },
                 h('h2', { class: 'card-panel__title' }, 'Image HDR'),
                 h('p', { class: 'card-panel__desc' }, 'Comment Kaolu Player affiche les films HDR et Dolby Vision sur cet écran.'),
                 h(
@@ -16403,7 +16434,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'hdrSubs', class: 'select',
                                 onChange: async (e) => {
                                     settings.hdrDimSubtitles = e.target.value === 'yes';
                                     await db.settings.set('video:hdrDimSubtitles', settings.hdrDimSubtitles);
@@ -16442,7 +16473,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'autoHz', class: 'select',
                                 onChange: async (e) => {
                                     settings.matchFrameRate = e.target.value === 'yes';
                                     await db.settings.set('video:matchFrameRate', settings.matchFrameRate);
@@ -16478,7 +16509,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               h('label', null, 'Lissage de la télé pendant les films et séries (TruMotion)'),
                               h(
                                   'select',
-                                  { class: 'select', onChange: (e) => chooseTvMotion(e.target.value) },
+                                  { 'data-set': 'tvMotion', class: 'select', onChange: (e) => chooseTvMotion(e.target.value) },
                                   ...TV_MOTION_LEVELS.map(([value, title, desc]) =>
                                       h('option', { value, selected: settings.tvMotion === value }, `${title} : ${desc}`)
                                   )
@@ -16497,7 +16528,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         h(
                             'select',
                             {
-                                class: 'select',
+                                'data-set': 'indicators', class: 'select',
                                 onChange: async (e) => {
                                     settings.osdBadgesMode = e.target.value;
                                     await db.settings.set('video:osdBadgesMode', settings.osdBadgesMode);
@@ -16547,10 +16578,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 )
             ),
 
-            renderSoundbarCard() || '',
-            renderSubtitlesCard(),
-            renderAboutCard()
-        );
+            mark('soundbar', renderSoundbarCard() || ''),
+            mark('subs', renderSubtitlesCard()),
+            mark('about', renderAboutCard()),
+        ];
+        // Un téléphone, dans Kaolu Player : les mêmes réglages, rangés comme ceux de Musique (phone-settings.js).
+        if (onPhoneSettings()) main.append(phoneVideoHead(title, L('Sources & comptes'), openAddresses), phoneVideo(cards, openAddresses));
+        else main.append(h('div', { class: 'page__head' }, title), ...cards);
     }
 
     // Une barre de son derrière une télé ou un projecteur, par sa prise HDMI ARC (arc.js) : le Dolby Digital
@@ -16628,7 +16662,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 h(
                     'p',
                     { class: 'form-field__hint' },
-                    'Si la barre de son n’a pas d’entrée HDMI, gardez l’ARC avec ce réglage. Un projecteur 1080p ne bloque pas l’Atmos : c’est le chemin du son qui compte.'
+                    'Si la barre de son n’a pas d’entrée HDMI, garde l’ARC avec ce réglage. Un projecteur 1080p ne bloque pas l’Atmos : c’est le chemin du son qui compte.'
                 )
             )
         );
@@ -16638,8 +16672,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     const PLAYBACK_ERRORS = {
         network: ['Le serveur ne répond pas', 'La box n’arrive plus à joindre Jellyfin (réseau coupé, serveur en veille ou occupé). Trois nouveaux essais ont échoué.'],
         server: ['Jellyfin n’arrive pas à préparer le film', 'La conversion sur Kaolu a échoué. Une autre qualité passe souvent mieux.'],
-        auth: ['La session a expiré', 'Jellyfin ne reconnaît plus cet appareil. Reconnectez-vous dans Réglages, Sources.'],
-        missing: ['Le fichier a changé', 'Le film a sans doute été remplacé sur Kaolu (nouvelle version). Rouvrez sa fiche pour lire la nouvelle.'],
+        auth: ['La session a expiré', 'Jellyfin ne reconnaît plus cet appareil. Reconnecte-toi dans Réglages, Sources.'],
+        missing: ['Le fichier a changé', 'Le film a sans doute été remplacé sur Kaolu (nouvelle version). Rouvre sa fiche pour lire la nouvelle.'],
         format: ['La box ne sait pas lire ce format', 'Ce fichier ne passe pas tel quel sur cet appareil. La version convertie par le serveur devrait passer.'],
         audio: ['Le son ne passe pas', 'La sortie audio a refusé ce format. La version convertie (son décodé) devrait passer.'],
         unknown: ['La lecture s’est arrêtée', 'Une erreur inattendue a interrompu le film.'],
@@ -16648,7 +16682,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     };
     const openFailure = openFailureWatch();
     // Une vidéo de démonstration vient d'un site public : aucune de ces explications (session, serveur, conversion) ne vaut.
-    const DEMO_PLAYBACK_ERROR = ['La vidéo de démonstration ne peut pas être lue', 'Elle vient d’un site public, pas de votre serveur. Réessayez plus tard.'];
+    const DEMO_PLAYBACK_ERROR = ['La vidéo de démonstration ne peut pas être lue', 'Elle vient d’un site public, pas de ton serveur. Réessaie plus tard.'];
     const isDemoSession = (s) => !!s && (s.serverId === DEMO_SERVER_ID || s.serverId === 'jf_kaona_demo');
     // Une lecture qui échoue : l'incident part au tableau de bord de l'administrateur (admin-dash.js), sans
     // adresse ni nom d'appareil ; une seule fois par film et par sorte d'erreur.
@@ -16837,7 +16871,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                       h(
                           'select',
                           {
-                              class: 'select',
+                              'data-set': 'offerSubs', class: 'select',
                               onChange: async (e) => {
                                   settings.offerSubs = e.target.value === 'yes';
                                   await db.settings.set('video:offerSubs', settings.offerSubs);
@@ -17224,7 +17258,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             try {
                 cues = parseSubtitleTextToCues(await platform.readOfflineText(chosen.offlinePath));
             } catch {
-                toast('Ces sous-titres ne se lisent plus : retéléchargez le film pour les retrouver');
+                toast('Ces sous-titres ne se lisent plus : retélécharge le film pour les retrouver');
             }
             chosen.cues = cues;
             if (activeSession !== session) return;
@@ -17351,19 +17385,19 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         };
         if (subSearch.status === 'loading') return say('Lecture des sous-titres…');
         if (subSearch.status === 'error') {
-            say(subSearch.film && subSearch.film.isOfflinePlayback ? 'Ces sous-titres ne se lisent plus : retéléchargez le film pour les retrouver.' : 'Les sous-titres ne se chargent pas : vérifiez la connexion au serveur.');
+            say(subSearch.film && subSearch.film.isOfflinePlayback ? 'Ces sous-titres ne se lisent plus : retélécharge le film pour les retrouver.' : 'Les sous-titres ne se chargent pas : vérifie la connexion au serveur.');
             listEl.append(h('button', { class: 'btn subsearch__retry', type: 'button', onClick: () => loadSubSearchTrack(subSearch.track) }, 'Réessayer'));
             return;
         }
         if (subSearch.status !== 'ready') return say('');
         if (!subSearch.cues.length) return say('Cette piste n’a aucune réplique.');
         const found = searchCues(subSearch.cues, subSearch.query);
-        if (!found.words.length || found.words.join('').length < 2) return say(L('{n} dans cette piste. Tapez un mot ou un bout de phrase.', { n: cueCountLabel(subSearch.cues.length) }));
+        if (!found.words.length || found.words.join('').length < 2) return say(L('{n} dans cette piste. Tape un mot ou un bout de phrase.', { n: cueCountLabel(subSearch.cues.length) }));
         if (!found.total) return say(L('Aucune réplique avec « {texte} ».', { texte: subSearch.query.trim() }));
         say(
             found.total > found.hits.length
-                ? L('{n} trouvées : voici les {m} premières, ajoutez un mot.', { n: cueCountLabel(found.total), m: found.hits.length })
-                : L(found.total > 1 ? '{n} trouvées. Touchez-en une pour y aller.' : '{n} trouvée. Touchez-en une pour y aller.', { n: cueCountLabel(found.total) })
+                ? L('{n} trouvées : voici les {m} premières, ajoute un mot.', { n: cueCountLabel(found.total), m: found.hits.length })
+                : L(found.total > 1 ? '{n} trouvées. Touches-en une pour y aller.' : '{n} trouvée. Touches-en une pour y aller.', { n: cueCountLabel(found.total) })
         );
         if (noteEl) noteEl.hidden = true;
         const line = (parts) => h('span', { class: 'subsearch__line' }, parts.map((p) => (p.hit ? h('mark', null, p.t) : p.t)));
@@ -17691,7 +17725,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         const other = (list || []).find((s) => s.item?.rawId === item.rawId);
         if (!other) return;
         if (!other.controllable) {
-            toast(L('Toujours en lecture sur {name} : arrêtez-le là-bas', { name: other.name }));
+            toast(L('Toujours en lecture sur {name} : arrête-le là-bas', { name: other.name }));
             return;
         }
         const stopThere = confirm(
@@ -18975,13 +19009,13 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                     )
                 ),
                 src === 'gphotos' ? field('Lien de partage de l’album (photos.app.goo.gl/…)', 'tv:ssAlbum', 'album', 'https://photos.app.goo.gl/…', 'url') : null,
-                src === 'unsplash' ? field('Clé d’accès Unsplash (Access Key)', 'tv:ssUnsplashKey', 'unsplashKey', 'Votre clé', 'password') : null,
+                src === 'unsplash' ? field('Clé d’accès Unsplash (Access Key)', 'tv:ssUnsplashKey', 'unsplashKey', 'Ta clé', 'password') : null,
                 src === 'unsplash' ? field('Thème des photos (en anglais)', 'tv:ssUnsplashQuery', 'unsplashQuery', 'landscape, mountains, ocean…') : null
             ),
             src === 'gphotos'
-                ? h('p', { class: 'card-panel__desc' }, 'Dans Google Photos : ouvrez l’album, Partager, Créer un lien, puis collez le lien ici. Seules les photos de cet album sont lues.')
+                ? h('p', { class: 'card-panel__desc' }, 'Dans Google Photos : ouvre l’album, Partager, Créer un lien, puis colle le lien ici. Seules les photos de cet album sont lues.')
                 : src === 'unsplash'
-                ? h('p', { class: 'card-panel__desc' }, 'Créez une application gratuite sur unsplash.com/developers et collez sa clé « Access Key ». Elle reste sur la box.')
+                ? h('p', { class: 'card-panel__desc' }, 'Crée une application gratuite sur unsplash.com/developers et colle sa clé « Access Key ». Elle reste sur la box.')
                 : null
         );
     }
@@ -19139,8 +19173,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 'p',
                 { class: 'card-panel__desc', style: { margin: 0 } },
                 home === 'google'
-                    ? 'Une mise à jour d’Android TV a sans doute réactivé l’accueil de Google : le bouton Accueil n’ouvre plus l’Accueil Kaolu. Vos réglages de l’Accueil Kaolu sont gardés. Pour le retrouver, mettez Kaolu Player à jour : « Utiliser l’Accueil Kaolu » apparaîtra ici.'
-                    : L('Le bouton Accueil ouvre {autre}. Pour retrouver l’Accueil Kaolu, mettez Kaolu Player à jour : « Utiliser l’Accueil Kaolu » apparaîtra ici.', { autre: home.replace(/^autre:/, '') })
+                    ? 'Une mise à jour d’Android TV a sans doute réactivé l’accueil de Google : le bouton Accueil n’ouvre plus l’Accueil Kaolu. Tes réglages de l’Accueil Kaolu sont gardés. Pour le retrouver, mets Kaolu Player à jour : « Utiliser l’Accueil Kaolu » apparaîtra ici.'
+                    : L('Le bouton Accueil ouvre {autre}. Pour retrouver l’Accueil Kaolu, mets Kaolu Player à jour : « Utiliser l’Accueil Kaolu » apparaîtra ici.', { autre: home.replace(/^autre:/, '') })
             )
         );
     }
@@ -19208,7 +19242,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'p',
                 { class: 'card-panel__desc' },
-                'Un écran d’accueil sobre à la place de celui de Google TV : l’heure, « Reprendre » de Kaolu, vos applications, les films et séries récemment ajoutés, un fond animé ou des photos, et ses propres réglages.'
+                'Un écran d’accueil sobre à la place de celui de Google TV : l’heure, « Reprendre » de Kaolu, tes applications, les films et séries récemment ajoutés, un fond animé ou des photos, et ses propres réglages.'
             ),
             h(
                 'div',
@@ -19239,8 +19273,8 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 ready
                     ? 'Actif : le bouton Accueil ouvre l’Accueil Kaolu (l’accueil Google peut s’afficher une fraction de seconde avant).'
                     : on
-                    ? 'Dernière étape : dans Accessibilité, choisissez « Kaolu Player » et activez-le. Kaolu ne lit rien à l’écran, seulement le nom de l’appli qui s’affiche.'
-                    : 'Rien ne change tant que vous ne l’activez pas, et l’accueil Google revient d’un bouton.'
+                    ? 'Dernière étape : dans Accessibilité, choisis « Kaolu Player » et active-le. Kaolu ne lit rien à l’écran, seulement le nom de l’appli qui s’affiche.'
+                    : 'Rien ne change tant que tu ne l’actives pas, et l’accueil Google revient d’un bouton.'
             )
         );
     }
@@ -19325,6 +19359,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'form-field' },
                 lab,
                 h('input', {
+                    'data-set': key,
                     type: 'range',
                     min: '0',
                     max: String(max),
@@ -19518,7 +19553,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 el.value = k.slice(5);
                 el.dispatchEvent(new Event('input', { bubbles: true }));
             } else {
-                toast('Choisissez d’abord un champ de recherche sur la TV');
+                toast('Choisis d’abord un champ de recherche sur la TV');
             }
             return;
         }
@@ -19690,7 +19725,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         } catch {
             ok = false;
         }
-        toast(ok ? 'Choisissez la TV dans la fenêtre d’Android (Smart View)' : 'Ouvrez Smart View depuis le volet en haut de l’écran, puis choisissez la TV');
+        toast(ok ? 'Choisis la TV dans la fenêtre d’Android (Smart View)' : 'Ouvre Smart View depuis le volet en haut de l’écran, puis choisis la TV');
     }
     // Le film à envoyer quand la TV choisie sera reliée (la fenêtre d'Android ouverte, rien n'est coupé ici).
     let castPendingSession = null;
@@ -19931,7 +19966,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         await castPlay(pos);
         openPopover = null;
         await closePlayback().catch(() => {});
-        toast(castState.state === 'connected' ? L('Envoi sur {name}…', { name: castState.device || L('la TV') }) : 'Choisissez la TV');
+        toast(castState.state === 'connected' ? L('Envoi sur {name}…', { name: castState.device || L('la TV') }) : 'Choisis la TV');
         renderCastBar();
     }
     function renderCastBar() {
@@ -20276,7 +20311,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 const list = await client.getRemoteTargets().catch(() => []);
                 target = list.find((t) => !t.busy) || list[0];
             }
-            if (!target) return toast('La box ne répond pas : allumez-la, ou ouvrez Kaolu Player sur la TV');
+            if (!target) return toast('La box ne répond pas : allume-la, ou ouvre Kaolu Player sur la TV');
             // Une box qui vient de se réveiller : un instant pour que son image se pose.
             await new Promise((r) => setTimeout(r, 1500));
         }
@@ -20427,11 +20462,11 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             lgState.ip = found[0];
             await db.settings.set('tv:lgIp', lgState.ip);
         }
-        if (!lgState.paired) toast('Acceptez la demande affichée sur la télé', 8000);
+        if (!lgState.paired) toast('Accepte la demande affichée sur la télé', 8000);
         const [list] = await lgRequest([['ssap://tv/getExternalInputList', {}]]);
         lgState.inputs = ((list && list.devices) || []).map((d) => ({ id: d.id, label: d.label || d.id, connected: !!d.connected }));
         const box = lgState.inputs.find((d) => d.connected && /xiaomi|ott|google|android|box|chromecast/i.test(d.label));
-        if (!box) throw new Error('entrée de la box introuvable : choisissez-la dans Réglages → TV du salon');
+        if (!box) throw new Error('entrée de la box introuvable : choisis-la dans Réglages → TV du salon');
         lgState.input = box.id;
         await db.settings.set('tv:lgInput', box.id);
     }
@@ -20446,12 +20481,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         let ipInput = lgState.ip || '';
         const link = async () => {
             const ip = ipInput.trim();
-            if (!ip) return toast('Indiquez l’adresse IP de la télé');
+            if (!ip) return toast('Indique l’adresse IP de la télé');
             await db.settings.set('tv:lgIp', ip);
             lgState.ip = ip;
             lgState.busy = true;
             render();
-            toast(lgState.paired ? 'Connexion à la télé…' : 'Acceptez la demande affichée sur la télé');
+            toast(lgState.paired ? 'Connexion à la télé…' : 'Accepte la demande affichée sur la télé');
             try {
                 const [list] = await lgRequest([['ssap://tv/getExternalInputList', {}]]);
                 lgState.inputs = ((list && list.devices) || []).map((d) => ({ id: d.id, label: d.label || d.id, connected: !!d.connected }));
@@ -20481,7 +20516,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             h(
                 'p',
                 { class: 'card-panel__desc' },
-                '« Lire sur la TV » lance le film sur Kaolu Player de la box, par Jellyfin, puis bascule la télé LG sur l’entrée de la box. La première fois, acceptez la demande affichée sur la télé.'
+                '« Lire sur la TV » lance le film sur Kaolu Player de la box, par Jellyfin, puis bascule la télé LG sur l’entrée de la box. La première fois, accepte la demande affichée sur la télé.'
             ),
             h(
                 'div',
@@ -20520,7 +20555,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                                   h('option', { value: d.id, selected: lgState.input === d.id }, `${d.label}${d.connected ? '' : ' (rien de branché)'}`)
                               )
                           )
-                        : h('span', { class: 'card-panel__desc', style: { margin: 0 } }, 'Reliez la télé pour choisir.')
+                        : h('span', { class: 'card-panel__desc', style: { margin: 0 } }, 'Relie la télé pour choisir.')
                 )
             ),
             h(
@@ -21900,7 +21935,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             }
                             nativeLog(`hors ligne : le <video> refuse « ${activeSession.title} » (erreur ${code})`);
                             markStarted();
-                            toast('Ce film hors ligne ne se lit pas sur cet appareil : supprimez-le et retéléchargez-le.');
+                            toast('Ce film hors ligne ne se lit pas sur cet appareil : supprime-le et retélécharge-le.');
                             return;
                         }
                         markStarted();
@@ -21910,7 +21945,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         const why = client && s.rawId ? client.getItemDetails(s.rawId).then(() => null, (e) => e) : Promise.resolve(null);
                         why.then((err) => {
                             if (activeSession !== s) return;
-                            toast(err && /Accès refusé/.test(err.message) ? err.message : 'La vidéo ne se charge pas : vérifiez la connexion au serveur.');
+                            toast(err && /Accès refusé/.test(err.message) ? err.message : 'La vidéo ne se charge pas : vérifie la connexion au serveur.');
                         });
                     },
                     onTimeUpdate: () => {
@@ -22306,7 +22341,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 { class: 'theater__title-wrap' },
                 h('div', { class: 'theater__title' }, activeSession.title),
                 h('div', { class: 'theater__subtitle' }, activeSession.subtitle),
-                watchingLabel(activeSession) ? h('div', { class: 'theater__watching' }, L('Vous regardez : {what}', { what: watchingLabel(activeSession) })) : null,
+                watchingLabel(activeSession) ? h('div', { class: 'theater__watching' }, L('Tu regardes : {what}', { what: watchingLabel(activeSession) })) : null,
                 // Jellyfin transcode alors qu'on lui demande l'original : l'alerte, avec sa raison.
                 activeSession.served && activeSession.served.method === 'Transcode' && (activeSession.quality || 'original') === 'original'
                     ? h('div', { class: 'theater__transcode' }, L('Jellyfin convertit cette vidéo : {why}', { why: transcodeReasonsLabel(activeSession.served.reasons) || L('raison non donnée') }))
@@ -22710,7 +22745,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         '360p-700k': 'dernier recours',
     };
     // Le nom court d'un style de badges (« Minimal », sans « (logos) » : l'aperçu les montre).
-    const badgeStyleName = (k) => String((BADGE_STYLES.find(([id]) => id === k) || [])[1] || '').replace(/\s*\(.*\)$/, '');
+    const badgeStyleName = (k) => L(String((BADGE_STYLES.find(([id]) => id === k) || [])[1] || '')).replace(/\s*[(（].*[)）]$/, '');
     // Une action du menu (chercher une autre version, charger un fichier…) : une icône, son nom, une valeur au besoin.
     const osdAction = (iconName, label, onClick, { id = null, value = '', nav = false, title = null } = {}) =>
         h(
@@ -23146,7 +23181,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
             const end = s ? endTimeParts() : null;
             const now = s ? playerFormatNow() : { a: null, sub: null };
             const heard = now.a && now.a.lang && now.a.lang !== 'und' ? [langName(now.a.lang), channelsLabel({ Channels: now.a.channels })].filter(Boolean).join(' ') : '';
-            const read = now.sub && !now.sub.isForced && now.sub.lang ? `ST ${langName(now.sub.lang).toLowerCase()}` : '';
+            const read = now.sub && !now.sub.isForced && now.sub.lang ? L('ST {langue}', { langue: langInText(now.sub.lang) }) : '';
             return h(
                 'div',
                 { class: 'osd-popover osd-popover--display', id: 'osd-display-popover' },
@@ -23374,7 +23409,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                               h('span', null, trackName({ lang: (jf && jf.lang) || t.lang, title: t.title })),
                               // Le format de la piste, en clair et sur le même bord droit que les lignes du dessous.
                               osdVal(
-                                  [[jf ? jf.badge : String(t.codec || '').toUpperCase(), channelsLabel({ Channels: t.channels || (jf && jf.channels) })].filter(Boolean).join(' '), jf && jf.isDefault ? 'défaut' : '']
+                                  [[jf ? jf.badge : String(t.codec || '').toUpperCase(), channelsLabel({ Channels: t.channels || (jf && jf.channels) })].filter(Boolean).join(' '), jf && jf.isDefault ? L('défaut') : '']
                                       .filter(Boolean)
                                       .join(' · ')
                               )
@@ -23623,7 +23658,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                             onClick: async () => {
                                 await selectSubtitleTrack(
                                     String(t.id),
-                                    `Sous-titres : ${trackName({ lang: jfMatch?.lang || t.lang, title: t.title, forced: !!jfMatch?.isForced })}`
+                                    L('Sous-titres : {name}', { name: trackName({ lang: jfMatch?.lang || t.lang, title: t.title, forced: !!jfMatch?.isForced }) })
                                 );
                                 openPopover = null;
                                 renderTheater();
@@ -24449,7 +24484,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
         return h(
             'div',
             { class: 'theater__pause-inner' },
-            h('div', { class: 'theater__pause-kicker' }, 'Vous regardez'),
+            h('div', { class: 'theater__pause-kicker' }, 'Tu regardes'),
             titleLogos && s.logoUrl ? h('img', { class: 'theater__pause-logo', src: s.logoUrl, alt: name, onError: () => dropSessionLogo(s) }) : h('h2', { class: 'theater__pause-title' }, name),
             isEp ? h('div', { class: 'theater__pause-episode' }, [epCode, s.title].filter(Boolean).join(' · ')) : null,
             meta.length ? h('div', { class: 'theater__pause-meta' }, meta.map((m) => h('span', null, m))) : null,
@@ -25283,6 +25318,12 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
     }
 
     function setupKeyboardShortcuts() {
+        // Lâché par la souris, un curseur du lecteur rend le clavier ; atteint avec Tab, il le garde.
+        window.addEventListener('pointerup', (e) => {
+            const s = e.target;
+            if (!s || !s.matches || !s.matches('.theater__range, .theater__vol-range')) return;
+            setTimeout(() => { if (document.activeElement === s) s.blur(); }, 0);
+        });
         window.addEventListener('keydown', (e) => {
             if (activeSession) wakeFromOledRest();
             if (e.key === 'Escape') {
@@ -25312,7 +25353,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 openLocalFilePicker();
                 return;
             }
-            if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            // Un curseur (la barre du film, le volume) n'est pas un champ de texte : Espace y lit et met en pause aussi.
+            const slider = !!e.target && e.target.tagName === 'INPUT' && e.target.type === 'range';
+            if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && !(slider && activeSession && e.key === ' ')) return;
 
             if (!activeSession) {
                 if (e.key === '/') {
@@ -25430,7 +25473,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         nextSid,
                         nextSid === 'no'
                             ? 'Sous-titres désactivés'
-                            : `Sous-titres : ${trackName({ lang: nextMeta?.lang, title: nextMeta?.title, forced: !!nextMeta?.isForced })}`
+                            : L('Sous-titres : {name}', { name: trackName({ lang: nextMeta?.lang, title: nextMeta?.title, forced: !!nextMeta?.isForced }) })
                     );
                 }
             } else if (e.key === 'Escape') {

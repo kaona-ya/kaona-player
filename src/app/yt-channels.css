@@ -33,6 +33,8 @@
 .ytch__label { font-size: 13px; color: var(--k-muted, #b9b8c6); }
 .ytch__addrow { display: flex; gap: 8px; }
 .ytch__addrow .ytch__input { flex: 1 1 auto; max-width: 420px; }
+/* A phone: the field has the whole line (its example is read to its end), the button the next one. */
+@media (max-width: 480px) { .ytch__addrow { flex-wrap: wrap; justify-content: flex-end; } .ytch__addrow .ytch__input { flex: 1 1 100%; max-width: none; } }
 .ytch__msg { min-height: 1em; font-size: 12px; }
 
 .ytch__list {

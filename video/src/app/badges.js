@@ -5,7 +5,7 @@
 
 import { L } from './i18n.js';
 import { formatLogos } from './logos.js';
-import { langName, langShort } from './profile.js';
+import { langInText, langName, langNameFr, langShort } from './profile.js';
 
 export const BADGE_STYLES = [
     ['minimal', 'Minimal'],
@@ -65,12 +65,12 @@ export function formatChips(fmt = {}, extra = {}) {
     const ch = String(extra.channels || '');
     if (extra.audioLang && extra.audioLang !== 'und') {
         const short = langShort(extra.audioLang).toLowerCase();
-        chips.push({ family: 'lang', text: [langName(extra.audioLang), ch].filter(Boolean).join(' '), short: short.toUpperCase(), icon: 'audio', pack: [`lang-${short}`], probe: langName(extra.audioLang), title: 'Langue du son' });
+        chips.push({ family: 'lang', text: [langName(extra.audioLang), ch].filter(Boolean).join(' '), short: short.toUpperCase(), icon: 'audio', pack: [`lang-${short}`], probe: langNameFr(extra.audioLang), title: 'Langue du son' });
     } else if (ch) {
         chips.push({ family: 'lang', text: ch, short: ch, icon: 'audio', pack: [CHAN_IDS[ch] || ''], probe: ch, title: 'Canaux' });
     }
     if (extra.subLang) {
-        chips.push({ family: 'subs', text: `${L('Sous-titres')} ${langName(extra.subLang).toLowerCase()}`, short: 'ST', icon: 'subs', pack: [], probe: '', title: 'Sous-titres' });
+        chips.push({ family: 'subs', text: `${L('Sous-titres')} ${langInText(extra.subLang)}`, short: 'ST', icon: 'subs', pack: [], probe: '', title: 'Sous-titres' });
     }
     return chips;
 }

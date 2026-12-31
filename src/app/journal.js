@@ -3,8 +3,8 @@
 // memory. Réglages › À propos › « Copier le journal » gives them as text, to
 // paste where Lucas asks for help: no cable, no debugging needed.
 //
-// Nothing leaves the device by itself, and secrets are blotted out (tokens,
-// api keys, passwords in addresses).
+// Nothing leaves the device by itself; an address is kept by its host and
+// path, and secrets are blotted out (tokens, api keys, passwords).
 
 import { PLAYER_NAME } from '../config/brand.js';
 
@@ -54,6 +54,19 @@ export const scrub = (text) => String(text)
     .replace(SECRET, '$1•••').replace(BEARER, '$1 •••').replace(QUOTED, '$1•••"').replace(JSON_SECRET, '$1•••"')
     .replace(HEADER, '$1•••').replace(USERINFO, '$1•••@');
 
+/** Each address cut to its scheme, host and path (no query, no fragment, no `user:password@`): as every log shows them. */
+export const shortAddresses = (text) => String(text).replace(/:\/\/(?:[^\s"<>/?#\\]*@)?([^\s"<>?#]*)(?:[?#][^\s"<>]*)?/g, '://$1');
+
+/** A line as the logs keep it: its addresses cut, and no key given outside an address. */
+export const cut = (text) => scrub(shortAddresses(text));
+
+// The last start's lines (above) may come from an earlier version: cut too, and kept that way.
+{
+    let changed = false;
+    lines.forEach((line, i) => { const c = cut(line); if (c !== line) { lines[i] = c; changed = true; } });
+    if (changed) save();
+}
+
 const stamp = () => {
     const d = new Date();
     const p = (n, w = 2) => String(n).padStart(w, '0');
@@ -68,7 +81,7 @@ const say = (x) => {
 
 /** One line, with its time; the oldest go past MAX. */
 export function note(level, ...parts) {
-    lines.push(`${stamp()} ${level} ${scrub(parts.map(say).join(' ')).slice(0, 600)}`);
+    lines.push(`${stamp()} ${level} ${cut(parts.map(say).join(' ')).slice(0, 600)}`);
     if (lines.length > MAX) lines.splice(0, lines.length - MAX);
     saveSoon();
 }

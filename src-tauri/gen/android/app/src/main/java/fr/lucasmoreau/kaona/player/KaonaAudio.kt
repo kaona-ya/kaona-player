@@ -240,7 +240,7 @@ object KaonaAudio {
 
       override fun onPlayerError(error: PlaybackException) {
         if (owner !== player) return
-        android.util.Log.i("Kaona", "audio natif : erreur ${error.errorCodeName} sur $src")
+        android.util.Log.i("Kaona", "audio natif : erreur ${error.errorCodeName} sur ${LogText.short(src)}")
         val code = when (error.errorCode) {
           PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
           PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> 2 // MEDIA_ERR_NETWORK

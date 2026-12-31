@@ -93,9 +93,18 @@ assert.equal(applySeriesTitle(e1, 'Northwatch'), false, 'déjà juste');
 assert.deepEqual(rowIdentity({ title: 'Épisodes à suivre' }), { id: 'titre:episodes-a-suivre', label: 'Épisodes à suivre' });
 assert.deepEqual(rowIdentity({ classes: ['section', 'kvswipe'], title: 'À découvrir' }), { id: 'a-decouvrir', label: 'À découvrir' });
 assert.deepEqual(rowIdentity({ classes: ['section', 'home-favs'], title: 'Mes favoris' }), { id: 'favoris', label: 'Mes favoris' });
-assert.equal(rowIdentity({ title: 'Parce que vous écoutez Daft Punk' }).id, rowIdentity({ title: 'Parce que vous écoutez Air' }).id, 'une seule rubrique pour tous les artistes');
+assert.equal(rowIdentity({ title: 'Parce que tu écoutes Daft Punk' }).id, rowIdentity({ title: 'Parce que tu écoutes Air' }).id, 'une seule rubrique pour tous les artistes');
 assert.deepEqual(rowIdentity({ dataId: 'hero', dataLabel: 'À la une', title: '' }), { id: 'hero', label: 'À la une' });
 assert.equal(rowIdentity({ title: '  ' }).id, '');
+// Une rubrique dont le titre a changé de formulation reste masquée, et « Rétablir » la nomme comme aujourd'hui.
+for (const [was, now] of [
+    ['Pour vous', 'Pour toi'],
+    ['Vos bibliothèques Jellyfin', 'Tes bibliothèques Jellyfin'],
+    ['Vos films sur ce PC', 'Tes films sur ce PC'],
+    ['Parce que vous écoutez Air', 'Parce que tu écoutes Daft Punk'],
+]) assert.equal(rowIdentity({ title: now }).id, rowIdentity({ title: was }).id, now);
+assert.equal(rowIdentity({ title: 'Pour toi' }).id, 'titre:pour-vous');
+assert.deepEqual(parseHiddenRows('[{"id":"titre:pour-vous","label":"Pour vous"}]'), [{ id: 'titre:pour-vous', label: 'Pour toi' }]);
 
 assert.equal(hiddenRowsKey('u1'), 'kaona:video:hiddenRows:u1');
 assert.equal(hiddenRowsKey(''), 'kaona:video:hiddenRows:local');

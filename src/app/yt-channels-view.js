@@ -46,7 +46,9 @@ export function openYtChannels({ toast = () => {}, go = null } = {}) {
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
     document.body.append(dlg);
     dlg.showModal();
-    dlg.querySelector('.ytch__input').focus();
+    // A finger opened it: the keyboard waits for a tap on the field, it would cover the channels.
+    if (window.matchMedia('(pointer: coarse)').matches) dlg.querySelector('.ytch-sheet__x').focus({ preventScroll: true });
+    else dlg.querySelector('.ytch__input').focus();
 }
 
 /** The section, drawn at once and kept up to date by the service's news. `go` opens a channel's playlist; `popup`: in the window above. */

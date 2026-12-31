@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "在${applicationName}播放${item}";
+"Joue ${item} sur ${applicationName}" = "用${applicationName}播放${item}";
+"Mets ${item} dans ${applicationName}" = "在${applicationName}放${item}";
+"Écoute ${item} sur ${applicationName}" = "用${applicationName}听${item}";
+
+"Joue de la musique dans ${applicationName}" = "在${applicationName}播放音乐";
+"Cherche une chanson dans ${applicationName}" = "在${applicationName}搜索歌曲";
+
+"Mets mon mix du jour dans ${applicationName}" = "在${applicationName}放每日混音";
+"Joue mon mix du jour dans ${applicationName}" = "在${applicationName}播放每日混音";
+"Lance mon mix du jour sur ${applicationName}" = "用${applicationName}播放每日混音";
+
+"Joue mes découvertes dans ${applicationName}" = "在${applicationName}播放我的发现";
+"Lance mes découvertes du jour sur ${applicationName}" = "用${applicationName}播放每日发现";
+
+"Joue Loved dans ${applicationName}" = "在${applicationName}播放喜欢的歌曲";
+"Joue mes favoris dans ${applicationName}" = "在${applicationName}播放我的收藏";
+"Lance mes favoris sur ${applicationName}" = "用${applicationName}播放我喜欢的音乐";
+
+"Reprends ${applicationName}" = "继续播放${applicationName}";
+"Lecture ${applicationName}" = "播放${applicationName}";
+
+"Mets ${applicationName} en pause" = "暂停${applicationName}";
+"Pause ${applicationName}" = "停止${applicationName}的音乐";
+
+"Titre suivant dans ${applicationName}" = "${applicationName}下一首";
+"Suivant sur ${applicationName}" = "在${applicationName}跳过这首歌";
+
+"Radio de ce titre dans ${applicationName}" = "在${applicationName}用这首歌生成电台";
+"Lance la radio de ce titre sur ${applicationName}" = "用${applicationName}播放这首歌的电台";

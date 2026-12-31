@@ -211,8 +211,13 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
         if (res.status === 403) {
             // Spotify's own word for it (PREMIUM_REQUIRED: the account cannot play here).
             let why = null;
-            try { why = await res.json(); } catch { /* no body */ }
-            throw Object.assign(new Error(t('spotify.forbidden')), { status: 403, reason: (why && why.error && why.error.reason) || '' });
+            let raw = '';
+            try { raw = await res.text(); why = raw ? JSON.parse(raw) : await res.json(); } catch { /* no body, or a sentence of its own */ }
+            const word = why && why.error && (why.error.message || why.error);
+            const said = String((typeof word === 'string' && word) || (why ? '' : raw) || '').slice(0, 200);
+            const starting = /\/me\/player\/play$/.test(String(pathOrUrl));
+            // `whole`: the sentence names Spotify itself, no « Spotify: » before it.
+            throw Object.assign(new Error(t(starting ? 'spotify.playRefused' : 'spotify.forbidden')), { status: 403, whole: starting, reason: (why && why.error && why.error.reason) || '', said });
         }
         if (res.status === 429) {
             // Spotify says how long to wait (Retry-After): nothing of that group is asked until then.
@@ -224,7 +229,12 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
             const msg = /\/me\/player/.test(String(pathOrUrl)) ? t('spotify.noDevice') : t('spotify.notFound');
             throw Object.assign(new Error(msg), { status: 404 });
         }
-        if (!res.ok) throw new Error(t('spotify.http', { path: new URL(build()).pathname, status: res.status }));
+        if (!res.ok) {
+            // Spotify's own words (`said`) go with the error, for the journal: the number alone does not say what it refused.
+            let said = '';
+            try { const b = JSON.parse(await res.text()); said = String((b && b.error && (b.error.message || b.error)) || '').slice(0, 200); } catch { /* no body */ }
+            throw Object.assign(new Error(t('spotify.http', { path: new URL(build()).pathname, status: res.status })), { status: res.status, said });
+        }
         if (res.status === 204 || res.status === 202) return null;
         const text = await res.text();
         if (!text) return null;
@@ -784,6 +794,18 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
         async seek(positionMs, deviceId) { await call('/me/player/seek', { method: 'PUT', query: { position_ms: Math.max(0, Math.round(positionMs)), device_id: deviceId } }); },
         async volume(percent, deviceId) { await call('/me/player/volume', { method: 'PUT', query: { volume_percent: Math.max(0, Math.min(100, Math.round(percent))), device_id: deviceId } }); },
         async transfer(deviceId, play = false) { await call('/me/player', { method: 'PUT', body: { device_ids: [deviceId], play } }); },
+        /// Whether Spotify still plays this song for the account (a song taken off its catalogue stays among the
+        /// likes): true, false, or null when Spotify does not say.
+        async playableNow(id) {
+            const now = await call(`/tracks/${encodeURIComponent(id)}`, { query: { market: 'from_token' } });
+            return now && typeof now.is_playable === 'boolean' ? now.is_playable : null;
+        },
+        /// The album a song belongs to, as a context to start it from ('' when Spotify names none).
+        async albumUriOf(id) {
+            const known = tracks.get(id);
+            const album = (known && known.t && known.t.album) || ((await call(`/tracks/${encodeURIComponent(id)}`)) || {}).album;
+            return album && album.id ? 'spotify:album:' + album.id : '';
+        },
         /// The access token, for the Web Playback SDK.
         async token() { const tok = await getToken({}); return tok && tok.accessToken; },
         uriOf: (id) => 'spotify:track:' + id,

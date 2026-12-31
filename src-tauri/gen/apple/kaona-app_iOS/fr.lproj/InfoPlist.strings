@@ -1,4 +1,4 @@
-/* Les textes des autorisations en français (App Store, 30 nov. 2026) ; l'anglais est dans project.yml. */
+/* Why iOS asks for each permission; the same keys in each language (scripts/check-ios-strings.mjs). */
 "NSLocalNetworkUsageDescription" = "Kaolu Player se connecte à tes propres serveurs de musique et de vidéo sur le réseau local.";
 "NSMicrophoneUsageDescription" = "Kaolu Player écoute ta voix quand tu utilises la recherche vocale.";
 "NSSpeechRecognitionUsageDescription" = "Kaolu Player transforme ta voix en texte pour chercher un titre, un album ou un film.";

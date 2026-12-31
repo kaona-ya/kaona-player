@@ -15,6 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function fakeTarget(extra = {}) {
     const ls = new Map();
     return Object.assign({
+        dataset: {},
         addEventListener(type, fn, opts) {
             const list = ls.get(type) || [];
             const capture = opts === true || !!(opts && opts.capture);

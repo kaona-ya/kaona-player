@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Afspelen</string>
+    <string name="playback_channel_desc">Het nummer dat speelt en de bediening</string>
+    <string name="action_prev">Vorige</string>
+    <string name="action_play">Afspelen</string>
+    <string name="action_pause">Pauzeren</string>
+    <string name="action_next">Volgende</string>
+    <string name="action_radio">Radio op basis van dit nummer</string>
+    <string name="action_like">Toevoegen aan Favorieten</string>
+    <string name="action_unlike">Verwijderen uit Favorieten</string>
+    <string name="recent_title">Recent</string>
+    <string name="pinned_title">Vastgezet</string>
+    <string name="pinned_empty">Vastgezet · zet een playlist vast in de bibliotheek</string>
+    <string name="pinned_desc">Je vastgezette playlists, met één tik gestart</string>
+    <string name="recent_desc">Wat je onlangs hebt beluisterd, met één tik gestart</string>
+    <string name="widget_desc">Het nummer dat speelt en de bediening</string>
+    <string name="sc_liked">Favorieten</string>
+    <string name="sc_liked_long">Favorieten afspelen</string>
+    <string name="sc_resume">Hervatten</string>
+    <string name="sc_resume_long">Afspelen hervatten</string>
+    <string name="sc_search">Zoeken</string>
+    <string name="sc_pin_unsupported">Je startscherm accepteert geen snelkoppelingen</string>
+    <string name="auto_recent">Recent</string>
+    <string name="auto_liked">Favorieten</string>
+    <string name="auto_pinned">Vastgezet</string>
+    <string name="auto_playlists">Playlists</string>
+    <string name="auto_artists">Artiesten</string>
+    <string name="auto_albums">Albums</string>
+    <string name="auto_open_app">Open Kaolu Player op de telefoon</string>
+    <string name="cast_title">Luisteren op</string>
+    <string name="cast_tv">Chromecast, tv of speaker (Google Cast)</string>
+    <string name="cast_phone">Deze telefoon, bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d nummer</item>
+        <item quantity="other">%d nummers</item>
+    </plurals>
+</resources>

@@ -60,7 +60,7 @@ function loadSdk() {
     });
 }
 
-export function createSpotifyEngine({ library, kaona, platform, toast = () => {}, onFail = () => {}, pollMs = POLL_MS, tickMs = 250, enabled = true, allowed = () => true }) {
+export function createSpotifyEngine({ library, kaona, platform, toast = () => {}, onFail = () => {}, pollMs = POLL_MS, tickMs = 250, retryMs = [5000, 10000, 20000, 40000, 60000], comingMs = 8000, transferMs = 400, enabled = true, allowed = () => true, relayPlayer = createRelayPlayer, widevine = hasWidevine, startMs = 12000, nudgeMs = 2500, settleMs = 900, log = () => {} }) {
     let player = null;      // Kaona's player
     let audio = null;       // its silent clock
     let mode = null;        // 'sdk' | 'connect' | null
@@ -70,6 +70,13 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     let cur = null;         // { trackId, id, uri, startedAt } the song Spotify plays for Kaona
     let sp = { playing: false, positionMs: 0, at: 0, id: '' }; // what Spotify says
     let hold = false;       // Kaona wants to play, the clock waits for Spotify
+    let holdAt = 0;         // since when (each start and each resume has its own time)
+    let holdFrom = 0;       // from which position, ms
+    let nudged = false;     // Spotify was looked at once already, for this wait
+    let wanted = null;      // the bar moved during the wait: sent once Spotify plays, ms
+    let answerMs = 0;       // how long Spotify took to answer the request (the journal)
+    let toldAt = 0;         // the last state the SDK gave of the current song
+    const holdClock = (fromMs) => { hold = true; holdAt = Date.now(); holdFrom = fromMs; nudged = false; wanted = null; answerMs = 0; clockPause(); };
     let ignoreSeek = null;
     // A seek of the user sent to Spotify: for a few seconds, a position far from it is Spotify's old one
     // (a poll or an event under way), not taken, or the clock went back there (Lucas, 17 Nov.).
@@ -99,11 +106,36 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
 
     // ----- Which way Spotify plays -------------------------------------------
 
+    // The status could not be read (the network, the server): asked again by itself, a little later each time.
+    // Until then Spotify's songs would go to the other sources for the whole session.
+    let retryTimer = 0;
+    let retries = 0;
+    let comingUntil = 0; // Spotify is on its way: a song asked for now may wait for it (library.js spotifySoon)
+    const waiters = new Set();
+    function stopRetry() { clearTimeout(retryTimer); retryTimer = 0; }
+    function retryLater() {
+        stopRetry();
+        const ms = retryMs[Math.min(retries++, retryMs.length - 1)];
+        retryTimer = setTimeout(() => { retryTimer = 0; start().catch(() => {}); }, ms);
+        if (retryTimer && retryTimer.unref) retryTimer.unref();
+    }
+    const coming = {
+        pending: () => enabled && allowed() && !ready && Date.now() < comingUntil,
+        wait: () => new Promise((resolve) => {
+            const done = () => { clearTimeout(timer); waiters.delete(done); resolve(); };
+            const timer = setTimeout(done, Math.max(0, comingUntil - Date.now()));
+            waiters.add(done);
+        }),
+    };
+    if (enabled && typeof library.setSpotifyComing === 'function') library.setSpotifyComing(coming);
+    const noMoreWaiting = () => { comingUntil = 0; for (const f of [...waiters]) f(); };
+
     async function start() {
         // Off: the library's Spotify switch is spotify-app.js's, left as it is.
         if (!enabled || starting) return;
         // Not the administrator account (or no longer): no SDK, no Connect; Spotify's songs go to the fallback.
         if (!allowed()) {
+            stopRetry();
             leave();
             setMode(null);
             return;
@@ -111,15 +143,19 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         // Already playing through the SDK (web) or the relay (Windows): nothing to redo.
         if (mode === 'sdk' && sdk && device) return;
         starting = true;
+        stopRetry();
         try {
             const c = client();
             if (!c) leave(); // Spotify removed: its player goes with it
             if (!c || !kaona.isSignedIn() || typeof kaona.spotifyStatus !== 'function') { setMode(null); return; }
+            if (!ready && !retries) comingUntil = Date.now() + comingMs;
             const st = await kaona.spotifyStatus().catch(() => null);
-            if (!st || !st.linked || !st.canPlay) { if (st && !st.linked) needPremium(false); setMode(null); return; }
+            if (!st) { retryLater(); if (mode !== 'connect') setMode(null); return; }
+            retries = 0;
+            if (!st.linked || !st.canPlay) { if (!st.linked) needPremium(false); noMoreWaiting(); setMode(null); return; }
             // Windows' WebView2 has Widevine too: Spotify plays inside Kaona there.
             const relay = platform.kind === 'tauri' && platform.os === 'windows';
-            if ((platform.kind === 'web' || relay) && st.canStream && await hasWidevine()) {
+            if ((platform.kind === 'web' || relay) && st.canStream && await widevine()) {
                 try { await startSdk(c); return; } catch (e) { console.warn('[spotify] SDK', e.message || e); }
             }
             setMode('connect');
@@ -140,6 +176,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     function setMode(m) {
         mode = m;
         ready = !!m;
+        if (ready) noMoreWaiting();
         // Every song starts by the Web API (/me/player/play): Spotify's pause on Kaona's app makes them
         // unplayable meanwhile (library.js spotifyOk), the other sources play them.
         library.setSpotifyPlayable(ready ? () => ready && allowed() : null, { webApi: true });
@@ -150,21 +187,23 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     async function startSdk(c) {
         const relay = platform.kind === 'tauri';
         // The app plays through the relay page: without one in this build there is no player of its own.
-        if (relay && !spotifyRelayUrl()) { setMode(null); return; }
+        if (relay && relayPlayer === createRelayPlayer && !spotifyRelayUrl()) { setMode(null); return; }
         const name = `${BRAND} (${relay ? 'Windows' : 'web'})`;
         const volume = audio ? audio.volume : 0.8;
         if (sdk && typeof sdk.disconnect === 'function') { try { sdk.disconnect(); } catch { /* gone */ } }
-        if (relay) sdk = createRelayPlayer({ name, volume, getToken: () => c.token() });
+        if (relay) sdk = relayPlayer({ name, volume, getToken: () => c.token() });
         else {
             const Spotify = await loadSdk();
             sdk = new Spotify.Player({ name, getOAuthToken: (cb) => { c.token().then(cb).catch(() => {}); }, volume });
         }
         sdk.addListener('ready', ({ device_id: id }) => { device = { id, name }; needPremium(false); setMode('sdk'); });
-        sdk.addListener('not_ready', () => { device = null; changed(); });
+        sdk.addListener('not_ready', () => { console.warn('[spotify] SDK not ready'); device = null; changed(); });
+        for (const ev of ['initialization_error', 'playback_error']) sdk.addListener(ev, (e) => console.warn(`[spotify] SDK ${ev}`, String((e && e.message) || '').slice(0, 200)));
         sdk.addListener('player_state_changed', (s) => {
             if (!s) return;
             const t = s.track_window && s.track_window.current_track;
-            sp = fromSpotify({ playing: !s.paused, positionMs: s.position, at: Date.now(), id: t ? asked(t) : '' });
+            // `loading`: the song is being fetched, there is no sound yet even when it is not paused.
+            heard({ playing: !s.paused, loading: !!s.loading, positionMs: s.position, at: Date.now(), id: t ? asked(t) : '' });
         });
         sdk.addListener('authentication_error', () => toast(tr('spotifyEngine.authError'), 6000));
         sdk.addListener('account_error', () => { needPremium(true); toast(tr('spotifyEngine.premium'), 6000); setMode(null); });
@@ -174,6 +213,21 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         document.addEventListener('pointerdown', wake, true);
         const ok = await sdk.connect();
         if (!ok) throw new Error(tr('spotifyEngine.sdkRefused'));
+    }
+
+    // Spotify's player says « paused » for an instant between two states (a song starting, a seek): taken only if it
+    // lasts, or Kaona paused and asked for the song again, and the sound broke up.
+    let settling = 0;
+    function heard(next) {
+        clearTimeout(settling);
+        const mine = !!cur && next.id === cur.id;
+        if (mine && !hold && !next.playing && sp.id === cur.id && sp.playing) {
+            settling = setTimeout(() => { sp = fromSpotify({ ...next, at: Date.now() }); }, settleMs);
+            if (settling && settling.unref) settling.unref();
+            return;
+        }
+        if (mine) toldAt = Date.now();
+        sp = fromSpotify(next);
     }
 
     let launchedAt = 0;
@@ -209,6 +263,47 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
     function clockSeek(t) { ignoreSeek = { at: Date.now(), to: t }; try { audio.currentTime = t; } catch { /* not ready */ } }
     const spPosition = () => sp.positionMs + (sp.playing ? Date.now() - sp.at : 0);
 
+    // « Restriction violated »: Spotify's player refuses the command in its present state (it is not the account's
+    // active device yet, or it takes no song on its own). The device is made the active one, then the song asked for
+    // again; last, the song from its album. What worked once is asked for first the next times.
+    const WAYS = ['direct', 'transfer', 'album'];
+    let way = 'direct';
+    const restricted = (e) => !!e && e.status === 403 && /restriction/i.test(e.said || '');
+    async function startSong(c, d, s, positionMs, current) {
+        const run = {
+            direct: () => c.play({ deviceId: d.id, uris: [s.uri], positionMs }),
+            transfer: async () => {
+                await c.transfer(d.id, false);
+                await new Promise((r) => setTimeout(r, transferMs));
+                if (current()) await run.direct();
+            },
+            album: async () => {
+                const contextUri = await c.albumUriOf(s.id);
+                if (!contextUri) throw Object.assign(new Error(tr('spotifyEngine.noStart')), { status: 403, said: 'no album' });
+                if (current()) await c.play({ deviceId: d.id, contextUri, offset: s.uri, positionMs });
+            },
+        };
+        let first = null;
+        for (const w of [way, ...WAYS.filter((x) => x !== way)]) {
+            if (!current()) return;
+            try {
+                await run[w]();
+                if (first) console.warn('[spotify] play', `started (${w})`, s.uri);
+                // The device is active once transferred to: the next song starts on it directly.
+                if (current()) way = w === 'transfer' ? 'direct' : w;
+                return;
+            } catch (e) {
+                if (!first) first = Object.assign(e, { way: w });
+                if (!restricted(first)) throw first;
+                // A song Spotify no longer plays is refused the same way: nothing to insist on.
+                if (w === first.way && await c.playableNow(s.id).catch(() => null) === false) throw Object.assign(first, { way: w + ', not playable at Spotify' });
+                if (w !== first.way) console.warn('[spotify] play', `${w}: ${e.status || ''} ${e.said || (e && e.message) || e}`, s.uri);
+                if (e.quota) throw e;
+            }
+        }
+        throw first;
+    }
+
     // Each call has its number: a quick second click (another friend's song) makes the first one's
     // late answers moot, so an older request never wins nor reports a failure (20 Nov.).
     let playGen = 0;
@@ -222,14 +317,19 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             if (gen !== playGen) return;
             if (!d) throw Object.assign(new Error(tr('spotifyEngine.noDevice')), { status: 404 });
             cur = { trackId: st.track, id: s.id, uri: s.uri, startedAt: Date.now() };
-            hold = true;
-            clockPause();
-            await c.play({ deviceId: d.id, uris: [s.uri], positionMs: (st.time || 0) * 1000 });
+            const asking = Date.now();
+            holdClock((st.time || 0) * 1000);
+            nudged = true; // not before the answer
+            await startSong(c, d, s, (st.time || 0) * 1000, () => gen === playGen);
             if (gen !== playGen) return;
             needPremium(false);
-            // Not playing yet for us: the clock waits until Spotify says so (poll, SDK state).
-            sp = { playing: false, positionMs: (st.time || 0) * 1000, at: Date.now(), id: s.id };
+            answerMs = Date.now() - asking;
+            if (hold) { holdAt = Date.now(); nudged = false; }
+            // Not playing yet for us: the clock waits until Spotify says so (poll, SDK state), unless its
+            // player said it before the answer came.
+            if (!(sp.id === s.id && toldAt >= asking)) sp = { playing: false, positionMs: (st.time || 0) * 1000, at: Date.now(), id: s.id };
         } catch (e) {
+            console.warn('[spotify] play', `${e.status || ''} ${[e.said, e.reason].filter(Boolean).join(' ') || (e && e.message) || e}`.trim(), s.uri, `(${mode || 'off'}${e.way ? ', ' + e.way : ''})`);
             if (gen !== playGen) return;
             const was = cur;
             cur = null;
@@ -238,8 +338,8 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             const premium = e.reason === 'PREMIUM_REQUIRED';
             if (premium) needPremium(true);
             // Spotify's pause (a 429): said once by the fallback, which plays the song from elsewhere.
-            if (!e.quota) toast(premium ? tr('spotifyEngine.premium') : tr('spotifyEngine.error', { msg: failureWords(e) }), 5000);
-            if (was || st.track) onFail({ trackId: st.track, message: failureWords(e) });
+            if (!e.quota) toast(premium ? tr('spotifyEngine.premium') : e.whole ? failureWords(e) : tr('spotifyEngine.error', { msg: failureWords(e) }), 5000);
+            if (was || st.track) onFail({ trackId: st.track, message: failureWords(e), whole: !!e.whole });
         }
     }
 
@@ -261,8 +361,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         if (cur.cued && st.playing) { await playHere(st, s); return; }
         if (!st.playing && !hold && sp.playing && device) { sp.playing = false; c.pause(device.id).catch(() => {}); }
         if (st.playing && !sp.playing && !hold && device) {
-            hold = true;
-            clockPause();
+            holdClock(sp.positionMs);
             c.resume(device.id).catch(() => playHere(st, s));
         }
     }
@@ -285,15 +384,55 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         } catch { /* next time */ }
     }
 
+    function seekTo(ms) {
+        sp = { ...sp, positionMs: ms, at: Date.now() };
+        userSeek = { at: Date.now(), ms };
+        client().seek(ms, device.id).catch((e) => { userSeek = null; toast(tr('spotifyEngine.error', { msg: e.message || e }), 4000); });
+    }
+
+    /// Spotify plays: the clock goes, and a bar moved during the wait is sent.
+    function release() {
+        hold = false;
+        log(`[spotify] son après ${Date.now() - holdAt + answerMs} ms (réponse ${answerMs} ms${nudged ? ', relancé' : ''}) ${cur.uri}`);
+        clockPlay();
+        const ms = wanted;
+        wanted = null;
+        if (ms !== null && device && Math.abs(ms - spPosition()) > 1500) seekTo(ms);
+    }
+
+    /// Nothing heard from Spotify's own player for a moment: it is asked what it plays, and woken up if it stands still.
+    async function nudge() {
+        const gen = playGen;
+        const c = client();
+        const waiting = () => gen === playGen && hold && !!cur && !!device && !!c;
+        try {
+            if (waiting() && sp.id === cur.id && !toldNow()) {
+                const p = await c.playback();
+                if (!waiting() || toldNow() || !p || !p.item || asked(p.item) !== cur.id) return;
+                sp = fromSpotify({ playing: !!p.is_playing, positionMs: p.progress_ms || 0, at: Date.now(), id: cur.id });
+            }
+            if (waiting() && sp.id === cur.id && !sp.playing && !sp.loading) await c.resume(device.id);
+        } catch { /* the wait goes on, then the fallback */ }
+    }
+    const toldNow = () => !!cur && toldAt >= cur.startedAt;
+
     function tick() {
         if (!cur || !audio || !player) return;
         const ours = sp.id === cur.id;
-        if (hold && ours && sp.playing) { hold = false; clockPlay(); }
-        if (hold && Date.now() - cur.startedAt > 12000) {
+        const waited = Date.now() - holdAt;
+        // While Spotify loads there is no sound: the bar waits too (not for ever, should it never say it is done).
+        if (hold && ours && sp.playing && !(sp.loading && waited < startMs * 2 / 3)) release();
+        // The player of Kaona may start its clock on its own once the song is there: not before the sound.
+        else if (hold && !audio.paused) clockPause();
+        if (hold && !nudged && mode === 'sdk' && waited > nudgeMs) { nudged = true; nudge(); }
+        if (hold && waited > startMs) {
             // Spotify never started: say it, and let the fallback find it elsewhere.
             hold = false;
             const t = cur.trackId;
+            console.warn('[spotify] play', `no sound after ${waited} ms (${mode || 'off'}, ${ours && sp.loading ? 'loading' : ours ? 'paused' : 'nothing heard'})`, cur.uri);
             cur = null;
+            // From its album, another version of the song may have started instead: stopped before the fallback plays.
+            if (way === 'album' && sp.playing && device && client()) { sp.playing = false; client().pause(device.id).catch(() => {}); }
             onFail({ trackId: t, message: tr('spotifyEngine.noStart') });
             return;
         }
@@ -317,18 +456,25 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
             const ig = ignoreSeek;
             if (ig && Date.now() - ig.at < 1500 && Math.abs(audio.currentTime - ig.to) < 0.5) { ignoreSeek = null; return; }
             const ms = audio.currentTime * 1000;
-            sp = { ...sp, positionMs: ms, at: Date.now() };
-            userSeek = { at: Date.now(), ms };
-            client().seek(ms, device.id).catch((e) => { userSeek = null; toast(tr('spotifyEngine.error', { msg: e.message || e }), 4000); });
+            // Spotify has not started yet: there is nothing to move, it is done once it plays.
+            if (hold) { wanted = Math.abs(ms - holdFrom) > 1500 ? ms : null; return; }
+            // Started from its album, Spotify went on to the next song by itself: the one of Kaona is started again there.
+            if (way === 'album' && sp.id && sp.id !== cur.id && !hold && player) { cur = null; follow().catch(() => {}); return; }
+            seekTo(ms);
         });
+        // A level that keeps moving (a slider, the sleep timer) goes on the way too: to Spotify's player here, a
+        // message costs nothing; by the Web API, once it has stopped.
         let volTimer = 0;
         audio.addEventListener('volumechange', () => {
+            const here = !!sdk && mode === 'sdk';
+            if (here && volTimer) return;
             clearTimeout(volTimer);
             volTimer = setTimeout(() => {
+                volTimer = 0;
                 const v = audio.muted ? 0 : audio.volume;
                 if (sdk && mode === 'sdk') sdk.setVolume(v).catch(() => {});
                 else if (cur && device) client().volume(v * 100, device.id).catch(() => {});
-            }, 400);
+            }, here ? 100 : 400);
         });
     }
 
@@ -371,7 +517,7 @@ export function createSpotifyEngine({ library, kaona, platform, toast = () => {}
         return d;
     }
 
-    function stop() { clearInterval(tickTimer); clearInterval(pollTimer); }
+    function stop() { clearTimeout(settling); stopRetry(); noMoreWaiting(); clearInterval(tickTimer); clearInterval(pollTimer); }
 
     return {
         stop, attach, setAudio, start, devices, useDevice, playContext,

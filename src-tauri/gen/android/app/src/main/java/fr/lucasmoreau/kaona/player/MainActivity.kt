@@ -64,6 +64,7 @@ class MainActivity : TauriActivity() {
       requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
     super.onCreate(savedInstanceState)
+    KaonaLocale.watch(this)
     // The TV: the whole screen, no bars.
     if (isTv) {
       WindowCompat.setDecorFitsSystemWindows(window, false)

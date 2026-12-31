@@ -2500,6 +2500,7 @@ enum KaonaShare {
 private typealias KaonaOpenUrlFn = @convention(c) (AnyObject, Selector, UIApplication, URL, NSDictionary) -> Bool
 private typealias KaonaShortcutFn = @convention(c) (AnyObject, Selector, UIApplication, UIApplicationShortcutItem, @escaping (Bool) -> Void) -> Void
 private typealias KaonaSceneUrlsFn = @convention(c) (AnyObject, Selector, UIScene, NSSet) -> Void
+private typealias KaonaSceneShortcutFn = @convention(c) (AnyObject, Selector, UIWindowScene, UIApplicationShortcutItem, @escaping (Bool) -> Void) -> Void
 private typealias KaonaSceneConnectFn = @convention(c) (AnyObject, Selector, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
 
 final class KaonaEntry {
@@ -2542,8 +2543,11 @@ final class KaonaEntry {
     // (TaoSceneDelegate, tao 0.37 ios/scene.rs). A link no longer reaches the app
     // delegate there: it comes to scene(_:openURLContexts:), and the one that
     // launched the app is in the options of scene(_:willConnectTo:options:),
-    // which tao does not read. Both are taken on that class, tao's own called too.
+    // which tao does not read. The icon's quick actions go the same two ways:
+    // windowScene(_:performActionFor:completionHandler:), and the options of the
+    // connection. All are taken on that class, tao's own called too.
     private var originalSceneUrls: IMP?
+    private var originalSceneShortcut: IMP?
     private var originalSceneConnect: IMP?
 
     private func installScene() {
@@ -2554,13 +2558,20 @@ final class KaonaEntry {
             if let o = KaonaEntry.shared.originalSceneUrls { unsafeBitCast(o, to: KaonaSceneUrlsFn.self)(me, urlsSel, scene, contexts) }
         }
         originalSceneUrls = Self.put(cls, urlsSel, imp_implementationWithBlock(urlsBlock), types: "v@:@@")
+        let actSel = #selector(UIWindowSceneDelegate.windowScene(_:performActionFor:completionHandler:))
+        let actBlock: @convention(block) (AnyObject, UIWindowScene, UIApplicationShortcutItem, @escaping (Bool) -> Void) -> Void = { me, scene, item, done in
+            KaonaEntry.shared.perform(item.type)
+            if let o = KaonaEntry.shared.originalSceneShortcut { unsafeBitCast(o, to: KaonaSceneShortcutFn.self)(me, actSel, scene, item, done) } else { done(true) }
+        }
+        originalSceneShortcut = Self.put(cls, actSel, imp_implementationWithBlock(actBlock), types: "v@:@@@?")
         let connectSel = #selector(UISceneDelegate.scene(_:willConnectTo:options:))
         let connectBlock: @convention(block) (AnyObject, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void = { me, scene, session, options in
             if let o = KaonaEntry.shared.originalSceneConnect { unsafeBitCast(o, to: KaonaSceneConnectFn.self)(me, connectSel, scene, session, options) }
             for c in options.urlContexts { _ = KaonaEntry.shared.open(c.url) }
+            if let item = options.shortcutItem { KaonaEntry.shared.perform(item.type) }
         }
         originalSceneConnect = Self.put(cls, connectSel, imp_implementationWithBlock(connectBlock), types: "v@:@@@")
-        kaonaLog("entrée : liens branchés sur \(NSStringFromClass(cls))")
+        kaonaLog("entrée : liens et actions rapides branchés sur la scène, \(NSStringFromClass(cls))")
     }
 
     /// Adds the method to the class, or replaces it and gives back what was there.
@@ -2620,10 +2631,10 @@ final class KaonaEntry {
         let kind = type.hasPrefix(Self.prefix) ? String(type.dropFirst(Self.prefix.count)) : type
         kaonaLog("entrée : action rapide \(kind)")
         switch kind {
-        case "mix.daily": run("window.kaona.playItem('mix', 'daily')")
-        case "mix.discover": run("window.kaona.playItem('mix', 'discover')")
-        case "liked": run("window.kaona.playItem('liked', '')")
-        case "search": run("location.hash = '#/search'")
+        case "mix.daily": run("window.kaona.playItem('mix', 'daily')", music: true)
+        case "mix.discover": run("window.kaona.playItem('mix', 'discover')", music: true)
+        case "liked": run("window.kaona.playItem('liked', '')", music: true)
+        case "search": run("if (window.kaonaPlayer && window.kaonaPlayer.openIn) window.kaonaPlayer.openIn('music', '#/search'); else location.hash = '#/search';")
         default: return
         }
     }

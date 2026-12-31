@@ -89,6 +89,7 @@ import { phoneSheetQueueTests } from './check-phone-sheet-queue.mjs';
 import { retours13novTests } from './check-retours-13nov.mjs';
 import { retours21novTests } from './check-retours-21nov.mjs';
 import { spotifyEngineTests } from './check-spotify-engine.mjs';
+import { spotifyReturnTests } from './check-spotify-return.mjs';
 import { spotifyAdminTests } from './check-spotify-admin.mjs';
 import { spotifyPurgeTests } from './check-spotify-purge.mjs';
 import { accountSwitchTests } from './check-account-switch.mjs';
@@ -107,6 +108,7 @@ import { desktopFxTests } from './check-desktop-fx.mjs';
 import { streamQualityTests } from './check-stream-quality.mjs';
 import { offlineKeepTests } from './check-offline-keep.mjs';
 import { journalTests } from './check-journal.mjs';
+import { logTextTests } from './check-log-text.mjs';
 import { offlineModeTests } from './check-offline-mode.mjs';
 import { viewChildrenTests } from './check-view-children.mjs';
 import { togetherTests } from './check-together.mjs';
@@ -147,6 +149,11 @@ import { rowColsTests } from './check-row-cols.mjs';
 import { liveNowTests } from './check-live-now.mjs';
 import { radioFeedTests } from './check-radio-feed.mjs';
 import { radioShelfTests } from './check-radio-shelf.mjs';
+import { folderNamesTests } from './check-folder-names.mjs';
+import { rowPickingTests } from './check-row-picking.mjs';
+import { androidStringsTests } from './check-android-strings.mjs';
+import { iosStringsTests } from './check-ios-strings.mjs';
+import { iosScenesTests } from './check-ios-scenes.mjs';
 import { sideFoldersTests } from './check-side-folders.mjs';
 import { radioKeepTests, daySheetTests, radioAlarmRingTests } from './check-radio-keep.mjs';
 import { ytChannelsTests } from './check-yt-channels.mjs';
@@ -170,7 +177,7 @@ import { plpanelTabTests } from './check-plpanel-tab.mjs';
 import { msixTests } from './check-msix.mjs';
 import { lookTests } from './check-look.mjs';
 import { checkAndroidFfmpeg, checkConfigH } from './check-android-ffmpeg.mjs';
-import { apkUpdateProblem } from './local-config.mjs';
+import { apkPrefixProblem, apkUpdateProblem } from './local-config.mjs';
 import { checkNotices, checkLicence, checkTauriResources, checkGradle, checkXcodegen, XCODEGEN, GRADLE_FILES, noticeAssetNames, missingInApk, checkWeb } from './check-notices.mjs';
 import { checkLibraries, gplCompatible } from './third-party-lib.mjs';
 import { webNoticeFiles, webNoticesPage } from './web-notices.mjs';
@@ -1207,6 +1214,40 @@ await test('volume bus (17 nov.): a quiet song raised up to +9 dB, an album keep
     assert.equal(gainFactor(g) * boostFactor(g) / (gainFactor(g) * boostFactor(g)), 1);
 });
 
+await test('Space plays or pauses after any click of the mouse; reached with the keyboard, a row or a button takes its Space', async () => {
+    const had = globalThis.document;
+    const on = [];
+    globalThis.document = { activeElement: null, querySelector: () => null, body: { append() {} }, addEventListener: (type, fn, o) => on.push({ type, fn, capture: o === true || !!(o && o.capture), once: !!(o && o.once) }) };
+    try {
+        const { setupShortcuts } = await import('../src/app/shortcuts-help.js');
+        let toggled = 0;
+        setupShortcuts({ getPlayer: () => ({ state: () => ({ track: 'a' }), toggle: () => { toggled++; } }), platform: { desktop: true } });
+        // Capture first, as a page does; what the target does by itself is told by the answer.
+        const send = (type, target, over = {}) => {
+            const e = { type, target, key: '', defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }, ...over };
+            for (const phase of [true, false]) for (const l of on.filter((x) => x.type === type && x.capture === phase)) { if (phase === false && e.stopped) break; l.fn(e); if (l.once) on.splice(on.indexOf(l), 1); }
+            return e;
+        };
+        const el = (tagName, role = null) => ({ tagName, getAttribute: () => role, closest: () => null, matches: () => false, type: '' });
+        const space = (target) => send('keydown', target, { key: ' ' });
+        const row = el('DIV', 'button'), like = el('BUTTON'), page = el('BODY');
+        for (const target of [row, like, page]) {
+            const before = toggled;
+            send('pointerdown', target); send('focusin', target);
+            assert.ok(space(target).defaultPrevented, 'the row or the button does not take it');
+            assert.equal(toggled, before + 1);
+        }
+        send('pointerdown', row); send('focusin', row); send('keydown', row, { key: 'ArrowRight' });
+        const before = toggled;
+        space(row);
+        assert.equal(toggled, before + 1, 'an arrow pressed since the click changes nothing');
+        send('keydown', row, { key: 'Tab' }); send('focusin', like);
+        const e = space(like);
+        assert.equal(toggled, before + 1, 'reached with Tab: the button answers');
+        assert.equal(e.stopped, false);
+    } finally { if (had === undefined) delete globalThis.document; else globalThis.document = had; }
+});
+
 await test('volume bus: ReplayGain normalization, fades, the engine kept at our level', async () => {
     assert.equal(parseGainDb('-7.12 dB'), -7.12);
     assert.equal(parseGainDb('+2,5 dB'), 2.5);
@@ -1228,7 +1269,7 @@ await test('volume bus: ReplayGain normalization, fades, the engine kept at our 
     const audio = { volume: 1, currentTime: 50, duration: 200, paused: true, addEventListener: (ev, f) => { (handlers[ev] = handlers[ev] || []).push(f); } };
     const fire = (ev) => (handlers[ev] || []).forEach((f) => f());
     let current = 'loud';
-    const player = { _audio: audio, state: () => ({ track: current }) };
+    const player = { _audio: audio, state: () => ({ track: current, trackData: current === 'spot' ? { spotify: { id: 'x' } } : {} }) };
     const mem = new Map([['kaona:player:v1', JSON.stringify({ vol: 0.6 })]]);
     const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
     const gains = { loud: -10, calm: -4 };
@@ -1252,6 +1293,15 @@ await test('volume bus: ReplayGain normalization, fades, the engine kept at our 
     bus.configure({ fade: 4 });
     audio.currentTime = 1; fire('timeupdate');
     assert.ok(Math.abs(audio.volume - 0.125) < 0.01, 'fading in');
+    // A song Spotify plays is heard at its level from its first second, and to its last.
+    current = 'spot'; fire('loadstart');
+    for (const at of [0, 1, 199]) { audio.currentTime = at; fire('timeupdate'); assert.ok(Math.abs(audio.volume - 0.5) < 0.01, `no fade on a Spotify song (${at} s)`); }
+    current = 'loud'; fire('loadstart');
+    bus.fadeInNext(4);
+    current = 'spot'; fire('loadstart');
+    audio.currentTime = 0; fire('timeupdate');
+    assert.ok(Math.abs(audio.volume - 0.5) < 0.01, 'nor one a crossfade hands over to');
+    current = 'loud'; audio.currentTime = 1; fire('loadstart');
     audio.currentTime = 100; fire('timeupdate');
     assert.ok(Math.abs(audio.volume - 0.5) < 0.01);
     bus.configure({ fade: 0 });
@@ -1558,6 +1608,7 @@ await phoneSheetQueueTests(test);
 await retours13novTests(test);
 await retours21novTests(test);
 await spotifyEngineTests(test);
+await spotifyReturnTests(test);
 await spotifyAdminTests(test);
 await spotifyPurgeTests(test);
 await accountSwitchTests(test);
@@ -1576,6 +1627,7 @@ await desktopFxTests(test);
 await streamQualityTests(test);
 await offlineKeepTests(test);
 await journalTests(test);
+await logTextTests(test);
 await offlineModeTests(test);
 await viewChildrenTests(test);
 await togetherTests(test);
@@ -1629,6 +1681,11 @@ await kshareTests(test);
 await rowColsTests(test);
 await liveNowTests(test);
 await radioShelfTests(test);
+await folderNamesTests(test);
+await rowPickingTests(test);
+await androidStringsTests(test);
+await iosStringsTests(test);
+await iosScenesTests(test);
 await sideFoldersTests(test);
 await radioFeedTests(test);
 await radioKeepTests(test);
@@ -1784,14 +1841,23 @@ await test('Android release: an APK that asks for its updates elsewhere is refus
     const { fileURLToPath } = await import('node:url');
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const base = 'https://api.kaona.test';
-    const apk = (lib, dex) => new Map([['AndroidManifest.xml', () => Buffer.alloc(0)], ['lib/arm64-v8a/libapp.so', () => Buffer.from('\0' + lib + '\0')], ['classes.dex', () => Buffer.from('dex')], ['classes2.dex', () => Buffer.from('\0' + dex + '\0')]]);
+    const files = 'https://files.kaona.test', both = [base, files];
+    const hosts = 'api.kaona.test,files.kaona.test', prefixes = both.map((b) => b + '/v1/updates/').join(',');
+    const apk = (lib, dex, list = hosts) => new Map([['AndroidManifest.xml', () => Buffer.alloc(0)], ['lib/arm64-v8a/libapp.so', () => Buffer.from('\0' + lib + '\0bytes ' + list + 'title')], ['classes.dex', () => Buffer.from('dex')], ['classes2.dex', () => Buffer.from('\0' + dex + '\0')]]);
     const ask = (host) => `https://${host}/v1/updates/{{target}}/{{arch}}/{{current_version}}?bundle={{bundle_type}}`;
-    assert.equal(apkUpdateProblem(apk(ask('api.kaona.test'), base + '/v1/updates/'), base), '');
-    assert.match(apkUpdateProblem(apk(ask('updates.example.com'), base + '/v1/updates/'), base), /d’exemple/);
-    assert.match(apkUpdateProblem(apk(ask('other.kaona.test'), base + '/v1/updates/'), base), /ne cherche pas/);
-    assert.match(apkUpdateProblem(apk(ask('api.kaona.test').replace('updates/', 'updates/player/'), base + '/v1/updates/'), base), /ne cherche pas/);
-    assert.match(apkUpdateProblem(apk(ask('api.kaona.test'), ''), base), /KAONA_API/);
-    assert.match(readFileSync(path.join(repo, 'scripts/release-android.mjs'), 'utf8'), /apkUpdateProblem\(entries, api\);\s+if \(problem\) fail\(/, 'the release script asks before it sends');
+    assert.equal(apkUpdateProblem(apk(ask('api.kaona.test'), prefixes), both), '');
+    assert.equal(apkUpdateProblem(apk(ask('api.kaona.test'), base + '/v1/updates/', 'api.kaona.test'), [base]), '', 'a server with one name');
+    assert.match(apkUpdateProblem(apk(ask('updates.example.com'), prefixes), both), /d’exemple/);
+    assert.match(apkUpdateProblem(apk(ask('other.kaona.test'), prefixes), both), /ne cherche pas/);
+    assert.match(apkUpdateProblem(apk(ask('api.kaona.test').replace('updates/', 'updates/player/'), prefixes), both), /ne cherche pas/);
+    assert.match(apkUpdateProblem(apk(ask('api.kaona.test'), ''), both), /KAONA_API/);
+    // It asks one address and is given its files at the other: both are needed, in the two places.
+    assert.match(apkUpdateProblem(apk(ask('api.kaona.test'), prefixes, 'api.kaona.test'), both), /files\.kaona\.test.*KAONA_APK_HOSTS/);
+    assert.match(apkUpdateProblem(apk(ask('api.kaona.test'), prefixes, 'files.kaona.test'), both), /api\.kaona\.test.*KAONA_APK_HOSTS/, 'the endpoint itself is not the list');
+    assert.match(apkUpdateProblem(apk(ask('api.kaona.test'), base + '/v1/updates/'), both), /files\.kaona\.test.*KAONA_UPDATE_FILES_URL/);
+    assert.equal(apkPrefixProblem(apk('', prefixes, ''), both), '');
+    assert.match(apkPrefixProblem(apk('', base + '/v1/updates/', ''), both), /files\.kaona\.test/);
+    assert.match(readFileSync(path.join(repo, 'scripts/release-android.mjs'), 'utf8'), /apkUpdateProblem\(entries, bases\);\s+if \(problem\) fail\(/, 'the release script asks before it sends');
 });
 await test('Android FFmpeg extension: LGPL-2.1, checksums, both projects (check-android-ffmpeg.mjs)', async () => {
     assert.deepEqual(checkAndroidFfmpeg(), []);

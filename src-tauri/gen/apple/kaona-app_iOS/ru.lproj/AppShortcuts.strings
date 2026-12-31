@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Включи ${item} в ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Поставь ${item} в ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Запусти ${item} в ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Слушать ${item} в ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Включи музыку в ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Найди песню в ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Поставь мой микс дня в ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Включи мой микс дня в ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Запусти мой микс дня в ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Включи мои открытия в ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Запусти мои открытия дня в ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Включи понравившиеся треки в ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Включи моё избранное в ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Запусти моё избранное в ${applicationName}";
+
+"Reprends ${applicationName}" = "Продолжи ${applicationName}";
+"Lecture ${applicationName}" = "Включи ${applicationName}";
+
+"Mets ${applicationName} en pause" = "Поставь ${applicationName} на паузу";
+"Pause ${applicationName}" = "Останови музыку в ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Следующий трек в ${applicationName}";
+"Suivant sur ${applicationName}" = "Пропусти этот трек в ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Радио по этому треку в ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Запусти радио по этому треку в ${applicationName}";

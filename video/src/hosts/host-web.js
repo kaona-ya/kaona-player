@@ -317,7 +317,7 @@ export function createWebPlatform(storage = typeof localStorage !== 'undefined' 
         async mpvStatus() {
             return {
                 available: false,
-                error: 'Mode navigateur web : lancez `npm run tauri dev` pour activer le moteur natif libmpv Dolby Vision.',
+                error: 'Mode navigateur web : lance `npm run tauri dev` pour activer le moteur natif libmpv Dolby Vision.',
             };
         },
         async mpvDisplayHdr() {

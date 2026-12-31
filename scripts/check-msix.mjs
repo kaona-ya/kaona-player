@@ -89,6 +89,8 @@ export async function msixTests(test) {
         const host = read('src', 'hosts', 'host-tauri.js');
         assert.ok(host.includes("distribution: info.distribution === 'msix' ? 'msix' : 'direct',"));
         assert.ok(host.includes("get canUpdate() { return info.distribution !== 'msix' &&"));
+        assert.ok(video.includes('"distribution": crate::packaging::distribution_channel(),'), 'MSIX : la page Vidéo connaît le canal');
+        assert.ok(read('video', 'src', 'hosts', 'host-tauri.js').includes("canUpdate: !isMobile && info.distribution !== 'msix',"), 'MSIX : pas de bouton de mise à jour dans l’onglet Vidéo');
         const views = read('src', 'app', 'views.js');
         assert.ok(views.includes("platform.distribution === 'msix' ? await storeUpdatesSection(arguments[0])"));
         assert.ok(views.includes("t('store.updates')"));

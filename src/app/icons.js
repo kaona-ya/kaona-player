@@ -62,6 +62,8 @@ const PATHS = {
     trash: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4h5v2.5"/><path d="M6.5 6.5l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>',
     minus: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
     lyrics: '<path d="M4 6h16"/><path d="M4 11h16"/><path d="M4 16h9"/>',
+    select: '<circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.6"/>',
+    sliders: '<path d="M6 4v7M6 16v4M12 4v3M12 12v8M18 4v9M18 18v2"/><circle cx="6" cy="13.5" r="2.3"/><circle cx="12" cy="9.5" r="2.3"/><circle cx="18" cy="15.5" r="2.3"/>',
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     // A runner: « Suivre ma foulée » (stride.js).
     stride: '<circle cx="15.2" cy="4.6" r="1.9"/><path d="M7.5 10.2l3.6-2.2 3.2 1.4 1.7 3 3 .8"/><path d="M12.6 8.6l-1.9 5 3.5 2.7-.8 4.7"/><path d="M10.4 14.4l-1.8 2.7-3.8.2"/>',

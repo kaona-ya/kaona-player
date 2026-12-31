@@ -26,6 +26,11 @@
 // Les identifiants (`ep:<série>:<saison>:<épisode>`, `req:<demande>`) sont ceux que kaona-api donnera à
 // ses vraies notifications push : la même nouvelle ne s'affichera pas deux fois.
 
+//
+// Les phrases sont écrites ici en français ; `settings.texts` (et le 3e argument d'`activity`) porte celles de la
+// langue montrée, par leur phrase française (NOTIF_TEXTS, que la page traduit : notif.js, notifTexts). Sans elles :
+// le français. Le journal (`log`) n'en dépend pas.
+
 export function notifCore() {
     const VERSION = 2; // 2 : le suivi des demandes (activités en direct) ; un état de la version 1 est repris tel quel
     const DAY = 86400000;
@@ -47,6 +52,8 @@ export function notifCore() {
     const code = (e) => `S${pad(e.season)}E${pad(e.episode)}`;
     const int = (v) => (Number.isInteger(Number(v)) && v !== null && v !== '' ? Number(v) : null);
     const str = (v) => (v === null || v === undefined ? '' : String(v));
+    // La phrase dans la langue remise par la page, ses {valeurs} mises en une fois (un titre peut contenir des accolades).
+    const sayIn = (texts) => (fr, vars) => str((texts && texts[fr]) || fr).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? str(vars[k]) : m));
 
     // Une demande prête : comme « Mes demandes » (app.js, requestStage).
     const ready = (r) => !!r && (r.approval === 'terminée' || Number(r.status) === 5);
@@ -63,48 +70,50 @@ export function notifCore() {
     const num = (v) => (v === null || v === undefined || v === '' || !isFinite(Number(v)) ? null : Number(v));
     const dec1 = (v) => v.toFixed(1).replace(/\.0$/, '').replace('.', ',');
     // Comme request-progress.js (fmtGo, fmtSpeed), que ce texte ne peut pas importer.
-    function goText(gb) {
+    function goText(gb, say) {
         const v = num(gb);
         if (v === null || v < 0) return '';
-        if (v < 1) return `${Math.max(1, Math.round(v * 1000))} Mo`;
-        return v >= 100 ? `${Math.round(v)} Go` : `${dec1(v)} Go`;
+        if (v < 1) return `${Math.max(1, Math.round(v * 1000))} ${say('Mo')}`;
+        return v >= 100 ? `${Math.round(v)} ${say('Go')}` : `${dec1(v)} ${say('Go')}`;
     }
-    function speedText(mbs) {
+    function speedText(mbs, say) {
         const v = num(mbs);
         if (v === null || v <= 0) return '';
-        if (v >= 1000) return `${dec1(v / 1000)} Go/s`;
-        return v < 10 ? `${dec1(v)} Mo/s` : `${Math.round(v)} Mo/s`;
+        if (v >= 1000) return `${dec1(v / 1000)} ${say('Go')}/s`;
+        return v < 10 ? `${dec1(v)} ${say('Mo')}/s` : `${Math.round(v)} ${say('Mo')}/s`;
     }
     const followKey = (p) => `req:${p && p.type === 'tv' ? 'tv' : 'movie'}:${int(p && p.tmdbId)}`;
 
     // Ce que l'activité d'une demande montre : { id, kind: 'request', action: 'update' | 'end', title, subtitle,
     // detail, progress (0 à 1, -1 sans barre), playbackStart, playbackEnd (ms, 0 sans estimation), done, staleAt },
     // ou null (une étape qui ne se suit pas). « Disponible » termine l'activité.
-    function activity(p, now) {
+    function activity(p, now, texts) {
         if (!p || !int(p.tmdbId)) return null;
+        const say = sayIn(texts);
+        const percent = (n) => say('{n} %', { n });
         const stage = str(p.stage).toLowerCase();
         const tv = p.type === 'tv';
-        const title = str(p.title).trim() || (tv ? 'Ta série' : 'Ton film');
+        const title = str(p.title).trim() || say(tv ? 'Ta série' : 'Ton film');
         const frac = num(p.progress) === null ? null : Math.max(0, Math.min(1, num(p.progress)));
         const pct = frac === null ? null : Math.floor(frac * 100);
         const e = p.episodes;
         const total = e ? num(e.total) : null;
-        const eps = total ? `${num(e.done) || 0} épisode${(num(e.done) || 0) > 1 ? 's' : ''} sur ${total}` : '';
+        const eps = total ? say((num(e.done) || 0) > 1 ? '{a} épisodes sur {b}' : '{a} épisode sur {b}', { a: num(e.done) || 0, b: total }) : '';
         const withEps = (text) => [text, eps].filter(Boolean).join(' · ');
         const base = { id: followKey(p), kind: 'request', title, subtitle: '', detail: '', progress: -1, playbackStart: 0, playbackEnd: 0, done: false, staleAt: now + STALE_MS };
-        if (stage === 'disponible') return { ...base, action: 'end', subtitle: 'Disponible sur Kaolu', progress: 1, done: true, staleAt: 0 };
+        if (stage === 'disponible') return { ...base, action: 'end', subtitle: say('Disponible sur Kaolu'), progress: 1, done: true, staleAt: 0 };
         if (!FOLLOW_STAGES.includes(stage)) return null;
-        if (stage === 'rangement') return { ...base, action: 'update', subtitle: withEps('Arrivée sur Kaolu…'), detail: '100 %', progress: 1 };
-        if (stage === 'attente') return { ...base, action: 'update', subtitle: withEps('En attente…'), detail: pct ? `${pct} %` : '', progress: pct ? frac : -1 };
+        if (stage === 'rangement') return { ...base, action: 'update', subtitle: withEps(say('Arrivée sur Kaolu…')), detail: percent(100), progress: 1 };
+        if (stage === 'attente') return { ...base, action: 'update', subtitle: withEps(say('En attente…')), detail: pct ? percent(pct) : '', progress: pct ? frac : -1 };
         if (stage === 'probleme') {
             const why = str(p.problem).trim();
-            return { ...base, action: 'update', subtitle: why ? `Problème : ${why}` : 'Problème : le téléchargement est bloqué', detail: pct !== null ? `${pct} %` : '', progress: frac === null ? -1 : frac };
+            return { ...base, action: 'update', subtitle: why ? say('Problème : {e}', { e: why }) : say('Problème : le téléchargement est bloqué'), detail: pct !== null ? percent(pct) : '', progress: frac === null ? -1 : frac };
         }
         // En téléchargement : le temps restant s'affiche en compte à rebours (playbackEnd), pas dans le texte.
         let left = num(p.leftGb);
         if (left === null && num(p.sizeGb) !== null && frac !== null) left = num(p.sizeGb) * (1 - frac);
-        const leftText = goText(left);
-        const parts = [leftText ? `${leftText} restant${leftText.startsWith('1 ') ? '' : 's'}` : '', speedText(p.speedMBs)].filter(Boolean);
+        const leftText = goText(left, say);
+        const parts = [leftText ? say(leftText.startsWith('1 ') ? '{taille} restant' : '{taille} restants', { taille: leftText }) : '', speedText(p.speedMBs, say)].filter(Boolean);
         const eta = num(p.etaSec);
         let start = 0;
         let end = 0;
@@ -115,8 +124,8 @@ export function notifCore() {
         return {
             ...base,
             action: 'update',
-            subtitle: withEps(parts.join(' · ') || 'Téléchargement…'),
-            detail: pct !== null ? `${pct} %` : '',
+            subtitle: withEps(parts.join(' · ') || say('Téléchargement…')),
+            detail: pct !== null ? percent(pct) : '',
             progress: frac === null ? -1 : frac,
             playbackStart: start,
             playbackEnd: end,
@@ -125,15 +134,15 @@ export function notifCore() {
         };
     }
 
-    function availableNotice(p) {
+    function availableNotice(p, say) {
         const tv = p.type === 'tv';
         const title = str(p.title).trim();
         return {
             id: followKey(p),
             kind: 'request',
             thread: 'demandes',
-            title: title ? `${title} est prêt` : tv ? 'Ta série est prête' : 'Ton film est prêt',
-            body: tv ? 'La série que tu as demandée est arrivée sur Kaolu.' : 'Le film que tu as demandé est arrivé sur Kaolu.',
+            title: title ? say('{titre} est prêt', { titre: title }) : say(tv ? 'Ta série est prête' : 'Ton film est prêt'),
+            body: say(tv ? 'La série que tu as demandée est arrivée sur Kaolu.' : 'Le film que tu as demandé est arrivé sur Kaolu.'),
             route: `#/${tv ? 'serie' : 'film'}/${int(p.tmdbId)}`,
             item: '',
             keys: [],
@@ -212,18 +221,18 @@ export function notifCore() {
         return eight;
     }
 
-    function episodeNotice(list, serverId) {
+    function episodeNotice(list, serverId, say) {
         const eps = [...list].sort((a, b) => a.season - b.season || a.episode - b.episode);
         const first = eps[0];
         const last = eps[eps.length - 1];
-        const series = first.series || 'Série';
+        const series = first.series || say('Série');
         const one = eps.length === 1;
         return {
             id: `ep:${first.key}`,
             kind: 'episode',
             thread: 'episodes',
-            title: one ? `Nouvel épisode : ${series}` : `${series} : ${eps.length} nouveaux épisodes`,
-            body: one ? (realName(first) ? `${code(first)} · ${first.name}` : code(first)) : eps.length === 2 ? `${code(first)} et ${code(last)}` : `${code(first)} à ${code(last)}`,
+            title: one ? say('Nouvel épisode : {serie}', { serie: series }) : say('{serie} : {n} nouveaux épisodes', { serie: series, n: eps.length }),
+            body: one ? (realName(first) ? `${code(first)} · ${first.name}` : code(first)) : say(eps.length === 2 ? '{a} et {b}' : '{a} à {b}', { a: code(first), b: code(last) }),
             // Un épisode : sa fiche ; plusieurs : celle de la série.
             route: `#/item/${serverId}/${one ? first.id : first.seriesId}`,
             item: one ? first.id : '',
@@ -232,15 +241,15 @@ export function notifCore() {
         };
     }
 
-    function requestNotice(r, serverId) {
+    function requestNotice(r, serverId, say) {
         const tv = r.mediaType === 'tv';
         const title = str(r.title).trim();
         return {
             id: `req:${r.id}`,
             kind: 'request',
             thread: 'demandes',
-            title: title ? `${title} est prêt` : tv ? 'Ta série est prête' : 'Ton film est prêt',
-            body: tv ? 'La série que tu as demandée est arrivée.' : 'Le film que tu as demandé est arrivé.',
+            title: title ? say('{titre} est prêt', { titre: title }) : say(tv ? 'Ta série est prête' : 'Ton film est prêt'),
+            body: say(tv ? 'La série que tu as demandée est arrivée.' : 'Le film que tu as demandé est arrivé.'),
             route: r.jellyfinId && serverId ? `#/item/${serverId}/${r.jellyfinId}` : r.tmdbId ? `#/${tv ? 'serie' : 'film'}/${r.tmdbId}` : '#/demandes',
             item: r.jellyfinId ? str(r.jellyfinId) : '',
             keys: [],
@@ -259,6 +268,8 @@ export function notifCore() {
     function decide({ config = {}, settings = {}, state = null, now = 0, tzOffsetMin = 0, responses = {} } = {}) {
         const jf = config.jellyfin && config.jellyfin.userId ? config.jellyfin : null;
         const serverId = jf ? str(jf.serverId) : '';
+        const texts = settings.texts && typeof settings.texts === 'object' ? settings.texts : null;
+        const say = sayIn(texts);
         // Un autre profil : tout repart d'un premier relevé.
         const who = `${jf ? jf.userId : ''}|${config.kaona && config.kaona.account ? config.kaona.account : ''}`;
         const prev = state && (state.v === VERSION || state.v === 1) && state.who === who ? state : { v: VERSION, who, ep: null, req: null, prog: null, pending: {} };
@@ -295,7 +306,7 @@ export function notifCore() {
                     fresh.get(e.seriesId).push(e);
                 }
                 next.ep = { since, seen };
-                for (const list of fresh.values()) notify.push(episodeNotice(list, serverId));
+                for (const list of fresh.values()) notify.push(episodeNotice(list, serverId, say));
                 said.push(`épisodes : ${eps.length} lus, ${followed.size} séries suivies, ${[...fresh.values()].reduce((n, l) => n + l.length, 0)} nouveaux`);
             }
             // Ce qui attendait 8 h et a été regardé entre-temps.
@@ -326,7 +337,7 @@ export function notifCore() {
             const stages = {};
             let news = 0;
             for (const p of list) {
-                const a = activity(p, now);
+                const a = activity(p, now, texts);
                 if (!a) continue;
                 if (a.action === 'update') {
                     const stage = str(p.stage).toLowerCase();
@@ -340,7 +351,7 @@ export function notifCore() {
                 if (!prev.prog || told[a.id] || !settings.requests) continue;
                 told[a.id] = now;
                 if (seerrTold(p)) continue;
-                notify.push(availableNotice(p));
+                notify.push(availableNotice(p, say));
                 news += 1;
             }
             // Sortie de la liste sans passer par « disponible » (retirée, refusée) : son activité s'arrête.
@@ -381,7 +392,7 @@ export function notifCore() {
                     if (r.jellyfinId && jf && !good(responses.played)) continue;
                     told[r.id] = now;
                     if (r.jellyfinId && playedIds.has(str(r.jellyfinId))) continue;
-                    notify.push(requestNotice(r, serverId));
+                    notify.push(requestNotice(r, serverId, say));
                     news += 1;
                 }
                 next.req = { ready: told };
@@ -410,6 +421,16 @@ export function notifCore() {
 
     return { version: VERSION, plan, decide, deliverAt, activity };
 }
+
+/** Les phrases que `notifCore` dit, à traduire par la page (un test compare cette liste à son texte). */
+export const NOTIF_TEXTS = [
+    '{n} %', 'Mo', 'Go', 'Ton film', 'Ta série', 'Série', '{a} épisode sur {b}', '{a} épisodes sur {b}', '{taille} restant', '{taille} restants',
+    'En attente…', 'Téléchargement…', 'Arrivée sur Kaolu…', 'Disponible sur Kaolu', 'Problème : {e}', 'Problème : le téléchargement est bloqué',
+    '{titre} est prêt', 'Ton film est prêt', 'Ta série est prête',
+    'Le film que tu as demandé est arrivé.', 'La série que tu as demandée est arrivée.',
+    'Le film que tu as demandé est arrivé sur Kaolu.', 'La série que tu as demandée est arrivée sur Kaolu.',
+    'Nouvel épisode : {serie}', '{serie} : {n} nouveaux épisodes', '{a} et {b}', '{a} à {b}',
+];
 
 /** Le texte remis au natif : une expression qui vaut { version, plan, decide, deliverAt }. */
 export const notifCoreSource = () => `(${notifCore.toString()})()`;

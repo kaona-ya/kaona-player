@@ -14,12 +14,18 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.10, alpha: 0.96)
-        label.text = "Envoi à Kaolu…"
+        label.text = kaonaText("Envoi à Kaolu…")
         label.textColor = .white
         label.font = .systemFont(ofSize: 17, weight: .semibold)
+        label.textAlignment = .center
+        label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(label)
-        NSLayoutConstraint.activate([label.centerXAnchor.constraint(equalTo: view.centerXAnchor), label.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
+        ])
         collect()
     }
 
@@ -51,7 +57,7 @@ final class ShareViewController: UIViewController {
         var link = url
         if link == nil, let t = text, let r = t.range(of: "https?://\\S+", options: .regularExpression) { link = String(t[r]) }
         guard link != nil || !(text ?? "").isEmpty, let dir = kaonaDir() else {
-            label.text = "Rien à envoyer à Kaolu"
+            label.text = kaonaText("Rien à envoyer à Kaolu")
             close(after: 1.2)
             return
         }
@@ -60,7 +66,7 @@ final class ShareViewController: UIViewController {
             try? data.write(to: dir.appendingPathComponent("share.json"), options: .atomic)
         }
         kaonaLog("partage : reçu \(link ?? text ?? "")")
-        label.text = "Ouverture de Kaolu…"
+        label.text = kaonaText("Ouverture de Kaolu…")
         openKaona()
         close(after: 0.4)
     }

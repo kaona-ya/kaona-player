@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Lecture</string>
+    <string name="playback_channel_desc">Le titre en cours et ses commandes</string>
+    <string name="action_prev">Précédent</string>
+    <string name="action_play">Lecture</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Suivant</string>
+    <string name="action_radio">Radio à partir de ce titre</string>
+    <string name="action_like">Ajouter à Loved</string>
+    <string name="action_unlike">Retirer de Loved</string>
+    <string name="recent_title">Récents</string>
+    <string name="pinned_title">Épinglées</string>
+    <string name="pinned_empty">Épinglées · épingle une playlist dans la bibliothèque</string>
+    <string name="pinned_desc">Tes playlists épinglées, à lancer d’un toucher</string>
+    <string name="recent_desc">Ce que tu as écouté dernièrement, à relancer d’un toucher</string>
+    <string name="widget_desc">Le titre en cours et ses commandes</string>
+    <string name="sc_liked">Loved</string>
+    <string name="sc_liked_long">Lire Loved</string>
+    <string name="sc_resume">Reprendre</string>
+    <string name="sc_resume_long">Reprendre la lecture</string>
+    <string name="sc_search">Rechercher</string>
+    <string name="sc_pin_unsupported">Ton écran d’accueil n’accepte pas les raccourcis</string>
+    <string name="auto_recent">Récents</string>
+    <string name="auto_liked">Loved</string>
+    <string name="auto_pinned">Épinglées</string>
+    <string name="auto_playlists">Playlists</string>
+    <string name="auto_artists">Artistes</string>
+    <string name="auto_albums">Albums</string>
+    <string name="auto_open_app">Ouvre Kaolu Player sur le téléphone</string>
+    <string name="cast_title">Écouter sur</string>
+    <string name="cast_tv">Chromecast, TV ou enceinte (Google Cast)</string>
+    <string name="cast_phone">Ce téléphone, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d titre</item>
+        <item quantity="many">%d titres</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+</resources>

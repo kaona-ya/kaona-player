@@ -173,7 +173,7 @@ function view(ctx) {
         { class: 'atelier__intro' },
         nas
             ? 'Des films du NAS, assemblés par le NAS lui-même : le film de base, puis les films d’où prendre d’autres pistes (une piste Atmos, des sous-titres…). Rien n’est ré-encodé : un nouveau film est rangé dans le dossier « Atelier » du NAS, les fichiers d’origine ne bougent pas. Réservé à l’administrateur et aux VIP.'
-            : 'Choisissez le film de base, puis les fichiers d’où prendre d’autres pistes (une piste Atmos, des sous-titres…). Rien n’est ré-encodé : un nouveau fichier .mkv est écrit, les fichiers d’origine ne bougent pas.'
+            : 'Choisis le film de base, puis les fichiers d’où prendre d’autres pistes (une piste Atmos, des sous-titres…). Rien n’est ré-encodé : un nouveau fichier .mkv est écrit, les fichiers d’origine ne bougent pas.'
     );
     if (typeof ctx.platform.atelierIdentify !== 'function') {
         return [head, intro, h('p', { class: 'atelier__dim' }, 'Disponible dans l’application Kaolu Player, sur ordinateur.')];
@@ -256,7 +256,7 @@ function view(ctx) {
                       }, icon('close', { size: 16 }))
             )
         ),
-        h('div', { class: 'atelier__actions' }, addBtn, state.busy ? h('span', { class: 'atelier__status' }, nas ? 'Le NAS lit les pistes…' : 'Lecture des pistes…') : nas ? null : h('span', { class: 'atelier__status' }, files.length ? 'Ou glissez d’autres fichiers sur cette page.' : 'Ou glissez un fichier sur cette page.')),
+        h('div', { class: 'atelier__actions' }, addBtn, state.busy ? h('span', { class: 'atelier__status' }, nas ? 'Le NAS lit les pistes…' : 'Lecture des pistes…') : nas ? null : h('span', { class: 'atelier__status' }, files.length ? 'Ou glisse d’autres fichiers sur cette page.' : 'Ou glisse un fichier sur cette page.')),
         finder
     );
 

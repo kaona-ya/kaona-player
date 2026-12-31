@@ -40,7 +40,7 @@ export function createPortableKeys(library) {
         const m = SUB.exec(String(id || ''));
         if (!m) return null;
         const row = rows().find((s) => s.id === m[1]);
-        if (!row) return null;
+        if (!row) return library.portableRef(id) || null; // a service's former row (library.js liveRow)
         if (row.kind === 'uppwind') return `uppwind:${m[2]}`;
         return library.portableRef(id) || null;
     }
@@ -76,7 +76,7 @@ export function createPortableKeys(library) {
         const m = SUB.exec(s);
         if (!m) return null;
         if (rows().some((r) => r.id === m[1])) return s; // one of this device's rows
-        const key = keyOfDeviceId(s, accountRows);
+        const key = keyOfDeviceId(s, accountRows) || library.portableRef(s);
         return key ? idOf(key) : null;
     }
 

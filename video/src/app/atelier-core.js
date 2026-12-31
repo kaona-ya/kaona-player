@@ -5,7 +5,8 @@
 //   - checkPlan : les garde-fous (durées, cadences, place) ; une erreur bloque l'assemblage ;
 //   - mergeArgs : les options de mkvmerge (sans -o, qu'atelier.rs ajoute avec --gui-mode).
 
-import { L } from './i18n.js';
+import { L, getLang } from './i18n.js';
+import { capital, systemLangName } from './profile.js';
 
 const NS = 1e9;
 
@@ -25,10 +26,11 @@ const LANG_NAMES = {
     ru: 'Russe', rus: 'Russe', und: 'Indéterminée',
 };
 
-/** « Français (Canada) » pour fr-CA, « Anglais » pour eng ; le code tel quel s'il est inconnu. */
+/** « Français (Canada) » pour fr-CA, « Anglais » pour eng, dans la langue de l'interface ; le code tel quel s'il est inconnu. */
 export function langLabel(code) {
     const c = String(code || '').trim();
     if (!c) return '';
+    if (getLang() !== 'fr') return c.toLowerCase() === 'und' ? L('Indéterminée') : capital(systemLangName(c)) || c;
     const [base, region] = c.split('-');
     const name = LANG_NAMES[base.toLowerCase()];
     if (!name) return c;
@@ -206,7 +208,7 @@ export function estimateBytes(files, plan) {
 export function checkPlan(files, plan, { free = null } = {}) {
     const out = [];
     const kept = plan.filter((e) => e.keep);
-    if (!kept.length) return [{ level: 'error', text: 'Cochez au moins une piste.' }];
+    if (!kept.length) return [{ level: 'error', text: 'Coche au moins une piste.' }];
     const videos = kept.filter((e) => e.type === 'video');
     if (!videos.length) out.push({ level: 'warn', text: 'Aucune piste vidéo cochée : le nouveau fichier n’aura que du son ou des sous-titres.' });
     if (videos.length > 1) out.push({ level: 'warn', text: 'Deux pistes vidéo cochées : la plupart des lecteurs ne montrent que la première.' });
@@ -220,7 +222,7 @@ export function checkPlan(files, plan, { free = null } = {}) {
         if (refFps && f.fps && Math.abs(f.fps - refFps) > 0.01) {
             out.push({
                 level: 'error',
-                text: L('« {nom} » est à {a} i/s, la vidéo à {b} i/s : ses pistes ne se recalent pas sans ré-encoder le son, ce qui perdrait l’Atmos. Prenez une version à la même cadence.', { nom: f.name, a: fmtFps(f.fps), b: fmtFps(refFps) }),
+                text: L('« {nom} » est à {a} i/s, la vidéo à {b} i/s : ses pistes ne se recalent pas sans ré-encoder le son, ce qui perdrait l’Atmos. Prends une version à la même cadence.', { nom: f.name, a: fmtFps(f.fps), b: fmtFps(refFps) }),
             });
             continue;
         }
@@ -229,7 +231,7 @@ export function checkPlan(files, plan, { free = null } = {}) {
         if (ref.durationSec > 0 && f.durationSec > 0 && subsOnly) {
             const diff = f.durationSec - ref.durationSec;
             if (Math.abs(diff) > 2 && Math.abs(diff) / ref.durationSec > 0.03) {
-                out.push({ level: 'warn', text: L(diff > 0 ? 'Les sous-titres de « {nom} » s’arrêtent {t} après la fin de la vidéo : vérifiez qu’ils sont bien de la même version.' : 'Les sous-titres de « {nom} » s’arrêtent {t} avant la fin de la vidéo : vérifiez qu’ils sont bien de la même version.', { nom: f.name, t: fmtDuration(Math.abs(diff)) }) });
+                out.push({ level: 'warn', text: L(diff > 0 ? 'Les sous-titres de « {nom} » s’arrêtent {t} après la fin de la vidéo : vérifie qu’ils sont bien de la même version.' : 'Les sous-titres de « {nom} » s’arrêtent {t} avant la fin de la vidéo : vérifie qu’ils sont bien de la même version.', { nom: f.name, t: fmtDuration(Math.abs(diff)) }) });
             }
         } else if (ref.durationSec > 0 && f.durationSec > 0) {
             const diff = f.durationSec - ref.durationSec;
@@ -237,18 +239,18 @@ export function checkPlan(files, plan, { free = null } = {}) {
             if (Math.abs(ratio - 1) > 0.03) {
                 out.push({
                     level: 'error',
-                    text: L('« {nom} » dure {a}, la vidéo {b} ({pct} % d’écart) : c’est sans doute une autre cadence (25 contre 24 i/s), qui ne se recale pas sans ré-encoder. Prenez une version à la même cadence.', { nom: f.name, a: fmtDuration(f.durationSec), b: fmtDuration(ref.durationSec), pct: Math.round(Math.abs(ratio - 1) * 1000) / 10 }),
+                    text: L('« {nom} » dure {a}, la vidéo {b} ({pct} % d’écart) : c’est sans doute une autre cadence (25 contre 24 i/s), qui ne se recale pas sans ré-encoder. Prends une version à la même cadence.', { nom: f.name, a: fmtDuration(f.durationSec), b: fmtDuration(ref.durationSec), pct: Math.round(Math.abs(ratio - 1) * 1000) / 10 }),
                 });
             } else if (Math.abs(diff) > 2) {
                 out.push({
                     level: 'warn',
-                    text: L(diff > 0 ? '« {nom} » dure {n} s de plus que la vidéo (autre montage, générique, logo ?) : vérifiez la synchro en lisant le nouveau fichier, et réglez un décalage au besoin.' : '« {nom} » dure {n} s de moins que la vidéo (autre montage, générique, logo ?) : vérifiez la synchro en lisant le nouveau fichier, et réglez un décalage au besoin.', { nom: f.name, n: Math.round(Math.abs(diff)) }),
+                    text: L(diff > 0 ? '« {nom} » dure {n} s de plus que la vidéo (autre montage, générique, logo ?) : vérifie la synchro en lisant le nouveau fichier, et règle un décalage au besoin.' : '« {nom} » dure {n} s de moins que la vidéo (autre montage, générique, logo ?) : vérifie la synchro en lisant le nouveau fichier, et règle un décalage au besoin.', { nom: f.name, n: Math.round(Math.abs(diff)) }),
                 });
             }
         }
     }
     for (const type of ['audio', 'subtitles']) {
-        if (kept.filter((e) => e.type === type && e.default).length > 1) out.push({ level: 'warn', text: L(type === 'audio' ? 'Plusieurs pistes audio « par défaut » : les lecteurs prendront la première. Gardez-en une seule.' : 'Plusieurs pistes de sous-titres « par défaut » : les lecteurs prendront la première. Gardez-en une seule.') });
+        if (kept.filter((e) => e.type === type && e.default).length > 1) out.push({ level: 'warn', text: L(type === 'audio' ? 'Plusieurs pistes audio « par défaut » : les lecteurs prendront la première. Gardes-en une seule.' : 'Plusieurs pistes de sous-titres « par défaut » : les lecteurs prendront la première. Gardes-en une seule.') });
     }
     for (const e of kept) {
         if (Math.abs(e.delayMs || 0) > 60000) out.push({ level: 'warn', text: 'Un décalage de plus d’une minute : est-ce bien voulu ?' });

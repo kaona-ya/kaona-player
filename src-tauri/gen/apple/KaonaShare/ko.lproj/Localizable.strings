@@ -1,0 +1,4 @@
+/* What the share sheet's window says (ShareViewController.swift). The key is the French text; the same keys in each language (scripts/check-ios-strings.mjs). */
+"Envoi à Kaolu…" = "Kaolu로 보내는 중…";
+"Rien à envoyer à Kaolu" = "Kaolu로 보낼 항목이 없음";
+"Ouverture de Kaolu…" = "Kaolu 여는 중…";

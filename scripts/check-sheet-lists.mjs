@@ -25,7 +25,7 @@ export async function sheetListsTests(test) {
 
     await test('side bar: covers of 20 px at first, every choice within its bounds', async () => {
         const { sideStyleOf } = await import('../src/app/sidebar-style.js');
-        assert.deepEqual(sideStyleOf(null), { list: 'cover', mark: 'bullet', size: 20, char: '›' });
+        assert.deepEqual(sideStyleOf(null), { list: 'cover', mark: 'bullet', size: 28, char: '›' });
         assert.deepEqual(sideStyleOf({ list: 'mark', mark: 'custom', size: 400, char: '  ★ab ' }), { list: 'mark', mark: 'custom', size: 48, char: '★a' });
         assert.equal(sideStyleOf({ size: 2 }).size, 16);
         assert.equal(sideStyleOf({ char: '👩‍🎤!' }).char, '👩‍🎤!');

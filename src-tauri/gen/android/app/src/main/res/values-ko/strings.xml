@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">재생</string>
+    <string name="playback_channel_desc">재생 중인 곡과 제어 버튼</string>
+    <string name="action_prev">이전</string>
+    <string name="action_play">재생</string>
+    <string name="action_pause">일시정지</string>
+    <string name="action_next">다음</string>
+    <string name="action_radio">이 곡으로 라디오 시작</string>
+    <string name="action_like">좋아요한 곡에 추가</string>
+    <string name="action_unlike">좋아요한 곡에서 제거</string>
+    <string name="recent_title">최근</string>
+    <string name="pinned_title">고정됨</string>
+    <string name="pinned_empty">고정됨 · 라이브러리에서 플레이리스트를 고정하세요</string>
+    <string name="pinned_desc">고정한 플레이리스트를 한 번의 탭으로 재생</string>
+    <string name="recent_desc">최근에 들은 음악을 한 번의 탭으로 재생</string>
+    <string name="widget_desc">재생 중인 곡과 제어 버튼</string>
+    <string name="sc_liked">좋아요한 곡</string>
+    <string name="sc_liked_long">좋아요한 곡 재생</string>
+    <string name="sc_resume">이어서 듣기</string>
+    <string name="sc_resume_long">재생 이어서 하기</string>
+    <string name="sc_search">검색</string>
+    <string name="sc_pin_unsupported">이 홈 화면은 바로가기를 지원하지 않습니다</string>
+    <string name="auto_recent">최근</string>
+    <string name="auto_liked">좋아요한 곡</string>
+    <string name="auto_pinned">고정됨</string>
+    <string name="auto_playlists">플레이리스트</string>
+    <string name="auto_artists">아티스트</string>
+    <string name="auto_albums">앨범</string>
+    <string name="auto_open_app">휴대폰에서 Kaolu Player를 여세요</string>
+    <string name="cast_title">다음에서 듣기</string>
+    <string name="cast_tv">Chromecast, TV 또는 스피커(Google Cast)</string>
+    <string name="cast_phone">이 휴대폰, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="other">%d곡</item>
+    </plurals>
+</resources>

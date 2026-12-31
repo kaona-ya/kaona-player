@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Riproduzione</string>
+    <string name="playback_channel_desc">Il brano in riproduzione e i suoi comandi</string>
+    <string name="action_prev">Precedente</string>
+    <string name="action_play">Riproduci</string>
+    <string name="action_pause">Pausa</string>
+    <string name="action_next">Successivo</string>
+    <string name="action_radio">Radio da questo brano</string>
+    <string name="action_like">Aggiungi ai preferiti</string>
+    <string name="action_unlike">Rimuovi dai preferiti</string>
+    <string name="recent_title">Recenti</string>
+    <string name="pinned_title">Fissate</string>
+    <string name="pinned_empty">Fissate · fissa una playlist nella libreria</string>
+    <string name="pinned_desc">Le tue playlist fissate, con un tocco</string>
+    <string name="recent_desc">Quello che hai ascoltato di recente, con un tocco</string>
+    <string name="widget_desc">Il brano in riproduzione e i suoi comandi</string>
+    <string name="sc_liked">Preferiti</string>
+    <string name="sc_liked_long">Riproduci Preferiti</string>
+    <string name="sc_resume">Riprendi</string>
+    <string name="sc_resume_long">Riprendi la riproduzione</string>
+    <string name="sc_search">Cerca</string>
+    <string name="sc_pin_unsupported">La tua schermata Home non accetta scorciatoie</string>
+    <string name="auto_recent">Recenti</string>
+    <string name="auto_liked">Preferiti</string>
+    <string name="auto_pinned">Fissate</string>
+    <string name="auto_playlists">Playlist</string>
+    <string name="auto_artists">Artisti</string>
+    <string name="auto_albums">Album</string>
+    <string name="auto_open_app">Apri Kaolu Player sul telefono</string>
+    <string name="cast_title">Ascolta su</string>
+    <string name="cast_tv">Chromecast, TV o altoparlante (Google Cast)</string>
+    <string name="cast_phone">Questo telefono, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d brano</item>
+        <item quantity="many">%d brani</item>
+        <item quantity="other">%d brani</item>
+    </plurals>
+</resources>

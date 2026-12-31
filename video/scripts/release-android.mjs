@@ -24,17 +24,21 @@
 // KAONA_ANDROID_KEY_ALIAS); --publish, the publication token (KAONA_UPDATES_TOKEN_VIDEO or
 // KAONA_UPDATES_TOKEN_VIDEO_FILE, else the shared KAONA_UPDATES_TOKEN or KAONA_UPDATES_TOKEN_FILE:
 // scripts/publish-target.mjs).
+//
+// Both steps need KAONA_API (the public address of kaona-api) and KAONA_UPDATE_FILES_URL (the address its answers
+// give the update files): the APK accepts its updates from these two only.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { targetOrExit, preflight, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets, dropPublishSecrets } from '../../scripts/publish-target.mjs';
+import { targetOrExit, preflight, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets, dropPublishSecrets, updateBases, onlineFileProblem } from '../../scripts/publish-target.mjs';
 import { apkInfo, signedApk } from '../../scripts/android-sign.mjs';
 import { guard, tagRelease } from './garde-publication.mjs';
 import { requireServersEnv } from './servers-env.mjs';
-import { checkAndroidFfmpeg } from '../../scripts/check-android-ffmpeg.mjs';
+import { checkAndroidFfmpeg, zipEntries } from '../../scripts/check-android-ffmpeg.mjs';
+import { apkPrefixProblem } from '../../scripts/local-config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
@@ -63,6 +67,17 @@ dropPublishSecrets(process.env);
 // Where --publish sends the APK (scripts/publish-target.mjs): the admin address when KAONA_API_ADMIN_URL (or
 // KAONA_API_ADMIN_URL_FILE) says so, else the public address. The token is read at the time of sending.
 const target = targetOrExit('video', secretEnv, { withToken: false });
+let bases = []; // every address the app must accept its updates from
+try {
+    bases = updateBases(secretEnv);
+} catch (e) {
+    fail(e.message);
+}
+// Never an APK that would refuse the files of one of them.
+function checkUpdateAddresses(file) {
+    const problem = apkPrefixProblem(zipEntries(fs.readFileSync(file)), bases);
+    if (problem) fail(`${problem} ; rien n’est publié`);
+}
 const version = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version;
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
@@ -120,6 +135,7 @@ if (!prebuilt) {
     stopGradle();
     if (r.status !== 0) fail('Le build Android a échoué');
     if (!fs.existsSync(unsigned)) fail(`APK non signé introuvable dans ${dir}`);
+    checkUpdateAddresses(unsigned);
     const file = path.relative(root, unsigned).split(path.sep).join('/');
     console.log(`✓ Kaona Video ${version} construit pour Android, ni signé ni publié : ${file}`);
     console.log(`  SHA-256 ${sha256(fs.readFileSync(unsigned))}`);
@@ -133,7 +149,12 @@ const given = path.resolve(prebuilt);
 if (!given.endsWith('.apk')) fail(`${path.basename(given)} : attendu un fichier .apk`);
 if (!fs.existsSync(given)) fail(`APK introuvable : ${prebuilt}`);
 console.log(`  SHA-256 ${sha256(fs.readFileSync(given))}`);
-if (args.has('--publish')) await preflight(target, { dry });
+if (args.has('--publish')) {
+    checkUpdateAddresses(given);
+    await preflight(target, { dry });
+    const problem = await onlineFileProblem(target.readBase, 'video/android/universal', bases);
+    if (problem) fail(`${problem} ; rien n’est publié`);
+}
 let apk = '';
 let certificate = '';
 try {

@@ -44,7 +44,8 @@ export const lookOffOf = (v) => (Array.isArray(v) ? LOOK_PARTS.filter((p) => v.i
 // Kaolu Player's sheet on a computer (html.k-sheet, desk-layout.js) has its own bars: these parts have nothing to draw.
 export const SHEET_PARTS = ['rail', 'topbar', 'pane'];
 const onSheet = () => typeof document !== 'undefined' && !!document.documentElement && document.documentElement.classList.contains('k-sheet');
-export const lookPartsShown = (sheet = onSheet()) => (sheet ? LOOK_PARTS.filter((p) => !SHEET_PARTS.includes(p)) : LOOK_PARTS);
+// A phone draws none of them (look-uppwind.css): no switch there either.
+export const lookPartsShown = (sheet = onSheet(), phone = false) => (phone ? [] : sheet ? LOOK_PARTS.filter((p) => !SHEET_PARTS.includes(p)) : LOOK_PARTS);
 
 // [id, label]: the label is read in the interface's language each time.
 const themeEntry = (id, label) => Object.defineProperty([id], 1, { get: label, enumerable: true });
@@ -555,7 +556,7 @@ export function createThemeManager({ db, root = null, fetchImpl = null, onPalett
 }
 
 /** `parts`: its controls alone, for a page that lays them itself (settings-sheet.js). */
-export function appearanceSection({ themes, toast, parts = false }) {
+export function appearanceSection({ themes, toast, parts = false, phone = false }) {
     if (!themes) return null;
     const st = themes.state();
     const visible = THEMES.filter(([id]) => id !== 'light' || st.lightOk !== false);
@@ -648,9 +649,10 @@ export function appearanceSection({ themes, toast, parts = false }) {
 
     // Under the themes: each part of the Uppwind look, ticked or not (shown while the Uppwind theme is chosen).
     const offNow = new Set(st.lookOff || []);
-    const lookParts = typeof themes.setLookPart === 'function' ? h('fieldset', { class: 'look-parts', hidden: st.mode !== 'uppwind' },
+    const partsShown = lookPartsShown(undefined, phone);
+    const lookParts = partsShown.length && typeof themes.setLookPart === 'function' ? h('fieldset', { class: 'look-parts', hidden: st.mode !== 'uppwind' },
         h('legend', { class: 'muted' }, t('look.parts')),
-        ...lookPartsShown().map((part) => h('label', { class: 'check look-parts__p' },
+        ...partsShown.map((part) => h('label', { class: 'check look-parts__p' },
             h('input', { type: 'checkbox', checked: !offNow.has(part), onchange: (e) => themes.setLookPart(part, !!e.target.checked) }),
             ' ', h('span', null, h('span', { class: 'look-parts__name' }, t('look.part.' + part)), h('small', { class: 'muted' }, t('look.part.' + part + '.note')))))) : null;
 
@@ -716,5 +718,6 @@ export function appearanceSection({ themes, toast, parts = false }) {
         h('p', { class: 'muted', style: { fontSize: '12px', margin: '0 0 6px' } }, t('themes.coverNote')),
         livingRow,
         opRow,
-        tintRow);
+        // Told by what a mouse points at: not on a phone.
+        phone ? null : tintRow);
 }

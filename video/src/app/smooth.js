@@ -1462,7 +1462,7 @@ export function createSmooth(deps) {
         const imageSub = sm && isImageSub(sm.codec) ? Number(sm.index) : null;
         if (imageSub != null) {
             tracks.subIndex = null;
-            deps.toast('Les sous-titres en image (PGS) ne suivent pas le mode fluide : choisissez-en d’autres dans Audio et sous-titres');
+            deps.toast('Les sous-titres en image (PGS) ne suivent pas le mode fluide : choisis-en d’autres dans Audio et sous-titres');
         }
         const position = Math.max(0, Number(s.timePos) || Number(s.startSec) || 0);
         const c = {

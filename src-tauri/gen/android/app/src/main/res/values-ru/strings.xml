@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Воспроизведение</string>
+    <string name="playback_channel_desc">Текущий трек и управление им</string>
+    <string name="action_prev">Назад</string>
+    <string name="action_play">Играть</string>
+    <string name="action_pause">Пауза</string>
+    <string name="action_next">Далее</string>
+    <string name="action_radio">Радио по этому треку</string>
+    <string name="action_like">Добавить в понравившиеся</string>
+    <string name="action_unlike">Убрать из понравившихся</string>
+    <string name="recent_title">Недавние</string>
+    <string name="pinned_title">Закреплённые</string>
+    <string name="pinned_empty">Закреплённые · закрепи плейлист в медиатеке</string>
+    <string name="pinned_desc">Твои закреплённые плейлисты в одно касание</string>
+    <string name="recent_desc">То, что ты недавно слушал, в одно касание</string>
+    <string name="widget_desc">Текущий трек и управление им</string>
+    <string name="sc_liked">Понравившиеся треки</string>
+    <string name="sc_liked_long">Включить понравившиеся треки</string>
+    <string name="sc_resume">Продолжить</string>
+    <string name="sc_resume_long">Продолжить воспроизведение</string>
+    <string name="sc_search">Искать</string>
+    <string name="sc_pin_unsupported">Твой главный экран не поддерживает ярлыки</string>
+    <string name="auto_recent">Недавние</string>
+    <string name="auto_liked">Понравившиеся треки</string>
+    <string name="auto_pinned">Закреплённые</string>
+    <string name="auto_playlists">Плейлисты</string>
+    <string name="auto_artists">Исполнители</string>
+    <string name="auto_albums">Альбомы</string>
+    <string name="auto_open_app">Открой Kaolu Player на телефоне</string>
+    <string name="cast_title">Слушать на</string>
+    <string name="cast_tv">Chromecast, ТВ или колонка (Google Cast)</string>
+    <string name="cast_phone">Этот телефон, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d трека</item>
+    </plurals>
+</resources>

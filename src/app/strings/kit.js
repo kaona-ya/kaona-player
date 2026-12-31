@@ -644,6 +644,8 @@ const TEXTS = {
         '컴퓨터',
         '电脑',
     ),
+    // Several songs picked with a finger (row-picking.js).
+    'rowPick.select': L('Sélectionner', 'Select', 'Seleccionar', 'Auswählen', 'Seleziona', 'Selecionar', 'Selecteren', 'Zaznacz', 'Seç', 'Выбрать', 'تحديد', 'Välj', '選択', '선택', '选择'),
     'setSheet.sound': L(
         'Son',
         'Sound',
@@ -695,6 +697,8 @@ const TEXTS = {
         '토큰은 listenbrainz.org › Settings에 있습니다.',
         '令牌可在 listenbrainz.org › 设置 中获取。',
     ),
+    'phoneSet.phone': L('Ce téléphone', 'This phone', 'Este teléfono', 'Dieses Telefon', 'Questo telefono', 'Este telemóvel', 'Deze telefoon', 'Ten telefon', 'Bu telefon', 'Этот телефон', 'هذا الهاتف', 'Den här telefonen', 'このスマートフォン', '이 휴대폰', '此手机'),
+    'phoneSet.data': L('Données et hors ligne', 'Data and offline', 'Datos y sin conexión', 'Daten und offline', 'Dati e offline', 'Dados e offline', 'Data en offline', 'Dane i offline', 'Veri ve çevrimdışı', 'Данные и офлайн', 'البيانات ودون اتصال', 'Data och offline', '通信量とオフライン', '데이터 및 오프라인', '流量与离线'),
     'setSheet.account': L('Compte', 'Account', 'Cuenta', 'Konto', 'Account', 'Conta', 'Account', 'Konto', 'Hesap', 'Аккаунт', 'الحساب', 'Konto', 'アカウント', '계정', '账号'),
     'setSheet.online': L(
         'Recherches en ligne',

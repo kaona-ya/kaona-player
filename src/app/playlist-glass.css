@@ -71,20 +71,22 @@ dialog.sheet:has(.sheet__list) .sheet__item { gap: 12px; padding: 8px 10px; }
 .pl-gaps__notes:empty { display: none; }
 .pl-gaps__none { padding: 8px 10px; margin: 0; }
 
-/* ----- A playlist's page (Lucas, 20 Nov.) ----- */
-/* « Lire »: smaller and quieter, still in the accent (var(--k-accent), set by Réglages › Apparence). */
+/* ----- A playlist's page ----- */
+/* « Lire » on a computer: the same glass as the buttons beside it (aura-g.css .k-liquid), without the accent. */
 @media (min-width: 861px) {
-    .page--playlist .hero__actions .hero__play {
-        width: 46px; height: 46px;
-        background: color-mix(in srgb, var(--k-accent) 74%, transparent);
-        color: #0b0c10;
-        border: 1px solid color-mix(in srgb, var(--k-accent) 40%, rgba(255, 255, 255, .25));
-        box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+    .page--playlist .hero__actions .hero__play.btn {
+        border: 0; color: var(--k-fg); background: rgba(255, 255, 255, .07);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 1px 0 rgba(255, 255, 255, .12);
     }
-    .page--playlist .hero__actions .hero__play::before { width: 13px; height: 15px; margin-left: 3px; }
-    .page--playlist .hero__actions .hero__play:hover:not([disabled]) { background: color-mix(in srgb, var(--k-accent) 88%, transparent); transform: scale(1.04); filter: none; }
-    .page--playlist .hero__actions .hero__mix, .page--playlist .hero__actions .hero__icon.hero__pin { width: 38px; height: 38px; }
+    .page--playlist .hero__actions .hero__play.btn:hover:not([disabled]) { background: rgba(255, 255, 255, .1); transform: none; filter: none; }
+    html[data-theme="light"] .page--playlist .hero__actions .hero__play.btn { color: #1c1e24; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .07); }
+    html[data-theme="light"] .page--playlist .hero__actions .hero__play.btn:hover:not([disabled]) { background: rgba(255, 255, 255, .72); }
+    .page--playlist .hero__actions .hero__icon.hero__pin { width: 38px; height: 38px; }
+    /* The player bar has the shuffle: the header keeps « Lire » alone. */
+    .page--playlist:not(.page--mix, .page--similar) .hero__actions > .btn.hero__mix { display: none; }
 }
+/* A cover not asked yet (dom.js loadAhead): its tile alone, without the browser's frame of an empty picture. */
+.row__art[data-src] { clip-path: inset(1px round 3px); }
 /* Shuffle and pin: thin line icons (library-playlists-ui.js lineIcon); pinned, in the accent, barely filled. */
 .page--playlist .hero__pin svg { width: 21px; height: 21px; stroke-width: 1.5; }
 .page--playlist .hero__pin.is-on svg { fill: color-mix(in srgb, currentColor 22%, transparent); }

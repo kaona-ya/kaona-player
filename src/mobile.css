@@ -659,6 +659,8 @@ html, body { overscroll-behavior: none; }
 .card__art--playlist > .lib-mark.lib-mark--orb { width: 40px; height: 40px; }
 .chip--src > .lib-mark.lib-mark--orb { width: 16px; height: 16px; }
 .lib-bar { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 6px; }
+.lib-more { display: grid; place-items: center; width: 40px; height: 40px; margin: -4px 0; margin-inline-end: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--k-muted); cursor: pointer; }
+.lib-more :is(.icon, svg) { display: block; }
 .lib-sort { border: 0; background: none; color: var(--k-text, #fff); font-size: 13px; font-weight: 600; padding: 6px 2px; cursor: pointer; }
 /* A phone's forms: the choice at the end of its line, like the switches; a server's buttons under its name. */
 @media (max-width: 860px) {
@@ -963,12 +965,13 @@ button:focus:not(:focus-visible) { outline: none; }
     .sig-eq__toolbar > label.check { grid-column: 1 / -1; margin: 0; padding: 2px 0 12px; }
     .sig-eq__toolbar > .sig-eq__modes { grid-column: 1 / -1; width: 100%; }
     .sig-eq__toolbar > .sig-eq__modes > .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
-    .sig-eq__toolbar > .select { grid-column: span 4; order: 1; width: 100%; max-width: none; min-height: 40px; }
-    .sig-eq__toolbar > .sig-eq__ab-btn { grid-column: span 2; order: 2; }
+    .sig-eq__toolbar > :is(.select, .kselect) { grid-column: span 4; order: 1; width: 100%; max-width: none; min-width: 0; min-height: 40px; }
+    .sig-eq__toolbar > .kselect > .kselect__btn { min-height: 40px; }
+    .sig-eq__toolbar > .sig-eq__ab-btn.btn.btn { grid-column: span 2; order: 2; height: auto; min-height: 40px; }
     .sig-eq__toolbar > .sig-eq__glue-btn { grid-column: span 3; order: 2; }
-    .sig-eq__toolbar:has(> .sig-eq__glue-btn) > .select { grid-column: 1 / -1; }
-    .sig-eq__toolbar:has(> .sig-eq__glue-btn) > .sig-eq__ab-btn { grid-column: span 3; }
-    .sig-eq__toolbar > .btn:not(.sig-eq__ab-btn):not(.sig-eq__glue-btn) { grid-column: span 3; order: 3; padding-left: 8px; padding-right: 8px; }
+    .sig-eq__toolbar:has(> .sig-eq__glue-btn) > :is(.select, .kselect) { grid-column: 1 / -1; }
+    .sig-eq__toolbar:has(> .sig-eq__glue-btn) > .sig-eq__ab-btn.btn.btn { grid-column: span 3; }
+    .sig-eq__toolbar > .btn:not(.sig-eq__ab-btn):not(.sig-eq__glue-btn) { grid-column: span 3; order: 3; padding-left: 8px; padding-right: 8px; height: auto; min-height: 40px; white-space: normal; line-height: 1.2; }
     .eq { gap: 0; padding: 12px 0 4px; overflow-x: visible; }
     .eq__band { flex: 1 1 0; min-width: 0; }
     .eq__range { width: 100%; height: 160px; }
@@ -1505,7 +1508,7 @@ html.has-native-tabbar {
    no such bar there (0), and its layouts (data-desk-layout) are left out of the second rule. */
 @media (min-width: 861px) {
     .kaona { padding-top: var(--k-sa-top, env(safe-area-inset-top, 0px)); }
-    html[data-in-player='1']:not([data-kp-desk]):not([data-desk-layout]):not(.is-tv) body[data-tab='settings'] .kaona { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 52px); }
+    html[data-in-player='1']:not([data-kp-desk]):not([data-kp-phone]):not([data-desk-layout]):not(.is-tv) body[data-tab='settings'] .kaona { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 52px); }
 }
 /* A wide iPad: the page, its player bar and what floats over it end above the native bar. */
 @media (min-width: 861px) {
@@ -1593,7 +1596,7 @@ html .mp-npfs.np-phone.is-on ~ .toast { top: calc(var(--k-sa-top, env(safe-area-
     html[data-in-player="1"] body[data-tab="settings"] .kaona__top {
         display: none !important;
     }
-    html[data-in-player="1"] body[data-tab="settings"] .kaona__main {
+    html[data-in-player="1"]:not([data-kp-phone]) body[data-tab="settings"] .kaona__main {
         padding-top: calc(var(--k-sa-top, env(safe-area-inset-top)) + 62px) !important;
     }
 }

@@ -49,17 +49,35 @@ export function playerUpdateEndpoints(root) {
     return endpoints;
 }
 
+const LIB = /^lib\/[^/]+\/[^/]+\.so$/, DEX = /^classes\d*\.dex$/;
+
 /**
  * What is wrong with the update addresses inside a built APK ('' when nothing is). `entries`: its files, name → a
- * function giving the bytes (zipEntries, check-android-ffmpeg.mjs); `base`: the public address the phones ask.
- * Two places carry one: the app's library (the updater endpoint) and the dex (the only address an update is accepted from).
+ * function giving the bytes (zipEntries, check-android-ffmpeg.mjs); `bases`: the public address the phones ask, then
+ * the others the files are at (updateBases, publish-target.mjs).
+ * Two places carry them: the app's library (the updater endpoint, and the hosts of KAONA_APK_HOSTS) and the dex (the
+ * addresses the Video part accepts an update from).
  */
-export function apkUpdateProblem(entries, base) {
+export function apkUpdateProblem(entries, bases) {
+    const [base] = bases;
     const all = [...entries];
     const some = (re, text) => all.some(([name, bytes]) => re.test(name) && bytes().includes(text));
-    const LIB = /^lib\/[^/]+\/[^/]+\.so$/, DEX = /^classes\d*\.dex$/;
+    // A host in the list of hosts, not in an address (« https://host/… »).
+    const listed = (host) => all.some(([name, bytes]) => {
+        if (!LIB.test(name)) return false;
+        const b = bytes();
+        for (let i = b.indexOf(host); i >= 0; i = b.indexOf(host, i + 1)) if (b[i - 1] !== 0x2f) return true;
+        return false;
+    });
     if (some(LIB, 'https://updates.example.com/')) return 'l’APK porte l’adresse de mise à jour d’exemple : construire avec la configuration locale (scripts/local-config.mjs)';
     if (!some(LIB, `${base}/v1/updates/{{target}}/{{arch}}/{{current_version}}`)) return `l’APK ne cherche pas ses mises à jour sur ${base}/v1/updates/`;
-    if (!some(DEX, `${base}/v1/updates/`)) return `l’APK refuserait les mises à jour de ${base} : construire avec KAONA_API`;
+    for (const b of bases) if (!listed(new URL(b).host)) return `l’APK refuserait les fichiers de ${b} : ajouter son hôte à KAONA_APK_HOSTS`;
+    return apkPrefixProblem(all, bases);
+}
+
+/** The same for the Video part alone: its dex accepts the files of each of `bases`. */
+export function apkPrefixProblem(entries, bases) {
+    const dex = [...entries].filter(([name]) => DEX.test(name)).map(([, bytes]) => bytes());
+    for (const b of bases) if (!dex.some((d) => d.includes(`${b}/v1/updates/`))) return `l’APK refuserait les mises à jour de ${b} : construire avec KAONA_API et KAONA_UPDATE_FILES_URL`;
     return '';
 }

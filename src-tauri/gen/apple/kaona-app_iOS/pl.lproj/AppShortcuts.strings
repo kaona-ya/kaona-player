@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Odtwórz ${item} w ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Puść ${item} w ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Włącz ${item} w ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Posłuchaj ${item} w ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Odtwórz muzykę w ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Znajdź utwór w ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Włącz mój miks dnia w ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Odtwórz mój miks dnia w ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Uruchom mój miks dnia w ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Odtwórz moje odkrycia w ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Uruchom moje odkrycia dnia w ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Odtwórz Ulubione w ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Odtwórz moje ulubione w ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Włącz moje ulubione w ${applicationName}";
+
+"Reprends ${applicationName}" = "Wznów ${applicationName}";
+"Lecture ${applicationName}" = "Odtwarzaj ${applicationName}";
+
+"Mets ${applicationName} en pause" = "Wstrzymaj ${applicationName}";
+"Pause ${applicationName}" = "Zatrzymaj muzykę w ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Następny utwór w ${applicationName}";
+"Suivant sur ${applicationName}" = "Pomiń ten utwór w ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Radio tego utworu w ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Uruchom radio tego utworu w ${applicationName}";

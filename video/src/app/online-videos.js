@@ -74,7 +74,7 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
     const head = el('div', 'page__head');
     head.append(el('h1', 'page__title', L('Vidéos en ligne')));
     page.append(head);
-    page.append(el('p', 'kvonline__intro', L('YouTube et Twitch par leurs lecteurs officiels : collez un lien (vidéo, chaîne en direct, playlist) ou cherchez sur YouTube. Rien n’est téléchargé.')));
+    page.append(el('p', 'kvonline__intro', L('YouTube et Twitch par leurs lecteurs officiels : colle un lien (vidéo, chaîne en direct, playlist) ou cherche sur YouTube. Rien n’est téléchargé.')));
 
     const form = el('form', 'kvonline__form');
     const input = el('input', 'search-input kvonline__input');
@@ -256,7 +256,7 @@ export function onlineVideosPage({ store, search = null, toast = () => {} }) {
             input.value = '';
             return;
         }
-        if (toQueue) return toast(L('Collez un lien YouTube ou Twitch pour l’ajouter à la file'));
+        if (toQueue) return toast(L('Colle un lien YouTube ou Twitch pour l’ajouter à la file'));
         searchYoutube(text);
     }
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(false); });

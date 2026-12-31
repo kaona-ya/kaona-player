@@ -411,7 +411,7 @@ const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver
         want(name, true);
     }
     pump();
-}, { rootMargin: '400px' }) : null;
+}, { rootMargin: '400px', scrollMargin: '400px' }) : null;
 
 function choices() {
     try { return JSON.parse(localStorage.getItem(CHOICE_KEY) || '{}') || {}; } catch { return {}; }
@@ -675,7 +675,7 @@ const coverIo = typeof IntersectionObserver === 'function' ? new IntersectionObs
         if (!q) continue;
         namedCover(q).then((url) => { if (url) show(el, url); });
     }
-}, { rootMargin: '300px' }) : null;
+}, { rootMargin: '300px', scrollMargin: '300px' }) : null;
 
 /** The picture `el` (an <img>, or art()'s ♪ placeholder) gets q's cover once found, when near the screen. */
 export function fillCover(el, q) {

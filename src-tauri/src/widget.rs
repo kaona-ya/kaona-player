@@ -45,7 +45,7 @@ pub fn widget_update(app: tauri::AppHandle, json: String) {
     if let Ok(msg) = serde_json::from_str::<serde_json::Value>(&json) {
         if msg.get("type").and_then(|t| t.as_str()) == Some("log") {
             if let Some(text) = msg.get("text").and_then(|t| t.as_str()) {
-                eprintln!("[kaona] {text}");
+                eprintln!("[kaona] {}", crate::log_text::short(text));
             }
         }
     }

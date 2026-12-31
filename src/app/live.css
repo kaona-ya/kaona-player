@@ -3,6 +3,7 @@
 .live__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 /* A part per kind of music (live-view.js paint). */
 .live__groups { display: flex; flex-direction: column; gap: 26px; }
+.live__group--lists { margin-bottom: 26px; }
 .live__gtitle { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 .live__gtitle small { color: var(--k-dim, #8d8c9b); font-size: 12px; font-weight: 500; }
 .live__wrap { position: relative; }

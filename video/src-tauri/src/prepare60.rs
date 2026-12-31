@@ -88,8 +88,41 @@ impl Rat {
     }
 }
 
-/// No token in what the app shows or keeps (a Jellyfin address carries `api_key=`).
+fn short_addresses(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let (before, from) = rest.split_at(at + 3);
+        out.push_str(before);
+        let end = from.find(|c: char| c.is_whitespace() || matches!(c, '"' | '<' | '>')).unwrap_or(from.len());
+        let (address, after) = from.split_at(end);
+        let shown = address.split(['?', '#']).next().unwrap_or("");
+        let host_end = shown.find(['/', '\\']).unwrap_or(shown.len());
+        out.push_str(shown[..host_end].rsplit('@').next().unwrap_or(""));
+        out.push_str(&shown[host_end..]);
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The logs the tools (ffmpeg, vspipe, the encoder) leave in a work folder that stays: their addresses cut too.
+fn shorten_logs(work: &Path) {
+    for name in ["mux.log", "wrap.log", "decode.log", "vspipe.log", "encode.log"] {
+        let path = work.join(name);
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let text = String::from_utf8_lossy(&bytes);
+        let short = redact(&text);
+        if short != text {
+            let _ = std::fs::write(&path, short);
+        }
+    }
+}
+
+/// What the app shows, logs or keeps of a text: each address cut to its scheme, host and path (no query, no
+/// `user:password@`; it ends at a blank, a double quote or an angle bracket), and no key given outside an address.
 pub fn redact(s: &str) -> String {
+    let s = &short_addresses(s);
     let mut out = String::with_capacity(s.len());
     let lower = s.to_ascii_lowercase();
     let mut i = 0;
@@ -1435,6 +1468,9 @@ fn load(app: &tauri::AppHandle, q: &mut Queue) {
             for j in jobs.iter_mut().filter(|j| matches!(j.status.as_str(), "calcul" | "assemblage" | "attente")) {
                 j.status = "pause".into();
             }
+            for j in jobs.iter().filter(|j| !j.work.is_empty()) {
+                shorten_logs(Path::new(&j.work));
+            }
             q.jobs = jobs;
         }
     }
@@ -1460,7 +1496,7 @@ fn app_tools(app: &tauri::AppHandle) -> Result<Tools, String> {
         return Err("Préparer en 60 i/s demande une carte Nvidia (RIFE et l’encodeur NVENC)".into());
     }
     if !s.engine_ready {
-        return Err("Le moteur RIFE n’est pas prêt : préparez-le d’abord (menu Vidéo, Mode fluide)".into());
+        return Err("Le moteur RIFE n’est pas prêt : prépare-le d’abord (menu Vidéo, Mode fluide)".into());
     }
     let (ffmpeg, ffprobe) = find_ffmpeg(Some(&s.pack)).ok_or("ffmpeg absent du pack Smooth")?;
     Ok(Tools { ffmpeg, ffprobe, vspipe, vsmlrt: s.pack.join("vsmlrt"), engines: s.engines, engine: "rife".into() })
@@ -1539,6 +1575,7 @@ fn start_worker(app: tauri::AppHandle) {
             })?;
             Ok(std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0))
         })();
+        shorten_logs(Path::new(&job.work));
         if let Ok(mut q) = QUEUE.lock() {
             q.running = None;
             if let Some(j) = q.jobs.iter_mut().find(|j| j.id == job.id) {
@@ -1703,7 +1740,7 @@ pub fn prepare60_control(app: tauri::AppHandle, id: String, action: String, inpu
             }
             "remove" | "delete" => {
                 if running.is_some() || !matches!(q.jobs[i].status.as_str(), "fini" | "erreur" | "annule") {
-                    return Err("arrêtez d’abord ce travail".into());
+                    return Err("arrête d’abord ce travail".into());
                 }
                 remove_work(&q.jobs[i].work);
                 if action == "delete" {
@@ -1873,8 +1910,22 @@ mod tests {
     }
 
     #[test]
+    fn the_logs_left_in_a_work_folder_are_cut() {
+        let dir = std::env::temp_dir().join(format!("kaona-p60-logs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("decode.log"), "http://h.example.com/Videos/1/stream?api_key=invented : Input/output error\n").unwrap();
+        std::fs::write(dir.join("vspipe.log"), "Output 24 frames\n").unwrap();
+        shorten_logs(&dir);
+        assert_eq!(std::fs::read_to_string(dir.join("decode.log")).unwrap(), "http://h.example.com/Videos/1/stream : Input/output error\n");
+        assert_eq!(std::fs::read_to_string(dir.join("vspipe.log")).unwrap(), "Output 24 frames\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn redacts_tokens() {
-        assert_eq!(redact("http://h/Videos/1/stream?static=true&api_key=abc123&x=1"), "http://h/Videos/1/stream?static=true&api_key=…&x=1");
+        assert_eq!(redact("http://h/Videos/1/stream?static=true&api_key=abc123&x=1"), "http://h/Videos/1/stream");
+        assert_eq!(redact("http://alice:invented@h:8096/a.mkv?token=invented: refused"), "http://h:8096/a.mkv refused");
+        assert_eq!(redact("X-Emby-Token=invented api_key=invented&x=1"), "X-Emby-Token=… api_key=…&x=1");
         assert_eq!(redact("rien"), "rien");
         assert_eq!(safe_name("Film: le retour?"), "Film le retour");
     }

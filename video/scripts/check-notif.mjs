@@ -3,9 +3,14 @@
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { notifCore, notifCoreSource } from '../src/app/notif-core.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { NOTIF_TEXTS, notifCore, notifCoreSource } from '../src/app/notif-core.js';
+import { LANGS, TABLES, loadAllLangs } from '../src/app/i18n.js';
 import { createRequestActivities } from '../src/app/request-activity.js';
 import { notifConfig, normalizeNotifSettings, notifStatusText, createNotif, NOTIF_DEFAULTS } from '../src/app/notif.js';
+
+await loadAllLangs();
 
 const DAY = 86400000;
 const T0 = Date.UTC(2026, 10, 14, 12, 0, 0); // un samedi à midi (heure universelle)
@@ -336,6 +341,67 @@ export function notifTests() {
         const old = { v: 1, who: 'u1|acc1', ep: null, req: { ready: { 5: T0 } }, pending: {} };
         assert.deepEqual(core.decide({ config, settings: follow, state: old, now: T0, responses: { progress: prog([]), requests: ok({ results: [] }) } }).state.req.ready, { 5: T0 });
         assert.ok(!/Projet/.test(JSON.stringify(r2.state) + r2.log), 'ni titre dans l’état ni dans le journal');
+    }
+
+    // ---- Dans la langue de l'appli : les phrases que la page remet (`settings.texts`), le journal et l'état inchangés
+    {
+        const source = notifCoreSource();
+        // La liste à traduire est exactement ce que le cœur dit.
+        const asked = new Set();
+        for (let at = source.indexOf('say('); at >= 0; at = source.indexOf('say(', at + 4)) {
+            let depth = 0;
+            let end = at + 3;
+            do depth += { '(': 1, ')': -1 }[source[end]] || 0; while (depth && ++end < source.length);
+            for (const m of source.slice(at, end).matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (m[1] !== '1 ') asked.add(m[1]);
+        }
+        assert.deepEqual([...asked].sort(), [...NOTIF_TEXTS].sort());
+        const all = { episodes: true, requests: true, quiet: false, follow: true };
+        const dl = { tmdbId: 700, type: 'tv', title: 'Phare {n}', stage: 'telechargement', progress: 0.42, leftGb: 48.9, sizeGb: 84.5, speedMBs: 23, episodes: { total: 10, done: 3 } };
+        const lists = { nextup: ['s1', 's9'], requests: [req(1, { status: 5 }), req(8, { title: '', status: 5 }), req(9, { title: '', mediaType: 'tv', status: 5 })] };
+        const news = [e5, ep('n1', 's9', 'Autre série', 1, 2, T0 + 1000), ep('n2', 's9', 'Autre série', 1, 3, T0 + 1000), ...old];
+        const run = (texts) => {
+            const settings = texts ? { ...all, texts } : all;
+            const progress = (stage) => ({ progress: { status: 200, body: [{ ...dl, stage }] } });
+            const zero = core.decide({ config, settings, now: T0, responses: { ...responses({ episodes: old, nextup: ['s1'], requests: [] }), ...progress('telechargement') } });
+            const out = core.decide({ config, settings, state: zero.state, now: t1, responses: { ...responses({ episodes: news, ...lists }), ...progress('disponible') } });
+            return { zero, out, seen: ['attente', 'rangement', 'probleme'].map((stage) => core.activity({ ...dl, stage }, T0, texts)) };
+        };
+        const french = run(null);
+        const said = (r) => [...r.out.notify.flatMap((n) => [n.title, n.body]), ...[...r.zero.activities, ...r.out.activities, ...r.seen].flatMap((a) => [a.subtitle, a.detail])];
+        assert.equal(french.out.notify.length, 6);
+        for (const code of LANGS.filter((c) => c !== 'fr')) {
+            const texts = Object.fromEntries(NOTIF_TEXTS.map((fr) => [fr, TABLES[code][fr]]));
+            for (const [k, v] of Object.entries(texts)) assert.ok(v, `${code} : « ${k} »`);
+            const r = run(texts);
+            const words = said(r);
+            assert.equal(words.length, said(french).length);
+            for (const w of words) assert.ok(!/\{(?!n\})/.test(w), `${code} : ${w}`);
+            // Rien ne reste en français (« Phare {n} » est un titre : ses accolades aussi restent).
+            assert.ok(!/est prêt|demandé|arrivé|épisode sur|épisodes sur|restant|Nouvel|nouveaux|Disponible sur|attente|téléchargement|Mo\/s| à S/.test(words.join('\n')), `${code} :\n${words.join('\n')}`);
+            assert.ok(words.some((w) => w.includes('Phare {n}')), code);
+            assert.deepEqual([r.out.log, r.out.state, r.zero.log, r.out.notify.map((n) => [n.id, n.route, n.at])], [french.out.log, french.out.state, french.zero.log, french.out.notify.map((n) => [n.id, n.route, n.at])], code);
+        }
+        const de = run(TABLES.de);
+        assert.deepEqual(de.out.notify.slice(0, 2).map((n) => [n.title, n.body]), [['Neue Folge: Severance', 'S02E05 · Trojan’s Horse'], ['Autre série: 2 neue Folgen', 'S01E02 und S01E03']]);
+        assert.deepEqual([de.zero.activities[0].subtitle, de.zero.activities[0].detail], ['noch 48,9 GB · 23 MB/s · 3 von 10 Folgen', '42 %']);
+        // La page remet ses phrases avec les réglages, dans la langue montrée ; en français, rien de plus (dans un
+        // processus à part : la langue est celle de tout le module).
+        const child = `
+import assert from 'node:assert/strict';
+import { setLang } from './src/app/i18n.js';
+import { notifConfig, notifTexts } from './src/app/notif.js';
+import { createRequestActivities } from './src/app/request-activity.js';
+const given = { settings: { episodes: true }, server: { id: 'nas', url: 'https://jf.exemple.test', user_id: 'u1' }, authHeader: 'x' };
+assert.equal('texts' in notifConfig(given).settings, false);
+await setLang('ja');
+assert.equal(notifConfig(given).settings.texts['Nouvel épisode : {serie}'], '新しいエピソード：{serie}');
+assert.deepEqual(notifConfig(given).settings.texts, notifTexts());
+const sent = [];
+const ra = createRequestActivities({ load: async () => [{ tmdbId: 5, type: 'movie', title: 'X', stage: 'rangement' }], send: (m) => sent.push(m), readStarted: async () => [], saveStarted: async () => {} });
+await ra.tick();
+assert.deepEqual([sent[0].subtitle, sent[0].detail], ['Kaoluに追加中…', '100%']);
+`;
+        execFileSync(process.execPath, ['--input-type=module', '-e', child], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'pipe' });
     }
 
     // ---- Ce que la page remet au natif

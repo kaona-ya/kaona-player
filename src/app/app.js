@@ -136,6 +136,7 @@ import { askConfirm } from './dialog.js';
 import { loginLinkFlow, ASK_MS } from './login-link.js';
 import { makeNavSortable, makeFolderSortable, makeTreeSortable, orderFolders } from './nav-sort.js';
 import { createRadioShelf, setRadioShelf } from './radio-shelf.js';
+import { FOLDER_NAMES_KEY, folderKeyOf, folderNameOf, withFolderName, namesOf, shared as sharedNames } from './folder-names.js';
 import { createSideFolders, setSideFolders, rowOf, folderOf, flatten, foldersList, parentOf, moveRow, orderRows, NAME_MAX } from './side-folders.js';
 import { staleKind } from './kept-pages.js';
 import { watchCover } from './overlay-signal.js';
@@ -273,7 +274,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         library, kaona, platform, toast,
         enabled: !(platform.mobile && platform.os === 'ios'),
         allowed: spotifyPlays,
-        onFail: ({ trackId, message }) => fallback.onError({ trackId, track: player ? player.state().trackData : null, reason: 'spotify', message: t('app.engine.spotify', { msg: message }) }),
+        log: (line) => { if (window.kaona && typeof window.kaona.log === 'function') window.kaona.log(line); },
+        onFail: ({ trackId, message, whole }) => fallback.onError({ trackId, track: player ? player.state().trackData : null, reason: 'spotify', message: whole ? message : t('app.engine.spotify', { msg: message }) }),
     });
     library.onChange((what) => { if (what === 'servers' || what === 'account-sources') spotify.start().catch(() => {}); });
     // A server that no longer accepts this device's session: said once, with the way to sign in again.
@@ -360,8 +362,6 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const radioMaker = createRadio({ library, kaona, db, known, feedback, prepared });
     // « Radio fraîche » (living-radio.js): a kept radio made living, renewed each week.
     createLivingRadios({ library, db, maker: radioMaker, idOf: radioPlaylistId, toast });
-    // Concerts near him (concerts.js): the radio's seed artists, looked up at most once a day in the
-    // background, a toast when a new one is announced within his radius.
     // The live radios (live-view.js): NTS, FIP, Nova… songs of passage for the player (host-common.js).
     const liveRadios = createLiveRadios({ db, getPlayer: () => player, toast, platform, findCover: (q) => (typeof library.findPublicCover === 'function' ? library.findPublicCover(q) : null) });
     // The song a radio plays, kept: its ♥, « Entendu à la radio », the radios' journal (radio-keep.js).
@@ -380,7 +380,6 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const radioAlarm = platform.desktop && !platform.mobile ? createRadioAlarm({ db, liveRadios, getPlayer: () => player, platform, toast, onChange: () => { try { pushTooltip(); } catch { /* not ready */ } } }) : null;
     if (radioAlarm) setupBarAlarm({ bar, alarm: radioAlarm, radios: liveRadios });
     const concerts = createConcerts({ db, kaona, library, known, seedArtists: (n) => radioMaker.seedArtists(n), fetchImpl: platform.fetchImpl, toast, go });
-    concerts.watch();
     // « Suite automatique » (recommend.js): similar songs when the list ends.
     // Who suggested each song, and how each source does (Statistiques, the badges).
     const book = createSuggestionBook({ db });
@@ -863,6 +862,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         settings: iconPath('settings'),
     };
     const LIBRARY_ROUTES = new Set(['missing', 'library', 'albums', 'album', 'artists', 'artist', 'tracks', 'liked', 'recent', 'queue', 'playlist', 'stats', 'radio', 'radios', 'history', 'journal', 'concerts']);
+    // Opened from the library's row on a phone (views.js viewLibrary).
+    if (platform.mobile) for (const r of ['new', 'upcoming']) LIBRARY_ROUTES.add(r);
     // The sources are reached from Réglages: its tab's.
     const SETTINGS_ROUTES = new Set(['settings', 'sources']);
     const TAB_ROOTS = { home: '/home', search: '/search', library: '/library', discover: '/discover', settings: '/settings' };
@@ -886,7 +887,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A sheet of actions, a dialog or a question over the page: the iPhone's own tab bar is drawn
     // above the web view and hid the sheet's last lines (Lucas, 13 nov.: « l'information est
     // masquée par la pilule en bas »). It leaves while one is open, as under any iOS sheet.
-    const isSheetOpen = () => !!document.querySelector('.asheet-wrap.is-on, dialog[open], .ask-veil');
+    const isSheetOpen = () => !!document.querySelector('.asheet-wrap.is-on, .pset-sheet-wrap.is-on, dialog[open], .ask-veil');
     // Inside Kaolu Player (the shell above this frame, found as host-tauri.js finds it). The native
     // bar and what it changes for the tabs are the player's alone: Kaona Music on its own keeps its
     // tabs exactly as they were.
@@ -1124,7 +1125,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             case 'top': return viewTopLastfm(ctx);
             case 'concerts': return viewConcerts({ concerts, platform, toast, go });
             // The live radios (live-view.js, Lucas, 21 Nov.).
-            case 'live': return viewLive({ radios: liveRadios, toast });
+            case 'live': return viewLive({ radios: liveRadios, toast, first: platform.mobile ? views.radioShelfSection(ctx) : null });
             case 'offline': return views.viewOffline(ctx);
             case 'missing': return viewMissing(ctx);
             // #/mix/genre/<family>: a genre's mix (« Pour toi », genre-mixes.js).
@@ -1389,12 +1390,20 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // The folders' order and the names he gave them (Lucas, 21 Nov.: « reorder les dossiers de playlist ainsi que
     // les radios », « clic droit sur un dossier pour le camoufler ou l'éditer »), on all his devices.
     const FOLDER_ORDER_KEY = 'library:folderOrder';
-    const FOLDER_NAMES_KEY = 'library:folderNames';
     let folderOrder = [];
-    let folderNames = {};
+    let folderNames = {}; // folder-names.js
+    const folderName = (key) => folderNameOf(folderNames, library, key);
     async function refreshFolderPrefs() {
         try { const o = await db.settings.get(FOLDER_ORDER_KEY, []); folderOrder = Array.isArray(o) ? o : []; } catch { folderOrder = []; }
-        try { const n = await db.settings.get(FOLDER_NAMES_KEY, {}); folderNames = n && typeof n === 'object' ? n : {}; } catch { folderNames = {}; }
+        folderNames = namesOf(await db.settings.get(FOLDER_NAMES_KEY, {}).catch(() => null));
+        sidebarSoon();
+    }
+    /** This device's former names of its sources' folders, put where the others read them: once the account has been read. */
+    async function shareFolderNames() {
+        const next = sharedNames(namesOf(await db.settings.get(FOLDER_NAMES_KEY, {}).catch(() => null)), library);
+        if (!next) return;
+        await db.settings.set(FOLDER_NAMES_KEY, next);
+        folderNames = next;
         sidebarSoon();
     }
     async function setFolderOrder(keys) {
@@ -1404,11 +1413,9 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     }
     async function renameFolder(key, own) {
         const { promptSheet } = await import('./views.js');
-        const name = await promptSheet(t('folder.renameTitle'), folderNames[key] || own, { placeholder: own, ok: t('folder.rename') });
+        const name = await promptSheet(t('folder.renameTitle'), folderName(key) || own, { placeholder: own, ok: t('folder.rename') });
         if (name == null) return;
-        const clean = String(name).replace(/\s+/g, ' ').trim().slice(0, 60);
-        folderNames = { ...folderNames };
-        if (!clean || clean === own) delete folderNames[key]; else folderNames[key] = clean;
+        folderNames = withFolderName(folderNames, library, key, name, own);
         await db.settings.set(FOLDER_NAMES_KEY, folderNames);
         renderSidebar();
     }
@@ -1548,14 +1555,16 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     }
     // The playlists placed in « Radios » (radio-shelf.js): dragged onto that folder or by their right click, and back.
     // While « Radios » is hidden they show in their own folders.
-    const shelf = createRadioShelf({ db, library, onChange: () => sidebarSoon() });
+    // A phone shows them on its Radios page (views.js radioShelfSection), drawn again with the Library's lists.
+    const shelf = createRadioShelf({ db, library, onChange: () => { sidebarSoon(); if (platform.mobile && ['library', 'live'].includes(route.parts[0])) { dataVer += 1; scheduleRender(); } } });
     const shelfOn = () => !hiddenKeys.has('folder:radios');
+    const placedPlaylists = (groups = library.playlistGroups(), hidden = hiddenKeys) => (hidden.has('folder:radios') ? [] : shelf.pick([...library.playlists, ...groups.flatMap((g) => g.playlists)].filter((p) => !hidden.has('pl:' + p.id))));
     const playlistOf = (id) => library.playlistById(id) || (library.serverPlaylistById && library.serverPlaylistById(id)) || null;
     const homeKey = (p) => (p.serverId ? 'srv:' + p.serverId : 'kaona');
     function homeName(p) {
         const key = homeKey(p);
         const g = p.serverId ? library.playlistGroups().find((x) => x.key === key) : null;
-        return folderNames[key] || (g ? g.name : BRAND);
+        return folderName(key) || (g ? g.name : BRAND);
     }
     const shelfFailed = (e) => toast(e.message || String(e));
     function placeInRadios(p, { undo = true } = {}) {
@@ -1565,6 +1574,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         return shelf.takeOut(p).then(() => toast(t('radioShelf.backDone', { title: p.title, name: homeName(p) }), 6000, { label: t('kit.undo'), onclick: () => shelf.place(p).catch(shelfFailed) })).catch(shelfFailed);
     }
     setRadioShelf({
+        /** Those in the folder, none while it is hidden (`hidden`: library:hidden as just read). */
+        placed: (hidden) => placedPlaylists(undefined, hidden),
         menuItem(p) {
             if (!p || !shelfOn() || !shelf.nameOf(p)) return null;
             return shelf.has(p)
@@ -1585,9 +1596,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     const folders = createSideFolders({ db, onChange: () => sidebarSoon(), full: () => t('folder.full') });
     /** The name of a folder of the bar on every device ('' when it takes no folder). */
     function topOf(key) {
-        if (key === 'kaona') return key;
-        const row = (library.allServers || library.servers || []).find((s) => 'srv:' + s.id === key);
-        return row && typeof library.accountSourceId === 'function' ? library.accountSourceId(row) : '';
+        return key === 'kaona' || String(key).startsWith('srv:') ? folderKeyOf(library, key) : '';
     }
     // A row's name on every device, « Loved » among them.
     const rowName = (p) => (p && p.id === LOVED ? LOVED : p ? shelf.nameOf(p) : '');
@@ -1647,6 +1656,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     }
     setSideFolders({
         menuItem(p, at) {
+            if (platform.mobile) return null; // a phone draws none of the folders made in the bar
             const name = rowName(p);
             const top = name && !(p.id !== LOVED && shelfOn() && shelf.has(p)) ? topOf(homeKey(p)) : '';
             if (!top || !tops.has(top)) return null;
@@ -1686,14 +1696,14 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     }
     function playlistFolders() {
         const list = [];
-        const folder = (key, label, mark, count, items, onReorder, kind = key, drop = null, more = {}) => list.push({ key, own: label, label: folderNames[key] || label, mark, items, onReorder, kind, count, drop, ...more });
+        const folder = (key, label, mark, count, items, onReorder, kind = key, drop = null, more = {}) => list.push({ key, own: label, label: folderName(key) || label, mark, items, onReorder, kind, count, drop, ...more });
         // A folder's playlists, laid out in the folders he made there when there are some.
         tops.clear();
         const laid = (key, name, rows, row, setOrder) => {
             const top = topOf(key);
             const plain = { rows: () => rows.map(row), more: { top } };
             if (!top) return plain;
-            tops.set(top, { list: rows.filter((p) => !p.pinned && !p.folder).map((p) => ({ id: p.id, name: rowName(p) })), name: folderNames[key] || name });
+            tops.set(top, { list: rows.filter((p) => !p.pinned && !p.folder).map((p) => ({ id: p.id, name: rowName(p) })), name: folderName(key) || name });
             if (!folders.any(top)) return plain;
             const by = new Map(rows.map((p) => [p.id, p]));
             return {
@@ -1707,7 +1717,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         const groups = library.playlistGroups();
         const kindOf = new Map(groups.map((g) => [g.serverId, g.kind]));
         const shown = (p) => !hiddenKeys.has('pl:' + p.id);
-        const placed = shelfOn() ? shelf.pick([...library.playlists, ...groups.flatMap((g) => g.playlists)].filter(shown)) : [];
+        const placed = placedPlaylists(groups);
         const away = new Set(placed.map((p) => p.id));
         const own = library.playlists.filter((p) => !away.has(p.id));
         // « Loved » among them: first, or where he dragged it (loved-place.js).
@@ -1809,7 +1819,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         });
         return [
             item,
-            ...(kaonaLists.length ? folderEls('dig:kaona', folderNames.kaona || BRAND, MARKS.kaona, kaonaLists) : []),
+            ...(kaonaLists.length ? folderEls('dig:kaona', folderName('kaona') || BRAND, MARKS.kaona, kaonaLists) : []),
             ...(albums.length ? folderEls('dig:albums', t('app.sidebar.likedAlbums'), MARKS.spotify, albums) : []),
             ...(lists.length ? folderEls('dig:playlists', t('common.playlists'), MARKS.spotify, lists) : []),
         ];
@@ -1985,7 +1995,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             go('/playlist/' + encodeURIComponent(p.id));
         } catch (e) { toast(e.message || String(e)); }
     }
-    function choosePlaylist(trackIds) {
+    /** `onAdded`: once they are in a playlist. */
+    function choosePlaylist(trackIds, { onAdded = null } = {}) {
         const asked = [...new Set((trackIds || []).filter(Boolean))];
         const ids = library.keepable(asked);
         // Strict Spotify: its songs stay at Spotify, and it is said.
@@ -2004,6 +2015,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
                 const r = await library.addToPlaylist(p.id, ids);
                 if (r.added) playlistGesture(p.id);
                 toast(r.added ? t('app.chooser.added', { n: r.added, title: p.title }) : t('app.chooser.already', { title: p.title }));
+                if (onAdded) onAdded();
             } catch (e) { toast(t('app.chooser.failed', { msg: e.message || e })); }
             close();
         };
@@ -2748,6 +2760,9 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         refresh: async () => { await Promise.all([library.refreshServers(), library.syncSources().catch(() => {})]); toast(t('app.libraryUpdated')); },
         // What the output does (the « Sortie » line and the pill's colour), once attached.
         audioOut: () => ctx.audioOut || null,
+        // « Son » in the now playing screen's menu: the speed and its effects, and the name of an equalizer's preset.
+        fx: () => ctx.fx || null,
+        ask: (title, v) => views.promptSheet(title, v),
         // The bar's pill: mobile.js's on the phones, quality-badge.js's on the computer.
         barQuality: !!platform.mobile,
     });
@@ -2854,6 +2869,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     return {
         themes,
         radioShelf: shelf,
+        refreshFolderPrefs, shareFolderNames,
         attachBus, attachConnect, attachAnnouncer, attachAudioOutput, attachCrossfade, attachFx, attachPlayer, onPlayerEvent,
         // The iPhone's widgets and Siri ask for these (ios-bridge.js).
         playItem: (k, i) => iosBridge.playItem(k, i), playQuery: (q) => iosBridge.playQuery(q), log: (t) => iosBridge.log(t), onQueueToggle, go, back, toast, render, choosePlaylist, replace,

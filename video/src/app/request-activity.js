@@ -14,6 +14,7 @@
 // d'ici ; celles déjà commencées suivent toutes les étapes.
 
 import { notifCore } from './notif-core.js';
+import { notifTexts } from './notif.js';
 
 const MAX_ACTIVE = 3; // iOS limite le nombre d'activités d'une appli ; la lecture en cours en a déjà une
 const START_STAGES = new Set(['telechargement', 'rangement']);
@@ -55,9 +56,10 @@ export function createRequestActivities({ load, send, readStarted, saveStarted, 
             const seen = new Set();
             const stages = {};
             let starts = 0;
+            const texts = notifTexts();
             active = 0;
             for (const p of items) {
-                const a = core.activity(p, t);
+                const a = core.activity(p, t, texts);
                 if (!a) continue;
                 seen.add(a.id);
                 if (a.action === 'update') {

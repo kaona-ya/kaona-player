@@ -225,7 +225,7 @@ class ScreensaverScene(base: Context, private val show: (View) -> Unit, private 
     private fun begin(list: List<Entry>) {
         entries = list
         if (entries.isEmpty()) {
-            title.text = "Ouvrez Kaolu Player une fois pour préparer l’écran de veille."
+            title.text = "Ouvre Kaolu Player une fois pour préparer l’écran de veille."
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             title.alpha = 1f
         } else {

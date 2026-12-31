@@ -19,7 +19,7 @@ private struct KaonaRequestLine: View {
         let state = context.state
         HStack(spacing: 4) {
             if context.isStale && !state.done {
-                Text("Sans nouvelles du NAS · \(state.subtitle)").lineLimit(1)
+                Text(verbatim: "\(kaonaText("Sans nouvelles du NAS")) · \(state.subtitle)").lineLimit(1)
             } else if let end = state.playbackEnd, !state.done, end > Date() {
                 Text(timerInterval: Date()...end, countsDown: true)
                     .monospacedDigit()

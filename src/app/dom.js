@@ -93,20 +93,35 @@ export function fadeInLate(img) {
 // The covers of a row (art `ahead`) asked when the row comes within two
 // screens of the view. The row is watched, not the picture: a row off screen
 // is not laid out (content-visibility), its picture has no box to watch.
+// `now`: asked at once (the first screen of a list).
 let aheadIO = null;
-export function loadAhead(el) {
+const askCovers = (el) => { for (const img of el.querySelectorAll('img[data-src]')) { img.src = img.dataset.src; img.removeAttribute('data-src'); } };
+export function loadAhead(el, { now = false } = {}) {
     if (!el || typeof IntersectionObserver !== 'function') return el;
-    if (!aheadIO) {
-        aheadIO = new IntersectionObserver((entries) => {
-            for (const e of entries) {
-                if (!e.isIntersecting) continue;
-                aheadIO.unobserve(e.target);
-                for (const img of e.target.querySelectorAll('img[data-src]')) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
-            }
-        }, { rootMargin: '1600px 0px' });
-    }
+    if (now) { askCovers(el); return el; }
+    if (!aheadIO) aheadIO = watchAhead(askCovers, '1600px 0px');
     aheadIO.observe(el);
     return el;
+}
+
+/// `seen(el)` once for each element observed, when it comes within `margin` of the view. The margin of the window
+/// alone says nothing where the page scrolls in a frame of its own (.kaona__main on a computer): the frame's margin
+/// too, or, for a browser that does not know it, a second watch from that frame.
+export function watchAhead(seen, margin) {
+    const all = [];
+    const hit = (entries) => {
+        for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            for (const io of all) io.unobserve(e.target);
+            seen(e.target);
+        }
+    };
+    all.push(new IntersectionObserver(hit, { rootMargin: margin, scrollMargin: margin }));
+    if (!('scrollMargin' in IntersectionObserver.prototype)) {
+        const frame = document.querySelector('.kaona__main');
+        if (frame) all.push(new IntersectionObserver(hit, { root: frame, rootMargin: margin }));
+    }
+    return { observe: (el) => { for (const io of all) io.observe(el); }, unobserve: (el) => { for (const io of all) io.unobserve(el); } };
 }
 
 // A cover at the size it is shown: Subsonic takes `size`, Jellyfin

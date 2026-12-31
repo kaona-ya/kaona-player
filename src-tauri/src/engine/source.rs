@@ -210,12 +210,12 @@ impl HttpSource {
         use tauri::async_runtime::block_on;
         // The request is made inside the runtime: its timeouts (net_guard.rs) need its timer.
         let resp = block_on(async { request(&url, &headers, 0, CHUNK - 1).send().await })
-            .map_err(|e| SourceError::Network(format!("serveur injoignable : {e}")))?;
+            .map_err(|e| SourceError::Network(format!("serveur injoignable : {}", e.without_url())))?;
         let status = resp.status();
         let mime = header_of(&resp, reqwest::header::CONTENT_TYPE);
         let (seekable, len, buf, feed) = if status == reqwest::StatusCode::PARTIAL_CONTENT {
             let len = header_of(&resp, reqwest::header::CONTENT_RANGE).as_deref().and_then(crate::proxy::total_of);
-            let body = block_on(resp.bytes()).map_err(|e| SourceError::Network(format!("flux interrompu : {e}")))?;
+            let body = block_on(resp.bytes()).map_err(|e| SourceError::Network(format!("flux interrompu : {}", e.without_url())))?;
             (true, len, body.to_vec(), Feed::Ranges { url, headers })
         } else if status.is_success() {
             (false, resp.content_length(), Vec::new(), Feed::Whole(resp))
@@ -264,7 +264,7 @@ fn fetch_range(url: &tauri::Url, headers: &[(String, String)], from: u64, to: u6
             }
             Ok((s, _)) if s == reqwest::StatusCode::RANGE_NOT_SATISFIABLE => return Ok(None),
             Ok((s, _)) => return Err(format!("le serveur répond {s} à une plage")),
-            Err(e) => last = format!("flux interrompu : {e}"),
+            Err(e) => last = format!("flux interrompu : {}", e.without_url()),
         }
     }
     Err(last)
@@ -290,7 +290,7 @@ fn fetch(shared: Arc<Shared>, mut feed: Feed) {
         let got = match &mut feed {
             Feed::Whole(resp) => match tauri::async_runtime::block_on(resp.chunk()) {
                 Ok(b) => Ok(b.map(|b| b.to_vec())),
-                Err(e) => Err(format!("flux interrompu : {e}")),
+                Err(e) => Err(format!("flux interrompu : {}", e.without_url())),
             },
             Feed::Ranges { url, headers } => {
                 let to = match shared.len {

@@ -14,6 +14,12 @@ const typingIn = (e) => {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
 };
 
+// A slider is not a text field: Space plays or pauses there too (the arrows and the digits stay its own).
+const onSlider = (e) => !!e.target && e.target.tagName === 'INPUT' && e.target.type === 'range';
+
+// What Space presses by itself once focused.
+const isPressable = (el) => !!el && !!el.tagName && (['BUTTON', 'SUMMARY', 'A'].includes(el.tagName) || (!!el.getAttribute && el.getAttribute('role') === 'button'));
+
 // On a Mac, Spotify's Ctrl is ⌘ (Ctrl + arrows switch desktops there).
 export const isMac = (platform) => !!platform && platform.os === 'macos';
 
@@ -143,6 +149,35 @@ export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
     // Réglages › Langue: an open list closes (« ? » shows it again).
     onLangChange(close);
     const mac = isMac(platform);
+    // A slider of the playing bar let go by the mouse gives the keyboard back: the next key drew the focus frame
+    // around it. Reached with Tab, it keeps its focus and its frame.
+    const letGo = (e) => {
+        const s = onSlider(e) && e.target.closest('.kaona__bar') ? e.target : null;
+        if (s) setTimeout(() => { if (document.activeElement === s) s.blur(); }, 0); // after its « change »
+    };
+    // Space plays or pauses whatever the mouse clicked last: a song's row keeps the focus after a click, and Space
+    // started that song again. Reached with the keyboard (Tab, the arrows), a button or a row takes its Space itself.
+    let keyLast = false; // the last thing used: the keyboard, or the mouse
+    let byKeys = false;  // what has the focus was reached with the keyboard
+    document.addEventListener('pointerdown', () => { keyLast = false; byKeys = false; }, true);
+    document.addEventListener('focusin', () => { byKeys = keyLast; }, true);
+    document.addEventListener('keydown', (e) => {
+        keyLast = true;
+        if (e.key !== ' ' || byKeys || !isPressable(e.target)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        // A window, a menu or a list open: its buttons answer.
+        if (veil || e.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog') || document.querySelector('.mp-npfs.is-on, .cmd-palette-veil')) return;
+        const p = getPlayer();
+        const st = p && p.state();
+        if (!st || !(st.track || st.source === 'radio')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Some browsers press a button when Space is let go.
+        document.addEventListener('keyup', (up) => { if (up.key === ' ') up.preventDefault(); }, { capture: true, once: true });
+        if (!e.repeat) p.toggle();
+    }, true);
+    document.addEventListener('pointerup', letGo);
+    document.addEventListener('pointercancel', letGo);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && veil) { e.preventDefault(); close(); return; }
         const mod = mac ? e.metaKey : e.ctrlKey;
@@ -151,15 +186,13 @@ export function setupShortcuts({ getPlayer, platform, onOpenPalette = null }) {
             onOpenPalette();
             return;
         }
-        if (typingIn(e) || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return;
+        if ((typingIn(e) && !(onSlider(e) && e.key === ' ')) || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return;
         // The full-screen « en cours » handles its own keys first.
         if (e.defaultPrevented || document.querySelector('.mp-npfs.is-on') || document.querySelector('.cmd-palette-veil')) return;
         const p = getPlayer();
         if (e.key === '?') { e.preventDefault(); veil ? close() : open(); return; }
         if (!p) return;
-        const tag = (e.target && e.target.tagName) || '';
-        const interactive = tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A' || (e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button');
-        if (e.key === ' ' && !mod && !interactive) { e.preventDefault(); p.toggle(); return; }
+        if (e.key === ' ' && !mod && !isPressable(e.target)) { e.preventDefault(); if (!e.repeat) p.toggle(); return; }
         if (!mod) {
             if (handleYoutubeSeekKey(p, e.key, { shiftKey: e.shiftKey, memory: volumeMemory })) {
                 e.preventDefault();

@@ -106,6 +106,10 @@ html.k-sheet:not(#_) :is(.desk-avatar__dot, .nav-avatar__dot) { width: 34px; hei
 html.k-sheet:not(#_) .k-winbar { height: 8px; z-index: 34; }
 html.k-sheet:not(#_) .k-winbtns { position: fixed; top: 8px; right: 14px; height: 52px; gap: 0; align-items: center; }
 html.k-sheet:not(#_) .k-winbar:not(.k-winbar--mac) .k-winbtn { width: 30px; height: 24px; border-radius: 8px; }
+/* The cross under the pointer: the same red glass in Musique and in Vidéo. */
+html.k-sheet:not(#_) .k-winbar:not(.k-winbar--mac) .k-winbtn--close:is(:hover, :focus-visible) { background: rgba(255, 93, 108, .16); color: #ff8a95; }
+html.k-sheet:not(#_) .k-winbar:not(.k-winbar--mac) .k-winbtn--close:active { background: rgba(255, 93, 108, .24); color: #ff8a95; }
+html.k-sheet[data-theme="light"]:not(#_) .k-winbar:not(.k-winbar--mac) .k-winbtn--close:is(:hover, :focus-visible, :active) { color: #e5484d; }
 
 /* ── « Fichiers locaux », the same plan in both modes: the files in a card, the tools under it ────────────── */
 .local-list { overflow: hidden; border-radius: 16px; background: rgba(var(--ks-ink), .03); box-shadow: inset 0 0 0 1px var(--ks-line); }

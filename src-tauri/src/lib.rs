@@ -64,6 +64,9 @@ mod mac_now_playing;
 #[cfg(target_os = "macos")]
 mod macos;
 mod media_scope;
+// The addresses as the app's logs show them.
+#[cfg(desktop)]
+mod log_text;
 mod offline;
 mod packaging;
 mod secret_store;
@@ -442,6 +445,11 @@ pub fn run() {
             }
             #[cfg(feature = "kaona-test")]
             test_hook::start(app.handle());
+            // The logs of an earlier version, their addresses cut (log_text.rs).
+            #[cfg(desktop)]
+            if let Ok(dir) = app.path().app_log_dir() {
+                log_text::shorten_files(&dir);
+            }
             // The native audio engine's state; its thread starts on the first command.
             #[cfg(any(windows, target_os = "macos"))]
             app.manage(engine::Engine::new());

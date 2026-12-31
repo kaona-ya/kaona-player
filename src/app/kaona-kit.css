@@ -51,6 +51,12 @@
     --kvol-fill: var(--k-fg, #f5f5f7);
     --kvol-rail: rgba(255, 255, 255, 0.2);
 }
+/* The playing bar: a smaller knob, and a wider volume (the seek bar gives the room). The same width
+   from 1241 px with the ribbon (look-uppwind.css). */
+.kaona__bar .km-vol .kvol__knob { left: -4.5px; width: 9px; height: 9px; margin-top: -4.5px; }
+@media (min-width: 1600px) {
+    .kaona__bar .mu-vol.km-vol-on { flex: 0 0 auto; width: 143px; }
+}
 
 /* s2·m1, s10·m1: the count of songs added « À suivre », on the bar's queue button. */
 .mu-bar [data-mu="queue"] { position: relative; }

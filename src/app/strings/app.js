@@ -694,7 +694,7 @@ export default {
     'discover2.disliked': ["Écarté", "Set aside"],
     'discover2.spent': ["Titres déjà montrés : {shown}", "Songs shown so far: {shown}"],
     'discover2.paused': ["La recherche {service} est en pause jusqu’à {time}.", "{service} search is paused until {time}."],
-    'discover2.noNeighbours': ["Pas encore de voisins : relie ListenBrainz ou Last.fm pour voir ce qu'écoutent les gens qui ont tes goûts.", "No neighbours yet: link ListenBrainz or Last.fm to see what people with your taste play."],
+    'discover2.noNeighbours': ["Pas encore de voisins : relie ListenBrainz pour voir ce qu'écoutent les gens qui ont tes goûts.", "No neighbours yet: link ListenBrainz to see what people with your taste play."],
     'discover2.neighboursSetup': ["Relier ListenBrainz", "Link ListenBrainz"],
     'reco.lanes.title': ['Choisir la suite', 'Choose what comes next'],
     'reco.lanes.pending': ['Les autres suites arrivent…', 'The other lists are on their way…'],

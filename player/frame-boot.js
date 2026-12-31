@@ -33,6 +33,13 @@
     }
     // </tauri-alias>
 
+    // <phone-settings> The same lines as phoneSettings in shell-lib.js: check-player.mjs compares them.
+    function phoneSettings(ua, touch, mouse) {
+        if (mouse || /GoogleTV|Android TV|AFT|BRAVIA|sdk_google_atv|Leanback/i.test(ua)) return false;
+        return /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && touch > 1);
+    }
+    // </phone-settings>
+
     var mode = location.pathname.startsWith('/video/') ? 'video' : 'music';
     var boot = { mode: mode, tauri: false };
     var up = null;
@@ -124,6 +131,10 @@
     var desk = false;
     try { desk = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { desk = false; }
     if (docEl && desk) docEl.dataset.kpDesk = '1';
+    // A phone or a tablet: Réglages carries its own title and tabs, in the page too (player/phone-set.css).
+    var phone = false;
+    try { phone = phoneSettings(String(navigator.userAgent || ''), navigator.maxTouchPoints || 0, desk) && !(window.KaonaTv && typeof window.KaonaTv.isTv === 'function' && window.KaonaTv.isTv()); } catch (e) { phone = false; }
+    if (docEl && phone) docEl.dataset.kpPhone = '1';
 
     // Fallback if a WebKit frame lacked its own script message handler: stamp mode and forward to top.
     try {
@@ -234,8 +245,8 @@
             'html[data-frame-hidden="1"] *, html[data-frame-hidden="1"] *::before, html[data-frame-hidden="1"] *::after { animation-play-state: paused !important; transition: none !important; }',
             '[data-kp-hidden="1"] { display: none !important; }',
             // The phone: the shell's bar of rubrics takes the top, the frame's own title goes.
-            'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona__main { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 56px) !important; }',
-            'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .page > .page__head { display: none !important; }',
+            'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]):not([data-kp-phone="1"]) .kaona__main { padding-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 56px) !important; }',
+            'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]):not([data-kp-phone="1"]) .page > .page__head { display: none !important; }',
             // A tablet: that row stands over Kaona Video's own bar, which goes meanwhile (it ends lower than the row).
             'html[data-in-player="1"][data-settings-open="1"]:not([data-kp-desk="1"]) .kaona[data-nav="barre"] > .kaona__side { visibility: hidden; }',
             // Video's settings at full width (Lucas, 25 Nov., as Music's settings-layout.css): the friends' films
@@ -387,7 +398,8 @@
         var dedupeVideoSettings = function () {
             var on = isVidSettings();
             if (docEl) docEl.dataset.settingsOpen = on ? '1' : '0';
-            if (!on || !document.body) return;
+            // A phone's page is laid without them (video/src/app/phone-settings.js).
+            if (!on || !document.body || phone) return;
 
             var panels = document.querySelectorAll('.card-panel');
             for (var i = 0; i < panels.length; i++) {
@@ -492,7 +504,8 @@
     //      title, in the page itself (the shell keeps its bar for the phone);
     //    - Kaona Video's bar (« barre »): « Recherche » a tab right of « Accueil », as in Music, instead of
     //      the magnifier at the right. Kaona Video's own button does the work.
-    if (desk) {
+    //    A phone or a tablet: the same row in the page, as tabs that stay at the top once scrolled to.
+    if (desk || phone) {
         var shellStrings = function () {
             try { return up && up.kaonaPlayer && typeof up.kaonaPlayer.strings === 'function' ? up.kaonaPlayer.strings() : null; } catch (e) { return null; }
         };
@@ -536,6 +549,48 @@
             }
             slideRubric(row.querySelector('.kp-set-rubrics'), false);
         };
+        // A phone: the tabs' place in the page. Scrolled past it, they stay at the top, under the system's bar.
+        var scroller = function (row) { return row ? row.closest('.kaona__main') : null; };
+        var tabsPlace = function (row, main) {
+            var above = row.previousElementSibling;
+            var pinned = parseFloat(getComputedStyle(row).top) || 0;
+            return above ? Math.max(0, above.offsetTop + above.offsetHeight - pinned) : 0;
+        };
+        var pinTabs = function (row) {
+            var main = scroller(row);
+            if (!main) return;
+            var top = main.scrollTop;
+            row.classList.toggle('is-stuck', top > tabsPlace(row, main));
+            var cap = row.parentNode.querySelector('.kp-set-cap');
+            if (cap) cap.classList.toggle('is-over', top > 6);
+        };
+        // From one tab to the next, in the same frame or the other: the title as it was, the new cards from their first.
+        var leaveAt = function (row) {
+            var main = scroller(row);
+            try { if (main) up.__kpSetTop = { top: main.scrollTop, at: Date.now() }; } catch (e) { /* the shell is going */ }
+        };
+        var arriveAt = function (row) {
+            var main = scroller(row);
+            var kept = null;
+            try { kept = up.__kpSetTop; } catch (e) { kept = null; }
+            if (!main || !kept || Date.now() - kept.at > 8000) return;
+            // Once: a page drawn again later stays where the finger left it.
+            up.__kpSetTop = null;
+            main.scrollTop = Math.min(kept.top, Math.ceil(tabsPlace(row, main)) + 1);
+            pinTabs(row);
+        };
+        var watchTabs = function (row) {
+            var main = scroller(row);
+            if (!main) return;
+            if (!main.__kpPinned) {
+                main.__kpPinned = true;
+                main.addEventListener('scroll', function () {
+                    var now = document.querySelector('.kp-set-head--phone');
+                    if (now) pinTabs(now);
+                }, { passive: true });
+            }
+            pinTabs(row);
+        };
         var settingsHead = function (rubric) {
             var s = shellStrings() || {};
             var row = document.createElement('div');
@@ -544,6 +599,7 @@
             row.dataset.lang = shellLang();
             // The sheet: its own row (the page ends with « Signaler un bug », settings-sheet.js).
             var sheet = document.documentElement.classList.contains('k-sheet');
+            if (phone) { sheet = true; row.classList.add('kp-set-head--phone'); }
             if (sheet) row.classList.add('kp-set-head--sheet');
             var group = document.createElement('div');
             group.className = 'kp-set-rubrics';
@@ -564,6 +620,7 @@
                     if (r === settingsRubric() && here) return;
                     // At once, while the other rubric is drawn (in the other frame, hidden till then: shell.js).
                     if (!laid) markRubric(row, r);
+                    if (phone) leaveAt(row);
                     try { if (up && up.kaonaPlayer && typeof up.kaonaPlayer.openSettings === 'function') up.kaonaPlayer.openSettings(r); } catch (e) { /* ignore */ }
                 });
                 group.appendChild(b);
@@ -609,6 +666,8 @@
         var placeSettingsHead = function () {
             var rubric = settingsRubric();
             var rows = document.querySelectorAll('.kp-set-head');
+            // Before its title is looked for: a phone's is drawn by phone-set.css, under this mark.
+            if (phone && rubric) docEl.dataset.kpSet = '1';
             var title = rubric ? visibleTitle() : null;
             var anchor = title ? (title.closest('.page__head') || title) : null;
             var lang = shellLang();
@@ -620,13 +679,28 @@
                     if (page) {
                         markRubric(rows[i], rubric);
                         rows[i].dataset.rubric = page.dataset.rubric || rubric;
+                        if (phone && rows[i].dataset.rubric === rubric && up.kaonaPlayer && up.kaonaPlayer.mode === mode) arriveAt(rows[i]);
                         anchor = null;
                         continue;
                     }
                 }
                 rows[i].remove();
             }
-            if (anchor) anchor.insertAdjacentElement('afterend', settingsHead(rubric));
+            if (anchor) {
+                var made = settingsHead(rubric);
+                anchor.insertAdjacentElement('afterend', made);
+                if (phone) {
+                    if (!anchor.parentNode.querySelector('.kp-set-cap')) {
+                        var cap = document.createElement('div');
+                        cap.className = 'kp-set-cap';
+                        cap.setAttribute('aria-hidden', 'true');
+                        anchor.insertAdjacentElement('beforebegin', cap);
+                    }
+                    watchTabs(made);
+                    slideRubric(made.querySelector('.kp-set-rubrics'), true);
+                }
+            }
+            if (phone && !rubric) delete docEl.dataset.kpSet;
             retitleVideoSettings(title);
         };
         var placeVideoSearchTab = function () {
@@ -730,20 +804,20 @@
                 } catch (e) { /* idem */ }
             }, true);
         }
-        if (mode === 'video') window.addEventListener('storage', function (e) { if (!e.key || e.key === 'kaona:profileAvatar') { try { paintVideoAvatar(); } catch (err) { /* ignore */ } } });
+        if (desk && mode === 'video') window.addEventListener('storage', function (e) { if (!e.key || e.key === 'kaona:profileAvatar') { try { paintVideoAvatar(); } catch (err) { /* ignore */ } } });
         var deskTimer = null;
         var deskPass = function () {
             deskTimer = null;
-            try { placeVideoSearchTab(); } catch (e) { /* the app's page changed under us */ }
+            if (desk) try { placeVideoSearchTab(); } catch (e) { /* the app's page changed under us */ }
             try { placeSettingsHead(); } catch (e) { /* idem */ }
-            try { lightenVideoBrand(); } catch (e) { /* idem */ }
-            try { paintVideoAvatar(); } catch (e) { /* idem */ }
+            if (desk) try { lightenVideoBrand(); } catch (e) { /* idem */ }
+            if (desk) try { paintVideoAvatar(); } catch (e) { /* idem */ }
         };
         // No browser menu on a right click in Music (Lucas, 13 Nov.: « à aucun moment on devrait avoir
         // Print and Save as »): last of all, on the window, once the app's own menus (a song, a card)
         // and its double right click have had the click; a field and a selected text keep Copier,
         // Coller. Kaona Video has its own menus already (its setupContextMenu).
-        if (mode === 'music') {
+        if (desk && mode === 'music') {
             window.addEventListener('contextmenu', function (e) {
                 if (e.defaultPrevented) return;
                 var t = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
@@ -759,10 +833,13 @@
         window.addEventListener('kaona:shell-lang', deskSoon);
         // The rubric clicked shows at once (settingsHead); once the shell has shown or hidden this frame, the
         // row says this frame's rubric again (seen in the bench: « Vidéo » still lit back in « Général »).
-        window.addEventListener('kaona:mode', function () {
+        window.addEventListener('kaona:mode', function (ev) {
             var rows = document.querySelectorAll('.kp-set-head');
             var now = settingsRubric();
-            for (var i = 0; i < rows.length; i++) markRubric(rows[i], (rows[i].closest('.page--sheet') && now) || rows[i].dataset.rubric);
+            for (var i = 0; i < rows.length; i++) {
+                markRubric(rows[i], (rows[i].closest('.page--sheet') && now) || rows[i].dataset.rubric);
+                if (phone && ev && ev.detail && ev.detail.visible && !ev.detail.early) arriveAt(rows[i]);
+            }
         });
         var startDesk = function () {
             deskPass();
@@ -771,7 +848,7 @@
                     try {
                         retitleVideoSettings();
                         // Réglages drawn again without its rubrics: they are back before the screen shows it.
-                        if (settingsRubric() && !document.querySelector('.kp-set-head')) placeSettingsHead();
+                        if (settingsRubric() ? !document.querySelector('.kp-set-head') : phone && docEl.dataset.kpSet === '1') placeSettingsHead();
                     } catch (e) { /* the page changed under us */ }
                     deskSoon();
                 }).observe(document.body, { childList: true, subtree: true });

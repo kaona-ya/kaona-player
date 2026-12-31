@@ -13,7 +13,7 @@ import { t as tr, onLangChange } from './i18n.js';
 import { spotifyLinkText } from './spotify-brand.js';
 import { playsOffline, nextOnDevice } from './offline-next.js';
 
-export function createFallback({ library, toast, getPlayer, chooseFor = null, openUrl = null, radioOf = null, cutWaits = [1500, 6000] }) {
+export function createFallback({ library, toast, getPlayer, chooseFor = null, openUrl = null, radioOf = null, cutWaits = [1500, 6000], skipMs = 400 }) {
     let wantPlay = false;          // the last play/pause intent the player reported
     const busy = new Set();        // ids being resolved
     const attempts = new Map();    // id -> [timestamps], against loops
@@ -25,6 +25,7 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null, op
     // songs that play nowhere stops it (MAX_SKIPS in a minute), and the network gone (offline) at once,
     // as before: each song would ask its source again.
     const MAX_SKIPS = 15;
+    let skipTimer = 0;
     const offlineNow = () => !!library.offlineNow || (typeof navigator !== 'undefined' && navigator.onLine === false);
     function mayskip() {
         const now = Date.now();
@@ -250,6 +251,11 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null, op
         }
         busy.add(id);
         try {
+            // Spotify is starting: its song waits for it a moment rather than leave for another source.
+            if (!via && data.reason === 'no-source' && typeof library.spotifySoon === 'function' && await library.spotifySoon(id)) {
+                if (p.state().track === id) { if (h && h.paused) h.go = () => restart(id); else restart(id); }
+                return;
+            }
             let alt = null;
             let err = null;
             try { alt = await library.resolveFallback(id); } catch (e) { err = e; }
@@ -288,20 +294,29 @@ export function createFallback({ library, toast, getPlayer, chooseFor = null, op
         const q = p.queue();
         const upcoming = (q.queue && q.queue[0]) || (q.next && q.next[0]);
         if (!wanted || !upcoming || upcoming === id) return;
-        if (mayskip()) p.next();
-        else { p.pause(); toast(tr('fallback.stoppedSeveral'), 6000); }
+        if (mayskip()) {
+            // One or two at once; a string of them, at a pace the eye can follow, and « Pause » stops it.
+            if (skips.length <= 2) { p.next(); return; }
+            clearTimeout(skipTimer);
+            skipTimer = setTimeout(() => {
+                const now = typeof p.state === 'function' ? p.state() : null;
+                if (now && now.track && now.track !== id) return;
+                p.next();
+            }, skipMs);
+        } else { p.pause(); toast(tr('fallback.stoppedSeveral'), 6000); }
     }
 
     function onEvent(type, data) {
         if (type === 'play') { wantPlay = true; if (data) passOffline(data.trackId); }
-        else if (type === 'pause') wantPlay = false;
+        else if (type === 'pause') { wantPlay = false; clearTimeout(skipTimer); }
         else if (type === 'error') onError(data).catch((e) => console.warn('[fallback]', e));
     }
 
     // Said once per track and alternative, when it starts to play.
     function onState(st) {
         // A song that plays: the string of skipped ones is over.
-        if (st && st.playing && !st.loading && (Number(st.time) || 0) >= 2) { skips = []; if (!library.offlineNow) offlineSaid = false; }
+        // (A song without a source keeps the time of the one before it: it does not count.)
+        if (st && st.playing && !st.loading && !st.unavailable && (Number(st.time) || 0) >= 2) { skips = []; if (!library.offlineNow) offlineSaid = false; }
         const via = st && st.trackData && st.trackData.via;
         if (!via || !st.playing) return;
         const key = `${st.track}|${via.id}`;

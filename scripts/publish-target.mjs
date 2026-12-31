@@ -151,6 +151,38 @@ export function publishTarget({ app = 'root', env = process.env, readFile = read
     return { app: key, putBase: adminBase || readBase, readBase, token, via: adminBase ? 'admin' : 'public' };
 }
 
+/**
+ * The addresses an Android app must accept its updates from: the one it asks (KAONA_API) and the one the answers give
+ * the files (KAONA_UPDATE_FILES_URL, the same one written twice when the server has a single name). As the app takes
+ * them (UpdateAddress.kt, apk_host.rs): https and a host, without a port or a path.
+ */
+export function updateBases(env = process.env) {
+    if (!trimBase(env.KAONA_API)) throw new Error('KAONA_API absent : l’adresse publique de kaona-api (https://…)');
+    if (!trimBase(env.KAONA_UPDATE_FILES_URL)) throw new Error('KAONA_UPDATE_FILES_URL absent : l’adresse que les réponses de kaona-api donnent aux fichiers de mise à jour (voir .env.example)');
+    return [...new Set(['KAONA_API', 'KAONA_UPDATE_FILES_URL'].map((name) => {
+        const base = checkBaseUrl(env[name], name);
+        if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(base)) throw new Error(`${name} : l’appli Android n’accepte qu’une adresse https://hôte, sans port ni chemin (« ${base} »)`);
+        return base;
+    }))];
+}
+
+/**
+ * Before a release: the file now online on a channel (`asks`: « android/aarch64 », « video/android/universal ») is at
+ * one of `bases`, so the version about to go out would accept the next one. '' when it is, or when nothing is online yet.
+ */
+export async function onlineFileProblem(readBase, asks, bases, { fetchImpl = fetch } = {}) {
+    let url = '';
+    try {
+        const res = await fetchImpl(`${readBase}/v1/updates/${asks}/0.0.0`);
+        if (res.status === 204) return '';
+        if (res.status !== 200) return `${readBase} ne dit pas où sont les fichiers en ligne (HTTP ${res.status})`;
+        url = String((await res.json()).url || '');
+    } catch (e) {
+        return `${readBase} ne dit pas où sont les fichiers en ligne (${(e && e.message) || e})`;
+    }
+    return bases.some((b) => url.startsWith(`${b}/v1/updates/`)) ? '' : `cette version refuserait les fichiers en ligne (${url || 'sans adresse'}) : vérifier KAONA_UPDATE_FILES_URL, puis reconstruire`;
+}
+
 /** One line for the console: where the uploads go (never the token). */
 export function describeTarget(t) {
     return t.via === 'admin'

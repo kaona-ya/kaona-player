@@ -51,9 +51,9 @@ for (const [me, access] of [[{ isAdmin: true, adminAccess: true }, true], [{ isA
 
 // Chaque refus : la phrase de l'appli, puis la connexion par e-mail et la même demande, une fois.
 const texts = {
-    code_scope: 'Cet appareil a été connecté avec un code : pour cela, connectez-vous par e-mail.',
-    media_scope: 'Cet appareil est connecté par votre serveur Jellyfin : pour cela, connectez-vous par e-mail.',
-    app_scope: 'La connexion de cet appareil est limitée à une appli : pour cela, connectez-vous par e-mail.',
+    code_scope: 'Cet appareil a été connecté avec un code : pour cela, connecte-toi par e-mail.',
+    media_scope: 'Cet appareil est connecté par ton serveur Jellyfin : pour cela, connecte-toi par e-mail.',
+    app_scope: 'La connexion de cet appareil est limitée à une appli : pour cela, connecte-toi par e-mail.',
 };
 const actions = {
     'POST /v1/messages/max': (k) => k.sendMessage('max', { text: 'salut' }),

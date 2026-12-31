@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { createSpotify } from '../src/sources/spotify.js';
+import { createAudioBus } from '../src/app/audio-bus.js';
 import { createSpotifyEngine } from '../src/app/spotify-engine.js';
 
 const until = async (test, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await new Promise((r) => setTimeout(r, 15)); } return false; };
@@ -111,6 +112,69 @@ export async function spotifyEngineTests(test) {
         engine.stop();
     });
 
+    await test('spotify « Restriction violated »: the device is made active and the song asked for again, then from its album; another refusal is not insisted on, and Spotify’s words go to the journal', async () => {
+        const warned = [];
+        const warn = console.warn;
+        console.warn = (...a) => warned.push(a.join(' '));
+        // `refuses(body, sp)` says which commands Spotify turns down, `said` with what words.
+        const run = async (refuses, said, songs = ['a'], listed = {}) => {
+            const sp = fakeSpotify();
+            const bodies = [];
+            sp.active = false;
+            const fetchImpl = async (url, init = {}) => {
+                const path = new URL(url).pathname;
+                const body = init.body ? JSON.parse(init.body) : null;
+                if (path === '/v1/me/player' && init.method === 'PUT') { bodies.push(body); sp.active = true; return { ok: true, status: 204, text: async () => '' }; }
+                if (path.startsWith('/v1/tracks/')) return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'a', album: { id: 'alb' }, ...listed }) };
+                if (path === '/v1/me/player/play') {
+                    bodies.push(body);
+                    if (refuses(body, sp)) return { ok: false, status: 403, text: async () => (typeof said === 'string' ? said : JSON.stringify({ error: said })) };
+                }
+                return sp.fetchImpl(url, init);
+            };
+            const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl });
+            const fails = [];
+            const library = { spotifyServer: { id: 'sp' }, clientOf: () => client, setSpotifyPlayable: () => {} };
+            const engine = createSpotifyEngine({ library, kaona: { isSignedIn: () => true, spotifyStatus: async () => ({ linked: true, canPlay: true, canStream: false }) }, platform: { kind: 'tauri', mobile: false }, onFail: (e) => fails.push(e), pollMs: 40, tickMs: 10, transferMs: 5 });
+            const player = fakePlayer();
+            engine.setAudio(player.audio);
+            engine.attach(player);
+            await engine.start();
+            for (const id of songs) {
+                const n = bodies.length;
+                player.set({ track: id, trackData: { spotify: { id, uri: 'spotify:track:' + id } }, playing: true });
+                await until(() => bodies.length > n);
+                await new Promise((r) => setTimeout(r, 120));
+            }
+            engine.stop();
+            return { bodies, fails };
+        };
+        const restricted = { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' };
+        try {
+            const woken = await run((b, sp) => !sp.active, restricted, ['a', 'b']);
+            assert.deepEqual(woken.bodies.map((b) => (b.uris ? b.uris[0] : b.device_ids ? 'transfer ' + b.play : 'album')), ['spotify:track:a', 'transfer false', 'spotify:track:a', 'spotify:track:b'], 'once active, the next song starts directly');
+            assert.equal(woken.fails.length, 0);
+            const album = await run((b) => !!b.uris, restricted, ['a', 'b']);
+            assert.deepEqual(album.bodies.filter((b) => b.context_uri).map((b) => [b.context_uri, b.offset.uri]), [['spotify:album:alb', 'spotify:track:a'], ['spotify:album:alb', 'spotify:track:b']]);
+            assert.equal(album.bodies.filter((b) => b.uris).length, 2, 'the album first for the second song');
+            const never = await run(() => true, restricted);
+            assert.equal(never.fails.length, 1, 'said once to the fallback');
+            assert.equal(never.bodies.length, 4);
+            assert.equal(never.fails[0].message, 'Spotify a refusé de lancer ce titre');
+            assert.equal(never.fails[0].whole, true, 'no « Spotify : » before a sentence that names it');
+            const withdrawn = await run(() => true, restricted, ['a'], { is_playable: false });
+            assert.equal(withdrawn.bodies.length, 1, 'a song Spotify no longer plays: asked for once');
+            assert.equal(withdrawn.fails.length, 1);
+            const other = await run(() => true, 'User not registered');
+            assert.equal(other.bodies.length, 1, 'another refusal: not insisted on');
+            assert.equal(other.fails.length, 1);
+        } finally { console.warn = warn; }
+        assert.ok(warned.some((w) => w.includes('Restriction violated UNKNOWN')), 'Spotify’s own words');
+        assert.ok(warned.some((w) => w.includes('User not registered')), 'a plain sentence too');
+        assert.ok(warned.some((w) => w.includes('started (album)')), 'which way worked');
+        assert.ok(warned.some((w) => w.includes('not playable at Spotify')));
+    });
+
     await test('spotify played by Spotify: the right device, the clock follows, pause and next stop it, no device → fallback', async () => {
         const sp = fakeSpotify();
         const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl: sp.fetchImpl });
@@ -189,5 +253,146 @@ export async function spotifyEngineTests(test) {
         assert.equal(off.ready, false);
         assert.equal(playable, null, 'Spotify songs go back to the fallback');
         off.stop();
+    });
+    // Spotify's own player in the app (its SDK): its states come by events, before or after the answer to the request.
+    const sdkRun = async ({ onPlay, onSeek = () => {}, onResume = () => {} }) => {
+        const sp = fakeSpotify();
+        const ev = {};
+        const state = (over = {}) => ev.player_state_changed({ paused: false, loading: false, position: 0, track_window: { current_track: { id: 'a' } }, ...over });
+        const fetchImpl = async (url, init = {}) => {
+            const u = new URL(url);
+            sp.calls.push(`${init.method || 'GET'} ${u.pathname}`);
+            const ok = { ok: true, status: 204, text: async () => '' };
+            if (u.pathname === '/v1/me/player/play') { if (init.body && JSON.parse(init.body).uris) await onPlay(state); else await onResume(state); return ok; }
+            if (u.pathname === '/v1/me/player/seek') { onSeek(Number(u.searchParams.get('position_ms')), state); return ok; }
+            if (u.pathname === '/v1/me/player' && sp.now) return { ok: true, status: 200, text: async () => JSON.stringify(sp.now) };
+            return ok;
+        };
+        const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl });
+        const fails = [];
+        const volumes = [];
+        const relayPlayer = () => ({ addListener: (n, f) => { ev[n] = f; }, async connect() { setTimeout(() => ev.ready({ device_id: 'dev-kaolu' }), 0); return true; }, setVolume: async (v) => { volumes.push(v); }, activateElement() {}, disconnect() {} });
+        const hadDoc = globalThis.document;
+        if (!hadDoc) globalThis.document = { addEventListener() {}, removeEventListener() {} };
+        const engine = createSpotifyEngine({ library: { spotifyServer: { id: 'sp' }, clientOf: () => client, setSpotifyPlayable: () => {} }, kaona: { isSignedIn: () => true, spotifyStatus: async () => ({ linked: true, canPlay: true, canStream: true }) }, platform: { kind: 'tauri', os: 'windows', mobile: false }, onFail: (e) => fails.push(e), tickMs: 10, nudgeMs: 120, settleMs: 80, startMs: 600, relayPlayer, widevine: async () => true });
+        const player = fakePlayer();
+        engine.setAudio(player.audio);
+        engine.attach(player);
+        await engine.start();
+        await until(() => engine.mode === 'sdk');
+        if (!hadDoc) delete globalThis.document;
+        const play = () => { player.audio.paused = false; player.set({ track: 'a', trackData: { spotify: { id: 'a', uri: 'spotify:track:a' } }, playing: true }); };
+        const started = async () => await until(() => engine.starting, 300) && until(() => !engine.starting && !player.audio.paused, 500);
+        return { started, sp, ev, state, engine, player, fails, volumes, play, count: (c) => sp.calls.filter((x) => x === c).length };
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    await test('spotify in the app: « playing » said before the answer to the request is kept', async () => {
+        const r = await sdkRun({ onPlay: async (state) => { await wait(40); state(); await wait(40); } });
+        r.play();
+        assert.ok(await until(() => r.player.audio.paused, 200), 'the clock waits');
+        await wait(100); // before the look at a silent song (nudgeMs)
+        assert.equal(r.player.audio.paused, false, 'and goes at once');
+        assert.equal(r.engine.starting, false);
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: a volume that keeps moving goes to Spotify as it moves, not once it stops', async () => {
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(state, 50); } });
+        r.play();
+        assert.ok(await r.started());
+        r.volumes.length = 0;
+        for (let i = 0; i <= 20; i++) { r.player.audio.volume = i / 20; r.player.audio.fire('volumechange'); await wait(30); }
+        assert.ok(r.volumes.length >= 3, `sent on the way: ${r.volumes.length}`);
+        assert.ok(await until(() => r.volumes.at(-1) === 1, 300), 'and the last level last');
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: with a fade of 8 s set, a song is not silent at its start', async () => {
+        // Spotify takes longer to answer than a level waits before it is sent.
+        const r = await sdkRun({ onPlay: async (state) => { await wait(550); state(); } });
+        const { audio } = r.player;
+        audio.duration = 200;
+        // As a browser does: the event comes with every new level.
+        let level = 0.8;
+        Object.defineProperty(audio, 'volume', { get: () => level, set: (v) => { if (v !== level) { level = v; audio.fire('volumechange'); } } });
+        const bus = createAudioBus({ storage: { getItem: () => '0.8', setItem() {} } });
+        r.player._audio = audio;
+        bus.attach(r.player);
+        bus.configure({ normalize: false, fade: 8 });
+        r.play();
+        audio.fire('loadstart');
+        await wait(20);
+        assert.ok(await until(() => !r.engine.starting && !audio.paused, 2000));
+        audio.fire('play');
+        // Longer than the wait before a level is sent.
+        for (let i = 0; i < 12; i++) { await wait(50); audio.currentTime += 0.05; audio.fire('timeupdate'); }
+        assert.ok(r.volumes.every((v) => v > 0.75), `levels sent: ${r.volumes.join(', ')}`);
+        audio.paused = true; audio.fire('pause');
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: the clock waits while Spotify still loads the song', async () => {
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(() => state({ loading: true }), 10); } });
+        r.play();
+        await wait(70);
+        assert.equal(r.player.audio.paused, true, 'loading: no sound yet, the bar does not move');
+        r.state();
+        assert.ok(await until(() => !r.player.audio.paused, 200));
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: a pause of an instant while a song starts neither pauses Kaolu nor asks again; a real one does pause', async () => {
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(state, 50); } });
+        let paused = 0;
+        const pause = r.player.pause.bind(r.player);
+        r.player.pause = () => { paused++; pause(); };
+        r.play();
+        assert.ok(await r.started());
+        r.state({ paused: true });
+        r.player.set({});
+        await wait(30);
+        r.state();
+        await wait(120);
+        assert.equal(paused, 0);
+        assert.equal(r.count('PUT /v1/me/player/play'), 1, 'asked for once');
+        r.state({ paused: true });
+        assert.ok(await until(() => paused === 1, 400), 'paused for good at Spotify: Kaolu pauses too');
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: resumed long after its start, a song is given its time again, not taken from Spotify', async () => {
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(state, 50); }, onResume: async (state) => { setTimeout(state, 100); } });
+        r.play();
+        assert.ok(await r.started());
+        r.player.audio.paused = true;
+        r.player.set({ playing: false });
+        r.state({ paused: true });
+        await wait(650);
+        r.player.audio.paused = false;
+        r.player.set({ playing: true });
+        await wait(250);
+        assert.equal(r.fails.length, 0);
+        assert.equal(r.player.audio.paused, false);
+        r.engine.stop();
+    });
+
+    await test('spotify in the app: a song that stays silent is looked at and woken up by itself; a bar moved meanwhile is sent once it plays', async () => {
+        const seeks = [];
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(() => state({ paused: true }), 5); }, onResume: async (state) => { setTimeout(state, 5); }, onSeek: (ms) => seeks.push(ms) });
+        r.play();
+        await wait(40);
+        r.player.audio.currentTime = 60; r.player.audio.fire('seeking');
+        await wait(20);
+        assert.deepEqual(seeks, [], 'nothing to move yet');
+        assert.ok(await until(() => !r.player.audio.paused, 500), 'woken up');
+        assert.ok(await until(() => seeks.length === 1, 200));
+        assert.equal(seeks[0], 60000);
+        // No event at all: Spotify is asked what it plays.
+        const q = await sdkRun({ onPlay: async () => {} });
+        q.sp.now = { is_playing: true, progress_ms: 0, item: { id: 'a' }, device: { id: 'dev-kaolu', name: 'x' } };
+        q.play();
+        assert.ok(await until(() => !q.player.audio.paused && q.count('GET /v1/me/player') === 1, 500));
+        r.engine.stop(); q.engine.stop();
     });
 }

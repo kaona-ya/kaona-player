@@ -99,7 +99,7 @@ class KaonaPlugin(private val activity: Activity) : Plugin(activity) {
         activity.runOnUiThread { KaonaRecents.set(activity, items) }
       }
       // A line of the page's journal (ios-bridge.js log): adb logcat -s Kaona.
-      "log" -> android.util.Log.i("Kaona", args.optString("text", ""))
+      "log" -> android.util.Log.i("Kaona", LogText.short(args.optString("text", "")))
     }
     invoke.resolve()
   }

@@ -147,7 +147,7 @@ object KaonaDownloads {
       if (!part.renameTo(target)) { part.delete(); return null }
       return target
     } catch (ex: Exception) {
-      android.util.Log.i("Kaona", "hors ligne : $n.$e impossible (${ex.javaClass.simpleName}: ${ex.message})")
+      android.util.Log.i("Kaona", "hors ligne : $n.$e impossible (${ex.javaClass.simpleName}: ${LogText.short(ex.message ?: "")})")
       part.delete()
       return null
     } finally {

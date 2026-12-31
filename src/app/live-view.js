@@ -441,8 +441,10 @@ export function openRadioMenu({ radios, station, at = null, toast = () => {} }) 
     });
 }
 
-export async function viewLive({ radios, toast = () => {} }) {
+/** `first`: what a phone shows above the stations (a promise of an element or null). */
+export async function viewLive({ radios, toast = () => {}, first = null }) {
     await radios.ready;
+    const top = await Promise.resolve(first).catch(() => null);
     const grid = h('div', { class: 'live__groups' });
     const plus = h('button', { type: 'button', class: 'live__plus', title: t('live.addOne'), 'aria-label': t('live.addOne'), onclick: () => openRadioEditor({ radios, toast }) }, icon('plus', { size: 16 }) || '+');
 
@@ -535,6 +537,7 @@ export async function viewLive({ radios, toast = () => {} }) {
     const page = h('div', { class: 'page page--live' },
         h('div', { class: 'page__head' }, h('div', { class: 'live__head' }, h('h1', { class: 'page__title' }, t('live.title')), plus), h('div', { class: 'page__actions' }, h('span', { class: 'live__seglabel' }, t('live.artLabel')), seg, gear)),
         h('p', { class: 'muted live__intro' }, t('live.intro')),
+        top,
         grid);
     // Painted again when a station changes or says what it plays, while the page is on screen.
     const off = radios.onChange(() => { if (!page.isConnected) { off(); clearInterval(tick); return; } paint(); });

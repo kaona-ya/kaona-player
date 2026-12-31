@@ -171,6 +171,8 @@ final class KaonaFond {
         /// qui n'avance plus : le 14 nov., un film annoncé à 35 % (une copie d'une autre voie) puis
         /// reparti de 0 % a été arrêté au bout de 45 s alors qu'il arrivait à 23 Mo/s.
         var shown: Int = 0
+        /// Le pourcentage que son sous-titre dit déjà.
+        var told: Int?
         /// Après un recul : le ‰ réel d'où le téléchargement est reparti, et ce que la barre montrait alors.
         var rebase: (from: Int, at: Int)? = nil
         /// La tâche continuée demandée pour ce film, puis lancée par le système (iOS 26).
@@ -195,6 +197,15 @@ final class KaonaFond {
 
     private func percent(_ permille: Int) -> String {
         "\(max(0, min(100, permille / 10))) %"
+    }
+
+    /// Ce que l'écran montre, dans la langue de l'appli (le journal garde `percent`).
+    private func shownPercent(_ permille: Int) -> String {
+        kaonaText("{n} %", ["n": String(max(0, min(100, permille / 10)))])
+    }
+
+    private func subtitle(_ permille: Int) -> String {
+        kaonaText("Téléchargement hors ligne · {pct}", ["pct": shownPercent(permille)])
     }
 
     // MARK: Au lancement de l'appli
@@ -254,7 +265,7 @@ final class KaonaFond {
         if let line = msg["line"] as? String, !line.isEmpty { log(line) }
         switch kind {
         case "start":
-            start(id, title: title.isEmpty ? "Film" : title, permille: permille)
+            start(id, title: title.isEmpty ? kaonaText("Film") : title, permille: permille)
         case "progress":
             progress(id, permille: permille)
         case "done", "stopped", "failed", "cancelled":
@@ -279,11 +290,15 @@ final class KaonaFond {
         guard var d = downloads[id] else { return }
         d.permille = permille
         d.shown = Self.forward(d.shown, permille: permille, rebase: &d.rebase)
-        downloads[id] = d
         if #available(iOS 26.0, *), let task = d.task as? BGContinuedProcessingTask {
             task.progress.completedUnitCount = Int64(d.shown)
-            task.updateTitle(d.title, subtitle: "Téléchargement hors ligne · \(percent(permille))")
+            // Une fois par pourcentage : le texte se relit à chaque fois dans la langue de l'appli.
+            if d.told != permille / 10 {
+                d.told = permille / 10
+                task.updateTitle(d.title, subtitle: subtitle(permille))
+            }
         }
+        downloads[id] = d
     }
 
     /// Le ‰ à montrer au système pour un ‰ réel : le réel tant qu'il avance ; après un recul (un
@@ -306,7 +321,7 @@ final class KaonaFond {
             if let task = d.task as? BGContinuedProcessingTask {
                 if kind == "done" {
                     task.progress.completedUnitCount = task.progress.totalUnitCount
-                    task.updateTitle(d.title, subtitle: "Prêt à regarder hors ligne")
+                    task.updateTitle(d.title, subtitle: kaonaText("Prêt à regarder hors ligne"))
                 }
                 task.setTaskCompleted(success: kind == "done")
             } else if let identifier = d.identifier {
@@ -348,7 +363,7 @@ final class KaonaFond {
             log("tâche continuée refusée à l’inscription (identifiant absent d’Info.plist ?) : « \(d.title) » attendra le retour de l’appli si elle quitte l’écran")
             return
         }
-        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: d.title, subtitle: "Téléchargement hors ligne · \(percent(d.permille))")
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: d.title, subtitle: subtitle(d.permille))
         // Pas de place tout de suite : en file d'attente plutôt que refusée.
         request.strategy = .queue
         d.identifier = identifier
@@ -429,12 +444,12 @@ final class KaonaFond {
                 guard let top = self.topController() else { return }
                 UserDefaults.standard.set(true, forKey: key)
                 let alert = UIAlertController(
-                    title: "Te prévenir quand le film est prêt ?",
-                    message: "Kaolu Player peut t’envoyer une notification quand le téléchargement est fini, ou s’il s’arrête.",
+                    title: kaonaText("Te prévenir quand le film est prêt ?"),
+                    message: kaonaText("Kaolu Player peut t’envoyer une notification quand le téléchargement est fini, ou s’il s’arrête."),
                     preferredStyle: .alert
                 )
-                alert.addAction(UIAlertAction(title: "Non merci", style: .cancel))
-                alert.addAction(UIAlertAction(title: "Me prévenir", style: .default) { _ in
+                alert.addAction(UIAlertAction(title: kaonaText("Non merci"), style: .cancel))
+                alert.addAction(UIAlertAction(title: kaonaText("Me prévenir"), style: .default) { _ in
                     UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
                         DispatchQueue.main.async { self.log("notifications \(granted ? "acceptées" : "refusées")") }
                     }
@@ -451,14 +466,14 @@ final class KaonaFond {
         let content = UNMutableNotificationContent()
         switch kind {
         case "done":
-            content.title = "Film prêt"
-            content.body = "« \(title) » est téléchargé : il se regarde sans réseau."
+            content.title = kaonaText("Film prêt")
+            content.body = kaonaText("« {titre} » est téléchargé : il se regarde sans réseau.", ["titre": title])
         case "stopped":
-            content.title = "Téléchargement interrompu"
-            content.body = "« \(title) » s’est arrêté à \(percent(permille)). Ouvre Kaolu Player et relance-le : il reprendra où il s’est arrêté."
+            content.title = kaonaText("Téléchargement interrompu")
+            content.body = kaonaText("« {titre} » s’est arrêté à {pct}. Ouvre Kaolu Player et relance-le : il reprendra où il s’est arrêté.", ["pct": shownPercent(permille), "titre": title])
         default:
-            content.title = "Téléchargement arrêté"
-            content.body = "« \(title) » n’a pas pu finir (\(percent(permille))). Relance-le depuis Kaolu Player : il reprendra où il s’est arrêté."
+            content.title = kaonaText("Téléchargement arrêté")
+            content.body = kaonaText("« {titre} » n’a pas pu finir ({pct}). Relance-le depuis Kaolu Player : il reprendra où il s’est arrêté.", ["pct": shownPercent(permille), "titre": title])
         }
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in

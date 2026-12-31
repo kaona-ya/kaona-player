@@ -545,7 +545,7 @@ export async function viewBlend({ library, player, kaona, db, toast, go, trackRo
                         extra: (track) => h('span', { class: 'collab-badge' + (track.blendShared ? ' collab-badge--shared' : ''), title: track.blendContributor || '' },
                             track.blendShared ? '♥ ' + track.blendContributor : '@' + String(track.blendContributor || myHandle).replace(/^@/, '')),
                     }))
-                : h('p', { class: 'muted' }, tr('views.social.blendEmptyHint')));
+                : h('p', { class: 'muted' }, tr('blend.noTracks', { name: friend })));
     }
 
     paint();

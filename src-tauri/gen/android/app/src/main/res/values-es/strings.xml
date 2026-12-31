@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Reproducción</string>
+    <string name="playback_channel_desc">La canción que suena y sus controles</string>
+    <string name="action_prev">Anterior</string>
+    <string name="action_play">Reproducir</string>
+    <string name="action_pause">Pausa</string>
+    <string name="action_next">Siguiente</string>
+    <string name="action_radio">Radio a partir de esta canción</string>
+    <string name="action_like">Añadir a favoritos</string>
+    <string name="action_unlike">Quitar de favoritos</string>
+    <string name="recent_title">Recientes</string>
+    <string name="pinned_title">Fijadas</string>
+    <string name="pinned_empty">Fijadas · fija una playlist en la biblioteca</string>
+    <string name="pinned_desc">Tus playlists fijadas, a un toque</string>
+    <string name="recent_desc">Lo que has escuchado hace poco, a un toque</string>
+    <string name="widget_desc">La canción que suena y sus controles</string>
+    <string name="sc_liked">Favoritos</string>
+    <string name="sc_liked_long">Reproducir Favoritos</string>
+    <string name="sc_resume">Reanudar</string>
+    <string name="sc_resume_long">Reanudar la reproducción</string>
+    <string name="sc_search">Buscar</string>
+    <string name="sc_pin_unsupported">Tu pantalla de inicio no admite accesos directos</string>
+    <string name="auto_recent">Recientes</string>
+    <string name="auto_liked">Favoritos</string>
+    <string name="auto_pinned">Fijadas</string>
+    <string name="auto_playlists">Playlists</string>
+    <string name="auto_artists">Artistas</string>
+    <string name="auto_albums">Álbumes</string>
+    <string name="auto_open_app">Abre Kaolu Player en el teléfono</string>
+    <string name="cast_title">Escuchar en</string>
+    <string name="cast_tv">Chromecast, TV o altavoz (Google Cast)</string>
+    <string name="cast_phone">Este teléfono, Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d canción</item>
+        <item quantity="many">%d canciones</item>
+        <item quantity="other">%d canciones</item>
+    </plurals>
+</resources>

@@ -1,0 +1,6 @@
+/* Why iOS asks for each permission; the same keys in each language (scripts/check-ios-strings.mjs). */
+"NSLocalNetworkUsageDescription" = "Kaolu Player connects to your own music and video servers on your local network.";
+"NSMicrophoneUsageDescription" = "Kaolu Player listens to your voice when you use voice search.";
+"NSSpeechRecognitionUsageDescription" = "Kaolu Player turns your voice into text to search for a song, an album or a film.";
+"NSCameraUsageDescription" = "Kaolu Player scans the QR code shown on your TV or another device to connect it.";
+"NSMotionUsageDescription" = "Kaolu Player reads your running cadence to match the music’s tempo to your stride.";

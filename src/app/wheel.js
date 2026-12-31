@@ -1,6 +1,6 @@
 // A wheel of choices (Réglages: the language, the theme): closed, a button that names the choice; open, its neighbours
 // turn on a dial, by the wheel, a drag, the arrows or the first letters. A click outside keeps what it shows, Escape
-// takes it back.
+// takes it back. `touch`: a phone's, small beside its name, the row's whole width once open.
 
 import { h } from './dom.js';
 
@@ -48,9 +48,9 @@ function dialMarks() {
 let ids = 0;
 /**
  * @param {{ label: string, items: Array<{ art: Node, name: string, note?: string, alt?: string }>, index: number,
- *           onTick?: (n: number) => void, onDone: (n: number, before: number) => void }} o
+ *           touch?: boolean, onTick?: (n: number) => void, onDone: (n: number, before: number) => void }} o
  */
-export function wheel({ label, items, index = 0, onTick = null, onDone }) {
+export function wheel({ label, items, index = 0, touch = false, onTick = null, onDone }) {
     const id = 'kwh' + (ids += 1) + '-';
     const last = items.length - 1;
     const rows = items.map((o, n) => h('div', { class: 'kwh__it', role: 'option', id: id + n }, o.art, h('span', null, o.name), o.note ? h('em', null, o.note) : null));
@@ -58,7 +58,7 @@ export function wheel({ label, items, index = 0, onTick = null, onDone }) {
     const box = h('div', { class: 'kwh', tabindex: '0', role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': label },
         h('div', { class: 'kwh__fade' }, h('div', { class: 'kwh__mid' }, h('div', { class: 'kwh__hl' }), dial, h('div', { role: 'listbox', 'aria-label': label }, ...rows))),
         h('div', { class: 'kwh__mid' }, h('div', { class: 'kwh__arrow' })));
-    const slot = h('div', { class: 'kwh-slot' }, box);
+    const slot = h('div', { class: 'kwh-slot' + (touch ? ' kwh-slot--touch' : '') }, box);
     const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let cur = clamp(index, 0, last);
@@ -100,7 +100,15 @@ export function wheel({ label, items, index = 0, onTick = null, onDone }) {
         pos = target = shown = cur;
         const page = slot.closest('.kaona__main');
         const at = page ? page.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-        box.style.setProperty('--top', openTop(slot.getBoundingClientRect(), at) + 'px');
+        if (touch) {
+            // Between the tabs held at the top and the bars at the bottom, which the page's own padding clears.
+            const tabs = document.querySelector('.kp-set-head');
+            box.style.setProperty('--rw', slot.closest('.kset__row').getBoundingClientRect().width + 'px');
+            box.style.setProperty('--top', openTop(slot.getBoundingClientRect(), {
+                top: Math.max(at.top, tabs ? tabs.getBoundingClientRect().bottom : 0),
+                bottom: at.bottom - (page ? parseFloat(getComputedStyle(page).paddingBottom) || 0 : 0),
+            }) + 'px');
+        } else box.style.setProperty('--top', openTop(slot.getBoundingClientRect(), at) + 'px');
         box.classList.add('is-open', 'is-over');
         box.setAttribute('aria-expanded', 'true');
         document.addEventListener('pointerdown', outside);

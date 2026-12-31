@@ -112,7 +112,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         status.textContent = st.configured && st.paired ? POWER_WORDS[st.power] || '' : '';
         section.dataset.power = st.power || '';
         if (!st.configured) {
-            body.append(el('p', 'tvs__hint', L('Réglez la télé LG du salon une fois : son adresse, son adresse MAC et l’entrée HDMI de la box.')));
+            body.append(el('p', 'tvs__hint', L('Règle la télé LG du salon une fois : son adresse, son adresse MAC et l’entrée HDMI de la box.')));
             const form = settingsForm(st);
             body.append(form);
             defaults().then((d) => {
@@ -124,7 +124,7 @@ export function tvSalonSection({ getKaona, getToken = () => '', toast = () => {}
         }
         if (!st.paired) {
             body.append(
-                el('p', 'tvs__hint', L('La télé allumée, touchez « Appairer » puis acceptez la demande qui s’affiche sur la télé (une seule fois).')),
+                el('p', 'tvs__hint', L('La télé allumée, touche « Appairer » puis accepte la demande qui s’affiche sur la télé (une seule fois).')),
                 button('tvs-btn--wide', 'power', L('Appairer la télé'), act('appairer'))
             );
             return;

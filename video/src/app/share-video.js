@@ -65,7 +65,7 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
     function menu() {
         pop.replaceChildren();
         pop.classList.remove('kvshare-pop--wide');
-        if (!kaona.isSignedIn()) { pop.append(el('p', 'kvshare-note', L('Connectez votre Compte Kaolu pour partager.'))); return; }
+        if (!kaona.isSignedIn()) { pop.append(el('p', 'kvshare-note', L('Connecte ton Compte Kaolu pour partager.'))); return; }
         const copy = item(svg(LINK, 17), 'Copier le lien', async () => {
             copy.disabled = true;
             try { const r = await kaona.shareLink(card); say((await copyText(r.url)) ? 'Lien copié' : r.url); close(); } catch (e) { say(L('Impossible : ') + ((e && e.message) || e)); copy.disabled = false; }
@@ -79,7 +79,7 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
         const head = el('div', 'kvshare-head');
         const back = el('button', 'kvshare-back', '‹'); back.type = 'button'; back.title = L('Retour'); back.addEventListener('click', menu);
         head.append(back, el('b', null, L('Envoyer à un ami')));
-        const field = el('input', 'kvshare-field'); field.type = 'search'; field.placeholder = L('Chercher parmi vos abonnements');
+        const field = el('input', 'kvshare-field'); field.type = 'search'; field.placeholder = L('Chercher parmi tes abonnements');
         const list = el('div', 'kvshare-list');
         const note = el('input', 'kvshare-field'); note.type = 'text'; note.maxLength = 1000; note.placeholder = L('Un petit mot (facultatif)');
         const send = el('button', 'kvshare-send', L('Envoyer')); send.type = 'button'; send.disabled = true;
@@ -93,7 +93,7 @@ export function shareScreenButton({ kaona, card, toast = () => {} }) {
             list.replaceChildren();
             const q = field.value.trim().toLowerCase().replace(/^@/, '');
             const shown = people.filter((p) => !q || String(p.handle).toLowerCase().includes(q) || String(p.name || '').toLowerCase().includes(q));
-            if (!shown.length) { list.append(el('p', 'kvshare-note', people.length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaolu'))); return; }
+            if (!shown.length) { list.append(el('p', 'kvshare-note', people.length ? L('Personne de ce nom') : L('Tu ne suis encore personne sur Kaolu'))); return; }
             for (const p of shown) {
                 const b = el('button', 'kvshare-person' + (chosen && chosen.handle === p.handle ? ' is-on' : ''));
                 b.type = 'button';

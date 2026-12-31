@@ -151,7 +151,7 @@ export async function createTauriPlatform() {
             // iPhone (Kaolu Player) : le sélecteur de dossiers du système, et un signet gardé par l'appli.
             if (folderChannel) {
                 const r = await folderChannel('folders-pick', {});
-                if (r && r.error) throw new Error('iOS n’a pas donné accès à ce dossier. Réessayez, ou choisissez-en un autre.');
+                if (r && r.error) throw new Error('iOS n’a pas donné accès à ce dossier. Réessaie, ou choisis-en un autre.');
                 if (!r || !r.picked || !r.picked.path) return null;
                 // Dans un dossier déjà choisi, ou autour : les mêmes vidéos deux fois.
                 if (r.nested) {
@@ -310,8 +310,8 @@ export async function createTauriPlatform() {
         appVersion: () => getVersion(),
 
         // Les mises à jour de l'appli de bureau (src-tauri/src/update.rs, src/app/updates.js) ;
-        // les téléphones passent par leurs magasins.
-        canUpdate: !isMobile,
+        // les téléphones et le paquet du Microsoft Store passent par leurs magasins.
+        canUpdate: !isMobile && info.distribution !== 'msix',
         checkUpdate: () => invoke('update_check'),
         installUpdate: () => invoke('update_install'),
         onUpdateProgress: (fn) => listen('update:progress', (e) => fn(e.payload || {})),

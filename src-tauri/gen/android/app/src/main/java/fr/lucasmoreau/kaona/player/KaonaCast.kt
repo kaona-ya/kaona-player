@@ -136,8 +136,8 @@ object KaonaCast {
       return
     }
     MaterialAlertDialogBuilder(activity)
-      .setTitle("Écouter sur")
-      .setItems(arrayOf("Chromecast, TV ou enceinte (Google Cast)", "Ce téléphone, Bluetooth…")) { _, which ->
+      .setTitle(R.string.cast_title)
+      .setItems(arrayOf(activity.getString(R.string.cast_tv), activity.getString(R.string.cast_phone))) { _, which ->
         if (which == 0) {
           val selector = cast.mergedSelector ?: return@setItems
           MediaRouteChooserDialog(activity).apply { routeSelector = selector }.show()

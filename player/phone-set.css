@@ -1,0 +1,359 @@
+/* Réglages on a phone, inside Kaolu Player: the same page in Music and in Video (phone-set.js), its title and its tabs
+   (frame-boot.js), then cards on one column. html[data-kp-phone]: a phone or a tablet; html[data-kp-set]: Réglages is
+   shown. `:not(#_)` only weighs: these rules come over each app's own, whatever its look. */
+html[data-kp-phone] {
+    --ks-ink: 255, 255, 255;
+    --ks-fg: var(--k-fg, #f3f4f8);
+    --ks-muted: color-mix(in srgb, var(--ks-fg) 74%, transparent);
+    --ks-dim: color-mix(in srgb, var(--ks-fg) 58%, transparent);
+    --ks-line: rgba(var(--ks-ink), .075);
+    --ks-acc: var(--k-accent-ink, var(--k-accent, #c4a8ff));
+    --ks-menu: rgba(36, 34, 48, .66);
+    --ks-bar: rgba(13, 12, 23, .66);
+    --ks-sheet: rgba(34, 32, 47, .74);
+    --ks-glass: rgba(var(--ks-ink), .075);
+    --ks-glass-on: rgba(var(--ks-ink), .14);
+    --ks-edge: inset 0 0 0 1px rgba(var(--ks-ink), .08), inset 0 1px 0 rgba(var(--ks-ink), .12);
+    --ks-ease: cubic-bezier(.22, 1, .36, 1);
+    --ks-bad: #ff9b9b;
+    --pset-safe: var(--k-sa-top, env(safe-area-inset-top, 0px));
+}
+html[data-kp-phone][data-theme="light"] {
+    --ks-ink: 20, 24, 38;
+    --ks-dim: color-mix(in srgb, var(--ks-fg) 68%, transparent);
+    --ks-menu: rgba(246, 247, 251, .74);
+    --ks-bar: rgba(246, 247, 251, .72);
+    --ks-sheet: rgba(246, 247, 251, .8);
+    --ks-bad: #b3261e;
+}
+
+/* ── The page, its title, its tabs ─────────────────────────────────────────────────────────────────── */
+html[data-kp-set]:not(#_) .kaona__main { padding-top: 0 !important; padding-inline: max(16px, (100% - 680px) / 2) !important; }
+html[data-kp-set]:not(#_) .kaona__main > :is(.page, .kv-setpage) { max-width: none; margin: 0; padding: 0; }
+.kp-set-cap { position: sticky; top: 0; z-index: 9; height: var(--pset-safe); margin: 0 -16px calc(var(--pset-safe) * -1); }
+html[data-kp-set]:not(#_) .kaona__main .page__head {
+    display: flex !important; flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 0; margin: 0; border: 0;
+    padding: calc(var(--pset-safe) + 14px) 2px 2px;
+}
+html[data-kp-set]:not(#_) .kaona__main .page__head .page__title { display: block; margin: 0; font-size: 26px; font-weight: 650; line-height: 38px; letter-spacing: -.015em; white-space: nowrap; }
+html[data-kp-set]:not(#_) .kaona__main .page__head .page__actions { display: flex; flex: none; width: auto; margin: 0; margin-inline-start: auto; padding: 0; overflow: visible; }
+html[data-kp-set]:not(#_) .kset__sources { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge); }
+.pset__ico, html[data-kp-phone] .kset__ico { display: grid; place-items: center; flex: none; color: var(--ks-acc); }
+:is(.pset__ico, .kset__ico) svg { display: block; }
+
+html[data-kp-set]:not(#_) .kp-set-head--phone { position: sticky; top: var(--pset-safe); z-index: 8; display: flex; justify-content: flex-start; margin: 0 -16px; padding: 6px 18px 0; }
+.kp-set-head--phone::before, .kp-set-cap::before { content: ""; position: absolute; inset: 0; opacity: 0; background: var(--ks-bar); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); transition: opacity .18s; pointer-events: none; }
+.kp-set-head--phone::before { box-shadow: inset 0 -1px 0 var(--ks-line); }
+.kp-set-head--phone.is-stuck::before, .kp-set-cap.is-over::before { opacity: 1; }
+html:not(#_) .kp-set-head--phone > .kp-set-rubrics.kp-set-rubrics { position: relative; display: flex; gap: 26px; }
+html:not(#_) .kp-set-head--phone > .kp-set-rubrics > button { height: 44px; padding: 0; font-size: 14.5px; font-weight: 550; line-height: 44px; white-space: nowrap; color: var(--ks-muted); transition: color .2s; }
+html:not(#_) .kp-set-head--phone > .kp-set-rubrics > button.is-on { color: var(--ks-fg); }
+html:not(#_) .kp-set-head--phone .ks-ul { position: absolute; top: auto; bottom: 4px; height: 2px; border-radius: 2px; background: var(--ks-acc); transition: left .42s var(--ks-ease), right .42s var(--ks-ease); }
+html:not(#_) .kp-set-head--phone .ks-ul.is-still { transition: none; }
+@media (max-width: 374px) {
+    html[data-kp-set]:not(#_) .kset__sources :is(.pset__ico, .kset__ico) { display: none; }
+    html[data-kp-set]:not(#_) .kaona__main .page__head .page__title { font-size: 24px; }
+}
+
+/* ── Groups, cards, lines ──────────────────────────────────────────────────────────────────────────── */
+.pset { font-size: 14px; line-height: 20px; color: var(--ks-fg); -webkit-tap-highlight-color: transparent; }
+.pset *, .pset-sheet-wrap * { box-sizing: border-box; }
+html[data-kp-phone]:not(#_) .pset .kset__h { display: flex; align-items: center; gap: 9px; margin: 24px 0 10px 2px; padding: 0; border: 0; font-size: 15px; font-weight: 600; line-height: 22px; letter-spacing: -.01em; text-transform: none; color: var(--ks-fg); }
+html[data-kp-phone]:not(#_) .pset .kset__h:first-child { margin-top: 18px; }
+html[data-kp-phone]:not(#_) .pset .kset__card { margin: 0 0 10px; padding: 3px 16px; border: 0; border-radius: 16px; background: rgba(var(--ks-ink), .04); box-shadow: inset 0 0 0 1px var(--ks-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-kp-phone]:not(#_) .pset .kset__card[hidden] { display: none; }
+html[data-kp-phone]:not(#_) .pset :is(.kset__card, .pset__in, .pset__sec) > * + * { border-top: 1px solid var(--ks-line); }
+
+html[data-kp-phone]:not(#_) .pset .kset__row {
+    position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 54px; margin: 0; padding: 9px 0;
+    border: 0; border-radius: 0; background: none; box-shadow: none; font: inherit; text-align: start; line-height: 20px; color: var(--ks-fg);
+}
+html[data-kp-phone]:not(#_) .pset :is(.kset__card, .pset__in, .pset__sec) > .kset__row + .kset__row, html[data-kp-phone]:not(#_) .pset * + .kset__row:not(:first-child) { border-top: 1px solid var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset :is(.pset__line, .pset__fold) > .kset__row { border-top: 0; }
+.pset button.kset__row { cursor: pointer; transition: opacity .15s; }
+.pset button.kset__row:active { opacity: .62; }
+html[data-kp-phone]:not(#_) .pset .kset__row.has-wheel { z-index: 6; }
+html[data-kp-phone]:not(#_) .pset .has-wheel + .has-wheel { z-index: 5; }
+.pset :is(.is-disabled, button.kset__row:disabled) { opacity: .6; }
+.pset .kset__txt { flex: 1 1 0; min-width: 0; }
+html[data-kp-phone]:not(#_) .pset .kset__txt b { display: block; font-size: 14px; font-weight: 550; line-height: 19px; color: inherit; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kset__txt :is(small, .kset__note) { display: block; margin: 2px 0 0; font-size: 12.5px; font-weight: 400; line-height: 17px; color: var(--ks-dim); text-wrap: pretty; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kset__txt :is(small, .kset__note)[hidden] { display: none; }
+html[data-kp-phone]:not(#_) .pset .kset__txt small.pset__val { color: color-mix(in srgb, var(--ks-acc) 62%, #fff 26%); }
+html[data-kp-phone][data-theme="light"]:not(#_) .pset .kset__txt small.pset__val { color: var(--ks-acc); }
+.pset .kset__ctl { display: flex; align-items: center; flex: none; gap: 8px; max-width: 70%; }
+.pset .pset__chev { color: var(--ks-dim); }
+.pset .pset__lead-ico { width: 20px; }
+html[dir="rtl"] .pset__go > .pset__chev svg { transform: scaleX(-1); }
+html[data-kp-phone]:not(#_) .pset .pset__danger { color: var(--ks-bad); }
+
+/* A switch: the box itself, drawn. */
+html[data-kp-phone]:not(#_) .pset label.kset__row--check { cursor: pointer; -webkit-user-select: none; user-select: none; }
+html[data-kp-phone]:not(#_) .pset input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 42px; height: 25px; margin: 0; border: 0; border-radius: 13px; background: rgba(var(--ks-ink), .2); transition: background .22s; cursor: pointer; }
+html[data-kp-phone]:not(#_) .pset input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: auto; inset-inline-start: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: none; transform: none; transition: inset-inline-start .3s var(--ks-ease); }
+html[data-kp-phone]:not(#_) .pset input[type="checkbox"]:checked { background: color-mix(in srgb, var(--ks-acc) 72%, transparent); }
+html[data-kp-phone]:not(#_) .pset input[type="checkbox"]:checked::after { inset-inline-start: 20px; transform: none; }
+html[data-kp-phone]:not(#_) .pset input[type="checkbox"]:disabled { opacity: .45; }
+
+/* A part shut under its name. */
+.pset__head > .pset__chev { transition: transform .32s var(--ks-ease); }
+.pset__fold.is-open > .pset__head > .pset__chev { transform: rotate(180deg); }
+.pset__wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s var(--ks-ease); }
+.pset__fold.is-open > .pset__wrap { grid-template-rows: 1fr; }
+.pset__clip { min-width: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .36s; }
+.pset__fold.is-open > .pset__wrap > .pset__clip { visibility: visible; transition: none; }
+.pset__in { padding-bottom: 8px; }
+html[data-kp-phone]:not(#_) .pset .pset__in .kset__row { min-height: 48px; padding: 7px 0; }
+html[data-kp-phone]:not(#_) .pset .pset__in :is(.kset__txt b, .pset__cap) { font-weight: 500; color: var(--ks-muted); }
+.pset__lead { margin: 0; padding: 2px 0 11px; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); text-wrap: pretty; overflow-wrap: anywhere; }
+.pset__block { padding: 11px 0 13px; }
+/* What the app says between two lines: a note, close to the line it follows. */
+html[data-kp-phone]:not(#_) .pset :is(.pset__in, .kset__card) > p:not(.pset__lead) { margin: 0 !important; padding: 9px 0 11px; font-size: 12.5px !important; line-height: 17px; color: var(--ks-dim); text-wrap: pretty; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset :is(.pset__in, .kset__card) > p + p:not(.pset__lead) { padding-top: 0; border-top: 0; }
+html[data-kp-phone]:not(#_) .pset .pset__in > .kset__raw.form__row { min-height: 40px; margin: 0 !important; padding: 7px 0; font-size: 12.5px; line-height: 17px; }
+.pset__block > .pset__lead { padding: 0; }
+.pset__block > .pset__lead + .pset__lead { margin-top: 6px; }
+.pset__cap { margin: 0 0 9px; font-size: 14px; font-weight: 550; line-height: 19px; }
+html[data-kp-phone]:not(#_) .pset .pset__sec { margin: 0; padding: 0; border: 0; }
+
+/* ── What is pressed, typed, slid ──────────────────────────────────────────────────────────────────── */
+html[data-kp-phone]:not(#_) .pset .btn:not(.btn-style):not(.chip) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; height: auto; margin: 0; padding: 5px 14px; border: 0; border-radius: 12px; font-size: 13.5px; font-weight: 500; line-height: 18px; text-align: center; white-space: normal; text-decoration: none;
+    color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .18s;
+}
+html[data-kp-phone]:not(#_) .pset .btn:not(.btn-style):not(.chip):active { background: var(--ks-glass-on); }
+html[data-kp-phone]:not(#_) .pset .btn.btn--danger:not(.btn-style):not(.chip) { color: var(--ks-bad); }
+html[data-kp-phone]:not(#_) .pset .btn.btn--primary:not(.btn-style):not(.chip) { background: color-mix(in srgb, var(--ks-acc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 44%, transparent); }
+html[data-kp-phone]:not(#_) .pset .btn.btn--mini:not(.btn-style):not(.chip) { min-height: 34px; padding: 4px 12px; border-radius: 11px; font-size: 13px; }
+html[data-kp-phone]:not(#_) .pset .btn:disabled { opacity: .5; }
+.pset .kset__acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 13px; }
+html[data-kp-phone]:not(#_) .pset .kset__acts > .btn { flex: 1 1 auto; }
+html[data-kp-phone]:not(#_) .pset :is(input[type="text"], input[type="password"], input[type="search"], input[type="url"], input[type="email"], input[type="number"], input:not([type])) {
+    width: 100%; max-width: none !important; min-width: 0; height: 42px; min-height: 42px; margin: 0; padding: 0 13px; border: 0; border-radius: 12px; color: var(--ks-fg); background: rgba(var(--ks-ink), .06); box-shadow: inset 0 0 0 1px var(--ks-line); font: inherit; font-size: 16px;
+}
+html[data-kp-phone]:not(#_) .pset input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: none; height: 28px; margin: 2px 0 0; padding: 0; background: none; accent-color: var(--ks-acc); cursor: pointer; }
+html[data-kp-phone]:not(#_) .pset input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(var(--ks-ink), .18); }
+html[data-kp-phone]:not(#_) .pset input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 19px; height: 19px; margin-top: -7.5px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.pset__slide { display: block; padding: 9px 0 10px; }
+.pset__slide-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 13.5px; line-height: 19px; color: var(--ks-muted); }
+.pset__slide-top > :last-child { color: var(--ks-dim); font-variant-numeric: tabular-nums; }
+
+/* Tiles: a drawing over its name. */
+.pset .pset__tiles { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; }
+
+/* ── Général ───────────────────────────────────────────────────────────────────────────────────────── */
+html[data-kp-phone]:not(#_) .pset .set-acct { flex-wrap: nowrap; gap: 14px; margin: 0; padding: 13px 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-kp-phone]:not(#_) .pset .set-acct__av { width: 50px; height: 50px; }
+html[data-kp-phone]:not(#_) .pset .set-acct__name { font-size: 15.5px; font-weight: 600; line-height: 21px; }
+html[data-kp-phone]:not(#_) .pset :is(.set-acct__handle, .set-acct__mail) { font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .set-acct__txt { gap: 0; }
+html[data-kp-phone]:not(#_) .pset .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 11px 0; }
+.pset .kv > div { min-width: 0; }
+.pset .kv dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+html[data-kp-phone]:not(#_) .pset .kv dt { margin: 0; padding: 0; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--ks-dim); text-wrap: balance; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kaccess-note { display: block; margin: 0; padding: 12px 0 13px; border-radius: 0; background: none; box-shadow: none; }
+.pset .kaccess-note p { margin: 0 0 10px; font-size: 12.5px; line-height: 17px; color: var(--ks-muted); text-wrap: pretty; }
+.pset .kaccess-note .btn { width: 100%; }
+html[data-kp-phone]:not(#_) .pset .form { display: grid; gap: 10px; max-width: none; margin: 0 !important; padding: 13px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-kp-phone]:not(#_) .pset .form > label { display: grid; gap: 7px; font-size: 13.5px; color: var(--ks-muted); }
+.pset .form .form__row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+html[data-kp-phone]:not(#_) .pset .form .form__row > .btn { flex: 1 1 auto; }
+html[data-kp-phone]:not(#_) .pset .form .form__error:empty { display: none; }
+.pset :is(p, .form p) { overflow-wrap: anywhere; }
+
+html[data-kp-phone]:not(#_) .pset .kinbox-blocked { display: block; margin: 0; padding: 0; }
+html[data-kp-phone]:not(#_) .pset .kinbox-blocked__list { display: block; margin: 0; }
+html[data-kp-phone]:not(#_) .pset .kinbox-blocked__list > * + * { border-top: 1px solid var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .kinbox-blocked__list > p { margin: 0; padding: 0 0 8px; font-size: 12.5px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .kinbox-blocked__row { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0; padding: 8px 0; border-radius: 0; background: none; box-shadow: none; }
+.pset .ksessions__ico { display: grid; place-items: center; flex: none; width: 20px; color: var(--ks-acc); }
+.pset .kshare-person__txt { flex: 1 1 0; min-width: 0; }
+html[data-kp-phone]:not(#_) .pset .kshare-person__txt b { display: block; font-size: 13.5px; font-weight: 500; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kshare-person__txt small { display: block; font-size: 12px; line-height: 16px; color: var(--ks-dim); white-space: normal; text-wrap: pretty; }
+html[data-kp-phone]:not(#_) .pset .ksessions__others { margin: 0; }
+html[data-kp-phone]:not(#_) .pset .ksessions__sum { min-height: 48px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .ksessions__list { padding: 0; }
+html[data-kp-phone]:not(#_) .pset .ksessions__actions { margin: 6px 0 4px; }
+.pset .ksessions__actions .btn { width: 100%; }
+.pset .home-hidden { padding: 10px 0 4px; }
+
+html[data-kp-phone]:not(#_) .pset .src-rows { display: block; margin: 0; }
+html[data-kp-phone]:not(#_) .pset .src-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "mark name end" "mark kind end" "mark state end"; align-items: center; gap: 0 10px; min-height: 54px; padding: 8px 0; border-radius: 0; background: none; }
+html[data-kp-phone]:not(#_) .pset .src-row + .src-row { border-top: 1px solid var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .src-row__mark { grid-area: mark; }
+html[data-kp-phone]:not(#_) .pset .src-row__name { grid-area: name; font-size: 14px; font-weight: 550; line-height: 19px; white-space: normal; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .src-row__kind { grid-area: kind; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); white-space: normal; }
+.pset .src-row__state { grid-area: state; }
+.pset .src-row__state:empty { display: none; }
+html[data-kp-phone]:not(#_) .pset .src-row > .btn { grid-area: end; }
+
+html[data-kp-phone]:not(#_) .pset .theme-swatches { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin: 0; padding: 3px 3px 2px; }
+html[data-kp-phone]:not(#_) .pset .theme-swatch { position: relative; flex: none; width: 25px; height: 25px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: inset 0 0 0 1px rgba(var(--ks-ink), .16); }
+.pset .theme-swatch:not(.theme-swatch--custom)::before { content: ""; position: absolute; inset: -9px -5px; }
+html[data-kp-phone]:not(#_) .pset .theme-swatch.is-on { transform: none; outline: 2px solid var(--ks-fg); outline-offset: 3px; }
+html[data-kp-phone]:not(#_) .pset .btn-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; }
+html[data-kp-phone]:not(#_) .pset .btn-style { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; width: auto; min-width: 0; height: auto; margin: 0; padding: 10px 6px; border: 0; border-radius: 13px; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 16px; text-align: center; color: var(--ks-muted); background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); transition: background .2s, box-shadow .2s; }
+html[data-kp-phone]:not(#_) .pset .btn-style__demo { gap: 3px; }
+html[data-kp-phone]:not(#_) .pset .btn-style__b { width: 23px; height: 23px; }
+html[data-kp-phone]:not(#_) .pset .btn-style--square .btn-style__b { border-radius: 7px; }
+html[data-kp-phone]:not(#_) .pset .btn-style__b svg { width: 13px; height: 13px; }
+html[data-kp-phone]:not(#_) .pset .npbg-set :is(.npbg-set__sw-t, .npbg-set__sw-l, .npbg-set__sw-h) { text-align: start; align-items: stretch; }
+html[data-kp-phone]:not(#_) .pset .btn-style.is-on { color: var(--ks-fg); background: color-mix(in srgb, var(--ks-acc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 60%, transparent); }
+
+.pset .kp-sounds .ksons { gap: 0; }
+.pset .kp-sounds :is(.ksons__soustitre, .ksons__desc) { display: none; }
+.pset .kp-sounds .ksons__types { gap: 0; padding: 0; }
+.pset .kp-sounds .ksons__ligne { min-height: 48px; padding: 7px 0; font-size: 14px; line-height: 19px; color: var(--ks-muted); }
+.pset .kp-sounds :is(.ksons__types, .ksons__types .ksons__ligne + .ksons__ligne) { border-top: 1px solid var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .kp-sounds .ksons__titre { font-weight: 500; }
+
+html[data-kp-phone]:not(#_) .pset .updates { margin: 0; padding: 12px 0 0; }
+html[data-kp-phone]:not(#_) .pset .updates > .form__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px !important; margin: 0 0 4px !important; font-size: 14px; font-weight: 550; }
+.pset .updates > .form__row > .muted { flex-basis: 100%; font-weight: 400; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .updates > label.check { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 14px; min-height: 54px; margin: 6px 0 0; padding: 9px 0; border: 0; border-top: 1px solid var(--ks-line); font-size: 14px; font-weight: 550; line-height: 19px; }
+.pset .kset__legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 6px 2px 0; font-size: 12.5px; line-height: 18px; color: var(--ks-dim); }
+.pset .kset__legal a { display: inline-flex; align-items: center; min-height: 36px; color: var(--ks-muted); text-decoration: underline; text-decoration-color: rgba(var(--ks-ink), .25); text-underline-offset: 3px; }
+html[data-kp-phone]:not(#_) .pset .btn.kset__bug { width: 100%; min-height: 46px; margin-top: 16px; }
+
+/* ── Musique ───────────────────────────────────────────────────────────────────────────────────────── */
+.pset :is(.scrobble, .hist-import) { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 8px; font-size: 13.5px; line-height: 19px; }
+html[data-kp-phone]:not(#_) .pset .scrobble__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.pset .scrobble__row > strong { flex: 1 0 100%; min-width: 0; font-weight: 550; }
+.pset .scrobble__row > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.pset .scrobble__row small { flex-basis: 100%; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .scrobble__row > input { flex: 1 1 100%; }
+html[data-kp-phone]:not(#_) .pset .scrobble__row > .btn:not(.btn--mini) { flex: 1 1 auto; }
+.pset .hist-import__summary { display: none; }
+.pset .hist-import .muted { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+.pset .hist-import__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-kp-phone]:not(#_) .pset .hist-import__actions > .btn { flex: 1 1 100%; }
+.pset .hist-import__help summary { min-height: 34px; line-height: 34px; color: var(--ks-muted); }
+.pset .hist-import__row > strong { flex: 1 0 100%; font-weight: 550; }
+.pset .hist-import__row > span { flex: 1 1 0; }
+.pset .pset__sec > .section__title, .pset .pset__sec.fx--stride > .section__title + .muted { display: none; }
+.pset .is-warn { color: #ffb38a; }
+html[data-theme="light"] .pset .is-warn { color: #9a4a12; }
+.pset .kept-list { padding: 8px 0; }
+.pset .kept-list .form__row { display: flex; align-items: center; justify-content: space-between; }
+.pset .kept-list > .btn { width: 100%; }
+.pset .fx__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 14px; padding: 9px 0; font-size: 13.5px; color: var(--ks-muted); }
+.pset .fx__row > .fx__range { grid-column: 1 / -1; grid-row: 2; }
+.pset .fx__row > .fx__chips { grid-column: 1 / -1; padding-top: 8px; }
+
+/* « Écran de lecture » (np-backdrop-panel.js), its parts and its choices. */
+html[data-kp-phone]:not(#_) .pset .npbg-set { width: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ks-fg); --npbg-a: var(--k-accent-rgb, 196, 168, 255); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sec { padding: 12px 0; border-color: var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__h { margin: 0 0 9px; padding: 0; font-size: 14px; font-weight: 550; line-height: 19px; letter-spacing: 0; text-transform: none; color: var(--ks-fg); }
+html[data-kp-phone]:not(#_) .pset :is(.npbg-set__k, .npbg-set__note) { padding: 0; }
+html[data-kp-phone]:not(#_) .pset .npbg-set__k { font-size: 13.5px; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__chips { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__chip { min-height: 40px; height: auto; padding: 6px 8px; border: 0; border-radius: 12px; font-size: 13px; line-height: 17px; white-space: normal; color: var(--ks-muted); background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__chip[aria-checked="true"] { color: var(--ks-fg); background: color-mix(in srgb, var(--ks-acc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 60%, transparent); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sw { min-height: 48px; padding: 7px 0; border-radius: 0; background: none; }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sw-l { font-size: 14px; font-weight: 500; line-height: 19px; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sw-h { font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__track { flex: none; width: 42px; height: 25px; border-radius: 13px; background: rgba(var(--ks-ink), .2); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__track::after { top: 3px; left: auto; inset-inline-start: 3px; width: 19px; height: 19px; background: #fff; transform: none; transition: inset-inline-start .3s var(--ks-ease); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sw[aria-checked="true"] .npbg-set__track { background: color-mix(in srgb, var(--ks-acc) 72%, transparent); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__sw[aria-checked="true"] .npbg-set__track::after { inset-inline-start: 20px; background: #fff; transform: none; }
+html[data-kp-phone]:not(#_) .pset .npbg-set__slider { padding: 4px 0; }
+html[data-kp-phone]:not(#_) .pset .npbg-set__row { font-size: 13.5px; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .npbg-set__reset { width: 100%; min-height: 40px; margin-top: 10px; border: 0; border-radius: 12px; font-size: 13.5px; font-weight: 500; color: var(--ks-fg); background: var(--ks-glass); box-shadow: var(--ks-edge); }
+
+/* ── Vidéo (video/src/app/phone-settings.js) ───────────────────────────────────────────────────────── */
+html[data-kp-set]:not(#_) body::before { display: none; } /* the status bar's own veil: .kp-set-cap here */
+html[data-kp-phone]:not(#_) .pset .choice__tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; height: auto; margin: 0; padding: 6px 6px 9px; border: 0; border-radius: 13px; transform: none;
+    font: inherit; font-size: 12.5px; font-weight: 500; line-height: 16px; text-align: center; color: var(--ks-muted); background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); transition: background .2s, color .2s, box-shadow .2s;
+}
+html[data-kp-phone]:not(#_) .pset .choice__tile.is-on { color: var(--ks-fg); background: color-mix(in srgb, var(--ks-acc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 60%, transparent); }
+html[data-kp-phone]:not(#_) .pset .choice__tile::after, html[data-kp-phone]:not(#_) .pset .choice__title::after { content: none; }
+html[data-kp-phone]:not(#_) .pset .choice__preview { position: relative; display: grid; place-items: center; width: 100%; height: 58px; aspect-ratio: auto; margin: 0; overflow: hidden; border: 0; border-radius: 9px; }
+html[data-kp-phone]:not(#_) .pset .choice__preview.pset__drawn { height: auto; aspect-ratio: 16 / 9; }
+html[data-kp-phone]:not(#_) .pset .choice__badges { gap: 3px 5px; padding: 3px; zoom: .86; }
+html[data-kp-phone]:not(#_) .pset .choice__name { align-items: center; justify-content: center; padding: 6px; font-size: 14px; text-align: center; }
+html[data-kp-phone]:not(#_) .pset .choice__name.is-logo:not(.has-art) span { font-size: 18px; line-height: 1.1; }
+html[data-kp-phone]:not(#_) .pset .choice__title { width: 100%; margin: 0; padding: 0; font: inherit; color: inherit; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .choice__desc { margin: -5px 0 0; font-size: 11.5px; font-weight: 400; line-height: 15px; color: var(--ks-dim); text-wrap: balance; }
+.pset .pset__menu[hidden] { display: none; }
+.pset .sub-preview { margin: 2px 0 6px; }
+html[data-kp-phone]:not(#_) .pset .sub-preview { min-height: 74px; padding: 14px 16px; border: 0; border-radius: 12px; }
+.pset .sub-preview span { zoom: .72; }
+.pset .pset__field { display: grid; gap: 7px; padding: 9px 0 11px; font-size: 13.5px; line-height: 19px; color: var(--ks-muted); }
+.pset .pset__who { font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+.pset p.pset__who { margin: 0; }
+.pset .pset__who p { margin: 0 0 10px; }
+.pset .pset__who .btn { width: 100%; }
+html[data-kp-phone]:not(#_) .pset .form :is(.form-grid, .form-field) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 0; border: 0; background: none; }
+html[data-kp-phone]:not(#_) .pset .form .form-grid { gap: 12px; }
+html[data-kp-phone]:not(#_) .pset .form > div:not([class]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+html[data-kp-phone]:not(#_) .pset .form > div:not([class]) > .btn { flex: 1 1 auto; }
+html[data-kp-phone]:not(#_) .pset .form > p { margin: 10px 0 4px; font-size: 12.5px; line-height: 17px; }
+html[data-kp-phone]:not(#_) .pset .form > p:empty { display: none; }
+html[data-kp-phone]:not(#_) .pset .fx--stride > p.muted { margin: 0; border-top: 0; padding: 9px 0 4px; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .fx--stride .fx__label { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
+html[data-kp-phone]:not(#_) .pset .section--profile p { font-size: 12.5px !important; line-height: 17px !important; color: var(--ks-dim); }
+.pset .form .form-field label { font-size: 13.5px; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .trackers { margin: 0; padding: 0 0 6px; border: 0; }
+html[data-kp-phone]:not(#_) .pset .trackers__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 0; }
+html[data-kp-phone]:not(#_) .pset .tracker-tile { width: auto; min-width: 0; margin: 0; padding: 11px 6px 10px; border: 0; border-radius: 13px; background: rgba(var(--ks-ink), .035); box-shadow: inset 0 0 0 1px var(--ks-line); }
+html[data-kp-phone]:not(#_) .pset .tracker-tile.is-open { background: color-mix(in srgb, var(--ks-acc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ks-acc) 60%, transparent); }
+html[data-kp-phone]:not(#_) .pset .tracker-tile :is(.tracker-tile__name, .tracker-tile__what) { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kv-device { display: block; margin: 0; padding: 0 0 4px; }
+.pset .kv-device__sec + .kv-device__sec { margin-top: 10px; }
+html[data-kp-phone]:not(#_) .pset .kv-device__title { margin: 0 0 3px; padding: 0; border: 0; font-size: 13.5px; font-weight: 550; line-height: 19px; letter-spacing: 0; text-transform: none; color: var(--ks-fg); }
+html[data-kp-phone]:not(#_) .pset .kv-device__rows { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 12.5px; line-height: 17px; }
+html[data-kp-phone]:not(#_) .pset .kv-device__rows :is(dt, dd) { margin: 0; padding: 0; border: 0; font-size: inherit; line-height: inherit; overflow-wrap: anywhere; }
+html[data-kp-phone]:not(#_) .pset .kv-device__rows dt { color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .kv-device__rows dd { text-align: end; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .soundbar-help { margin: 0; padding: 11px 0 5px; border: 0; background: none; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+.pset .soundbar-help__title { margin: 0 0 6px; font-weight: 550; color: var(--ks-muted); }
+html[data-kp-phone]:not(#_) .pset .speed-test__row { flex-direction: column; align-items: stretch; gap: 8px; padding: 2px 0 6px; }
+html[data-kp-phone]:not(#_) .pset .speed-test__gauge { min-width: 0; }
+html[data-kp-phone]:not(#_) .pset .speed-test__value { font-size: 30px; font-weight: 600; line-height: 36px; letter-spacing: -.02em; }
+html[data-kp-phone]:not(#_) .pset .speed-test__unit { font-size: 14px; font-weight: 500; }
+html[data-kp-phone]:not(#_) .pset .speed-test__side { min-width: 0; }
+html[data-kp-phone]:not(#_) .pset .speed-test__verdict { margin: 0 0 10px; font-size: 12.5px; line-height: 17px; color: var(--ks-dim); }
+html[data-kp-phone]:not(#_) .pset .speed-test__side > .btn { width: 100%; }
+html[data-kp-phone]:not(#_) .pset .choice__badges { direction: ltr; }
+html[data-kp-phone]:not(#_) .pset .sources-card__name { text-align: start; align-items: stretch; }
+.pset .kset__legal p { margin: 10px 0 0; text-wrap: pretty; }
+html[data-kp-phone]:not(#_) .pset .settings-staff { margin: 14px 0 0; }
+html[data-kp-phone]:not(#_) .pset .settings-staff:empty { display: none; }
+html[data-kp-phone].has-native-tabbar .pset-sheet { padding-bottom: calc(20px + var(--native-tabbar-h, 83px)); }
+
+/* ── The wheel (src/app/wheel.js): beside its name when shut, the line's whole width once open ─────── */
+.kwh-slot--touch { width: 218px; height: 40px; }
+@media (max-width: 374px) { .kwh-slot--touch { width: 196px; } }
+.kwh-slot--touch > .kwh { left: auto; right: 0; height: 40px; touch-action: pan-y; transition: top .42s var(--ks-ease), height .42s var(--ks-ease), width .42s var(--ks-ease), border-radius .42s var(--ks-ease), background .25s; }
+html[dir="rtl"] .kwh-slot--touch > .kwh { left: 0; right: auto; }
+.kwh-slot--touch > .kwh.is-open { width: var(--rw); height: 264px; touch-action: none; }
+.kwh-slot--touch > .kwh:not(.is-open) .kwh__it em { display: none; }
+.kwh-slot--touch > .kwh:not(.is-open) .kwh__it.is-cur { transform: translate(-22px, 0) !important; }
+
+/* ── The sheet of choices ──────────────────────────────────────────────────────────────────────────── */
+.pset-sheet-wrap { position: fixed; inset: 0; z-index: 9800; pointer-events: none; color: var(--ks-fg); }
+.pset-sheet-wrap.is-on { pointer-events: auto; }
+.pset-veil { position: absolute; inset: 0; background: rgba(4, 4, 8, .42); opacity: 0; transition: opacity .25s; }
+.pset-sheet-wrap.is-on > .pset-veil { opacity: 1; }
+.pset-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; max-height: 82%; margin: 0 auto; padding: 8px 18px calc(20px + var(--k-sa-bottom, env(safe-area-inset-bottom, 0px))); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0;
+    border-radius: 26px 26px 0 0; background: var(--ks-sheet); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: inset 0 1px 0 rgba(var(--ks-ink), .13);
+    transform: translateY(102%); visibility: hidden; transition: transform .32s var(--ks-ease), visibility 0s .32s;
+}
+.pset-sheet::-webkit-scrollbar { display: none; }
+.pset-sheet-wrap.is-on > .pset-sheet { transform: none; visibility: visible; transition: transform .4s var(--ks-ease); }
+.pset-sheet__grab { display: grid; place-items: center; width: 100%; height: 18px; }
+.pset-sheet__grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: rgba(var(--ks-ink), .26); }
+html:not(#_) .pset-sheet__title { margin: 4px 0 2px; padding: 0; font-size: 16px; font-weight: 600; line-height: 23px; letter-spacing: -.01em; }
+.pset-sheet > .pset__lead { padding: 0 0 8px; color: var(--ks-muted); }
+html:not(#_) .pset-sheet__opt { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; font: inherit; font-size: 14.5px; line-height: 20px; text-align: start; color: var(--ks-muted); cursor: pointer; }
+html:not(#_) .pset-sheet__opt + .pset-sheet__opt { border-top: 1px solid var(--ks-line); }
+html:not(#_) .pset-sheet__opt.is-on { color: var(--ks-fg); font-weight: 550; }
+.pset-sheet__opt:disabled { opacity: .45; }
+.pset-sheet__tick { color: var(--ks-acc); opacity: 0; transition: opacity .15s; }
+.pset-sheet__opt.is-on > .pset-sheet__tick { opacity: 1; }
+
+.pset :is(button, a, summary, input):focus-visible, .pset-sheet__opt:focus-visible { outline: 2px solid var(--ks-acc); outline-offset: 2px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .pset *, .pset-sheet-wrap *, .kp-set-head--phone *, .kp-set-head--phone::before, .kp-set-cap::before { transition: none !important; } }
+html.kaona-calm :is(.pset, .pset-sheet-wrap, .kp-set-head--phone) * { transition: none !important; }

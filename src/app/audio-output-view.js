@@ -527,6 +527,8 @@ export function audioOutputSection({ audioOut, toast, phone = false, here = null
             for (const b of [btnDraw, btnNodes, btnSliders]) {
                 const activeMode = b.getAttribute('data-mode') === cur.mode;
                 b.classList.toggle('btn--primary', activeMode);
+                // The glass dress (dressed once, at first sight) follows the mode chosen since.
+                if (/(^| )k-liquid( |$)/.test(b.className || '')) b.classList.toggle('k-liquid--accent', activeMode);
                 b.setAttribute('aria-pressed', String(activeMode));
             }
             for (const [b, lit] of [[glueBtn, cur.glue], [fmBtn, cur.fm], [abBtn, cur.ab]]) {

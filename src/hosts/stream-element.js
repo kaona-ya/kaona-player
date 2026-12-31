@@ -21,6 +21,7 @@
 
 import { t } from '../app/i18n.js';
 import { feedRadio } from './radio-feed.js';
+import { clockOf } from '../app/silent-clock.js';
 
 export const STREAM_PREFIX = 'kaona-stream:';
 
@@ -189,7 +190,7 @@ export function attachStreamElement(audio, {
         // hls.js compares src with its own blob: URL; the player only needs it set.
         get() { return hls ? nativeGet() : (logical || nativeGet()); },
         set(v) {
-            const value = String(v ?? '');
+            const value = String(clockOf(v) ?? '');
             // hls.js attaching its MediaSource to this element: let it through. Any other blob: is a new song (the
             // silent clock of Spotify and YouTube): the stream before it stops, or both would be heard.
             if ((attaching || tearing) && value.startsWith('blob:')) { nativeSet(value); return; }

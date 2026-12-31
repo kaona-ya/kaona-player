@@ -56,7 +56,7 @@ const TECHNIQUE = new Set([
     'recherche d’une réplique (clavier), il revient au toucher qui la finit', 'image dans l’image', 'appli en arrière-plan, sans vignette',
     'sortie par iOS ou par un geste, le film reste dans la page', 'pont rebranché', 'réglage', 'en {}', 'conversion sur l’appareil {}',
     'sous-titres et affiche {} s', 'repris à {} Mo', 'reparti de zéro ({})',
-    'Mode navigateur web : lancez `npm run tauri dev` pour activer le moteur natif libmpv Dolby Vision.',
+    'Mode navigateur web : lance `npm run tauri dev` pour activer le moteur natif libmpv Dolby Vision.',
 ]);
 
 const ATTRS = new Set(['title', 'aria-label', 'placeholder', 'data-tip', 'aria-description', 'alt']);

@@ -39,4 +39,11 @@ export function clockUrl(seconds) {
     return url;
 }
 
+// What a song carries in place of its clock: a list names thousands of songs at once, and each clock weighs a
+// megabyte or two. The clock itself is made when the player sets that address (hosts/stream-element.js).
+export const CLOCK_PREFIX = 'kaona-clock:';
+export const clockRef = (seconds) => CLOCK_PREFIX + Math.max(1, Math.round(Number(seconds) || 0));
+/// The clock's own address for a reference; any other address as it is.
+export const clockOf = (url) => (String(url || '').startsWith(CLOCK_PREFIX) ? clockUrl(String(url).slice(CLOCK_PREFIX.length)) : url);
+
 export const isClockUrl = (url) => [...urls.values()].includes(url);

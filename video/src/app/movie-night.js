@@ -69,7 +69,7 @@ function openInviteSheet({ kaona, film, toast }) {
     const x = button('kvmn-x', '', close); x.title = L('Fermer'); x.setAttribute('aria-label', L('Fermer')); x.append(svg(ICON_X, 16));
     head.append(svg(ICON_DUO, 20), titles, x);
 
-    const field = el('input', 'kvmn-field'); field.type = 'search'; field.placeholder = L('Chercher parmi vos abonnements');
+    const field = el('input', 'kvmn-field'); field.type = 'search'; field.placeholder = L('Chercher parmi tes abonnements');
     const list = el('div', 'kvmn-list');
     list.append(el('p', 'kvmn-note', L('Chargement…')));
 
@@ -114,7 +114,7 @@ function openInviteSheet({ kaona, film, toast }) {
         list.replaceChildren();
         if (!people) return;
         const shown = pickablePeople(people, field.value);
-        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? L('Personne de ce nom') : L('Vous ne suivez encore personne sur Kaolu'))); return; }
+        if (!shown.length) { list.append(el('p', 'kvmn-note', pickablePeople(people).length ? L('Personne de ce nom') : L('Tu ne suis encore personne sur Kaolu'))); return; }
         for (const p of shown) {
             const b = button('kvmn-person' + (chosen && chosen.handle === p.handle ? ' is-on' : ''), '', () => { chosen = p; paintPeople(); paintWhen(); });
             const txt = el('span', 'kvmn-person__txt'); txt.append(el('b', null, p.name || p.handle), el('small', null, '@' + p.handle));
@@ -136,7 +136,7 @@ function openInviteSheet({ kaona, film, toast }) {
             say(toast, L('Invitation envoyée à {nom} : {quand}', { nom: firstName(chosen), quand: whenLabel(at) }));
             close();
         } catch (e) {
-            const msg = e && e.status === 409 ? L('Une soirée film est déjà prévue avec {nom}', { nom: firstName(chosen) }) : e && e.status === 403 && !isScopeRefusal(e) ? L('{nom} ne peut pas recevoir d’invitation de votre part', { nom: firstName(chosen) }) : 'Impossible : ' + errText(e);
+            const msg = e && e.status === 409 ? L('Une soirée film est déjà prévue avec {nom}', { nom: firstName(chosen) }) : e && e.status === 403 && !isScopeRefusal(e) ? L('{nom} ne peut pas recevoir d’invitation de ta part', { nom: firstName(chosen) }) : 'Impossible : ' + errText(e);
             say(toast, msg);
             send.disabled = false; send.textContent = L('Envoyer l’invitation');
         }

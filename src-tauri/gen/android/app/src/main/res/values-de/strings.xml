@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Wiedergabe</string>
+    <string name="playback_channel_desc">Der laufende Song und seine Steuerung</string>
+    <string name="action_prev">Zurück</string>
+    <string name="action_play">Wiedergabe</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_radio">Radio aus diesem Titel</string>
+    <string name="action_like">Zu Favoriten hinzufügen</string>
+    <string name="action_unlike">Aus Favoriten entfernen</string>
+    <string name="recent_title">Zuletzt gehört</string>
+    <string name="pinned_title">Angeheftet</string>
+    <string name="pinned_empty">Angeheftet · hefte eine Playlist in der Bibliothek an</string>
+    <string name="pinned_desc">Deine angehefteten Playlists, mit einem Tipp gestartet</string>
+    <string name="recent_desc">Was du zuletzt gehört hast, mit einem Tipp gestartet</string>
+    <string name="widget_desc">Der laufende Song und seine Steuerung</string>
+    <string name="sc_liked">Favoriten</string>
+    <string name="sc_liked_long">Favoriten abspielen</string>
+    <string name="sc_resume">Fortsetzen</string>
+    <string name="sc_resume_long">Wiedergabe fortsetzen</string>
+    <string name="sc_search">Suchen</string>
+    <string name="sc_pin_unsupported">Dein Startbildschirm nimmt keine Verknüpfungen an</string>
+    <string name="auto_recent">Zuletzt gehört</string>
+    <string name="auto_liked">Favoriten</string>
+    <string name="auto_pinned">Angeheftet</string>
+    <string name="auto_playlists">Playlists</string>
+    <string name="auto_artists">Künstler</string>
+    <string name="auto_albums">Alben</string>
+    <string name="auto_open_app">Öffne Kaolu Player auf dem Telefon</string>
+    <string name="cast_title">Anhören auf</string>
+    <string name="cast_tv">Chromecast, TV oder Lautsprecher (Google Cast)</string>
+    <string name="cast_phone">Dieses Telefon, Bluetooth …</string>
+    <plurals name="auto_tracks">
+        <item quantity="one">%d Song</item>
+        <item quantity="other">%d Songs</item>
+    </plurals>
+</resources>

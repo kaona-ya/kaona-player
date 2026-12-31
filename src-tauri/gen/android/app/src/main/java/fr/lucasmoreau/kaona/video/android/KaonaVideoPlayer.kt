@@ -1317,11 +1317,11 @@ object KaonaVideoPlayer {
     }
 
     // The update server's address, from the build (empty: no update address is accepted).
-    private val UPDATE_PREFIX: String get() = BuildConfig.KAONA_UPDATE_PREFIX
+    private val UPDATE_PREFIXES: String get() = BuildConfig.KAONA_UPDATE_PREFIXES
 
-    // Une adresse pour le journal, sans clé ni jeton (le lecteur réseau lit le journal de la box par adb).
+    // Une adresse pour le journal : son hôte et son chemin, sans paramètre ni « utilisateur:mot de passe@ ».
     fun redactUrl(url: String): String =
-        url.replace(Regex("(?i)([?&](api_?key|x-emby-token|token|access_token|PlaySessionId|DeviceId)=)[^&#]*"), "$1…")
+        Regex("""://(?:[^\s"<>/?#\\]*@)?([^\s"<>?#]*)(?:[?#][^\s"<>]*)?""").replace(url) { "://" + it.groupValues[1] }
 
     // Un court message à l'écran pendant la lecture (le serveur ne répond pas…).
     private fun notifyJsMessage(text: String) {
@@ -1935,7 +1935,7 @@ object KaonaVideoPlayer {
             }
             fun done(error: String) = report("window.__kaonaUpdateDone && window.__kaonaUpdateDone(${JSONObject.quote(error)})")
             // Seul le serveur de mises à jour de Kaona est accepté.
-            if (UPDATE_PREFIX.isEmpty() || !url.startsWith(UPDATE_PREFIX)) return done("adresse de mise à jour refusée")
+            if (!UpdateAddress.accepts(url, UPDATE_PREFIXES)) return done("adresse de mise à jour refusée")
             // Kaolu Player (Google TV) : le cadre Vidéo croit être Kaona Video et lui trouvait une mise à jour ; Kaona
             // Player se met à jour à part (étape TV5), jamais en installant l'appli Kaona Video.
             if (act.packageName != "fr.lucasmoreau.kaona.video.android") return done("Kaolu Player se met à jour à part")

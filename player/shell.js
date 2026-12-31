@@ -13,7 +13,7 @@
 import {
     MODES, MODE_KEY, LANG_CACHE_KEY, SELFTEST_KEY, SYNC_MEMO_KEY, VIDEO_SETTLE_MS, MUSIC_NAMES, VIDEO_NAMES, BOTH_NAMES,
     SETTINGS_RUBRICS, SUITE_LOCALE_KEY,
-    shellLocale, shellStrings, startLocale, settingsFrame, settingsDrawn, reloadNow,
+    shellLocale, shellStrings, startLocale, settingsFrame, settingsDrawn, phoneSettings, reloadNow,
     routeTarget, normalMode, tauriAlias, isMusicSettings, isVideoSettings, musicSettingsRubric, videoRoute,
     VIDEO_TAB_ROUTES, leavesForVideo,
     pillVisible, pillLabels, pillDock, soundtrackOffer,
@@ -1035,8 +1035,8 @@ function refreshSettingsBar() {
     const onSettingsScreen = mode === 'music' ? isMusicSettings(mHash) : isVideoSettings(vHash);
     // Never over a film: its player takes the whole screen (Kaona Video, #theater). Never on a computer
     // either: there each frame shows the rubrics under its own title (frame-boot.js, section 4), its bar
-    // at the top staying where it is (Lucas, 13 Nov.).
-    settingsBar.hidden = FINE_POINTER || !(settingsOrigin && onSettingsScreen) || videoPlaying();
+    // at the top staying where it is. Nor on a phone: its tabs are in the page too.
+    settingsBar.hidden = FINE_POINTER || PHONE_SETTINGS || !(settingsOrigin && onSettingsScreen) || videoPlaying();
     if (rubricsBox) {
         for (const seg of rubricsBox.querySelectorAll('.p-rubrics__seg')) {
             const on = seg.dataset.rubric === settingsRubric;
@@ -1161,6 +1161,9 @@ function onFrameRouteChange(from = mode) {
 
 // A computer (a mouse, not a finger): the keyboard has to follow the mode on screen.
 const FINE_POINTER = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+// The same answer as each frame's own (frame-boot.js).
+const PHONE_SETTINGS = typeof navigator !== 'undefined' && phoneSettings(String(navigator.userAgent || ''), navigator.maxTouchPoints || 0, FINE_POINTER)
+    && !(typeof window !== 'undefined' && window.KaonaTv && typeof window.KaonaTv.isTv === 'function' && window.KaonaTv.isTv());
 
 // Space, the arrows, Escape go to the app on screen, not to the one just left.
 function focusShown() {
@@ -1320,7 +1323,7 @@ function settingsShownIn(rubric) {
         // The sheet keeps its title and its tabs: the cards under them say which rubric is drawn.
         const sheet = m === 'music' ? doc.querySelector('.page--sheet') : null;
         if (sheet && sheet.dataset.rubric !== rubric) return false;
-        return settingsDrawn({ rubric, hash: frameHash(m), head: row ? row.dataset.rubric || null : null, title: !!doc.querySelector('.page__title'), desk: FINE_POINTER });
+        return settingsDrawn({ rubric, hash: frameHash(m), head: row ? row.dataset.rubric || null : null, title: !!doc.querySelector('.page__title'), desk: FINE_POINTER || PHONE_SETTINGS });
     } catch { return false; }
 }
 
@@ -2051,6 +2054,8 @@ if (pill) {
     pill.addEventListener('click', (e) => {
         const seg = e.target && e.target.closest ? e.target.closest('.p-switch__seg') : null;
         if (seg && seg.dataset.mode !== mode) setMode(seg.dataset.mode);
+        // The mode already on screen, clicked with the mouse: the keyboard goes back to its app all the same.
+        else if (seg && e.detail > 0) focusShown();
     });
 }
 if (rubricsBox) {
@@ -2070,6 +2075,14 @@ for (const closeId of ['player-bug-cancel', 'player-bug-x', 'player-bug-backdrop
 }
 window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && bugModal && !bugModal.hidden) closeBugModal();
+    // Space pressed while nothing of the shell has the keyboard: it is for the app on screen (play, pause).
+    if (e.key === ' ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (!e.target || e.target === document.body) && !(bugModal && !bugModal.hidden)) {
+        const w = frameReady(mode) ? frameWindow(mode) : null;
+        if (!w) return;
+        e.preventDefault();
+        focusShown();
+        try { w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true })); } catch { /* not up yet */ }
+    }
 });
 
 for (const m of MODES) wireFrame(m);

@@ -42,8 +42,18 @@ function dressSeg(box) {
     th.className = 'k-seg__th';
     box.prepend(th);
     mirror(box);
-    const flag = () => box.classList.toggle('is-scroll', box.scrollWidth - box.clientWidth > 1 && box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
-    new ResizeObserver(flag).observe(box);
+    const flag = () => box.classList.toggle('is-scroll', box.scrollWidth - box.clientWidth > 1 && Math.abs(box.scrollLeft) + box.clientWidth < box.scrollWidth - 1);
+    // A phone's row slides: painted again after a choice, it shows the chosen word at once.
+    let seen = false;
+    const reveal = () => {
+        if (seen || !box.clientWidth) return;
+        seen = true;
+        const on = box.classList.contains('lf-chips') && matchMedia('(max-width: 860px)').matches && box.scrollWidth - box.clientWidth > 1 && box.querySelector('.is-on');
+        if (!on) return;
+        const b = box.getBoundingClientRect(); const o = on.getBoundingClientRect();
+        if (o.left < b.left || o.right > b.right) box.scrollLeft += (o.left + o.right - b.left - b.right) / 2;
+    };
+    new ResizeObserver(() => { reveal(); flag(); }).observe(box);
     box.addEventListener('scroll', flag, { passive: true });
     new MutationObserver(() => mirror(box)).observe(box, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'class'] });
 }

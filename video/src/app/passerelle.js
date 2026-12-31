@@ -88,7 +88,7 @@ export async function showPasserelle({ platform = {} } = {}) {
 
     let hint = null;
     if (phone) hint = L('Pour désinstaller Kaona Video : appui long sur son icône, puis « Désinstaller ».');
-    else if (os === 'macos') hint = L('Pour désinstaller Kaona Video : glissez-la du dossier Applications vers la Corbeille.');
+    else if (os === 'macos') hint = L('Pour désinstaller Kaona Video : glisse-la du dossier Applications vers la Corbeille.');
 
     const later = el('button', { class: 'kv-passerelle__later', type: 'button', onClick: () => {
         root.remove();

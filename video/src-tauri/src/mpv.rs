@@ -105,7 +105,7 @@ impl MpvApi {
         }
 
         Err(format!(
-            "Impossible de charger libmpv ({}). Lancez `npm run setup:mpv` pour installer libmpv-2.dll.",
+            "Impossible de charger libmpv ({}). Lance `npm run setup:mpv` pour installer libmpv-2.dll.",
             last_err
         ))
     }

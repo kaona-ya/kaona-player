@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Speel ${item} in ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Speel ${item} op ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Zet ${item} op in ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Luister naar ${item} op ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Speel muziek in ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Zoek een nummer in ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Zet mijn dagmix op in ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Speel mijn dagmix in ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Start mijn dagmix op ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Speel mijn ontdekkingen in ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Start mijn ontdekkingen van vandaag op ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Speel Favorieten in ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Speel mijn favorieten in ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Start mijn favorieten op ${applicationName}";
+
+"Reprends ${applicationName}" = "Hervat ${applicationName}";
+"Lecture ${applicationName}" = "Speel ${applicationName} af";
+
+"Mets ${applicationName} en pause" = "Pauzeer ${applicationName}";
+"Pause ${applicationName}" = "Stop de muziek in ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Volgend nummer in ${applicationName}";
+"Suivant sur ${applicationName}" = "Sla dit nummer over op ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Radio van dit nummer in ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Start een radio van dit nummer op ${applicationName}";

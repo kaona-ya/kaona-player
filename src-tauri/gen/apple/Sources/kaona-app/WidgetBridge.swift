@@ -54,6 +54,15 @@ func kaonaWidgetsClear() {
     }
 }
 
+/// The first of these languages the app has, English when it has none of them (as i18n.js does).
+private func kaonaBestLanguage(_ wanted: [String]) -> String {
+    for tag in wanted {
+        let code = String(tag.prefix(while: { $0 != "-" && $0 != "_" }))
+        if let found = Bundle.main.localizations.first(where: { $0 == code || $0.hasPrefix(code + "-") }) { return found }
+    }
+    return "en"
+}
+
 private func handle(_ data: Data) {
     // « Partager › Kaona »: what was shared, handed to the page (ShareBridge.swift).
     kaonaWatchShares()
@@ -77,18 +86,31 @@ private func handle(_ data: Data) {
             }
         }
     case "lang":
-        // Kaona's language in Réglages › Kaona Music › Langue (ios-lang.js):
+        // The language the app shows, for what the widgets draw and Siri's
+        // answers (KaonaShared.swift, kaonaText).
+        if let shown = msg["shown"] as? String, !shown.isEmpty,
+           ((kaonaReadJSON("lang.json") as? [String: Any])?["lang"] as? String) != shown {
+            write(["lang": shown], to: dir.appendingPathComponent("lang.json"))
+            scheduleReload()
+        }
+        // Kaolu's language in Réglages › Kaolu Player › Langue (ios-lang.js):
         // written there, or the app's own told to the page.
         if let set = msg["set"] as? String, !set.isEmpty {
-            UserDefaults.standard.set([set], forKey: "AppleLanguages")
+            // « Automatique »: nothing of its own, the iPhone's languages.
+            if set == "auto" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+            else { UserDefaults.standard.set([set], forKey: "AppleLanguages") }
             return
         }
-        let tag = Bundle.main.preferredLocalizations.first ?? ""
+        if msg["ask"] as? Bool == false { return }
+        let phone = CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String] ?? []
+        if UserDefaults.standard.stringArray(forKey: "AppleLanguages") == ["auto"] { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+        let tag = kaonaBestLanguage(UserDefaults.standard.stringArray(forKey: "AppleLanguages") ?? phone)
+        let system = phone.isEmpty ? "" : kaonaBestLanguage(phone)
         DispatchQueue.main.async {
             for scene in UIApplication.shared.connectedScenes {
                 for window in (scene as? UIWindowScene)?.windows ?? [] {
                     if let web = kaonaFindWeb(window) {
-                        web.evaluateJavaScript("window.__kaonaAppLang && window.__kaonaAppLang('\(tag)')", completionHandler: nil)
+                        web.evaluateJavaScript("window.__kaonaAppLang && window.__kaonaAppLang('\(tag)', '\(system)')", completionHandler: nil)
                         return
                     }
                 }

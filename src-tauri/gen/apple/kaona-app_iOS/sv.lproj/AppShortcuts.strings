@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Spela ${item} i ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Spela ${item} på ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Sätt på ${item} i ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Lyssna på ${item} på ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Spela musik i ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Sök en låt i ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Sätt på dagens mix i ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Spela dagens mix i ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Starta dagens mix på ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Spela mina upptäckter i ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Starta dagens upptäckter på ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Spela Gillade låtar i ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Spela mina favoriter i ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Starta mina favoriter på ${applicationName}";
+
+"Reprends ${applicationName}" = "Återuppta ${applicationName}";
+"Lecture ${applicationName}" = "Spela ${applicationName}";
+
+"Mets ${applicationName} en pause" = "Pausa ${applicationName}";
+"Pause ${applicationName}" = "Stoppa musiken i ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Nästa låt i ${applicationName}";
+"Suivant sur ${applicationName}" = "Hoppa över låten på ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Radio från låten i ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Starta en radio från låten på ${applicationName}";

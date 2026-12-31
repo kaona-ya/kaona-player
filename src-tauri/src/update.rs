@@ -149,7 +149,8 @@ async fn install<R: Runtime>(app: &AppHandle<R>) -> Outcome {
     app.restart();
 }
 
-/// One line in update.log, with the time; the file keeps its last 200 lines.
+/// One line in update.log, with the time, its addresses cut to host and path
+/// (log_text.rs); the file keeps its last 200 lines.
 fn note<R: Runtime>(app: &AppHandle<R>, what: &str) {
     let Ok(dir) = app.path().app_log_dir() else { return };
     let _ = std::fs::create_dir_all(&dir);
@@ -163,7 +164,7 @@ fn note<R: Runtime>(app: &AppHandle<R>, what: &str) {
         .lines()
         .map(str::to_owned)
         .collect();
-    lines.push(format!("{secs} {what}"));
+    lines.push(format!("{secs} {}", crate::log_text::short(what)));
     let keep = lines.len().saturating_sub(200);
     if let Ok(mut f) = std::fs::File::create(&path) {
         let _ = f.write_all((lines[keep..].join("\n") + "\n").as_bytes());

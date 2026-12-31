@@ -1,7 +1,8 @@
 name: kaona-app
 options:
   bundleIdPrefix: fr.lucasmoreau.kaonaplayer
-  # French first: Siri's phrases (Shared/PlaybackIntents.swift) are French.
+  # French first: the texts of the Swift files are French, and the keys of the other languages' .strings
+  # (Shared/<language>.lproj, KaonaShare/<language>.lproj, kaona-app_iOS/<language>.lproj).
   developmentLanguage: fr
   deploymentTarget:
     iOS: 15.0
@@ -78,7 +79,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         CFBundleDisplayName: Kaolu Player
-        # Kaona's 11 languages: iOS offers Réglages › Kaolu Player › Langue (ios-lang.js). The list is
+        # Kaolu's 15 languages: iOS offers Réglages › Kaolu Player › Langue (ios-lang.js). The list is
         # Kaona Music's (src/app/i18n.js LANGS): the shell shows Music's language, Kaona Video's
         # screens are in French. A language listed here that Music has not would be chosen in iOS's
         # Réglages and written back by ios-lang.js at the next start.
@@ -99,8 +100,8 @@ targets:
         NSSupportsGroupActivities: true
         # App Store (30 Nov.): only HTTPS and the system's own encryption, exempt; App Store Connect asks nothing at upload.
         ITSAppUsesNonExemptEncryption: false
-        # The permission texts below are in English (App Review, and every language without its own); the French ones
-        # are in kaona-app_iOS/fr.lproj/InfoPlist.strings.
+        # The permission texts below are in English (App Review); each language has its own in
+        # kaona-app_iOS/<language>.lproj/InfoPlist.strings.
         # Servers on the LAN (Jellyfin, Subsonic) and the dev server need it.
         NSLocalNetworkUsageDescription: "Kaolu Player connects to your own music and video servers on your local network."
         # Voice search (Recherche): asked once, the first time the microphone is used.

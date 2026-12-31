@@ -31,7 +31,7 @@ import {
     MODES, MODE_KEY, LANG_CACHE_KEY, SELFTEST_KEY, MUSIC_NAMES, VIDEO_NAMES, BOTH_NAMES,
     SHELL_LOCALES, SETTINGS_RUBRICS, PROFILE_RETRY_MS,
     shellLocale, shellStrings,
-    routeTarget, normalMode, videoCommand, tauriAlias, TAURI_ALIAS_PLATFORMS, TITLEBAR_PLATFORMS, bootTag,
+    routeTarget, normalMode, videoCommand, tauriAlias, TAURI_ALIAS_PLATFORMS, TITLEBAR_PLATFORMS, bootTag, phoneSettings,
     isMusicHome, isVideoHome, isHome, isMusicSettings, isVideoSettings, isSettingsRoute, musicSettingsRubric, videoRoute,
     pillVisible, pillLabels, soundtrackOffer,
     normalizeServerUrl, jellyfinServerKey, sameJellyfinUser, tokenMark, musicServerToVideo, videoServerToMusic, musicThemeToVideo,
@@ -655,6 +655,13 @@ export async function playerTests(test) {
             const update = kt.slice(from, kt.indexOf('fun getSetupJson(', from));
             assert.ok(update.indexOf('instanceFollowRedirects = false') > 0 && update.indexOf('instanceFollowRedirects = false') < update.indexOf('conn.responseCode'), tree + ': no redirect followed');
             assert.equal((kt.match(/ApkCheck\.refusal\(act, apk\)/g) || []).length, 2, tree + ': at the download and at the resumed install');
+            const asked = update.indexOf('if (!UpdateAddress.accepts(url, UPDATE_PREFIXES)) return done(');
+            assert.ok(asked > 0 && asked < update.indexOf('openConnection()'), tree + ': the address judged before anything is downloaded');
+            // The address asked and the one the files are at: both reach the app (UpdateAddressTest.kt tries the rule).
+            assert.match(read(tree + 'app/build.gradle.kts'), /listOf\("KAONA_API", "KAONA_UPDATE_FILES_URL"\)[\s\S]*?buildConfigField\("String", "KAONA_UPDATE_PREFIXES", /, tree);
+        }
+        for (const f of ['src/main/java/fr/lucasmoreau/kaona/video/android/UpdateAddress.kt', 'src/test/java/fr/lucasmoreau/kaona/video/android/UpdateAddressTest.kt']) {
+            assert.equal(read('video/src-tauri/gen/android/app/' + f), read('src-tauri/gen/android/app/' + f), f + ': one text in both projects');
         }
         // Kaona Video's copy judges as Kaolu Player's: only the package, the app's name and the comment differ.
         const rules = (file) => read(file).replace(/\r/g, '').replace(/^package .*$/m, '').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/Kaona Vidéo|Kaolu Player/g, 'Kaona');
@@ -973,7 +980,8 @@ export async function playerTests(test) {
         assert.equal(prop(theme, '*', 'box-sizing'), 'border-box');
         const mobile = bare('src/mobile.css');
         const wide = [...mobile.matchAll(/@media \(min-width: 861px\) \{((?:[^{}]+\{[^{}]*\})*)\s*\}/g)].flatMap((m) => rulesIn(m[1]));
-        const settings = "html[data-in-player='1']:not([data-kp-desk]):not([data-desk-layout]):not(.is-tv) body[data-tab='settings'] .kaona";
+        // A phone or a tablet has its rubrics in the page (data-kp-phone): the rule is for the shell's own row.
+        const settings = "html[data-in-player='1']:not([data-kp-desk]):not([data-kp-phone]):not([data-desk-layout]):not(.is-tv) body[data-tab='settings'] .kaona";
         const top = prop(wide, '.kaona', 'padding-top');
         const under = prop(wide, settings, 'padding-top');
         // The rubrics: their row (player/shell.css), as high as its buttons.
@@ -1407,6 +1415,27 @@ export async function playerTests(test) {
         assert.deepEqual(TAURI_ALIAS_PLATFORMS, ['windows', 'android']);
     });
 
+    await test('Kaolu Player: Réglages of a phone, said by one rule in shell-lib.js and in frame-boot.js', () => {
+        const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+        const android = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36';
+        const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+        const tv = 'Mozilla/5.0 (Linux; Android 14; Google TV Streamer) AppleWebKit/537.36 Leanback';
+        assert.equal(phoneSettings(iphone, 5, false), true);
+        assert.equal(phoneSettings(android, 5, false), true);
+        assert.equal(phoneSettings(mac, 5, false), true, 'an iPad says it is a Mac, with fingers');
+        assert.equal(phoneSettings(mac, 0, false), false);
+        assert.equal(phoneSettings(android, 5, true), false, 'with a mouse: the computer’s row');
+        assert.equal(phoneSettings(tv, 0, false), false);
+        assert.equal(phoneSettings('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10, false), false);
+        const text = read('player/frame-boot.js');
+        const cut = /\/\/ <phone-settings>[^\n]*\n([\s\S]*?)\/\/ <\/phone-settings>/.exec(text);
+        assert.ok(cut, 'the copy is between its two marks');
+        assert.equal(squash(cut[1]), squash(phoneSettings.toString()), 'same lines');
+        // Each app draws its own page of a phone, from the one set of lines, only where the frame says it.
+        assert.match(read('player/phone-set.js'), /dataset\.kpPhone === '1'/);
+        for (const f of ['src/app/views.js', 'video/src/app/app.js']) assert.match(read(f), /onPhoneSettings\(\)/, f);
+    });
+
     await test('Kaolu Player: on Windows the frame’s app asks for the renamed globals and finds the shell’s bridge there', async () => {
         const m = tauriParent();
         const own = { plugins: {} };
@@ -1753,7 +1782,7 @@ export async function playerTests(test) {
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings?tab=general', head: 'general', desk: true }), false);
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings?tab=video', head: 'video', desk: true }), false, '« Vidéo » is not « Musique »');
         assert.equal(musicSettingsRubric('#/settings?tab=video'), 'video');
-        assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings', title: true }), true, 'a phone: its title drawn');
+        assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings', title: true }), true, 'neither a computer nor a phone: its title drawn');
         assert.equal(settingsDrawn({ rubric: 'music', hash: '#/settings', title: false }), false);
         // A frame loaded again: never Video while it shows Réglages, nor under a film; Music never on screen.
         assert.equal(reloadNow('video', { mode: 'video', settingsOpen: true }), false);

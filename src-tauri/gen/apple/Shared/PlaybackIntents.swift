@@ -8,10 +8,14 @@
 //   · play something (an item of the widget's grid, a Siri request): the app
 //     opens and plays it (openAppWhenRun), so the page is surely running.
 //
-// Siri (KaonaShortcuts): « Joue <artiste, album ou titre> dans Kaona Music »
+// Siri (KaonaShortcuts): « Joue <artiste, album ou titre> dans Kaolu Player »
 // recognises the names the app put in catalog.json (KaonaMusicEntity); any
-// other request goes through « Joue de la musique dans Kaona Music », where
+// other request goes through « Joue de la musique dans Kaolu Player », where
 // Siri asks what to play.
+//
+// The texts here are the keys of Shared/<language>.lproj/Localizable.strings,
+// Siri's phrases those of kaona-app_iOS/<language>.lproj/AppShortcuts.strings:
+// a text changed here is changed there too (scripts/check-ios-strings.mjs).
 
 import AppIntents
 import Foundation
@@ -148,7 +152,7 @@ struct KaonaPauseIntent: AudioPlaybackIntent {
 @available(iOS 17.0, *)
 struct KaonaTrackRadioIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Radio de ce titre"
-    static var description = IntentDescription("Lance une radio dans l'esprit du titre en cours dans Kaolu.")
+    static var description = IntentDescription("Lance une radio dans l’esprit du titre en cours.")
     init() {}
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -161,8 +165,8 @@ struct KaonaTrackRadioIntent: AudioPlaybackIntent {
 
 @available(iOS 17.0, *)
 struct KaonaPlayFavoritesIntent: AppIntent {
-    static var title: LocalizedStringResource = "Lire mes favoris"
-    static var description = IntentDescription("Lance tes favoris en aléatoire dans Kaolu.")
+    static var title: LocalizedStringResource = "Lire Loved"
+    static var description = IntentDescription("Lance Loved en aléatoire dans Kaolu.")
     static var openAppWhenRun = true
     init() {}
     @MainActor
@@ -172,7 +176,7 @@ struct KaonaPlayFavoritesIntent: AppIntent {
     }
 }
 
-/// « Mets mon mix du jour dans Kaolu Player » (Lucas, 17 nov.): the day's mixes (radio.js), as the
+/// « Mets mon mix du jour dans Kaolu Player »: the day's mixes (radio.js), as the
 /// car's first screen has them (ios-bridge.js playItem, kind « mix »).
 @available(iOS 17.0, *)
 struct KaonaPlayDailyMixIntent: AppIntent {
@@ -246,8 +250,8 @@ struct KaonaMusicEntity: AppEntity {
     }
 
     init?(item: KaonaItem) {
-        let labels = ["artist": "Artiste", "album": "Album", "track": "Titre", "playlist": "Playlist", "server-playlist": "Playlist", "liked": "Favoris", "mix": "Mix"]
-        self.init(id: "\(item.kind)|\(item.id)", name: item.title, kindLabel: labels[item.kind] ?? item.kind)
+        let labels = ["artist": "Artiste", "album": "Album", "track": "Titre", "playlist": "Playlist", "server-playlist": "Playlist", "liked": "Loved", "mix": "Mix"]
+        self.init(id: "\(item.kind)|\(item.id)", name: item.title, kindLabel: labels[item.kind].map(kaonaText) ?? item.kind)
     }
 }
 
@@ -278,7 +282,7 @@ struct KaonaMusicQuery: EntityStringQuery {
     }
 }
 
-/// « Joue Uppermost dans Kaona Music »
+/// « Joue Uppermost dans Kaolu Player »
 @available(iOS 17.0, *)
 struct KaonaPlayEntityIntent: AppIntent {
     static var title: LocalizedStringResource = "Jouer dans Kaolu"
@@ -297,7 +301,7 @@ struct KaonaPlayEntityIntent: AppIntent {
     }
 }
 
-/// « Joue de la musique dans Kaona Music » → « Quel titre, album ou artiste ? »
+/// « Joue de la musique dans Kaolu Player » → « Quel titre, album ou artiste ? »
 @available(iOS 17.0, *)
 struct KaonaPlayQueryIntent: AppIntent {
     static var title: LocalizedStringResource = "Chercher et jouer dans Kaolu"
@@ -317,8 +321,8 @@ struct KaonaPlayQueryIntent: AppIntent {
 
 #if KAONA_APP
 // Siri, Spotlight, the Shortcuts app and the Action button. The app's
-// development language is French (project.yml), so these phrases are the
-// ones Siri listens for.
+// development language is French (project.yml): Siri listens for these
+// phrases in French, for AppShortcuts.strings in the other languages.
 @available(iOS 17.0, *)
 struct KaonaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -342,9 +346,10 @@ struct KaonaShortcuts: AppShortcutsProvider {
             "Lance mes découvertes du jour sur \(.applicationName)",
         ], shortTitle: "Découvertes du jour", systemImageName: "safari")
         AppShortcut(intent: KaonaPlayFavoritesIntent(), phrases: [
+            "Joue Loved dans \(.applicationName)",
             "Joue mes favoris dans \(.applicationName)",
             "Lance mes favoris sur \(.applicationName)",
-        ], shortTitle: "Lire mes favoris", systemImageName: "heart.fill")
+        ], shortTitle: "Lire Loved", systemImageName: "heart.fill")
         AppShortcut(intent: KaonaTogglePlaybackIntent(), phrases: [
             "Reprends \(.applicationName)",
             "Lecture \(.applicationName)",

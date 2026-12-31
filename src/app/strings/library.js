@@ -98,6 +98,7 @@ export default {
     'spotify.unreachable': ['Spotify injoignable : {msg}', "can't reach Spotify: {msg}"],
     'spotify.tokenRefused': ['Spotify refuse le jeton : relie Spotify à nouveau dans Sources', 'Spotify refused the token: link Spotify again in Sources'],
     'spotify.forbidden': ['Spotify refuse l’accès (compte absent de l’app en mode développement, ou playlist d’un autre compte)', "Spotify refused access (account not added to the app in development mode, or another account's playlist)"],
+    'spotify.playRefused': ['Spotify a refusé de lancer ce titre', 'Spotify refused to start this song'],
     'spotify.noDevice': ['aucun appareil Spotify actif : ouvre l’app Spotify sur cet appareil (ou un autre), puis relance', 'no active Spotify device: open the Spotify app on this device (or another one), then try again'],
     'spotify.notFound': ['introuvable sur Spotify', 'not found on Spotify'],
     'spotify.http': ['Spotify {path} : HTTP {status}', 'Spotify {path}: HTTP {status}'],

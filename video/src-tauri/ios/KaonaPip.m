@@ -13,6 +13,9 @@
 // Journal : console système, et fichier Documents/kaona-pip.log de l'appli
 // (lisible depuis le Mac : devicectl device copy from --domain-type appDataContainer).
 void KaonaLogLine(NSString *msg) {
+    // Each address cut to its scheme, host and path (as kaonaShort, KaonaShared.swift).
+    msg = [msg stringByReplacingOccurrencesOfString:@"://(?:[^\\s\"<>/?#\\\\]*@)?([^\\s\"<>?#]*)(?:[?#][^\\s\"<>]*)?"
+                                         withString:@"://$1" options:NSRegularExpressionSearch range:NSMakeRange(0, msg.length)];
     NSLog(@"[KaonaPip] %@", msg);
     static NSDateFormatter *fmt;
     if (!fmt) { fmt = [NSDateFormatter new]; fmt.dateFormat = @"HH:mm:ss.SSS"; }

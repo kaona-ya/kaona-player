@@ -88,13 +88,15 @@ const UNAVAILABLE: &str = "non disponible dans Kaolu Player";
 // Kaona Video's lib.rs.
 
 /// As Kaona Video's: on an iPhone `{ os: "ios", arch: "aarch64", mobile: true }`.
-/// The page starts on it (src/hosts/host-tauri.js).
+/// The page starts on it (src/hosts/host-tauri.js). `distribution`: « msix » in the Microsoft Store
+/// package, whose settings show no update button (packaging.rs).
 #[tauri::command]
 fn platform_info() -> serde_json::Value {
     serde_json::json!({
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "mobile": cfg!(any(target_os = "ios", target_os = "android")),
+        "distribution": crate::packaging::distribution_channel(),
     })
 }
 

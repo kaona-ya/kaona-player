@@ -599,6 +599,13 @@ export function tauriAlias(text) {
     return String(text).replace(/__TAURI_((?:[A-Z]+_)*)INTERNALS__/g, '__KP_TAURI_$1INTERNALS__');
 }
 
+// A phone or a tablet without a mouse, never a television: Réglages shows its title and its tabs in the page
+// (frame-boot.js, section 4), not in the shell's bar.
+export function phoneSettings(ua, touch, mouse) {
+    if (mouse || /GoogleTV|Android TV|AFT|BRAVIA|sdk_google_atv|Leanback/i.test(ua)) return false;
+    return /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && touch > 1);
+}
+
 // The suite's language setting (Kaona Music's i18n.js LOCALE_KEY): a code of its LANGS or 'auto'. Read,
 // never written here.
 export const SUITE_LOCALE_KEY = 'kaona:locale';
@@ -699,7 +706,7 @@ export function musicSettingsRubric(hash) {
 // flipped, its last screen showing a moment before the settings, its title in another language). The
 // frame of a rubric (`general` and `music`: Kaona Music, `video`: Kaona Video) is shown once it draws
 // that rubric, not before: on its settings route, and on a computer with the row of rubrics frame-boot.js
-// puts under the title (`head`: that row's rubric, or null), elsewhere with a page title drawn.
+// puts under the title (`head`: that row's rubric, or null), a phone's too, elsewhere with a page title drawn.
 export function settingsFrame(rubric) {
     return rubric === 'video' ? 'video' : 'music';
 }

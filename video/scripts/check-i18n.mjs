@@ -1,6 +1,6 @@
-// Les 15 langues de Kaona Video (src/app/i18n.js) : l'anglais est la liste de référence, l'allemand l'a en
-// entier ; les douze autres langues ont toutes le même socle de phrases et retombent sur l'anglais pour le
-// reste (A_TRADUIRE : leur nombre exact, à baisser à chaque phrase traduite). Aucune phrase vide, les mêmes {repères} que la phrase
+// Les 15 langues de Kaona Video (src/app/i18n.js) : l'anglais est la liste de référence, les treize autres
+// langues l'ont en entier (A_TRADUIRE : les phrases seulement en anglais et en allemand, zéro et à garder ainsi).
+// Aucune phrase vide, les mêmes {repères} que la phrase
 // française ; L() retombe sur l'anglais puis le français ; l'arabe s'écrit de droite à gauche. Importé par check.mjs.
 
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ await loadAllLangs();
 const names = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const ref = Object.keys(TABLES.en);
 const COMPLETES = ['en', 'de'];
-const A_TRADUIRE = 1732;
+const A_TRADUIRE = 0;
 const socle = Object.keys(TABLES.es).sort();
 assert.ok(ref.length > 300, `trop peu de phrases en anglais (${ref.length})`);
 assert.equal(LANGS.length, 15);
@@ -76,6 +76,17 @@ await setLang('xx-YY');
 assert.equal(getLang(), 'en', 'une langue hors des 15 : anglais');
 await setLang('fr');
 assert.equal(L('Accueil'), 'Accueil');
+// Le nom d'une langue (une piste, une fiche, un message) suit la langue montrée ; les packs d'icônes gardent le français.
+const { langName, langNameFr, langInText, trackName } = await import('./src/app/profile.js');
+const { langLabel } = await import('./src/app/atelier-core.js');
+const named = () => [langName('eng'), langName('ara'), langInText('eng'), trackName({ lang: 'fre', title: 'VFF', forced: true }), langLabel('fr-CA'), langNameFr('eng')];
+assert.deepEqual(named(), ['Anglais', 'Arabe', 'anglais', 'Français · VFF · forcés', 'Français (Canada)', 'Anglais']);
+await setLang('en');
+assert.deepEqual(named(), ['English', 'Arabic', 'English', 'French · VFF · forced', 'French (Canada)', 'Anglais']);
+await setLang('ru');
+assert.deepEqual(named().slice(0, 3), ['Английский', 'Арабский', 'английский']);
+assert.equal(langName('und'), TABLES.ru['Langue inconnue']);
+await setLang('fr');
 // Dans Kaolu Player : les onglets de la barre sont dans la langue montrée ; seul ce que la coquille masque
 // reste en français.
 globalThis.window = { parent: { kaonaPlayer: { language: 'de' } } };
@@ -120,7 +131,34 @@ assert.ok(LANGS.includes(pickLang()));
     }
 }
 
-console.log(`✓ Langues : 15 langues, ${ref.length} phrases en anglais et en allemand, ${socle.length} dans les autres, repères identiques, repli anglais puis français, arabe de droite à gauche`);
+// L'application tutoie, en français comme en allemand. En allemand, « Sie » et « Ihr » en tête de phrase veulent aussi
+// dire « ils » et « leur » : seuls une forme en cours de phrase et un ordre (« Wählen Sie ») sont refusés.
+const VOUVOIE = /(?<![\p{L}-])(?:vous|votre|vos|(?!(?:assez|chez|nez|rendez)(?!\p{L}))\p{L}{2,}ez)(?![\p{L}])/iu;
+const SIEZT = /\p{Ll} (?:Sie|Ihnen|Ihr(?:e[nmrs]?)?)(?!\p{L})|(?<!\p{L})\p{Lu}\p{Ll}+n Sie(?!\p{L})|(?<!\p{L})Ihnen(?!\p{L})/u;
+for (const bad of ['Choisissez un film', 'Dans votre musique', 'Réessayez', 'Pour vous']) assert.match(bad, VOUVOIE);
+for (const ok of ['Pas assez de place', 'Un rendez-vous chez toi', 'Choisis un film']) assert.doesNotMatch(ok.replace('rendez-vous', 'rendez'), VOUVOIE);
+for (const bad of ['Wählen Sie einen Film', 'Weil Sie hören', 'Aus Ihren Genres', 'Ihnen gefällt']) assert.match(bad, SIEZT);
+for (const ok of ['Das sind Bilder: Sie behalten ihr Aussehen.', 'Ihr Text lässt sich nicht durchsuchen']) assert.doesNotMatch(ok, SIEZT);
+assert.deepEqual(ref.filter((k) => VOUVOIE.test(k)), [], 'une phrase française vouvoie');
+assert.deepEqual(ref.filter((k) => SIEZT.test(TABLES.de[k])).map((k) => TABLES.de[k]), [], 'une phrase allemande vouvoie');
+{
+    // Les textes écrits dans le code sans passer par une table (hors films de démonstration et commentaires).
+    const fs = await import('node:fs');
+    const root = fileURLToPath(new URL('../src', import.meta.url));
+    const files = fs.readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.includes('strings') && !/demo|seerr\.js$/.test(f));
+    const found = [];
+    for (const f of files) {
+        const src = fs.readFileSync(`${root}/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/ .*$/gm, '$1');
+        for (const m of src.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)) {
+            const text = m[0].replace(/rotateZ|(?:pour|que)-vous[\w-]*|\bvos-[\w-]+/g, '');
+            const hit = text.match(VOUVOIE);
+            if (hit) found.push(`${f} : ${text.slice(Math.max(0, hit.index - 40), hit.index + 40)}`);
+        }
+    }
+    assert.deepEqual(found, [], 'un texte du code vouvoie');
+}
+
+console.log(`✓ Langues : 15 langues, ${ref.length} phrases dans chacune, repères identiques, repli anglais puis français, arabe de droite à gauche`);
 
 // fiche de passation 34 §3 : l'heure de fin et le temps restant du lecteur passent par L() (la démo web en anglais
 // montrait « Fin à 22:58 »). Plus aucun gabarit français en dur pour eux dans app.js.

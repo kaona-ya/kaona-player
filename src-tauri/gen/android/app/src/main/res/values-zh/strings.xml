@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">播放</string>
+    <string name="playback_channel_desc">正在播放的歌曲及其控制按钮</string>
+    <string name="action_prev">上一首</string>
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_next">下一首</string>
+    <string name="action_radio">以这首歌生成电台</string>
+    <string name="action_like">添加到喜欢</string>
+    <string name="action_unlike">从喜欢中移除</string>
+    <string name="recent_title">最近播放</string>
+    <string name="pinned_title">已固定</string>
+    <string name="pinned_empty">已固定 · 在音乐库中固定一个歌单</string>
+    <string name="pinned_desc">一触即播你固定的歌单</string>
+    <string name="recent_desc">一触即播你最近听过的内容</string>
+    <string name="widget_desc">正在播放的歌曲及其控制按钮</string>
+    <string name="sc_liked">喜欢</string>
+    <string name="sc_liked_long">播放喜欢</string>
+    <string name="sc_resume">继续</string>
+    <string name="sc_resume_long">继续播放</string>
+    <string name="sc_search">搜索</string>
+    <string name="sc_pin_unsupported">你的主屏幕不支持快捷方式</string>
+    <string name="auto_recent">最近播放</string>
+    <string name="auto_liked">喜欢</string>
+    <string name="auto_pinned">已固定</string>
+    <string name="auto_playlists">歌单</string>
+    <string name="auto_artists">艺人</string>
+    <string name="auto_albums">专辑</string>
+    <string name="auto_open_app">请在手机上打开 Kaolu Player</string>
+    <string name="cast_title">播放设备</string>
+    <string name="cast_tv">Chromecast、电视或音箱（Google Cast）</string>
+    <string name="cast_phone">此手机、蓝牙…</string>
+    <plurals name="auto_tracks">
+        <item quantity="other">%d 首</item>
+    </plurals>
+</resources>

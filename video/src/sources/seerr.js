@@ -225,9 +225,9 @@ export function resolveNasStatus(hebdoItem, jellyfinItems = []) {
     const matchedDirector = (hebdoItem.directors || []).find((d) => userDirectors.has(d.toLowerCase()));
     const matchedGenre = (hebdoItem.genres || []).find((g) => userGenres.has(g.toLowerCase()));
     const affinityReason = matchedDirector
-        ? L('Réalisateur déjà dans votre bibliothèque : {nom}', { nom: matchedDirector })
+        ? L('Réalisateur déjà dans ta bibliothèque : {nom}', { nom: matchedDirector })
         : matchedGenre
-        ? L('Dans vos genres : {genre}', { genre: L(matchedGenre) })
+        ? L('Dans tes genres : {genre}', { genre: L(matchedGenre) })
         : '';
 
     if (jfMatch) {
@@ -475,7 +475,7 @@ export function createSeerrClient({ url = DEFAULT_SEERR_URL, apiKey = '', auto4k
          */
         async requestMedia({ mediaType = 'movie', tmdbId, is4k = auto4k, seasons = 'all' }) {
             if (!apiKey) {
-                throw new Error('Configurez d’abord votre clé API Seerr dans Sources & Serveurs.');
+                throw new Error('Configure d’abord ta clé API Seerr dans Sources & Serveurs.');
             }
             const payload = {
                 mediaType: mediaType === 'tv' ? 'tv' : 'movie',

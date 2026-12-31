@@ -26,7 +26,10 @@ import { jumpTo } from './queue-jump.js';
 import { queueModel, goneCount, movedIds, queueRows, planMove, runMove, takeOut } from './queue-rows.js';
 import { openAlbumMenu, openAlbumEditor } from './album-menu.js';
 import { HIDDEN_KEY as ALBUMS_HIDDEN_KEY } from './album-edits.js';
-import { trackSheet, tracksSheet, openActionSheet, openTrackInfoSheet, tintFromCover, backdropLevels, haptic, phone } from './mobile.js';
+import { trackSheet, tracksSheet, openActionSheet, openTrackInfoSheet, tintFromCover, backdropLevels, haptic, phone, soundSheet } from './mobile.js';
+import { soundTitle } from './sound-popover.js';
+import { phoneGeneral, phoneMusic } from './phone-settings.js';
+import { onPhoneSettings } from '../../player/phone-set.js';
 import { artistRoute, artistNameRoute, firstArtist } from './sc-artist-view.js';
 // « Partager » (share-menu.js sets the menu; no menu set, no button).
 import { shareButton, blockedPeopleSection, canShare, openShare } from './share-hook.js';
@@ -51,7 +54,7 @@ import { sideStyleRows } from './sidebar-style.js';
 import { LANG_FLAGS } from './lang-flags.js';
 import { hiddenMenus, setHiddenMenus } from '../../player/sheet-bar.js';
 // « Chaînes YouTube » (yt-channels.js): a playlist per channel he ticks, in Réglages › Musique.
-import { ytChannelsSection } from './yt-channels-view.js';
+import { ytChannelsSection, openYtChannels } from './yt-channels-view.js';
 import { UPPWIND_DEFAULT_URL, UPPWIND_DEFAULT_ARTISTS } from '../sources/uppwind.js';
 import { spotifyUrl, capSpotifyRow } from './spotify-brand.js';
 import { soundcloudCredit, openExternal, spotifyMark, spotifyName, spotifyButton, spotifyFullLogo, soundcloudMark, jellyfinMark } from './attribution.js';
@@ -75,6 +78,9 @@ import { strictTrack, strictOn, withoutStrict } from './spotify-strict.js';
 import { scrobbleSettings } from './scrobble-view.js';
 import { historySettings } from './history-import-view.js';
 import { sortEntries, folders } from './library-playlists.js';
+import { FOLDER_NAMES_KEY, namesOf, folderNameOf } from './folder-names.js';
+import { radioShelf } from './radio-shelf.js';
+import { startPicking, pickingDrawn, pickingRow } from './row-picking.js';
 import { playlistsPage } from './playlists-page.js';
 import { livingRadios } from './living-radio.js';
 import { createGapFill } from './gap-fill.js';
@@ -441,10 +447,12 @@ function moreBtn(track, removeFromPlaylist = null) {
         class: 'row__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'),
         onclick: (e) => {
             e.stopPropagation();
-            const remove = e.currentTarget.closest('.row').querySelector('[data-unqueue]');
+            const row = e.currentTarget.closest('.row');
+            const remove = row.querySelector('[data-unqueue]');
+            const list = row.parentElement;
             // A mouse: the menu opens under the « ⋯ » (a touch: the sheet from the bottom).
             const r = pointerFine() && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null;
-            trackSheet(track, { addToPlaylist: choosePlaylistFn, removeFromQueue: remove ? () => remove.click() : null, removeFromPlaylist, at: r ? { x: r.right - 260, y: r.bottom + 4 } : null });
+            trackSheet(track, { addToPlaylist: choosePlaylistFn, removeFromQueue: remove ? () => remove.click() : null, removeFromPlaylist, select: !r && list && list.kaonaSelect ? () => list.kaonaSelect(row) : null, at: r ? { x: r.right - 260, y: r.bottom + 4 } : null });
         },
     }, icon('dots', { size: 20 }));
 }
@@ -564,6 +572,8 @@ function qualityTag(track) {
 // batch of 250 was a long task right under the finger.
 const TOUCH_LIST = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 const FIRST_ROWS = TOUCH_LIST ? 40 : 120;
+// The covers of the first screen are asked with the page, whatever else it has to do.
+const COVERS_AT_ONCE = 24;
 const ROWS_STEP = TOUCH_LIST ? 60 : 250;
 // A phone, past this many rows: the next ones only as the list's end comes near (a long « Titres likés » drawn
 // whole is tens of thousands of elements and thousands of pictures, and iOS stops the app). Never more on the page
@@ -824,8 +834,9 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
     // Its cover asked two screens ahead (dom.js loadAhead).
     // Several songs selected stay so when the page is drawn again by itself (rowsKept).
     const makeRow = (t, i) => {
-        const row = covers ? loadAhead(makeRow0(t, i)) : makeRow0(t, i);
+        const row = covers ? loadAhead(makeRow0(t, i), { now: i < COVERS_AT_ONCE }) : makeRow0(t, i);
         if (rowsKept && rowsKept.key === (ctx && ctx.key) && rowsKept.rows.has(i + ':' + t.id)) row.classList.add('is-selected');
+        pickingRow(list, row);
         return row;
     };
     let anchor = null;
@@ -857,6 +868,20 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
     }, 0);
     list.addEventListener('click', keepRows);
     list.addEventListener('keyup', keepRows);
+    // The songs at these places of the list taken out, from the last (the positions stay right).
+    const removeRows = (rows) => {
+        const at = rows.map((i) => (view === tracks ? i : tracks.indexOf(view[i]))).filter((k) => k >= 0).sort((a, b) => b - a);
+        (async () => { for (const k of at) await removeAt(tracks[k], k); })().catch(() => {});
+    };
+    // A phone: « Sélectionner » in a song's « … » (row-picking.js).
+    const picks = {
+        key: (ctx && ctx.key) || '', tracks: () => view,
+        menu: (rows, done) => tracksSheet(rows.map((i) => view[i]), { after: done, addToPlaylist: choosePlaylistFn, removeFromPlaylist: removeAt ? () => removeRows(rows) : null }),
+        add: (rows, done) => { const ids = rows.map((i) => view[i]).filter((x) => !x.unavailable).map((x) => x.id); if (ids.length && choosePlaylistFn) choosePlaylistFn(ids, { onAdded: done }); },
+        remove: removeAt ? removeRows : null,
+    };
+    list.kaonaSelect = (row) => startPicking(list, picks, Number(row.dataset.index));
+    pickingDrawn(list, picks);
     // Suppr (or ⌫) takes the rows selected out (Lucas, 18 Nov.: in Historique and in a playlist): `onDelete`
     // given the tracks, else `removeAt` one by one from the last (the positions stay right).
     if (onDelete || removeAt) {
@@ -2109,7 +2134,7 @@ async function kaonaStats({ library }) {
         wrap.replaceChildren(...[
             periodBar,
             h('div', { class: 'stat-grid' },
-                h('div', { class: 'stat' }, h('div', { class: 'stat__v' }, String(s.plays)), h('div', { class: 'stat__k' }, tx('views.stats.plays'))),
+                h('div', { class: 'stat' }, h('div', { class: 'stat__v' }, String(s.plays)), h('div', { class: 'stat__k' }, tx('views.stats.plays', { n: s.plays }))),
                 h('div', { class: 'stat' }, h('div', { class: 'stat__v' }, fmtHours(s.totalMs)), h('div', { class: 'stat__k' }, tx('views.stats.ofMusic'))),
                 h('div', { class: 'stat' }, h('div', { class: 'stat__v' }, String(s.streak)), h('div', { class: 'stat__k' }, tx('views.stats.streak', { n: s.streak }) + (s.bestStreak > s.streak ? ' ' + tx('views.stats.record', { n: s.bestStreak }) : ''))),
                 h('div', { class: 'stat' }, h('div', { class: 'stat__v' }, s.since ? new Date(s.since).toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' }) : '—'), h('div', { class: 'stat__k' }, tx('views.stats.since')))),
@@ -2382,11 +2407,11 @@ function playTile(e, id, { library, player }) {
     if (go() === false && library && typeof library.playerTrack === 'function') library.playerTrack(id).then((t) => { if (t) go(); }).catch(() => {});
 }
 
-function tile({ cover, title, sub, onclick, icon, lookup = null, key = '' }) {
+function tile({ cover, covers = null, title, sub, onclick, icon, lookup = null, key = '' }) {
     const size = onSheet() ? 400 : 168;
-    const pic = icon ? h('span', { class: 'tile__art tile__art--icon', 'aria-hidden': 'true' }, icon) : art(thumb(cover, size), { cls: 'tile__art', alt: '' });
+    const pic = icon ? h('span', { class: 'tile__art tile__art--icon', 'aria-hidden': 'true' }, icon) : covers ? mosaic(covers, { cls: 'tile__art', size }) : art(thumb(cover, size), { cls: 'tile__art', alt: '' });
     // No cover known: one looked for (a public catalogue), shown once found.
-    if (!icon && !cover && lookup) lookup().then((url) => { if (url && pic.parentNode) pic.replaceWith(art(url, { cls: 'tile__art', alt: '' })); }).catch(() => {});
+    if (!icon && !cover && !covers && lookup) lookup().then((url) => { if (url && pic.parentNode) pic.replaceWith(art(url, { cls: 'tile__art', alt: '' })); }).catch(() => {});
     return h('button', { class: 'tile', title, onclick, ...(key ? { 'data-home-item': key, 'data-home-label': title } : {}) },
         pic,
         h('span', { class: 'tile__txt' },
@@ -2465,7 +2490,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
         const pins = pls.pinned.map((id) => list.find((e) => e.id === id)).filter(Boolean);
         return [...liked, ...pins, ...list.filter((e) => !pls.pinned.includes(e.id) && !liked.includes(e))];
     };
-    const folderName = new Map(folders(pls.entries).map((f) => [f.key, f.name]));
+    const folderName = new Map(namedFolders(pls.entries, platform && platform.mobile ? await folderNamesOf(db) : {}, library).map((f) => [f.key, f.name]));
     const entryCard = (e) => h('button', { class: 'card', onclick: () => go(e.route), 'data-home-item': e.route, 'data-home-label': e.title },
         e.liked ? lovedArt({ cls: 'card__art', size: 40, own: e.cover || '' }) : e.cover ? art(thumb(e.cover, 400), { alt: e.title }) : e.covers ? mosaic(e.covers, { size: 400 }) : h('div', { class: 'card__art art--empty card__art--playlist', 'aria-hidden': 'true' }, e.icon || sourceIcon(e.source.kind)),
         h('div', { class: 'card__title', dir: 'auto' }, e.title),
@@ -2549,6 +2574,9 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     if (deskTop()) seen.add('/mix/daily');
     // A cover the library does not have: Deezer's (library.findPublicCover, cached).
     const publicCover = (t) => (library.findPublicCover && t && t.title ? () => library.findPublicCover(t) : null);
+    // A playlist without a picture of its own: on a phone the covers of its songs, as in « Tes playlists » below.
+    const songCovers = (e) => (platform && platform.mobile && e && !e.cover && e.covers && e.covers.length ? e.covers : null);
+    const listArt = (e) => { const covers = songCovers(e); return { cover: e.cover, covers, icon: e.cover || covers ? null : '♫' }; };
     // What was played lately on any device (recent-contexts.js): albums,
     // playlists, mixes and songs, as they were started, latest first.
     if (recent) {
@@ -2568,7 +2596,8 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
             const plId = r.route && r.route.startsWith('/server-playlist/') ? decodeURIComponent(r.route.slice(17)) : null;
             const known = e.cover || (albumId && (library.albumById(albumId) || {}).cover) || (plId && library.serverPlaylistById && (library.serverPlaylistById(plId) || {}).cover) || (r.trackId && (library.getTrackSync(r.trackId) || {}).cover) || '';
             const findable = e.kind === 'track' || e.kind === 'album';
-            tiles.push(tile({ key, cover: known, title: e.title, sub: e.sub, lookup: findable ? publicCover({ title: e.title, artist: e.sub, album: e.kind === 'album' ? e.title : '' }) : null, onclick: (ev) => (r.route ? go(r.route) : playTile(ev, r.trackId, { library, player })) }));
+            const covers = known ? null : songCovers((pls.entries || []).find((x) => x.route === r.route));
+            tiles.push(tile({ key, cover: known, covers, title: e.title, sub: e.sub, lookup: findable ? publicCover({ title: e.title, artist: e.sub, album: e.kind === 'album' ? e.title : '' }) : null, onclick: (ev) => (r.route ? go(r.route) : playTile(ev, r.trackId, { library, player })) }));
         }
     }
     // Then this device's own listens: the playlists and albums they were played from (their context), then
@@ -2583,7 +2612,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
         const pl = plId ? (pls.entries || []).find((x) => x.id === plId) : null;
         if (pl && !seen.has(pl.route) && !hiddenKeys.has('pl:' + pl.id)) {
             seen.add(pl.route);
-            mine.push(tile({ key: pl.route, cover: pl.cover, title: pl.title, sub: 'Playlist', onclick: () => go(pl.route), icon: pl.cover ? null : '♫' }));
+            mine.push(tile({ key: pl.route, ...listArt(pl), title: pl.title, sub: 'Playlist', onclick: () => go(pl.route) }));
             continue;
         }
         const album = tr.albumKey ? library.albumById(tr.albumKey) : null;
@@ -2599,7 +2628,7 @@ export async function viewHome({ library, player, go, platform, kaona, db, reren
     const lists = pinnedFirst(sortEntries(pls.entries, 'recent', pls))
         .filter((e) => !hiddenKeys.has('pl:' + e.id) && !hiddenKeys.has('folder:' + e.source.key) && !seen.has(e.route))
         .slice(0, 4)
-        .map((e) => tile({ key: e.route, cover: e.cover, title: e.title, sub: 'Playlist', onclick: () => go(e.route), icon: e.cover ? null : '♫' }));
+        .map((e) => tile({ key: e.route, ...listArt(e), title: e.title, sub: 'Playlist', onclick: () => go(e.route) }));
     while (tiles.length < GRID && (mine.length || lists.length)) {
         if (mine.length && tiles.length < GRID) tiles.push(mine.shift());
         if (lists.length && tiles.length < GRID) tiles.push(lists.shift());
@@ -2724,8 +2753,10 @@ function forYouCards({ library, radio, kaona, go, db = null, prepared = null, pl
         const n = Math.max(4, SHOWN_MIN - cards.length);
         const ranked = mixArtists({ plays: heard.map((track) => ({ track })), liked, artists: strictOn() ? withoutAlbums(library.artists(), library.albums(), apart) : library.artists(), hidden, max: 400 });
         const recent = recentArtists(heard.map((track) => ({ track })), { among: ranked });
-        // On the sheet, he chooses a card's artist (its right click), the others turn each day; elsewhere, his first ones.
-        const slots = onSheet() ? artistSlots({ ranked, recent, pins, n, day: Math.floor(Date.now() / 86400000) }) : ranked.slice(0, n).map((name, slot) => ({ slot, name }));
+        // On the sheet and on a phone, he chooses a card's artist (its right click, a long press), the others turn each
+        // day; elsewhere, his first ones.
+        const chosen = onSheet() || !!(platform && platform.mobile);
+        const slots = chosen ? artistSlots({ ranked, recent, pins, n, day: Math.floor(Date.now() / 86400000) }) : ranked.slice(0, n).map((name, slot) => ({ slot, name }));
         for (const { slot, name, pinned } of slots) {
             const own = typeof library.artistNamed === 'function' ? library.artistNamed(name) : null;
             const theirs = () => [...(own ? library.albumsOfArtist(own.id).filter((al) => !apart(al)) : []), ...songsBy(name, [...liked, ...heard])];
@@ -2736,7 +2767,7 @@ function forYouCards({ library, radio, kaona, go, db = null, prepared = null, pl
                 const last = await artistCovers(name, library, platform).catch(() => []);
                 return [...new Set([...last, ...coversOf(library, theirs(), 3)])].slice(0, 3);
             }), route, t('genre.mix', { genre: name }));
-            if (onSheet()) card.kaoluMix = { slot, name, pinned: !!pinned, ranked, recent };
+            if (chosen) card.kaoluMix = { slot, name, pinned: !!pinned, ranked, recent };
             cards.push(card);
         }
     }
@@ -3080,6 +3111,33 @@ function topArtists(library, plays, max = 12, hidden = null) {
     return out;
 }
 
+/** The folders of `entries`, with the names he gave them on any device (folder-names.js): [{ key, kind, name, count }]. */
+const namedFolders = (entries, names, library) => folders(entries).map((f) => ({ ...f, name: folderNameOf(names, library, f.key) || f.name }));
+const folderNamesOf = async (db) => namesOf(await db.settings.get(FOLDER_NAMES_KEY, {}).catch(() => null));
+
+/** A phone's Radios page: the playlists placed there (radio-shelf.js), above the stations; null when there are none. */
+export async function radioShelfSection({ library, go, toast, db, rerender, kaona }) {
+    const shelf = radioShelf();
+    const placed = shelf ? shelf.placed() : [];
+    if (!placed.length) return null;
+    const me = kaona && kaona.me && kaona.me();
+    const pls = await loadPlaylistState({ library, db, me: me && me.handle });
+    const names = await folderNamesOf(db);
+    const from = new Map(namedFolders(pls.entries, names, library).map((f) => [f.key, f.name]));
+    const rows = placed.map((p) => {
+        const e = pls.entries.find((x) => x.id === p.id);
+        if (!e) return null;
+        const pic = e.cover ? art(thumb(e.cover, 168), { cls: 'shelf__art', alt: '' }) : e.covers ? mosaic(e.covers, { cls: 'shelf__art', size: 168 })
+            : h('span', { class: 'shelf__icon', 'aria-hidden': 'true' }, sourceIcon(e.source.kind));
+        const own = e.source.kind === 'kaona' ? folderNameOf(names, library, 'kaona') || BRAND : from.get(e.source.key) || e.source.name;
+        const el = h('button', { class: 'shelf', onclick: () => go(e.route) }, pic,
+            h('span', { class: 'shelf__txt' }, h('span', { class: 'shelf__title', dir: 'auto' }, e.title), h('span', { class: 'shelf__sub' }, [own, t('common.trackCount', { n: e.count })].join(' · '))));
+        return onLongPress(el, () => playlistMenu(e, pls, { db, toast, rerender, library, prompt: promptSheet, more: [shelf.menuItem(p)] }));
+    }).filter(Boolean);
+    return rows.length ? h('section', { class: 'live__group live__group--lists' },
+        h('h2', { class: 'live__gtitle' }, t('common.playlists'), h('small', null, String(rows.length))), h('div', { class: 'shelves' }, rows)) : null;
+}
+
 // The library tab: filters (playlists, albums, artists) over everything the
 // user owns, in a list or a grid; without a filter, one row per kind.
 export async function viewLibrary({ library, player, go, toast, db, rerender, kaona, platform, radio = null }) {
@@ -3093,6 +3151,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     const me = kaona && kaona.me && kaona.me();
     const pls = await loadPlaylistState({ library, db, me: me && me.handle });
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+    const phoneApp = !!(platform && platform.mobile);
     const mode = phone ? 'list' : await db.settings.get('library:view', 'list');
     const liked = library.likedTracks().length;
     const queued = player ? player.queue().queue.length : 0;
@@ -3128,13 +3187,26 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     // Playlists: pinned on top, a folder per platform, then Kaona's own; in a
     // folder, that platform's playlists. All in the chosen order.
     const menuOpts = { db, toast, rerender, library, prompt: promptSheet };
-    const folderName = new Map(folders(pls.entries).map((f) => [f.key, f.name]));
+    // A phone follows what he set in the side bar of a computer: the folders' names, and the playlists placed in
+    // « Radios », out of their own folder and its count (radioShelfSection shows them).
+    const names = phoneApp ? await folderNamesOf(db) : {};
+    const shelf = phoneApp ? radioShelf() : null;
+    const placed = new Map((shelf ? shelf.placed(hidden) : []).map((p) => [p.id, p]));
+    const homes = placed.size ? pls.entries.filter((e) => !placed.has(e.id)) : pls.entries;
+    const allFolders = () => namedFolders(pls.entries, names, library);
+    const dirs = () => namedFolders(homes, names, library);
+    const brandName = folderNameOf(names, library, 'kaona') || BRAND;
+    const radiosName = folderNameOf(names, library, 'radios');
+    const folderName = new Map(allFolders().map((f) => [f.key, f.name]));
     const entryItem = (e) => { const el = item({
         cover: e.cover || undefined, covers: e.cover ? null : e.covers, icon: e.cover || e.covers ? null : (e.icon || sourceIcon(e.source.kind)), title: e.title,
         sub: ['Playlist', e.source.kind === 'kaona' ? null : folderName.get(e.source.key) || e.source.name, e.owner && e.owner !== e.source.name ? e.owner : null, t('common.trackCount', { n: e.count })].filter(Boolean).join(' · '),
         pin: pls.pinned.includes(e.id),
         onclick: () => go(e.route),
-        menu: () => playlistMenu(e, pls, { ...menuOpts, hide: () => hideKey('pl:' + e.id, e.title) }),
+        menu: () => {
+            const p = shelf && !e.liked ? library.playlistById(e.id) || (library.serverPlaylistById && library.serverPlaylistById(e.id)) : null;
+            return playlistMenu(e, pls, { ...menuOpts, more: [p && shelf.menuItem(p)], hide: () => hideKey('pl:' + e.id, e.title) });
+        },
         hide: 'pl:' + e.id,
     });
         if (e.liked && el.dataset) el.dataset.liked = '1';
@@ -3145,16 +3217,18 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     // playlists Kaona dans un dossier Kaona au-dessus du dossier Spotify, SoundCloud », less to scroll to reach
     // Radios). « Titres likés » stays out of it, first. Never hidden here: his own playlists would be out of reach.
     const kaonaMark = () => h('span', { class: 'lib-mark lib-mark--orb', 'aria-hidden': 'true' });
-    const kaonaCount = pls.entries.filter((e) => e.source.kind === 'kaona' && !e.liked && shown(e)).length;
+    const kaonaCount = homes.filter((e) => e.source.kind === 'kaona' && !e.liked && shown(e)).length;
     const playlists = () => {
         const sorted = sortEntries(pls.entries, pls.sort, pls).filter(shown);
-        if (src) return sorted.filter((e) => e.source.key === src).sort((a, b) => (b.liked ? 1 : 0) - (a.liked ? 1 : 0)).map(entryItem);
+        if (src) return sorted.filter((e) => e.source.key === src && !placed.has(e.id)).sort((a, b) => (b.liked ? 1 : 0) - (a.liked ? 1 : 0)).map(entryItem);
         const pinned = pls.pinned.map((id) => pls.entries.find((e) => e.id === id)).filter((e) => e && shown(e));
         return [
             ...pinned.map(entryItem),
             ...sorted.filter((e) => e.source.kind === 'kaona' && e.liked && !pls.pinned.includes(e.id)).map(entryItem),
-            kaonaCount ? item({ icon: kaonaMark(), title: BRAND, sub: t('views.library.folderSub', { n: kaonaCount }), onclick: () => go('/library?f=playlists&src=kaona') }) : null,
-            ...folders(pls.entries).filter((f) => !hidden.has('folder:' + f.key)).map((f) => item({ icon: sourceIcon(f.kind), title: f.name, sub: t('views.library.folderSub', { n: f.count }), onclick: () => go('/library?f=playlists&src=' + encodeURIComponent(f.key)), hide: 'folder:' + f.key })),
+            kaonaCount ? item({ icon: kaonaMark(), title: brandName, sub: t('views.library.folderSub', { n: kaonaCount }), onclick: () => go('/library?f=playlists&src=kaona') }) : null,
+            ...dirs().filter((f) => !hidden.has('folder:' + f.key)).map((f) => item({ icon: sourceIcon(f.kind), title: f.name, sub: t('views.library.folderSub', { n: f.count }), onclick: () => go('/library?f=playlists&src=' + encodeURIComponent(f.key)), hide: 'folder:' + f.key })),
+            // Under « Playlists »; the Library itself has the Radios page's line.
+            filter === 'playlists' && placed.size ? item({ icon: 'radio', title: radiosName || t('folder.radios'), sub: t('views.library.folderSub', { n: placed.size }), onclick: () => go('/live') }) : null,
         ].filter(Boolean);
     };
     const albums = () => library.albums().filter((a) => !hidden.has('album:' + a.id) && !hiddenAlbums.has('album:' + a.id)).map((a) => item({ cover: a.cover, title: a.title, sub: 'Album · ' + a.artist, onclick: () => go('/album/' + encodeURIComponent(a.id)), hide: 'album:' + a.id }));
@@ -3163,10 +3237,10 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
         const [kind, ...rest] = key.split(':');
         const id = rest.join(':');
         const e = kind === 'pl' ? pls.entries.find((x) => x.id === id) : null;
-        const f = kind === 'folder' ? folders(pls.entries).find((x) => x.key === id) : null;
+        const f = kind === 'folder' ? allFolders().find((x) => x.key === id) : null;
         const a = kind === 'album' ? library.albumById(id) : null;
         // The radios' folder, Kaona's own, a radio (app.js, live-view.js; 21 Nov.): their names.
-        const other = kind === 'folder' && id === 'radios' ? t('folder.radios') : kind === 'folder' && id === 'kaona' ? BRAND
+        const other = kind === 'folder' && id === 'radios' ? radiosName || t('folder.radios') : kind === 'folder' && id === 'kaona' ? brandName
             : kind === 'radio' ? ((STATIONS.find((s) => s.id === id) || retiredStation(id) || {}).name || null) : null;
         const title = e ? e.title : f ? f.name : a ? a.title : other;
         if (!title) return null;
@@ -3204,7 +3278,9 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     const radios = radio && typeof radio.saved === 'function' ? await radio.saved().catch(() => []) : [];
     const radiosItem = radios.length ? [item({ icon: 'radio', title: tx('radioView.listSongs'), sub: tx('radioView.count', { n: radios.length }), onclick: () => go('/radios') })] : [];
     // « Retirer les doublons de toutes les playlists » (dedupe-view.js, Lucas, 4 Dec.): counted on the click, not here.
-    const dedupeAll = item({ icon: 'sparkle', title: tx('views.dedupe.all'), onclick: () => cleanAllPlaylists({ library, db, toast, rerender }) });
+    const cleanAll = () => cleanAllPlaylists({ library, db, toast, rerender });
+    // A phone has it in the list's « … » (below), a computer as a row.
+    const dedupeAll = phoneApp ? null : item({ icon: 'sparkle', title: tx('views.dedupe.all'), onclick: cleanAll });
     if (filter === 'playlists' && onSheet()) {
         const line = (name, label, onclick) => ({ icon: '', iconHtml: iconHtml(name), label, onclick });
         return playlistsPage({
@@ -3215,14 +3291,14 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
                 offlineCount ? { ic: 'offline', title: t('common.downloaded'), sub: t('views.library.onDevice', { n: offlineCount }), onclick: () => go('/offline') } : null,
             ],
             more: [
-                line('dedupe', tx('views.dedupe.all'), () => cleanAllPlaylists({ library, db, toast, rerender })),
+                line('dedupe', tx('views.dedupe.all'), cleanAll),
                 hidden.size ? line('hidden', `${t('views.library.hidden')} (${hidden.size})`, () => go('/library?f=hidden')) : null,
             ],
         });
     }
     if (filter === 'hidden') body = hiddenRows();
-    else if (filter === 'playlists' && src) body = src === 'kaona' ? [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...playlists()] : playlists();
-    else if (filter === 'playlists') body = [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...radiosItem, ...offlineItem, ...playlists()];
+    else if (filter === 'playlists' && src) body = src === 'kaona' ? [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...playlists()].filter(Boolean) : playlists();
+    else if (filter === 'playlists') body = [item({ icon: '+', title: tx('common.newPlaylist'), onclick: newPlaylist }), dedupeAll, ...radiosItem, ...offlineItem, ...playlists()].filter(Boolean);
     else if (filter === 'albums') body = albums();
     else if (filter === 'artists') body = artists();
     else {
@@ -3236,7 +3312,7 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
             ...pl.filter((el) => !likedFirst.includes(el)),
             // A phone (Lucas, 21 nov.): the live radios, which a computer has in « Plus ». Right after the playlists'
             // folders (Lucas, 22 nov.: « entre Jellyfin et Historique »).
-            platform && platform.mobile ? item({ icon: 'radio', title: t('live.title'), sub: t('live.librarySub'), onclick: () => go('/live') }) : null,
+            platform && platform.mobile ? item({ icon: 'radio', title: radiosName || t('live.title'), sub: t('live.librarySub'), onclick: () => go('/live') }) : null,
             library.localCount() ? item({ icon: 'tracks', title: t('views.library.localTracks'), sub: t('common.trackCount', { n: library.localCount() }), onclick: () => go('/tracks') }) : null,
             item({ icon: 'recent', title: t('history.title'), onclick: () => go('/recent') }),
             // A phone signed in: the profile's Journal, the one of the computer (Lucas, 21 nov.: « il ne ressemble pas du tout à mon journal »).
@@ -3244,8 +3320,8 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
             item({ icon: 'stats', title: t('common.stats'), sub: t('views.library.statsSub'), onclick: () => go('/stats') }),
             // A phone: his friends and the members to follow (the profile's tab).
             platform && platform.mobile ? item({ icon: 'together', title: t('profile.tab.friends'), sub: t('hub.librarySub'), onclick: () => go('/profile?tab=friends') }) : null,
-            // Concerts near him by his artists (concerts-view.js, Lucas, 13 Nov.): the phone reaches the page here.
-            item({ icon: 'ticket', title: t('concerts.title'), sub: t('concerts.librarySub'), onclick: () => go('/concerts') }),
+            // A phone reaches the releases here (releases-view.js; « Prochainement » is its second tab).
+            platform && platform.mobile ? item({ icon: 'calendar', title: t('releasesView.title'), sub: t('views.library.releasesSub'), onclick: () => go('/new') }) : null,
             item({ icon: 'cloud', title: t('kp.sources.title'), sub: sources ? t('views.library.sourceCount', { n: sources }) : t('views.library.addServer'), onclick: () => go('/sources') }),
             hidden.size ? item({ icon: 'hidden', title: t('views.library.hidden'), sub: t('views.library.hiddenSub', { n: hidden.size }), onclick: () => go('/library?f=hidden') }) : null,
         ].filter(Boolean);
@@ -3253,12 +3329,19 @@ export async function viewLibrary({ library, player, go, toast, db, rerender, ka
     // Under « Playlists »: a chip per platform (its folder), and the order.
     const srcChip = (f) => h('button', { class: 'chip chip--src' + (src === f.key ? ' is-on' : ''), onclick: () => go(src === f.key ? '/library?f=playlists' : '/library?f=playlists&src=' + encodeURIComponent(f.key)) }, f.kind === 'kaona' ? kaonaMark() : sourceIcon(f.kind), f.name);
     const showsPlaylists = !filter || filter === 'playlists';
+    const moreBtn = phoneApp && filter === 'playlists' && (!src || src === 'kaona') ? h('button', {
+        type: 'button', class: 'lib-more', 'aria-label': t('views.moreActions'), 'aria-haspopup': 'menu',
+        onclick: () => openActionSheet({ cover: null, title: t('common.playlists'), items: [
+            { icon: '', iconHtml: iconHtml('youtube'), label: t('ytch.one'), onclick: () => setTimeout(() => openYtChannels({ toast, go }), 0) },
+            { icon: '', iconHtml: iconHtml('dedupe'), label: tx('views.dedupe.all'), onclick: cleanAll },
+        ] }),
+    }, icon('dots', { size: 20 })) : null;
     return pageWith(t('common.library'), null, toggle,
         h('div', { class: platform && platform.mobile ? 'chips' : 'chips lf-chips' }, chip('playlists', t('common.playlists')), chip('albums', t('common.albums')), chip('artists', t('common.artists')),
             // A phone: Radio and his friends, as on the top bar (app.js libraryPlaces).
             ...(platform && platform.mobile ? [['/live', t('live.title')], ['/profile?tab=friends', t('profile.tab.friends')]].map(([to, label]) => h('button', { class: 'chip chip--go', onclick: () => go(to) }, label)) : [])),
-        filter === 'playlists' ? h('div', { class: 'chips chips--src' }, kaonaCount ? srcChip({ key: 'kaona', kind: 'kaona', name: BRAND }) : null, folders(pls.entries).map(srcChip)) : null,
-        showsPlaylists && pls.entries.length ? h('div', { class: 'lib-bar' }, sortButton(pls, menuOpts)) : null,
+        filter === 'playlists' ? h('div', { class: 'chips chips--src' }, kaonaCount ? srcChip({ key: 'kaona', kind: 'kaona', name: brandName }) : null, dirs().map(srcChip)) : null,
+        showsPlaylists && (pls.entries.length || moreBtn) ? h('div', { class: 'lib-bar' }, pls.entries.length ? sortButton(pls, menuOpts) : null, moreBtn) : null,
         body.length ? h('div', { class: mode === 'grid' ? 'grid' : 'shelves' }, body) : empty(t('views.nothingYet')));
 }
 
@@ -4576,7 +4659,7 @@ async function fallbackSettings({ library, db, toast, rerender, kaona }) {
         h('p', { class: 'muted', style: { fontSize: '12px', marginTop: 0 } }, t('views.fallback.formatNote')),
         // The phone apps have no YouTube at all: it would stop with the screen locked.
         library.youtubeAllowed === false
-            ? h('p', { class: 'muted', style: { fontSize: '12px' } }, t('views.fallback.noYtPhone'))
+            ? h('p', { class: 'muted', dataset: { part: 'no-video' }, style: { fontSize: '12px' } }, t('views.fallback.noYtPhone'))
             : h('label', { class: 'check' },
                 h('input', { type: 'checkbox', checked: library.youtubeOn, onchange: async (e) => { await library.setYoutube({ enabled: !!e.target.checked }); toast(t('common.saved')); rerender(); } }),
                 t('views.fallback.youtube')),
@@ -4652,7 +4735,7 @@ export async function startPairing({ kaona, platform, rerender, onSignedIn, isAc
 // The approving side, under a signed-in account.
 function approveDeviceBlock({ kaona, toast, rerender }) {
     if (!approving) {
-        return h('button', { class: 'btn', type: 'button', onclick: () => { approving = { step: 'code' }; rerender(); } }, t('views.pair.connectDevice'));
+        return h('button', { class: 'btn', type: 'button', dataset: { act: 'link' }, onclick: () => { approving = { step: 'code' }; rerender(); } }, t('views.pair.connectDevice'));
     }
     const cancel = h('button', { class: 'btn', type: 'button', onclick: () => { approving = null; rerender(); } }, t('common.cancel'));
     const err = h('div', { class: 'form__error' });
@@ -5031,7 +5114,7 @@ async function offlineSettings({ library, toast, offlineKeeper = null, rerender 
         h('p', { class: 'muted', style: { fontSize: '12px', margin: '2px 0 12px' } }, library.networkDown
             ? t('views.offlineSet.noNetwork')
             : t('views.offlineSet.auto')),
-        h('p', { class: 'muted' }, n
+        h('p', { class: 'muted', dataset: { part: 'count' } }, n
             ? t('views.offlineSet.count', { n, size })
             : t('views.offlineSet.none')),
         library.quality ? h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
@@ -5124,6 +5207,10 @@ export function clearedNote() {
     return h('div', { class: 'ask__body muted' }, h('p', null, t('accountSwitch.cleared')), inPlayer ? h('p', null, t('accountSwitch.clearedVideo')) : null);
 }
 
+/** « Signaler un bug », the last line of « Général » (the shell's own window). */
+const bugLine = (shell, ps) => (shell && typeof shell.openBugModal === 'function' ? h('button', { type: 'button', class: 'btn kset__bug', onclick: () => shell.openBugModal() }, sheetIcon('bug'), h('span', null, (ps && ps.reportBug) || 'Report a Bug')) : null);
+const legalLinksOf = (section) => (section ? [...section.querySelectorAll('.klegal > a')].map((a) => { a.className = ''; return a; }) : []);
+
 export async function viewSettings({ kaona, platform, library, db, toast, rerender, sleep, setAccentFromCover, applyDesktopSettings, openMini: openMiniFn, shortcutsTaken = [], bus, announcer = null, audioOut = null, crossfade = null, go = null, themes = null, fx = null, autoplay = null, dataUsage = null }, query = null) {
     const playerShell = (() => {
         try { return window.parent !== window && window.parent.kaonaPlayer ? window.parent.kaonaPlayer : null; } catch { return null; }
@@ -5136,6 +5223,9 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     const notifyShell = () => {
         try { if (playerShell && typeof playerShell.notifySync === 'function') playerShell.notifySync('music'); } catch { /* ignore */ }
     };
+    // A phone inside Kaolu Player: its own cards (phone-settings.js).
+    const onPhone = !!playerShell && onPhoneSettings();
+    const asPart = (name, el) => { if (el) el.dataset.part = name; return el; };
     const accentOn = await db.settings.get('accent:cover', true);
     const desktopOn = platform.desktop
         ? Object.fromEntries(await Promise.all([['desktop:mediaKeys', true], ['desktop:closeToTray', true], ['desktop:startHidden', false], ['desktop:hideDock', true], ['call:pause', true]].map(async ([k, d]) => [k, await db.settings.get(k, d)])))
@@ -5180,7 +5270,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('div', { class: 'form__row' },
                 approving ? null : approveDeviceBlock({ kaona, toast, rerender }),
                 // What was this account's leaves the device (account-switch.js); its folders stay.
-                h('button', { class: 'btn', onclick: async () => {
+                h('button', { class: 'btn', dataset: { act: 'out' }, onclick: async () => {
                     const signOut = { ok: t('views.settings.signOut') };
                     if (!await askConfirm(t('accountSwitch.leave'), { ...signOut, body: clearedNote() })) return;
                     approving = null;
@@ -5189,7 +5279,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
                     await accountLeaving().leave();
                 } }, t('views.settings.signOut')),
                 // The account and all it holds erased on kaona-api (App Store rule 5.1.1(v)), and off this device.
-                typeof kaona.deleteAccount === 'function' ? h('button', { class: 'btn btn--danger', onclick: async () => {
+                typeof kaona.deleteAccount === 'function' ? h('button', { class: 'btn btn--danger', dataset: { act: 'delete' }, onclick: async () => {
                     try {
                         // Refused for the kind of session: signed in by e-mail, then asked again (session-access.js).
                         const done = await deleteAccountFlow({
@@ -5304,10 +5394,11 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('span', { class: 'muted', style: { fontSize: '12px' } }, t('views.settings.journalHint'))),
         h('dl', { class: 'kv' },
             h('dt', null, t('views.settings.versionLabel')), h('dd', null, (appVersion || '?') + (platform.os === 'ios' ? t('views.settings.iosVersionSub') : '')),
-            h('dt', null, t('views.settings.platform')), h('dd', null, platform.kind + (platform.mobile ? ' · mobile' : '') + (platform.os ? ' · ' + platform.os : '')),
+            // A phone keeps the version and the licence.
+            ...(platform.mobile ? [] : [h('dt', null, t('views.settings.platform')), h('dd', null, platform.kind + (platform.mobile ? ' · mobile' : '') + (platform.os ? ' · ' + platform.os : '')),
             h('dt', null, t('views.settings.database')), h('dd', null, playerShell ? 'sqlite (kaona.db · kaona-video.db)' : db.kind),
             h('dt', null, t('views.settings.player')), h('dd', null, playerShell ? `${PLAYER_NAME} (Music + Video)` : 'uppwind-music-player (packages/music-player)'),
-            h('dt', null, t('views.settings.listenRule')), h('dd', null, t('views.settings.listenRuleValue')),
+            h('dt', null, t('views.settings.listenRule')), h('dd', null, t('views.settings.listenRuleValue'))]),
             h('dt', null, t('views.settings.licence')), h('dd', null, 'GNU GPL 3', ' · ', aboutLink('views.settings.sourceCode', SOURCE_URL), ' · ', aboutLink('views.settings.libraries', noticesUrl(platform))),
             // Kaolu Player on a computer: the Atelier's MediaInfo, shipped in lib/ with its licence (Kaona Video's setup-tools.mjs).
             playerShell && !platform.mobile ? [h('dt', null, t('views.settings.bundledTools')), h('dd', null, t('views.settings.bundledToolsValue'), ' · ', h('a', { href: 'https://mediaarea.net/fr/MediaInfo', target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); openExternal(null, 'https://mediaarea.net/fr/MediaInfo'); } }, 'mediaarea.net'),
@@ -5349,7 +5440,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
     };
 
     const sheet = !!playerShell && onSheet();
-    if (playerRubric === 'general' && !sheet) {
+    if (playerRubric === 'general' && !sheet && !onPhone) {
         const srcBlock = sourcesSummary({ library, platform, go, toast });
         if (srcBlock && ps && ps.sharedSourcesNote) {
             srcBlock.append(h('p', { class: 'muted', style: { fontSize: '12px', marginTop: '8px', marginBottom: 0 } }, ps.sharedSourcesNote, ps.jellyfinMusicNote ? ' ' + ps.jellyfinMusicNote : ''));
@@ -5360,7 +5451,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('div', { class: 'section' },
                 h('h2', { class: 'section__title' }, 'Langue / Language'),
                 langRow()),
-            appearanceSection({ themes, toast }),
+            appearanceSection({ themes, toast, phone: !!platform.mobile }),
             h('div', { class: 'section' },
                 h('label', { class: 'check' },
                     h('input', { type: 'checkbox', checked: !!accentOn, onchange: async (e) => { await db.settings.set('accent:cover', !!e.target.checked); if (setAccentFromCover) setAccentFromCover(!!e.target.checked); notifyShell(); toast(t('common.saved')); } }),
@@ -5413,17 +5504,17 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             t('views.settings.autoplay')),
         h('p', { class: 'muted', style: { fontSize: '12px', marginTop: 0 } }, t('views.settings.autoplayNote')),
         // A server's quality on this device, not synced (stream-quality.js).
-        library.quality ? h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
+        library.quality ? h('div', { class: 'form__row', dataset: { part: 'quality' }, style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
             h('span', null, platform.mobile ? t('views.settings.qualityWifi') : t('views.settings.qualityServers')),
             headSelect(library.quality.get('quality:wifi'), qualityOptions(), t('views.settings.qualityWifi'), async (v) => { await library.quality.set('quality:wifi', v); toast(t('views.settings.savedNextSong')); })) : null,
-        library.quality && platform.mobile ? h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
+        library.quality && platform.mobile ? h('div', { class: 'form__row', dataset: { part: 'quality' }, style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
             h('span', null, t('views.settings.qualityMobile')),
             headSelect(library.quality.get('quality:mobile'), qualityOptions(), t('views.settings.qualityMobile'), async (v) => { await library.quality.set('quality:mobile', v); toast(t('views.settings.savedNextSong')); })) : null,
-        library.quality ? h('p', { class: 'muted', style: { fontSize: '12px', marginTop: 0 } }, t('views.settings.qualityNote')) : null,
+        library.quality ? h('p', { class: 'muted', dataset: { part: 'quality' }, style: { fontSize: '12px', marginTop: 0 } }, t('views.settings.qualityNote')) : null,
         h('div', { class: 'form__row', style: { alignItems: 'center', gap: '12px', marginBottom: '10px' } },
             h('span', null, t('views.sleep.label')), sleepSelect(sleep),
-            sleep && sleep.status().active ? h('span', { class: 'muted' }, sleepLabel(sleep.status())) : null,
-            sleepRingEl()),
+            sleep && sleep.status().active ? h('span', { class: 'muted', dataset: { live: '' } }, sleepLabel(sleep.status())) : null,
+            onPhone ? null : sleepRingEl()),
         // Inside Kaolu Player, language & cover accent live in Général so they never appear twice.
         // (Standalone: the rows are here.)
         playerShell ? null : langRow(),
@@ -5438,12 +5529,12 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('lyrics:online', true)), onchange: async (e) => { await db.settings.set('lyrics:online', !!e.target.checked); toast(tx('common.saved')); } }),
             tx('views.settings.lyrics')),
         // The card at the end of an album heard whole (album-journal-view.js).
-        await journalPromptSetting({ db, toast }),
+        asPart('journal', await journalPromptSetting({ db, toast })),
         // Credits and « Prochainement » ask MusicBrainz (credits.js, upcoming.js).
         h('label', { class: 'check', dataset: { fold: 'online' } },
             h('input', { type: 'checkbox', checked: !!(await db.settings.get('credits:online', true)), onchange: async (e) => { await db.settings.set('credits:online', !!e.target.checked); toast(t('common.saved')); } }),
             t('credits.setting')),
-        h('label', { class: 'check' }, scrobbleBox, tx('views.settings.scrobble').trim()));
+        h('label', { class: 'check', dataset: { part: 'scrobble' } }, scrobbleBox, tx('views.settings.scrobble').trim()));
 
     const dataSection = h('div', { class: 'section' },
         h('h2', { class: 'section__title' }, t('views.settings.data')),
@@ -5500,8 +5591,25 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         // In Kaolu Player they are in Général, beside the version.
         playerRubric ? null : updatesBlock) : null;
 
-    if (sheet) {
-        const look = appearanceSection({ themes, toast, parts: true });
+    if (onPhone && playerRubric === 'music') {
+        return rubricPage('music', h('div', { class: 'kset pset' }, ...phoneMusic({
+            playback: playbackSection,
+            fallback: await fallbackSettings({ library, db, toast, rerender, kaona }),
+            soundSheet: soundTitle(audioOut, fx) ? soundSheet : null,
+            soundNote: soundTitle(audioOut, fx),
+            native: nativeAudioSettings({ platform, toast }),
+            stride: strideSection({ stride: arguments[0].stride, toast }),
+            probe: spotifySdkProbeSection({ platform, kaona }),
+            dataUsage: dataUsageSettings(dataUsage, toast),
+            offline: await offlineSettings(arguments[0]),
+            scrobble: await scrobbleSettings({ kaona, platform, toast, rerender, announcer }),
+            history: await historySettings({ kaona, platform, toast }),
+            screen: npScreenSettings({ platform }),
+        })), go);
+    }
+
+    if (sheet || onPhone) {
+        const look = appearanceSection({ themes, toast, parts: true, phone: onPhone });
         const accentRow = h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: !!accentOn, onchange: async (e) => { await db.settings.set('accent:cover', !!e.target.checked); if (setAccentFromCover) setAccentFromCover(!!e.target.checked); toast(t('common.saved')); } }),
             h('span', null, t('views.settings.accent'), h('small', null, t('themes.coverNote'))));
@@ -5509,6 +5617,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         const langNow = getLangSetting();
         const langWheel = wheel({
             label: t('setSheet.lang'),
+            touch: onPhone,
             items: langs.map(([c, name]) => ({ art: langArt(c), name, note: c === 'auto' ? LANG_LABELS[getLang()] : '', alt: c })),
             index: Math.max(0, langs.findIndex(([c]) => c === langNow)),
             onDone: async (n, before) => { if (n === before) return; const v = langs[n][0]; await db.settings.set('ui:lang', v); setLangSetting(v); },
@@ -5519,6 +5628,7 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         const setTheme = (n) => { clearTimeout(themeSoon); const x = look.themes[n]; if (lookCard) lookCard.hidden = x.id !== 'uppwind'; return themes.setMode(x.id); };
         const themeWheel = look ? wheel({
             label: t('themes.theme'),
+            touch: onPhone,
             items: look.themes.map((x) => ({ art: themeArt(x.id, x.bg), name: x.name })),
             index: Math.max(0, look.themes.findIndex((x) => x.id === look.mode)),
             // The window takes each one as the wheel passes.
@@ -5559,13 +5669,14 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
                 foldSection('offline', await offlineSettings(arguments[0])),
                 foldSection('scrobble', await scrobbleSettings({ kaona, platform, toast, rerender, announcer })),
                 foldSection('history', await historySettings({ kaona, platform, toast }))])),
-            setGroup(t('setSheet.look'), 'palette', setCard([menusRow]))];
+            // Nothing hidden: no title over an empty card.
+            hiddenMenus('music').length ? setGroup(t('setSheet.look'), 'palette', setCard([menusRow])) : []];
         const general = () => {
             const acct = accountCards(account) || [setCard([h('div', { class: 'section--profile' }, account)])];
             const src = partsOf(sourcesSummary({ library, platform, go, toast }));
             const sounds = soundsRow();
-            const bug = playerShell && typeof playerShell.openBugModal === 'function' ? h('button', { type: 'button', class: 'btn kset__bug', onclick: () => playerShell.openBugModal() }, sheetIcon('bug'), h('span', null, (ps && ps.reportBug) || 'Report a Bug')) : null;
-            const legalLinks = legalSection ? [...legalSection.querySelectorAll('.klegal > a')].map((a) => { a.className = ''; return a; }) : [];
+            const bug = bugLine(playerShell, ps);
+            const legalLinks = legalLinksOf(legalSection);
             return [
                 setGroup(t('startup.title'), 'power', startupSection ? setCard([twoCols(rowsOf([...partsOf(startupSection).kids, callPause]))]) : null),
                 setGroup(t('setSheet.account'), 'person', ...acct, setCard([foldSection('data', dataSection)])),
@@ -5590,6 +5701,21 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
                 h('div', { class: 'kset__legal' }, h('span', null, t('views.settings.licence'), ' '), ...about.filter((dd) => dd.querySelector('a')).flatMap((dd) => [...dd.childNodes].filter((x) => x.nodeType === 1 || x.textContent.trim() !== '·').map((x) => h('span', null, x))), ...legalLinks),
                 bug];
         };
+        if (onPhone) {
+            const sounds = soundsRow();
+            const licence = about.filter((dd) => dd.querySelector('a')).flatMap((dd) => [...dd.childNodes].filter((x) => x.nodeType === 1 || x.textContent.trim() !== '·').map((x) => h('span', null, x)));
+            return rubricPage('general', h('div', { class: 'kset pset' }, ...phoneGeneral({
+                account, dataSection, go, langWheel, themeWheel, look, lookCard, accentRow, sounds, licence,
+                sources: sourcesSummary({ library, platform, go, toast }),
+                sourcesNote: [ps && ps.sharedSourcesNote, ps && ps.jellyfinMusicNote].filter(Boolean).join(' '),
+                appIcon: appIconSettings(platform),
+                soundTitle: t('settings.sounds.title'), soundNote: t('settings.sounds.sub'),
+                updates: updatesBlock,
+                version: PLAYER_NAME + (appVersion ? ' ' + appVersion : ''),
+                copyJournal: aboutSection.querySelector('.form__row > .btn'),
+                legal: legalLinksOf(legalSection), bug: bugLine(playerShell, ps),
+            })), go);
+        }
         return rubricPage(playerRubric, h('div', { class: 'kset' }, ...(playerRubric === 'music' ? await music() : general()).flat()), go);
     }
 
@@ -5597,7 +5723,8 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         return settingsPage(null,
             playbackSection,
             await fallbackSettings({ library, db, toast, rerender, kaona }),
-            ytChannelsSection({ toast, go }),
+            // On a phone it is in the playlists' « … », as on a computer (viewLibrary).
+            platform.mobile ? null : ytChannelsSection({ toast, go }),
             audioOutputSection({ audioOut, toast, phone: !!platform.mobile, here: platform.thisDevice, bitPerfect: !!platform.bitPerfect, ask: platform.mobile ? promptSheet : null }),
             bitPerfectSection({ platform, toast }),
             fxSection({ fx }),
@@ -5607,7 +5734,6 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
             await offlineSettings(arguments[0]),
             dataUsageSettings(dataUsage, toast),
             nativeAudioSettings({ platform, toast }),
-        spotifySdkProbeSection({ platform, kaona }),
             spotifySdkProbeSection({ platform, kaona }),
             npScreenSettings({ platform, toast }),
             dataSection,
@@ -5621,9 +5747,9 @@ export async function viewSettings({ kaona, platform, library, db, toast, rerend
         h('div', { class: 'section section--profile' }, h('h2', { class: 'section__title' }, t('kp.profile.title')), h('p', { class: 'muted section__sub' }, t('kp.profile.sub')), account),
         sourcesSummary({ library, platform, go, toast }),
         playbackSection,
-        appearanceSection({ themes, toast }),
+        appearanceSection({ themes, toast, phone: !!platform.mobile }),
         await fallbackSettings({ library, db, toast, rerender, kaona }),
-        ytChannelsSection({ toast, go }),
+        platform.mobile ? null : ytChannelsSection({ toast, go }),
         audioOutputSection({ audioOut, toast, phone: !!platform.mobile, here: platform.thisDevice, bitPerfect: !!platform.bitPerfect, ask: platform.mobile ? promptSheet : null }),
         bitPerfectSection({ platform, toast }),
         fxSection({ fx }),

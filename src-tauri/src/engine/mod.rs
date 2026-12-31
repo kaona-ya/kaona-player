@@ -150,13 +150,14 @@ pub fn command(app: &AppHandle, cmd: String, args: Option<Value>) {
     engine.send(app, cmd);
 }
 
-/// One line in audio.log, with the time; the file keeps its last 200 lines.
 /// Puts back, at launch, a device a crashed Kaona left at a song's rate.
 #[cfg(target_os = "macos")]
 pub fn heal(app: AppHandle) {
     std::thread::spawn(move || out::heal(&mut |line| note(&app, &line)));
 }
 
+/// One line in audio.log, with the time, its addresses cut to host and path
+/// (log_text.rs); the file keeps its last 200 lines.
 pub(crate) fn note(app: &AppHandle, what: &str) {
     let Ok(dir) = app.path().app_log_dir() else { return };
     let _ = std::fs::create_dir_all(&dir);
@@ -170,15 +171,14 @@ pub(crate) fn note(app: &AppHandle, what: &str) {
         .lines()
         .map(str::to_owned)
         .collect();
-    lines.push(format!("{secs} {what}"));
+    lines.push(format!("{secs} {}", crate::log_text::short(what)));
     let keep = lines.len().saturating_sub(200);
     if let Ok(mut f) = std::fs::File::create(&path) {
         let _ = f.write_all((lines[keep..].join("\n") + "\n").as_bytes());
     }
 }
 
-/// A source as the log shows it: the path, or the address without its query
-/// (where the servers' tokens are).
+/// A source as the log shows it: the path, or the address without its query.
 fn shown(src: &str) -> String {
     if let Some(p) = source::path_of(src) {
         return p.display().to_string();
@@ -1014,6 +1014,20 @@ mod tests {
     fn logged_sources_hide_tokens() {
         assert_eq!(shown("https://nas.example/Audio/1/stream?static=true&api_key=secret"), "https://nas.example/Audio/1/stream");
         assert_eq!(shown("http://asset.localhost/E%3A%5Ca.flac"), r"E:\a.flac");
+    }
+
+    #[test]
+    fn a_server_that_does_not_answer_is_logged_by_its_host_and_path() {
+        // A port nobody listens on any more.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let src = format!("http://alice:invented@127.0.0.1:{port}/Audio/12/stream?static=true&api_key=invented#k=invented");
+        let Err((code, line)) = open_track(&src, &[]) else { panic!("nobody answers") };
+        assert_eq!(code, MEDIA_ERR_NETWORK);
+        // Before the log's own cut (log_text.rs) already.
+        assert!(line.starts_with("source illisible http://127.0.0.1/Audio/12/stream : serveur injoignable"), "{line}");
+        for part in ["?", "@", "#", "alice", "api_key", "invented"] {
+            assert!(!line.contains(part), "{part}: {line}");
+        }
     }
 
     #[test]

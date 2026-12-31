@@ -13,6 +13,8 @@ func kaonaWatchShares() {
     DispatchQueue.main.async {
         guard !watching else { return }
         watching = true
+        // The page's first message, once a launch: the logs of an earlier version, their addresses cut.
+        DispatchQueue.global(qos: .utility).async { kaonaShortenLogs() }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in kaonaCheckShare() }
         kaonaCheckShare()
     }

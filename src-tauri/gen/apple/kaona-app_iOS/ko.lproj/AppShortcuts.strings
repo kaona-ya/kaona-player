@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "${applicationName}에서 ${item} 재생";
+"Joue ${item} sur ${applicationName}" = "${applicationName}에서 ${item} 틀어 줘";
+"Mets ${item} dans ${applicationName}" = "${applicationName}에서 ${item} 켜 줘";
+"Écoute ${item} sur ${applicationName}" = "${applicationName}에서 ${item} 듣기";
+
+"Joue de la musique dans ${applicationName}" = "${applicationName}에서 음악 재생";
+"Cherche une chanson dans ${applicationName}" = "${applicationName}에서 노래 찾기";
+
+"Mets mon mix du jour dans ${applicationName}" = "${applicationName}에서 오늘의 믹스 틀어 줘";
+"Joue mon mix du jour dans ${applicationName}" = "${applicationName}에서 오늘의 믹스 재생";
+"Lance mon mix du jour sur ${applicationName}" = "${applicationName}에서 오늘의 믹스 시작";
+
+"Joue mes découvertes dans ${applicationName}" = "${applicationName}에서 내 발견 재생";
+"Lance mes découvertes du jour sur ${applicationName}" = "${applicationName}에서 오늘의 발견 시작";
+
+"Joue Loved dans ${applicationName}" = "${applicationName}에서 좋아요한 곡 재생";
+"Joue mes favoris dans ${applicationName}" = "${applicationName}에서 내가 좋아하는 노래 틀어 줘";
+"Lance mes favoris sur ${applicationName}" = "${applicationName}에서 내 좋아요한 곡 틀어 줘";
+
+"Reprends ${applicationName}" = "${applicationName} 다시 재생";
+"Lecture ${applicationName}" = "${applicationName} 재생";
+
+"Mets ${applicationName} en pause" = "${applicationName} 일시정지";
+"Pause ${applicationName}" = "${applicationName}에서 음악 멈춰 줘";
+
+"Titre suivant dans ${applicationName}" = "${applicationName}에서 다음 곡";
+"Suivant sur ${applicationName}" = "${applicationName}에서 이 곡 건너뛰기";
+
+"Radio de ce titre dans ${applicationName}" = "${applicationName}에서 이 곡으로 라디오";
+"Lance la radio de ce titre sur ${applicationName}" = "${applicationName}에서 이 곡으로 라디오 시작";

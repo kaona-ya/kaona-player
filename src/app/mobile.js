@@ -4,6 +4,7 @@
 // edge, pull to refresh, drag the queue by its grip). Nothing here is native:
 // the same code runs in a phone browser and in the iOS app.
 
+import { closeSetSheet } from '../../player/phone-set.js';
 import { downloadSaid } from './sheet-words.js';
 import { h, art, thumb, cssUrl } from './dom.js';
 import { queueModel, queueSig, canDragClose } from './queue-rows.js';
@@ -30,6 +31,8 @@ import { GLYPH_ICONS } from './sheet-glyphs.js';
 import { playingFromRoute } from './np-route.js';
 import { queueGesture } from './kit-gestures.js';
 import { strictTrack } from './spotify-strict.js';
+import { pickingIn, picking, stopPicking } from './row-picking.js';
+import { soundPanels, soundTitle } from './sound-popover.js';
 import { BRAND, LINK_SCHEMES, withoutBrand } from '../config/brand.js';
 
 export const phone = window.matchMedia('(max-width: 860px)');
@@ -139,7 +142,9 @@ export function openActionSheet({ cover = '', title = '', sub = '', items = [], 
     wrap._close = close;
     document.addEventListener('keydown', onKey, true);
     scrim.addEventListener('click', () => close());
-    dragToDismiss(sheet, () => close(), () => sheet.scrollTop <= 0);
+    // A finger on a slider or the equalizer's curve moves that, not the sheet.
+    dragToDismiss(sheet, () => close(), (s) => sheet.scrollTop <= 0 && !(s.target.closest && s.target.closest('input[type="range"], canvas')));
+    sheetUnderFinger = fingerDown;
     document.body.append(wrap);
     if (at) placeMenu(sheet, at);
     openSheetEl = wrap;
@@ -184,7 +189,7 @@ export function closeActionSheet(opts) {
 
 // The actions of one track. `addToPlaylist` comes from the views (the
 // playlist chooser lives there).
-export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, removeFromPlaylist = null, saveQueue = null, at = null } = {}) {
+export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, removeFromPlaylist = null, saveQueue = null, select = null, at = null } = {}) {
     if (!ctx || !t) return;
     const { library, go, toast } = ctx;
     const player = ctx.player();
@@ -216,14 +221,17 @@ export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, re
             library.canOpenAlbum && library.canOpenAlbum(t) && a('go', 'albums', '◼', { label: tr('mobile.sheet.goToAlbum'), onclick: () => go('/album/' + encodeURIComponent(t.albumKey)) }),
             artistRoute(t, library) && a('go', 'artists', '◉', { label: tr('mobile.sheet.goToArtist'), onclick: () => go(artistRoute(t, library)) }, { lead: true }),
             shareItem(t, a),
+            // Several songs of its list picked with the finger (row-picking.js).
+            select && a('more', 'select', '', { iconHtml: sheetIcon('select'), label: tr('rowPick.select'), onclick: select }),
             a('more', 'info', 'ℹ', { label: tr('mobile.info.title'), onclick: () => setTimeout(() => openTrackInfoSheet(t), 0) }),
         ],
     });
 }
 
 // The menu of several songs selected (Lucas, 30 Nov.: a right click on rows picked with Ctrl or Shift spoke only of the
-// one under the pointer): what makes sense for all of them at once. `removeFromPlaylist()` takes them all out.
-export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = null, at = null } = {}) {
+// one under the pointer): what makes sense for all of them at once. `removeFromPlaylist()` takes them all out; `after()`:
+// once one of its lines was chosen.
+export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = null, after = null, at = null } = {}) {
     const tracks = (list || []).filter((x) => x && x.id);
     if (!ctx || !tracks.length) return;
     if (tracks.length === 1) { trackSheet(tracks[0], { addToPlaylist, removeFromPlaylist, at }); return; }
@@ -266,7 +274,7 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
                     try { const r = await library.downloadTracks(downloadable.map((x) => x.id)); toast(downloadSaid(r, { ready: tr('mobile.offline.ready'), failed: tr('mobile.offline.failed') })); } catch (e) { toast(tr('mobile.offline.error', { msg: e.message || e })); }
                 },
             }),
-        ].filter(Boolean),
+        ].filter(Boolean).map((it) => (after ? { ...it, onclick: () => { it.onclick(); after(); } } : it)),
     });
 }
 
@@ -486,6 +494,12 @@ document.addEventListener('click', (e) => {
     if (Date.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); swallowUntil = 0; }
 }, true);
 const swallowNextClick = () => { swallowUntil = Date.now() + 450; };
+// A sheet opened by a finger still held (any long press): lifting it must not tap the sheet, nor what is around it and
+// closes it. A finger laid again is the user's.
+let fingerDown = false;
+let sheetUnderFinger = false;
+document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { fingerDown = true; sheetUnderFinger = false; swallowUntil = 0; } }, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { if (fingerDown && sheetUnderFinger) swallowNextClick(); fingerDown = false; sheetUnderFinger = false; }, true);
 
 // ----- Track rows: swipe and long press ----------------------------------------
 
@@ -497,6 +511,7 @@ function setupRows(main) {
         start: (s) => {
             if (!phone.matches) return false;
             const row = s.target.closest && s.target.closest('.row[data-track-id]');
+            if (pickingIn(row)) return false; // a tap ticks it, nothing else
             // The row's own buttons and the queue's grip keep their touches.
             if (!row || row.classList.contains('row--off') || s.target.closest('.row__grip, .row[draggable="true"] .row__n, button, input, a')) return false;
             s.data = { row, mode: null };
@@ -507,7 +522,8 @@ function setupRows(main) {
                 swallowNextClick();
                 const t = trackOf(row.dataset.trackId);
                 const removeBtn = queueRemoveButton(row);
-                trackSheet(t, { addToPlaylist: ctx.addToPlaylist, removeFromQueue: removeBtn ? () => removeBtn.click() : null });
+                const list = row.parentElement;
+                trackSheet(t, { addToPlaylist: ctx.addToPlaylist, removeFromQueue: removeBtn ? () => removeBtn.click() : null, select: list && list.kaonaSelect && row.dataset.index ? () => list.kaonaSelect(row) : null });
             }, 480);
         },
         move: (s) => {
@@ -563,7 +579,7 @@ function setupTouchSort(main) {
             // The grip, or on a phone the row's number (the grip is hidden there for room).
             const grip = s.target.closest && s.target.closest('.row__grip, .row[draggable="true"] .row__n');
             const list = grip && grip.closest('.list');
-            if (!grip || !list || typeof list.kaonaReorder !== 'function') return false;
+            if (!grip || !list || typeof list.kaonaReorder !== 'function' || pickingIn(list)) return false;
             const row = grip.closest('.row');
             const rows = [...list.querySelectorAll('.row[data-index]')];
             s.data = { list, row, rows, from: rows.indexOf(row), to: rows.indexOf(row), h: row.getBoundingClientRect().height };
@@ -1416,11 +1432,23 @@ function nowPlayingSheet(root) {
             (ctx.library.canOpenAlbum ? ctx.library.canOpenAlbum(t) : (t.albumKey && ctx.library.albumById(t.albumKey))) && a('go', 'albums', '◼', { label: tr('mobile.sheet.goToAlbum'), onclick: () => leaveTo('/album/' + encodeURIComponent(t.albumKey)) }),
             artistRoute(t, ctx.library) && a('go', 'artists', '◉', { label: tr('mobile.sheet.goToArtist'), onclick: () => leaveTo(artistRoute(t, ctx.library)) }, { lead: true }),
             a('go', 'queue', '≡', { label: tr('common.queue'), onclick: () => { if (np && np.qpanel && phone.matches && ctx.queueBody) setNpTab('queue'); else leaveTo('/queue'); } }),
+            soundItem(a),
             ctx.sleep && a('more', 'moon', '☾', { label: ctx.sleep.status().active ? tr('mobile.npSheet.sleepOn', { left: sleepLabel(ctx.sleep.status()) }) : tr('mobile.npSheet.sleep'), onclick: () => setTimeout(sleepSheet, 260) }),
             gear && a('more', 'backdrop', '◐', { label: tr('mobile.npSheet.backdrop'), onclick: () => gear.click() }),
             strideItem(a),
         ],
     });
+}
+
+// « Son »: the equalizer, the speed and its effects over the player, as the computer's bar has them (sound-popover.js).
+function soundItem(a = sheetAction(false)) {
+    const sub = soundTitle(ctx.audioOut && ctx.audioOut(), ctx.fx && ctx.fx());
+    return sub ? a('more', 'sliders', '', { iconHtml: sheetIcon('sliders'), label: tr('setSheet.sound'), sub, onclick: () => setTimeout(soundSheet, 260) }) : null;
+}
+export function soundSheet() {
+    const panels = soundPanels({ audioOut: ctx.audioOut && ctx.audioOut(), fx: ctx.fx && ctx.fx(), toast: ctx.toast, ask: ctx.ask, isPlaying: () => { const p = ctx.player(); return !!(p && p.state().playing); } });
+    if (!panels.length) return;
+    openActionSheet({ cover: null, title: tr('setSheet.sound'), className: 'asheet--sound', extra: h('div', { class: 'k-soundsheet' }, ...panels) });
 }
 
 // « Suivre ma foulée » (stride.js), on and off from here: the music's speed
@@ -2558,6 +2586,8 @@ function setupPullToRefresh(main) {
 // screen. false when nothing is left: the app goes behind, the music plays on.
 function systemBack() {
     if (openSheetEl) { closeActionSheet(); return true; }
+    if (closeSetSheet()) return true;
+    if (picking() && !document.querySelector('dialog.sheet, .mp-npfs.is-on')) return stopPicking();
     const dlg = document.querySelector('dialog.sheet');
     if (dlg) { try { dlg.close(); } catch { /* closed */ } dlg.remove(); return true; }
     const root = document.getElementById('kaona');
@@ -2602,8 +2632,8 @@ function measureFoot(bar) {
     for (const el of [bar, tabs]) seen.observe(el);
 }
 
-export function setupMobile({ main, bar, library, getPlayer, go, toast, back, peekBack = null, canBack = null, systemBack: screenBack = null, refresh, addToPlaylist, queueBody = null, replace = null, sleep = null, outputs = null, routePicker = null, radio = null, together = null, feedback = null, meter = null, book = null, why = null, recoScores = null, similar = null, restart = null, dataUsage = null, audioOut = null, barQuality = true, stride = null, openJam = null }) {
-    ctx = { openJam, stride, library, player: getPlayer, go, toast, back, peekBack, canBack, systemBack: screenBack, refresh, addToPlaylist, queueBody, replace, restart, sleep, outputs, routePicker, radio, together, feedback, meter, book, why, recoScores, similar, dataUsage, audioOut, barQuality };
+export function setupMobile({ main, bar, library, getPlayer, go, toast, back, peekBack = null, canBack = null, systemBack: screenBack = null, refresh, addToPlaylist, queueBody = null, replace = null, sleep = null, outputs = null, routePicker = null, radio = null, together = null, feedback = null, meter = null, book = null, why = null, recoScores = null, similar = null, restart = null, dataUsage = null, audioOut = null, barQuality = true, stride = null, openJam = null, fx = null, ask = null }) {
+    ctx = { openJam, stride, fx, ask, library, player: getPlayer, go, toast, back, peekBack, canBack, systemBack: screenBack, refresh, addToPlaylist, queueBody, replace, restart, sleep, outputs, routePicker, radio, together, feedback, meter, book, why, recoScores, similar, dataUsage, audioOut, barQuality };
     if (typeof window !== 'undefined') {
         window.__kaonaOutputChanged = () => { try { syncNowPlaying(); } catch { /* not open */ } };
         window.__kaonaNetStats = (s) => { netStats = s && typeof s === 'object' ? s : null; try { paintNet(); } catch { /* not open */ } };
@@ -2675,7 +2705,8 @@ function setupFastScroll(main) {
     let dragging = false;
     let letter = '';
     const small = window.matchMedia('(max-width: 860px)');
-    const long = () => main.scrollHeight > main.clientHeight * 3;
+    // Not over the switches of a phone's Réglages.
+    const long = () => main.scrollHeight > main.clientHeight * 3 && !document.documentElement.dataset.kpSet;
     const box = () => main.getBoundingClientRect();
     const SIZE = 44;
     const MARGIN = 10;

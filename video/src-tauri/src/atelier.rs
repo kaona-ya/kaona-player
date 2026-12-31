@@ -179,7 +179,7 @@ fn check_output(output: &Path, inputs: &[PathBuf]) -> Result<(), String> {
         return Err("Le nouveau fichier doit être un .mkv".into());
     }
     if output.exists() {
-        return Err("Un fichier porte déjà ce nom : choisissez-en un autre (rien n’est jamais écrasé)".into());
+        return Err("Un fichier porte déjà ce nom : choisis-en un autre (rien n’est jamais écrasé)".into());
     }
     if inputs.is_empty() {
         return Err("Aucun fichier à lire".into());

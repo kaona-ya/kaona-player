@@ -38,6 +38,7 @@
 // stream-element.js see an ordinary element.
 
 import { t } from '../app/i18n.js';
+import { shortAddresses } from '../app/journal.js';
 
 const MEDIA_ERR = { 1: 'MEDIA_ERR_ABORTED', 2: 'MEDIA_ERR_NETWORK', 3: 'MEDIA_ERR_DECODE', 4: 'MEDIA_ERR_SRC_NOT_SUPPORTED' };
 const MIRRORED = ['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'canplay', 'playing', 'play', 'pause', 'waiting', 'timeupdate', 'seeked', 'ended', 'error'];
@@ -212,7 +213,7 @@ export class NativeAudioElement extends EventTarget {
     _fallbackToPage() {
         const src = this._src;
         const wanted = !this._paused;
-        console.info('[native-audio] le moteur ne lit pas cette source, la page la joue :', src);
+        console.info('[native-audio] le moteur ne lit pas cette source, la page la joue :', shortAddresses(src));
         this._mode = 'html';
         this._paused = true;
         this._ended = false;

@@ -6,6 +6,9 @@
 #include <stdio.h>
 
 void KaonaLogLine(NSString *msg) {
+    // Each address cut to its scheme, host and path (as kaonaShort, KaonaShared.swift).
+    msg = [msg stringByReplacingOccurrencesOfString:@"://(?:[^\\s\"<>/?#\\\\]*@)?([^\\s\"<>?#]*)(?:[?#][^\\s\"<>]*)?"
+                                         withString:@"://$1" options:NSRegularExpressionSearch range:NSMakeRange(0, msg.length)];
     NSLog(@"[KaonaPlayer] %@", msg);
     static NSDateFormatter *fmt;
     if (!fmt) {

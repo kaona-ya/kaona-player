@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Reproduce ${item} en ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Pon ${item} en ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Quiero ${item} en ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Escuchar ${item} en ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Reproduce música en ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Busca una canción en ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Pon mi mix del día en ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Reproduce mi mix del día en ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Inicia mi mix del día en ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Reproduce mis descubrimientos en ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Inicia mis descubrimientos del día en ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Reproduce Favoritos en ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Reproduce mis favoritos en ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Pon mis favoritos en ${applicationName}";
+
+"Reprends ${applicationName}" = "Reanuda ${applicationName}";
+"Lecture ${applicationName}" = "Reproduce ${applicationName}";
+
+"Mets ${applicationName} en pause" = "Pausa ${applicationName}";
+"Pause ${applicationName}" = "Para la música en ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Canción siguiente en ${applicationName}";
+"Suivant sur ${applicationName}" = "Salta esta canción en ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Radio de esta canción en ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Inicia la radio de esta canción en ${applicationName}";

@@ -29,6 +29,19 @@ class PlaybackService : Service() {
     private const val ACTION_RADIO = "fr.lucasmoreau.kaona.player.RADIO_N"
     private const val EXTRA_FOREGROUND = "foreground"
 
+    private fun channel(context: Context) =
+      NotificationChannel(CHANNEL, context.getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply {
+        description = context.getString(R.string.playback_channel_desc)
+        setShowBadge(false)
+      }
+
+    /** The channel's name in the language of now, once there is one (Android's settings show it). */
+    fun nameChannel(context: Context) {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (manager.getNotificationChannel(CHANNEL) != null) manager.createNotificationChannel(channel(context))
+    }
+
     fun refresh(context: Context) {
       val intent = Intent(context, PlaybackService::class.java)
       try {
@@ -99,10 +112,7 @@ class PlaybackService : Service() {
 
   private fun build(): Notification {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val channel = NotificationChannel(CHANNEL, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW)
-      channel.description = getString(R.string.playback_channel_desc)
-      channel.setShowBadge(false)
-      manager().createNotificationChannel(channel)
+      manager().createNotificationChannel(channel(this))
     }
     val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     fun action(name: String, code: Int) =

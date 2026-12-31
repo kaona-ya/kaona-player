@@ -19,7 +19,9 @@ export async function journalTests(test) {
         assert.equal(scrub('fetch http://lucas:hunter2@nas.local:4533/rest/ping'), 'fetch http://•••@nas.local:4533/rest/ping');
         assert.equal(scrub('ApiKey="k1"'), 'ApiKey="•••"');
         note('kaona', 'audio natif : erreur sur', 'https://x/y?token=secret');
-        assert.match(journalLines().at(-1), /^\d\d:\d\d:\d\d\.\d{3} kaona audio natif : erreur sur https:\/\/x\/y\?token=•••$/);
+        assert.match(journalLines().at(-1), /^\d\d:\d\d:\d\d\.\d{3} kaona audio natif : erreur sur https:\/\/x\/y$/);
+        note('kaona', new Error('refusé : https://music.example.com/a?u=alice&jwt=invented'), 'X-Emby-Token: invented');
+        assert.match(journalLines().at(-1), /kaona Error: refusé : https:\/\/music\.example\.com\/a X-Emby-Token: •••$/);
         for (let i = 0; i < 600; i++) note('kaona', 'ligne ' + i);
         assert.equal(journalLines().length, 500);
         assert.match(journalLines().at(-1), /ligne 599$/);

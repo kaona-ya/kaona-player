@@ -16,7 +16,8 @@
 // secrets (l'en-tête d'autorisation Jellyfin, le jeton Kaolu Account) que le natif range dans le trousseau de
 // l'iPhone. Rien de cela ne va dans une notification, dans le journal ni dans le groupe d'apps.
 
-import { notifCore, notifCoreSource } from './notif-core.js';
+import { L, getLang } from './i18n.js';
+import { NOTIF_TEXTS, notifCore, notifCoreSource } from './notif-core.js';
 
 // `follow` : suivre les demandes en cours sur l'écran verrouillé (activités en direct, notif-core.js) ; sans
 // notification, donc activé d'office.
@@ -27,8 +28,11 @@ export function normalizeNotifSettings(raw) {
     return { episodes: s.episodes === true, requests: s.requests === true, quiet: s.quiet !== false, follow: s.follow !== false };
 }
 
+/** Les phrases de notif-core.js dans la langue montrée, par leur phrase française ; null en français, où il a les siennes. */
+export const notifTexts = () => (getLang() === 'fr' ? null : Object.fromEntries(NOTIF_TEXTS.map((fr) => [fr, L(fr)])));
+
 /**
- * Ce que la page remet au natif. `server` : le Jellyfin du profil ({ id, url, user_id, token }), `authHeader` :
+ * Ce que la page remet au natif, ses phrases comprises (`settings.texts`, hors du français). `server` : le Jellyfin du profil ({ id, url, user_id, token }), `authHeader` :
  * l'en-tête que la page envoie elle-même à ce serveur, `session` : la session Kaolu Account ({ token, user }).
  * Un réglage activé sans ce qu'il lui faut (pas de serveur, pas de profil) est remis comme coupé.
  */
@@ -46,7 +50,8 @@ export function notifConfig({ settings, server = null, authHeader = '', kaonaBas
     const requests = s.requests && !!kaona && !!jellyfin;
     const follow = s.follow && !!kaona && !!jellyfin;
     if (!episodes && !requests && !follow) return { on: false };
-    return { on: true, settings: { episodes, requests, quiet: s.quiet, follow }, jellyfin, kaona: requests || follow ? kaona : null };
+    const texts = notifTexts();
+    return { on: true, settings: { episodes, requests, quiet: s.quiet, follow, ...(texts ? { texts } : {}) }, jellyfin, kaona: requests || follow ? kaona : null };
 }
 
 /** L'état que le natif répond, dit en une phrase pour la carte des réglages ('' : rien à dire). */

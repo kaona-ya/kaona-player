@@ -27,6 +27,7 @@
 //   KAONA_UPDATES_TOKEN_ROOT --artifact only: the phones' channel (or _FILE), else the shared
 //   KAONA_UPDATES_TOKEN      (or KAONA_UPDATES_TOKEN_FILE; scripts/publish-target.mjs)
 //   KAONA_API (the public address of kaona-api, no default)
+//   KAONA_UPDATE_FILES_URL (the address its answers give the update files, no default)
 //   KAONA_API_ADMIN_URL or KAONA_API_ADMIN_URL_FILE (optional): the uploads by kaona-api's admin address
 //     (scripts/publish-target.mjs)
 //   RELEASE_NOTES (--artifact; optional, else the last commit's subject)
@@ -40,7 +41,7 @@ import { apkUpdateProblem, localConfigArgs, localEnv } from './local-config.mjs'
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { targetOrExit, preflight, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets, dropPublishSecrets } from './publish-target.mjs';
+import { targetOrExit, preflight, tokenOrExit, signingKeyVarsIn, buildKeyMessage, withoutPublishSecrets, dropPublishSecrets, updateBases, onlineFileProblem } from './publish-target.mjs';
 import { apkInfo, signedApk } from './android-sign.mjs';
 import { checkAndroidFfmpeg, zipEntries } from './check-android-ffmpeg.mjs';
 import { checkNotices, missingInApk } from './check-notices.mjs';
@@ -66,6 +67,8 @@ dropPublishSecrets(process.env); // `env` keeps them for this script alone
 // KAONA_API_ADMIN_URL_FILE) says so, else the public address. The token is read at the time of sending.
 const target = targetOrExit('root', env, { withToken: false });
 const api = target.readBase; // reads and links: the address the installed apps use
+let bases = []; // every address the app must accept its updates from
+try { bases = updateBases(env); } catch (e) { fail(e.message); }
 const PACKAGE = 'fr.lucasmoreau.kaona.player';
 const version = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).version;
 // Phones are arm64; an older 32-bit phone would need its own APK (armv7).
@@ -98,7 +101,7 @@ function checkApk(file) {
     const entries = zipEntries(fs.readFileSync(file));
     const missing = missingInApk([...entries.keys()]);
     if (missing.length) fail(`notices absentes de l'APK, rien n'est publié : ${missing.join(', ')}`);
-    const problem = apkUpdateProblem(entries, api);
+    const problem = apkUpdateProblem(entries, bases);
     if (problem) fail(`${problem} ; rien n'est publié`);
     let info;
     try { info = apkInfo(file, env); } catch (e) { fail(e.message); }
@@ -136,6 +139,10 @@ if (!fs.existsSync(given)) fail(`fichier introuvable : ${prebuilt}`);
 console.log(`  SHA-256 ${sha256(fs.readFileSync(given))}`);
 checkApk(given);
 await preflight(target, { dry });
+{
+    const problem = await onlineFileProblem(api, `android/${arch}`, bases);
+    if (problem) fail(`${problem} ; rien n'est publié`);
+}
 let apk = '';
 try { ({ apk } = signedApk(given, env)); } catch (e) { fail(e.message); }
 const data = fs.readFileSync(apk);

@@ -241,9 +241,9 @@ export function setVideoTermsHook(fn) { termsHook = typeof fn === 'function' ? f
 // Refusé pour la sorte de session (ouverte par un code d'appareil, par un serveur Jellyfin, pour une seule appli) : la
 // connexion par e-mail l'ouvre. Un compte sans adresse lit la phrase du serveur, qui nomme son chemin à lui.
 const SCOPE_TEXT = {
-    code_scope: 'Cet appareil a été connecté avec un code : pour cela, connectez-vous par e-mail.',
-    media_scope: 'Cet appareil est connecté par votre serveur Jellyfin : pour cela, connectez-vous par e-mail.',
-    app_scope: 'La connexion de cet appareil est limitée à une appli : pour cela, connectez-vous par e-mail.',
+    code_scope: 'Cet appareil a été connecté avec un code : pour cela, connecte-toi par e-mail.',
+    media_scope: 'Cet appareil est connecté par ton serveur Jellyfin : pour cela, connecte-toi par e-mail.',
+    app_scope: 'La connexion de cet appareil est limitée à une appli : pour cela, connecte-toi par e-mail.',
 };
 export const isScopeRefusal = (e) => !!(e && e.data) && Object.hasOwn(SCOPE_TEXT, e.data.code || '');
 // La fenêtre que l'appli pose (email-sign-in.js) : async ({ code, text }) → connecté par e-mail au même compte ?
@@ -587,7 +587,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                     auth: !!session,
                 });
             } catch (err) {
-                if (err.status === 404) throw new Error('Code inconnu ou expiré : demandez un nouveau code sur l’autre appareil.');
+                if (err.status === 404) throw new Error('Code inconnu ou expiré : demande un nouveau code sur l’autre appareil.');
                 throw err;
             }
         },
@@ -626,7 +626,7 @@ export function createKaonaClient({ db, baseUrl = DEFAULT_KAONA_API, adminUrl = 
                     auth: !!session,
                 }));
             } catch (err) {
-                if (err.status === 404) throw new Error('Code inconnu ou expiré : demandez un nouveau code sur l’autre appareil.');
+                if (err.status === 404) throw new Error('Code inconnu ou expiré : demande un nouveau code sur l’autre appareil.');
                 throw err;
             }
             return cloudApproved;

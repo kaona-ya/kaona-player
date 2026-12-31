@@ -1,0 +1,4 @@
+/* What the share sheet's window says (ShareViewController.swift). The key is the French text; the same keys in each language (scripts/check-ios-strings.mjs). */
+"Envoi à Kaolu…" = "Envoi à Kaolu…";
+"Rien à envoyer à Kaolu" = "Rien à envoyer à Kaolu";
+"Ouverture de Kaolu…" = "Ouverture de Kaolu…";

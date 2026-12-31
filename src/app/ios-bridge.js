@@ -15,7 +15,7 @@
 // Elsewhere (desktop, browser) updateWidget does nothing.
 
 import { thumb } from './dom.js';
-import { note } from './journal.js';
+import { note, cut } from './journal.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { strictTrack } from './spotify-strict.js';
 
@@ -25,7 +25,8 @@ const SUGGESTED_MAX = 150; // names Siri listens for in a phrase
 const CATALOG_MAX = 3000;  // names an entity search goes through
 const AUTO_MAX = 100;      // items per list in the car
 
-const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Letters and figures of every alphabet, without accents nor case.
+const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 
 export function createIosBridge({ library, platform, getPlayer, go, toast, openNowPlaying, db = null, radio = null }) {
     const on = !!(platform && platform.mobile && typeof platform.updateWidget === 'function');
@@ -202,13 +203,15 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const sig = JSON.stringify(items);
         if (sig !== lastRecent) { lastRecent = sig; send({ type: 'recent', items }); }
     }
+    // An item keeps the words of the day it was started: said again in today's language.
+    const named = (it) => (it.kind === 'liked' ? { ...it, title: tr('common.liked'), sub: tr('iosBridge.liked.sub') } : it.kind === 'artist' ? { ...it, sub: tr('iosBridge.artist') } : it);
     async function recentItems(max) {
         const items = [];
         const seen = new Set();
         const add = (it) => { if (items.length < max && !seen.has(it.kind + it.id)) { seen.add(it.kind + it.id); items.push(it); } };
         // What was started, latest first; then the albums of counted listens
         // (older history). Never anything picked at random.
-        for (const it of history) if (!(it.kind === 'track' && strictTrack(library.getTrackSync(it.id)))) add(it);
+        for (const it of history) if (!(it.kind === 'track' && strictTrack(library.getTrackSync(it.id)))) add(named(it));
         for (const pl of await library.recentPlays(200)) {
             const t = pl.track;
             if (strictTrack(t)) continue;
@@ -259,7 +262,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
         const trk = (t) => ({ kind: 'track', id: t.id, title: t.title });
         const unique = (list) => {
             const seen = new Set();
-            return list.filter((it) => { const k = it.kind + '|' + fold(it.title); if (!it.title || seen.has(k)) return false; seen.add(k); return true; });
+            return list.filter((it) => { const k = it.kind + '|' + (fold(it.title) || it.title); if (!it.title || seen.has(k)) return false; seen.add(k); return true; });
         };
         const suggested = unique([
             { kind: 'liked', id: '', title: tr('iosBridge.siri.liked') },
@@ -271,7 +274,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
             ...recentTracks.slice(0, 40).map(trk),
         ]).slice(0, SUGGESTED_MAX);
         const all = unique([...suggested, ...artists.map(art), ...albums.map(alb), ...recentTracks.map(trk)]).slice(0, CATALOG_MAX);
-        const sig = JSON.stringify([suggested.length, all.length, suggested.map((s) => s.id).join(',')]);
+        const sig = JSON.stringify([suggested.length, all.length, suggested.map((s) => s.id + ' ' + s.title).join(',')]);
         if (sig !== lastCatalog) { lastCatalog = sig; send({ type: 'catalog', suggested, all }); }
     }
 
@@ -306,7 +309,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
     // on the phone.
     function log(text) {
         note('kaona', text); // the device's own journal (journal.js, « Copier le journal »)
-        if (ios || android) send({ type: 'log', text: String(text).slice(0, 400) });
+        if (ios || android) send({ type: 'log', text: cut(text).slice(0, 400) });
     }
 
     // The Spotify app does not run: the SDK opens it on the song, and it comes
@@ -408,7 +411,7 @@ export function createIosBridge({ library, platform, getPlayer, go, toast, openN
     async function playQuery(text) {
         const q = fold(text);
         if (!q) return false;
-        if (q === 'loved' || q === 'mes favoris' || q === 'favoris' || q === 'my liked songs' || q === 'liked songs') return playItem('liked', '');
+        if ([tr('common.liked'), tr('iosBridge.siri.liked')].map(fold).includes(q) || ['loved', 'mes favoris', 'favoris', 'my liked songs', 'liked songs', 'my favorites'].includes(q)) return playItem('liked', '');
         const found = await library.search(text).catch(() => ({ artists: [], albums: [], tracks: [] }));
         const r = { ...found, tracks: (found.tracks || []).filter((t) => !strictTrack(t)) };
         const artist = r.artists.find((a) => fold(a.name) === q);

@@ -3849,7 +3849,7 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
     assert.ok(appJs.includes("else if (route.name === 'atelier' && deskNav() && !/^#\\/atelier\\/./.test(route.raw)) renderLocalView();"));
     for (const lang of ['en', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'ar', 'sv', 'ja', 'ko', 'zh']) {
         const s = (await import('../src/app/strings/' + lang + '.js')).default;
-        for (const k of ['Fichiers locaux', 'Pour vous', 'Prochainement', 'Tout voir']) assert.ok(s[k], lang + ' : « ' + k + ' »');
+        for (const k of ['Fichiers locaux', 'Pour toi', 'Prochainement', 'Tout voir']) assert.ok(s[k], lang + ' : « ' + k + ' »');
     }
     console.log('✓ Barre de l’ordinateur : onglets selon la largeur, « Plus » seulement quand il faut, place de la pilule, menu allégé, « Pour vous » et « Prochainement » sur l’accueil, « Fichiers locaux » avec l’Atelier');
 }

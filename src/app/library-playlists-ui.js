@@ -36,6 +36,7 @@ export function onLongPress(el, fn) {
     let openedAt = 0;     // when this press's timer opened `fn`
     let swallowUntil = 0; // the click that ends it comes at once; a later one is the user's
     const cancel = () => { clearTimeout(timer); timer = 0; };
+    el.dataset.hold = '1'; // a press of its own: the page's leaves it alone (home-hide.js)
     el.addEventListener('pointerdown', (e) => {
         cancel();
         openedAt = 0;
@@ -82,7 +83,7 @@ export async function loadPlaylistState({ library, db, me }) {
 }
 
 /// The menu of one playlist: pin or unpin it, and, in the custom order, move it.
-export async function playlistMenu(entry, state, { db, toast, rerender, library = null, prompt = null, hide = null }) {
+export async function playlistMenu(entry, state, { db, toast, rerender, library = null, prompt = null, hide = null, more = [] }) {
     // « Préparer les sources » (source-prep.js): a Kaona playlist with songs still without a source of his.
     const prep = entry.source.kind === 'kaona' && !entry.liked ? await prepItem(entry.id) : null;
     const pinned = state.pinned.includes(entry.id);
@@ -112,6 +113,7 @@ export async function playlistMenu(entry, state, { db, toast, rerender, library 
             { icon: '⤒', label: t('libraryPlaylistsUi.menu.top'), sub: t('libraryPlaylists.sort.custom'), onclick: () => move(-Infinity) },
             { icon: '↑', label: t('libraryPlaylistsUi.menu.up'), sub: t('libraryPlaylists.sort.custom'), onclick: () => move(-1) },
             { icon: '↓', label: t('libraryPlaylistsUi.menu.down'), sub: t('libraryPlaylists.sort.custom'), onclick: () => move(1) },
+            ...more,
             hide && { icon: '⊘', label: t('libraryPlaylistsUi.menu.hide'), sub: t('libraryPlaylistsUi.menu.hideSub'), onclick: hide },
         ].filter(Boolean),
     });

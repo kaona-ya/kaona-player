@@ -8,7 +8,8 @@
 //     about Spotify's (-14 LUFS); a track can be turned down, never up past
 //     the slider;
 //   · a fade in at the start of a track and out at its end, of a few seconds,
-//     when the setting asks for one.
+//     when the setting asks for one. Never on a song Spotify plays: it is
+//     heard at its level from its first second, as with the crossfade.
 //
 // The iPhone's engine (KaonaAudio.swift) takes the bus's level like any
 // element (`volume`), each song's factor ahead (native-queue.js, `gainOf`),
@@ -89,6 +90,7 @@ export function createAudioBus({ trackGain = () => null, storage, fixedVolume = 
     const configured = new Set();
     let factor = 1;          // the current track's normalization factor
     let trackId = '';
+    let bySpotify = false;   // the current track is played by Spotify itself
     let fadeInNextSec = 0;           // the next track fades in (crossfade.js)
     let fadeInEqualPower = false;
     let fadeIn = null;               // { id, sec, equalPower } the track fading in now
@@ -116,6 +118,7 @@ export function createAudioBus({ trackGain = () => null, storage, fixedVolume = 
 
     function target() {
         if (!audio) return volume;
+        if (bySpotify) return Math.max(0, Math.min(1, volume * factor));
         const t = audio.currentTime;
         let crossIn = 1;
         if (fadeIn && fadeIn.id === trackId && Number.isFinite(t) && t < fadeIn.sec) {
@@ -136,6 +139,7 @@ export function createAudioBus({ trackGain = () => null, storage, fixedVolume = 
     function refreshTrack() {
         const st = player && typeof player.state === 'function' ? player.state() : null;
         const id = st ? st.track : '';
+        bySpotify = !!(st && st.trackData && st.trackData.spotify);
         if (id !== trackId) {
             trackId = id;
             // The song a crossfade moved to: it rises from silence.

@@ -1,7 +1,9 @@
 // Kaona Music's widgets, its Control Center button and its Live Activity.
 // The app writes what they show into the App Group (Sources/kaona-app/
 // WidgetBridge.swift, Shared/KaonaShared.swift); they only read it. Their
-// buttons run App Intents (Shared/PlaybackIntents.swift).
+// buttons run App Intents (Shared/PlaybackIntents.swift). Their texts are in
+// Shared/<language>.lproj: what a widget draws follows the app's language
+// (kaonaText), its name in the gallery the iPhone's.
 //
 //   · « En cours »: what plays, or played last, with its controls (small,
 //     medium, lock screen);
@@ -19,6 +21,11 @@ private let ink = Color(red: 0.043, green: 0.047, blue: 0.063)
 
 private func coverImage(_ key: String) -> UIImage? {
     kaonaCoverURL(key).flatMap { UIImage(contentsOfFile: $0.path) }
+}
+
+/// The side the app's language is read from, whatever the iPhone's is.
+private var reading: LayoutDirection {
+    Locale.Language(identifier: kaonaLang()).characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
 }
 
 /// A cover, or the app's gradient with a note. The picture fills the place
@@ -51,7 +58,7 @@ struct NowPlayingEntry: TimelineEntry {
     let playing: Bool
     let coverKey: String
 
-    static let empty = NowPlayingEntry(date: Date(), title: "Kaolu Player", artist: "Rien en cours", playing: false, coverKey: "")
+    static var empty: NowPlayingEntry { NowPlayingEntry(date: Date(), title: "Kaolu Player", artist: kaonaText("Rien en cours"), playing: false, coverKey: "") }
 }
 
 struct NowPlayingProvider: TimelineProvider {
@@ -86,15 +93,15 @@ struct NowPlayingView: View {
     @Environment(\.widgetFamily) private var family
     let entry: NowPlayingEntry
 
-    private var kicker: String { entry.playing ? "EN COURS" : "DERNIÈRE ÉCOUTE" }
+    private var kicker: String { kaonaKicker(entry.playing ? "En cours" : "Dernière écoute") }
 
     var body: some View {
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(kicker).font(.system(size: 10, weight: .semibold)).widgetAccentable()
+                Text(kicker).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
                 Text(entry.title).font(.headline).lineLimit(1)
-                Text(entry.artist).font(.caption).lineLimit(1)
+                Text(entry.artist).font(.caption).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(for: .widget) { Color.clear }
@@ -102,15 +109,16 @@ struct NowPlayingView: View {
             HStack(spacing: 14) {
                 Cover(key: entry.coverKey, radius: 10).frame(width: 112, height: 112)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(kicker).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                    Text(kicker).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(entry.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(2)
-                    Text(entry.artist).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                    Text(entry.artist).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                     HStack(spacing: 6) {
                         control(KaonaPreviousTrackIntent(), "backward.fill", size: 15)
                         control(KaonaTogglePlaybackIntent(), entry.playing ? "pause.fill" : "play.fill", size: 19)
                         control(KaonaNextTrackIntent(), "forward.fill", size: 15)
                     }
+                    .environment(\.layoutDirection, .leftToRight) // previous, play, next: the same order everywhere
                     .padding(.leading, -8)
                 }
                 Spacer(minLength: 0)
@@ -125,7 +133,7 @@ struct NowPlayingView: View {
                 }
                 Spacer(minLength: 0)
                 Text(entry.title).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(2)
-                Text(entry.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                Text(entry.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .containerBackground(for: .widget) {
@@ -141,7 +149,7 @@ struct NowPlayingView: View {
 struct KaonaNowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "KaonaNowPlaying", provider: NowPlayingProvider()) { entry in
-            NowPlayingView(entry: entry)
+            NowPlayingView(entry: entry).environment(\.layoutDirection, reading)
         }
         .configurationDisplayName("En cours")
         .description("Le titre que Kaolu joue, ou le dernier écouté, avec ses commandes.")
@@ -173,8 +181,8 @@ struct RecentProvider: TimelineProvider {
 struct RecentView: View {
     @Environment(\.widgetFamily) private var family
     let entry: RecentEntry
-    var header = "RÉCEMMENT ÉCOUTÉ"
-    var emptyText = "Écoute quelque chose dans Kaolu : tes derniers albums et titres arriveront ici."
+    var header = kaonaKicker("Récemment écouté")
+    var emptyText = kaonaText("Écoute quelque chose dans Kaolu : tes derniers albums et titres arriveront ici.")
 
     private var columns: Int { family == .systemSmall ? 2 : 4 }
     private var rows: Int {
@@ -190,12 +198,12 @@ struct RecentView: View {
         let items = Array(entry.items.prefix(columns * rows))
         VStack(alignment: .leading, spacing: 8) {
             if family != .systemSmall {
-                Text(header).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                Text(header).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).minimumScaleFactor(0.8)
             }
             if items.isEmpty {
                 Spacer(minLength: 0)
                 Text(emptyText)
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
             } else {
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
@@ -231,7 +239,7 @@ struct RecentView: View {
 struct KaonaRecentWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "KaonaRecent", provider: RecentProvider()) { entry in
-            RecentView(entry: entry)
+            RecentView(entry: entry).environment(\.layoutDirection, reading)
         }
         .configurationDisplayName("Récents")
         .description("Tes derniers albums et titres : un toucher les lance dans Kaolu.")
@@ -244,7 +252,8 @@ struct KaonaRecentWidget: Widget {
 struct KaonaPinnedWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "KaonaPinned", provider: RecentProvider(file: "pinned.json")) { entry in
-            RecentView(entry: entry, header: "ÉPINGLÉES", emptyText: "Épingle une playlist dans la Bibliothèque (appui long) : elle arrivera ici.")
+            RecentView(entry: entry, header: kaonaKicker("Épinglées"), emptyText: kaonaText("Épingle une playlist dans la Bibliothèque (appui long) : elle arrivera ici."))
+                .environment(\.layoutDirection, reading)
         }
         .configurationDisplayName("Épinglées")
         .description("Tes playlists épinglées : un toucher les lance dans Kaolu.")
@@ -277,7 +286,7 @@ struct KaonaTrackRadioControl: ControlWidget {
             }
         }
         .displayName("Kaolu : radio de ce titre")
-        .description("Lance une radio dans l'esprit du titre en cours.")
+        .description("Lance une radio dans l’esprit du titre en cours.")
     }
 }
 

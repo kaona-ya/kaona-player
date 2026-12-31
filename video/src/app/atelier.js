@@ -118,7 +118,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
         h(
             'p',
             { class: 'atelier__intro' },
-            'Des outils pour vos propres fichiers, sur cet ordinateur. Rien n’est envoyé au serveur, et vos fichiers d’origine ne sont jamais modifiés.'
+            'Des outils pour tes propres fichiers, sur cet ordinateur. Rien n’est envoyé au serveur, et tes fichiers d’origine ne sont jamais modifiés.'
         ),
         h(
             'div',
@@ -128,7 +128,7 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                 'Infos techniques',
                 embedded
                     ? 'Tout ce que contient un fichier : image (résolution, HDR, Dolby Vision), pistes audio (Atmos, canaux, langue), sous-titres et chapitres.'
-                    : 'Tout ce que contient un fichier : image (résolution, HDR, Dolby Vision), pistes audio (Atmos, canaux, langue), sous-titres et chapitres. Choisissez un fichier, ou glissez-le sur cette page.',
+                    : 'Tout ce que contient un fichier : image (résolution, HDR, Dolby Vision), pistes audio (Atmos, canaux, langue), sous-titres et chapitres. Choisis un fichier, ou glisse-le sur cette page.',
                 h('div', { class: 'atelier__actions' }, h('button', { class: 'btn btn--primary', type: 'button', onClick: choose }, icon('openFile', { size: 16 }), ' Choisir un fichier…'), status)
             ),
             tool(
@@ -171,6 +171,6 @@ export function atelierPage({ platform, localVideos = [], openInfo, pickFile, to
                       )
                   )
               )
-            : h('p', { class: 'atelier__dim' }, 'Aucun dossier vidéo de cet ordinateur dans Kaolu. Ajoutez-en un dans Réglages › Sources, ou choisissez un fichier ci-dessus.')
+            : h('p', { class: 'atelier__dim' }, 'Aucun dossier vidéo de cet ordinateur dans Kaolu. Ajoutes-en un dans Réglages › Sources, ou choisis un fichier ci-dessus.')
     );
 }

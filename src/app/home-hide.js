@@ -100,8 +100,11 @@ export function applyHomeHidden(page, hidden) {
     return page;
 }
 
+// The Home drawn last: drawn again when its data comes, under a finger held too, which goes on with the new one.
+let latest = null;
+
 /**
- * The right click on Home (and Android's long press, which sends it): on a card marked, « Masquer de l'accueil »
+ * The right click on Home, a finger held on a phone: on a card marked, « Masquer de l'accueil »
  * for it and for its section (after `cardItems(card)`, what is its own); elsewhere in a section, for the section. A card with a menu of its own (it prevented
  * the default) keeps it. A playlist has the side bar's menu with those two added: `playlistMenu(id, at, items)`.
  * `openMenu({ x, y }, items)`: the app's menu at the pointer (items: { label, onclick }).
@@ -122,16 +125,44 @@ export function homeHideMenu(page, { db, rerender = null, openMenu, labels, play
         }
         return items;
     };
+    const openAt = (target, at) => {
+        if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) return false;
+        const items = menuFor(target);
+        if (!items.length) return false;
+        const card = target.closest('[data-home-item]');
+        const id = playlistMenu && card && page.contains(card) ? playlistIdOf(card.dataset.homeItem) : '';
+        if (id) playlistMenu(id, at, items);
+        else openMenu(at, items);
+        return true;
+    };
+    latest = { under: (at) => { const el = page.isConnected && document.elementFromPoint(at.x, at.y); return !!el && page.contains(el) && openAt(el, at); } };
+    // A finger held: an iPhone's web view sends no contextmenu, so the press is timed here. Android sends one too, after
+    // or before the timer: once per press. A row or a card with a press of its own keeps it (onLongPress, mobile.js).
+    let timer = 0;
+    let from = null;
+    let openedAt = 0;
+    let swallowUntil = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    page.addEventListener('pointerdown', (e) => {
+        cancel();
+        openedAt = 0;
+        const own = e.target.closest && e.target.closest('[data-hold], .row[data-track-id]');
+        if (e.pointerType !== 'touch' || !e.isPrimary || (own && page.contains(own))) return;
+        from = { x: e.clientX, y: e.clientY };
+        timer = setTimeout(() => {
+            timer = 0;
+            if (page.isConnected ? openAt(e.target, from) : latest && latest.under(from)) openedAt = Date.now();
+        }, 480);
+    });
+    page.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) cancel(); });
+    page.addEventListener('pointerup', () => { cancel(); if (openedAt) swallowUntil = Date.now() + 400; });
+    page.addEventListener('pointercancel', cancel);
+    page.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { e.preventDefault(); e.stopImmediatePropagation(); swallowUntil = 0; } }, true);
     page.addEventListener('contextmenu', (e) => {
         if (e.defaultPrevented) return;
-        if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-        const items = menuFor(e.target);
-        if (!items.length) return;
-        e.preventDefault();
-        const card = e.target.closest('[data-home-item]');
-        const id = playlistMenu && card && page.contains(card) ? playlistIdOf(card.dataset.homeItem) : '';
-        if (id) playlistMenu(id, { x: e.clientX, y: e.clientY }, items);
-        else openMenu({ x: e.clientX, y: e.clientY }, items);
+        cancel();
+        if (openedAt && Date.now() - openedAt < 2000) { e.preventDefault(); return; }
+        if (openAt(e.target, { x: e.clientX, y: e.clientY })) e.preventDefault();
     });
     return page;
 }

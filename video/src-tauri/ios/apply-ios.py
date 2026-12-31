@@ -25,7 +25,7 @@ ICONS = ROOT / "src-tauri" / "icons" / "ios"
 PROJECT_INSERTS = [
     # Accès à la caméra pour le QR code du Kaolu Account (sans cette phrase, iOS ferme l'appli).
     ("        LSRequiresIPhoneOS: true\n",
-     "        NSCameraUsageDescription: \"Scanner le QR code d’un appareil à connecter à votre Kaolu Account\"\n",
+     "        NSCameraUsageDescription: \"Scanner le QR code d’un appareil à connecter à ton Kaolu Account\"\n",
      "NSCameraUsageDescription"),
     # Le son continue hors de l'appli et l'image dans l'image peut prendre le relais.
     ("        LSRequiresIPhoneOS: true\n",

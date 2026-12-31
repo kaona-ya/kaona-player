@@ -86,7 +86,8 @@ async fn install(app: &AppHandle) -> Result<(), String> {
     app.restart();
 }
 
-/// One line in update.log, with the time; the file keeps its last 200 lines.
+/// One line in update.log, with the time, its addresses cut to host and path;
+/// the file keeps its last 200 lines.
 fn note(app: &AppHandle, what: &str) {
     let Ok(dir) = app.path().app_log_dir() else { return };
     let _ = std::fs::create_dir_all(&dir);
@@ -100,7 +101,7 @@ fn note(app: &AppHandle, what: &str) {
         .lines()
         .map(str::to_owned)
         .collect();
-    lines.push(format!("{secs} {what}"));
+    lines.push(format!("{secs} {}", crate::prepare60::redact(what)));
     let keep = lines.len().saturating_sub(200);
     if let Ok(mut f) = std::fs::File::create(&path) {
         let _ = f.write_all((lines[keep..].join("\n") + "\n").as_bytes());

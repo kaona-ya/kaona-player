@@ -98,6 +98,9 @@
 @media (min-width: 1600px) {
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .np-fmt--bar:not([hidden]) { display: inline-flex; }
 }
+@media (min-width: 1241px) {
+    html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar:not(.is-remote-desk) .mu-vol.km-vol-on { flex: 0 0 auto; width: 143px; }
+}
 /* A narrow window: the title and the line give way, no button goes over another. */
 @media (min-width: 1001px) and (max-width: 1240px) {
     html[data-look="uppwind"]:not([data-look-off~="ribbon"]):not(.is-tv) .kaona__bar.mu-bar:not(.is-remote-desk) { grid-template-columns: auto auto auto auto minmax(0, auto) minmax(150px, 1fr) auto auto auto auto; }

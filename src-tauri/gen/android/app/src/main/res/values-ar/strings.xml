@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">التشغيل</string>
+    <string name="playback_channel_desc">الأغنية الحالية وأزرار التحكم بها</string>
+    <string name="action_prev">السابق</string>
+    <string name="action_play">تشغيل</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_next">التالي</string>
+    <string name="action_radio">راديو انطلاقًا من هذه الأغنية</string>
+    <string name="action_like">إضافة إلى الأغاني المفضلة</string>
+    <string name="action_unlike">إزالة من الأغاني المفضلة</string>
+    <string name="recent_title">الأحدث</string>
+    <string name="pinned_title">المثبّتة</string>
+    <string name="pinned_empty">المثبّتة · ثبّت قائمة تشغيل في المكتبة</string>
+    <string name="pinned_desc">قوائم التشغيل المثبّتة، بلمسة واحدة</string>
+    <string name="recent_desc">ما استمعت إليه مؤخرًا، بلمسة واحدة</string>
+    <string name="widget_desc">الأغنية الحالية وأزرار التحكم بها</string>
+    <string name="sc_liked">الأغاني المفضلة</string>
+    <string name="sc_liked_long">تشغيل الأغاني المفضلة</string>
+    <string name="sc_resume">استئناف</string>
+    <string name="sc_resume_long">استئناف التشغيل</string>
+    <string name="sc_search">بحث</string>
+    <string name="sc_pin_unsupported">شاشتك الرئيسية لا تقبل الاختصارات</string>
+    <string name="auto_recent">الأحدث</string>
+    <string name="auto_liked">الأغاني المفضلة</string>
+    <string name="auto_pinned">المثبّتة</string>
+    <string name="auto_playlists">قوائم التشغيل</string>
+    <string name="auto_artists">الفنانون</string>
+    <string name="auto_albums">الألبومات</string>
+    <string name="auto_open_app">افتح Kaolu Player على الهاتف</string>
+    <string name="cast_title">الاستماع على</string>
+    <string name="cast_tv">Chromecast أو تلفاز أو مكبر صوت (Google Cast)</string>
+    <string name="cast_phone">هذا الهاتف، Bluetooth…</string>
+    <plurals name="auto_tracks">
+        <item quantity="zero">%d أغنية</item>
+        <item quantity="one">أغنية واحدة</item>
+        <item quantity="two">أغنيتان</item>
+        <item quantity="few">%d أغانٍ</item>
+        <item quantity="many">%d أغنية</item>
+        <item quantity="other">%d أغنية</item>
+    </plurals>
+</resources>

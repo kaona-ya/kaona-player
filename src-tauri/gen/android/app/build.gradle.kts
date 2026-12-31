@@ -59,9 +59,15 @@ android {
         // (MainActivity tells the page, KaonaPlugin.installApk refuses); the APK from the site keeps it.
         buildConfigField("boolean", "KAONA_PLAY", ((project.findProperty("kaonaPlay") as String?) == "true").toString())
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        // Where the app may fetch its updates from: the public address of kaona-api given at build time
-        // (-PkaonaUpdatePrefix=https://…/v1/updates/, or the KAONA_API variable). Empty: no update is accepted.
-        buildConfigField("String", "KAONA_UPDATE_PREFIX", "\"" + ((project.findProperty("kaonaUpdatePrefix") as String?) ?: System.getenv("KAONA_API")?.trimEnd('/')?.let { "$it/v1/updates/" } ?: "") + "\"")
+        // Where the app may fetch its updates from, separated by commas (UpdateAddress.kt): the public address of
+        // kaona-api (the KAONA_API variable) and the one its answers give the files (KAONA_UPDATE_FILES_URL), or
+        // -PkaonaUpdatePrefix=https://…/v1/updates/ in their place. Empty: no update is accepted.
+        val updatePrefixes = (project.findProperty("kaonaUpdatePrefix") as String?)
+            ?: listOf("KAONA_API", "KAONA_UPDATE_FILES_URL")
+                .mapNotNull { System.getenv(it)?.trim()?.trimEnd('/')?.takeIf(String::isNotEmpty) }
+                .distinct()
+                .joinToString(",") { "$it/v1/updates/" }
+        buildConfigField("String", "KAONA_UPDATE_PREFIXES", "\"$updatePrefixes\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     buildTypes {
@@ -96,6 +102,12 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    // Every language stays in the app that Google Play delivers: the language chosen in the app may not be the phone's.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
     // Les licences de l'extension FFmpeg dans l'APK (assets/licenses/media3-ffmpeg : LGPL-2.1, Apache-2.0, SOURCE.txt).
     sourceSets.getByName("main").assets.srcDir("../../../../vendor/media3-ffmpeg/assets")

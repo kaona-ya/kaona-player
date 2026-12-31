@@ -207,6 +207,11 @@ html .kaona__bar .mu-ctl__sh { margin-inline-end: 6px; }
 html .mp-bar .np-fmt--bar { margin-inline: 6px; }
 /* A row of choices shrinks its pills instead of scrolling or cutting the last one. */
 html .k-seg > button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A phone's periods: each word whole, the row slides under the finger. */
+@media (max-width: 860px) {
+    html .k-seg.lf-chips > button { flex-shrink: 0; }
+    html[dir="rtl"] .k-seg.lf-chips.is-scroll { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 22px), transparent); }
+}
 html .k-seg.k-seg.fpanel__tabs > button { padding-left: 8px; padding-right: 8px; }
 
 /* One geometry (aura-g.css): a button is 38 px tall with 12 px corners, a small one 32 px with 9 px corners; only the

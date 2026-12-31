@@ -47,6 +47,8 @@ import './app/light-video.css';
 // Kaolu Player sur l'ordinateur : la barre partagée avec Musique, puis la feuille de Vidéo, par-dessus tout le reste.
 import '../../player/sheet-bar.css';
 import './app/sheet-video.css';
+// Sur un téléphone : les Réglages (player/phone-set.js), les mêmes cartes que Musique.
+import '../../player/phone-set.css';
 import { detectPlatform } from './platform.js';
 import { createApp } from './app/app.js';
 import { applyTvViewport, detectTvPanel } from './app/tv.js';
@@ -113,5 +115,5 @@ async function boot() {
 boot().catch((err) => {
     console.error(err);
     const el = document.getElementById('app');
-    if (el) el.replaceChildren(bootErrorView(err, { title: L('Kaolu n’a pas pu démarrer'), help: L('Rien n’a été effacé. Réessayez ; si cela recommence, redémarrez l’appareil.'), retry: L('Réessayer'), details: L('Détails techniques') }));
+    if (el) el.replaceChildren(bootErrorView(err, { title: L('Kaolu n’a pas pu démarrer'), help: L('Rien n’a été effacé. Réessaie ; si cela recommence, redémarre l’appareil.'), retry: L('Réessayer'), details: L('Détails techniques') }));
 });

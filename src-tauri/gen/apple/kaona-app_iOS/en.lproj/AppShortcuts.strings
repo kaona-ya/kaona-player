@@ -1,0 +1,31 @@
+/* What Siri listens for (KaonaShortcuts, Shared/PlaybackIntents.swift). The key is the French phrase; each one keeps the app’s name, and ${item} where the French has it. */
+"Joue ${item} dans ${applicationName}" = "Play ${item} in ${applicationName}";
+"Joue ${item} sur ${applicationName}" = "Play ${item} on ${applicationName}";
+"Mets ${item} dans ${applicationName}" = "Put on ${item} in ${applicationName}";
+"Écoute ${item} sur ${applicationName}" = "Listen to ${item} on ${applicationName}";
+
+"Joue de la musique dans ${applicationName}" = "Play music in ${applicationName}";
+"Cherche une chanson dans ${applicationName}" = "Find a song in ${applicationName}";
+
+"Mets mon mix du jour dans ${applicationName}" = "Put on my daily mix in ${applicationName}";
+"Joue mon mix du jour dans ${applicationName}" = "Play my daily mix in ${applicationName}";
+"Lance mon mix du jour sur ${applicationName}" = "Start my daily mix on ${applicationName}";
+
+"Joue mes découvertes dans ${applicationName}" = "Play my discoveries in ${applicationName}";
+"Lance mes découvertes du jour sur ${applicationName}" = "Start my daily discoveries on ${applicationName}";
+
+"Joue Loved dans ${applicationName}" = "Play Loved in ${applicationName}";
+"Joue mes favoris dans ${applicationName}" = "Play my favorites in ${applicationName}";
+"Lance mes favoris sur ${applicationName}" = "Play my liked songs on ${applicationName}";
+
+"Reprends ${applicationName}" = "Resume ${applicationName}";
+"Lecture ${applicationName}" = "Play ${applicationName}";
+
+"Mets ${applicationName} en pause" = "Pause ${applicationName}";
+"Pause ${applicationName}" = "Stop the music in ${applicationName}";
+
+"Titre suivant dans ${applicationName}" = "Next song in ${applicationName}";
+"Suivant sur ${applicationName}" = "Skip this song on ${applicationName}";
+
+"Radio de ce titre dans ${applicationName}" = "Radio from this song in ${applicationName}";
+"Lance la radio de ce titre sur ${applicationName}" = "Start a radio from this song on ${applicationName}";
