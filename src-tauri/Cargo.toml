@@ -2,7 +2,7 @@
 name = "kaona-app"
 version = "0.7.1"
 license = "GPL-3.0-only"
-description = "Kaona : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
+description = "Kaolu Player : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
 authors = ["Lucas Moreau (Kaonaya)"]
 edition = "2021"
 rust-version = "1.77"

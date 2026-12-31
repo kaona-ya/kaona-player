@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.7.1",
   "license": "GPL-3.0-only",
-  "description": "Kaona : lecteur de musique pour les fichiers locaux, un serveur de musique personnel et les services de streaming. Bureau (Tauri 2), mobile et web depuis un seul frontend.",
+  "description": "Kaolu Player : lecteur de musique pour les fichiers locaux, un serveur de musique personnel et les services de streaming. Bureau (Tauri 2), mobile et web depuis un seul frontend.",
   "type": "module",
   "scripts": {
     "dev": "vite",
