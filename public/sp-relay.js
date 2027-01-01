@@ -9,7 +9,10 @@
 //   app → here   { kaona: 'sp', type: 'init', name, volume }
 //                { kaona: 'sp', type: 'token', token }      the answer to 'need-token'
 //                { kaona: 'sp', type: 'volume', value } | { type: 'wake' }
-//   here → app   { kaona: 'sp', type: 'loaded' }            ready for 'init'
+//                { kaona: 'sp', type: 'next', id } | { type: 'seek', id, value }
+//                { kaona: 'sp', type: 'pause', id } | { type: 'resume', id }     answered by 'did'
+//   here → app   { kaona: 'sp', type: 'loaded', can }       ready for 'init'; what it does besides playing
+//                { kaona: 'sp', type: 'did', id, ok }
 //                { kaona: 'sp', type: 'need-token' }
 //                { kaona: 'sp', type: 'event', name, data } the SDK's events
 //                { kaona: 'sp', type: 'connected', ok }
@@ -20,6 +23,7 @@
     // The Windows app, and its dev build (Vite on localhost:1420).
     const APPS = ['http://tauri.localhost', 'https://tauri.localhost', 'http://localhost:1420'];
     if (window.parent === window) return;
+    const CAN = ['nextTrack', 'seek', 'pause', 'resume'];
     let app = null;          // the origin of the app that framed this page
     let player = null;
     const tokenWaiters = [];
@@ -63,8 +67,12 @@
         if (m.type === 'init') init(m).catch((err) => send({ type: 'event', name: 'initialization_error', data: { message: err.message || String(err) } }));
         else if (m.type === 'token') { const cbs = tokenWaiters.splice(0); for (const cb of cbs) cb(String(m.token || '')); }
         else if (m.type === 'volume' && player) player.setVolume(Math.max(0, Math.min(1, Number(m.value) || 0))).catch(() => {});
-        else if (m.type === 'wake' && player) { try { player.activateElement(); } catch { /* older SDK */ } }
+        else if (['next', 'seek', 'pause', 'resume'].includes(m.type) && player) {
+            const did = (ok) => send({ type: 'did', id: m.id, ok });
+            const run = { next: () => player.nextTrack(), seek: () => player.seek(Math.max(0, Math.round(Number(m.value) || 0))), pause: () => player.pause(), resume: () => player.resume() };
+            run[m.type]().then(() => did(true), () => did(false));
+        } else if (m.type === 'wake' && player) { try { player.activateElement(); } catch { /* older SDK */ } }
     });
     // The app waits for this before 'init' (it does not know when the page is up).
-    for (const o of APPS) { try { window.parent.postMessage({ kaona: 'sp', type: 'loaded' }, o); } catch { /* not that one */ } }
+    for (const o of APPS) { try { window.parent.postMessage({ kaona: 'sp', type: 'loaded', can: CAN }, o); } catch { /* not that one */ } }
 })();

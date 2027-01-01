@@ -2066,6 +2066,12 @@ console.log(
         for (const u of [it.posterUrl, it.backdropUrl]) assert.equal(new URL(u).hostname, DEMO_MEDIA_HOST, `${it.title} : images de ${DEMO_MEDIA_HOST}`);
         assert.ok(!it.isDolbyVision && !it.is4k, `${it.title} : pas de faux Dolby Vision ni de faux 4K`);
     }
+    // Sur un téléphone, l'image large est coupée en hauteur : chaque titre dit où est son sujet, le même style sert au
+    // carrousel et à la fiche ; sans réponse, la feuille de style garde le milieu.
+    const { backdropStyle } = await import('../src/sources/demo.js');
+    for (const it of [...DEMO_ITEMS, ...eps]) assert.ok(it.backdropFocus >= 0 && it.backdropFocus <= 100, `${it.title} : le cadrage de son image`);
+    assert.deepEqual(backdropStyle({ backdropUrl: 'https://example.com/a.jpg', backdropFocus: 0 }), { backgroundImage: 'url("https://example.com/a.jpg")', backgroundPositionX: '0%' });
+    assert.deepEqual(backdropStyle({ backdropUrl: 'https://example.com/a.jpg' }), { backgroundImage: 'url("https://example.com/a.jpg")' });
     const tos = await dc.getItemDetails('demo-tears-of-steel');
     assert.deepEqual(tos.subtitleTracks.map((t) => t.lang), ['eng', 'fre'], 'Tears of Steel : ses sous-titres officiels');
     assert.ok(tos.subtitleTracks.every((t) => t.cues.length > 50), 'des répliques prêtes, sans appel réseau');
@@ -3752,7 +3758,14 @@ await (await import('./check-smooth-langs.mjs')).smoothLangsTests();
 // quand un onglet principal n'y tient pas ; la place de la pilule « Musique | Vidéo » ; le menu sans En cours,
 // Télécommande, Vidéos en ligne, Prochainement ni Pour vous ; « Pour vous » en rangée sur l'accueil ; « Fichiers locaux ».
 {
-    const { pickFolds, fitNavTabs, tabletFolds, PILL_RESERVE } = await import('../src/app/nav-fit.js');
+    const { pickFolds, fitNavTabs, tabFit, tabletFolds, PILL_RESERVE } = await import('../src/app/nav-fit.js');
+    // Barre du téléphone : « Einstellungen » à 360 px garde sa taille (« TV » est court), de grandes lettres resserrent la rangée.
+    assert.equal(tabFit([25, 39, 39, 15, 69], 59), 1);
+    const gros = [50, 76, 68, 20, 61];
+    const serre = tabFit(gros, 69);
+    assert.ok(serre > 0.85 && serre < 1, 'un peu plus petit, pas plus');
+    gros.slice(1).forEach((w, i) => assert.ok(((w + gros[i]) * serre) / 2 + 4 <= 69, 'aucun nom n’en touche un autre'));
+    assert.equal(tabFit([0, 0], 0), 1);
     assert.equal(PILL_RESERVE, 206, 'La même réserve que Musique');
     // pickFolds : du dernier vers le premier, jamais ceux de keep.
     assert.deepEqual(pickFolds({ widths: [80, 60, 70, 80], gap: 2, room: 1000, plus: 50 }), []);

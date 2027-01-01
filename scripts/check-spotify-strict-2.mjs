@@ -363,7 +363,7 @@ export async function spotifyStrict2Tests(test) {
         guarded(page, /views\.serverPlaylist\.copy(Title|Sub)/, 'the copy into Kaona');
         guarded(page, /go\('\/missing'\)/, 'the songs found nowhere');
         const m = read('src/app/mobile.js');
-        for (const k of ["'mobile.sheet.radio'", "'mobile.sheet.similar'"]) guarded(m, new RegExp('a\\(.*tr\\(' + k.replace(/\./g, '\\.')), k);
+        for (const k of ["'mobile.sheet.similar'"]) guarded(m, new RegExp('a\\(.*tr\\(' + k.replace(/\./g, '\\.')), k);
         const sheet = m.slice(m.indexOf('export function trackSheet('), m.indexOf('export function tracksSheet('));
         for (const re of [/tr\('mobile\.sheet\.replace'\)/]) guarded(sheet, re, String(re));
         // No colour nor blurred copy is taken from a Spotify cover.

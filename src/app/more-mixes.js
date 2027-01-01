@@ -93,6 +93,14 @@ export function withoutAlbums(artists, albums, apart) {
 /** The songs of `name` among `tracks`, each once. */
 export const songsBy = (name, tracks) => { const k = fold(name); return [...new Map(tracks.filter((x) => x && fold(firstArtist(x.artist)) === k).map((x) => [x.id, x])).values()]; };
 
+/** `list` as « Plus » and « moins de titres comme ça » leave it (feedback.js, known.js): a song set aside goes, as does an
+ *  artist turned down twice more than up; with `order`, the artists turned up come first, those turned down last. */
+export function byVotes(list, { feedback = null, known = null, order = false } = {}) {
+    const score = (x) => (feedback ? feedback.artistScore(firstArtist(x.artist)) : 0);
+    const kept = list.filter((x) => !(feedback && feedback.disliked(x.id)) && !(known && known.isNope(x.artist, x.title)) && score(x) > -2);
+    return order ? kept.map((x, i) => ({ x, i, s: Math.sign(score(x)) })).sort((a, b) => b.s - a.s || a.i - b.i).map((r) => r.x) : kept;
+}
+
 /** Lists of songs like `seed`, each song once in all and never the seed itself, two of an artist at most in each. */
 export function onceEach(lists, seed) {
     const who = (x) => fold(firstArtist(x.artist));

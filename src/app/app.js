@@ -36,7 +36,7 @@ import { createUpcoming } from './upcoming.js';
 import { viewUpcoming } from './upcoming-view.js';
 import { viewMix } from './mix-view.js';
 import { viewRadio, viewRadios } from './radio-view.js';
-import { viewSimilar } from './similar-view.js';
+import { viewSimilar, similarList } from './similar-view.js';
 import { viewScArtist, artistRoute } from './sc-artist-view.js';
 import { setupIosLang } from './ios-lang.js';
 import { skeletonPage } from './skeleton.js';
@@ -67,7 +67,8 @@ import { createNowPlayingCredit, setAttributionPlatform, spotifyMark, spotifyNam
 import { setStrictProbe, strictCover } from './spotify-brand.js';
 import { createFallback } from './fallback.js';
 import { createYouTubeDock } from './youtube-dock.js';
-import { createSpotifyEngine } from './spotify-engine.js';
+import { createSpotifyEngine, songsAhead } from './spotify-engine.js';
+import { spotifyAhead } from '../config/services.js';
 import { createSpotifyAdmin, createAccountAdmin, createSpotifyStrict } from './spotify-admin.js';
 import { setupDrop } from './drop.js';
 import { createOpenedFiles } from './opened-files.js';
@@ -106,6 +107,7 @@ import { createRadioAlarm, setupBarAlarm } from './radio-alarm.js';
 import { setupCallPause } from './call-pause.js';
 import { viewSoundtrack } from './soundtrack-view.js';
 import { setupBarThumbs } from './bar-thumbs.js';
+import { setupBarMore } from './bar-more.js';
 import { setupBarOffline } from './bar-offline.js';
 import { setupQualityBadge } from './quality-badge.js';
 import { setupSoundPopover } from './sound-popover.js';
@@ -275,6 +277,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         enabled: !(platform.mobile && platform.os === 'ios'),
         allowed: spotifyPlays,
         log: (line) => { if (window.kaona && typeof window.kaona.log === 'function') window.kaona.log(line); },
+        // The songs that follow, for Spotify to have the next one ready.
+        upcoming: spotifyAhead(platform) ? () => songsAhead({ player, library, sleep: sleep.status() }) : null,
         onFail: ({ trackId, message, whole }) => fallback.onError({ trackId, track: player ? player.state().trackData : null, reason: 'spotify', message: whole ? message : t('app.engine.spotify', { msg: message }) }),
     });
     library.onChange((what) => { if (what === 'servers' || what === 'account-sources') spotify.start().catch(() => {}); });
@@ -379,6 +383,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // The radio alarm (radio-alarm.js): on a computer, its bell after the moon; the tray's tooltip says the next one.
     const radioAlarm = platform.desktop && !platform.mobile ? createRadioAlarm({ db, liveRadios, getPlayer: () => player, platform, toast, onChange: () => { try { pushTooltip(); } catch { /* not ready */ } } }) : null;
     if (radioAlarm) setupBarAlarm({ bar, alarm: radioAlarm, radios: liveRadios });
+    // Desktop, a narrow window: the buttons it has no room for, behind « … » (bar-more.js).
+    if (!platform.mobile) setupBarMore({ bar, openActionSheet });
     const concerts = createConcerts({ db, kaona, library, known, seedArtists: (n) => radioMaker.seedArtists(n), fetchImpl: platform.fetchImpl, toast, go });
     // « Suite automatique » (recommend.js): similar songs when the list ends.
     // Who suggested each song, and how each source does (Statistiques, the badges).
@@ -386,7 +392,11 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     book.load().catch(() => {});
     feedback.onChange((id, value) => book.feedback(id, value));
     // A thumb down taken back, or turned up, anywhere: the song may come again in the mixes.
-    feedback.onChange((id, value) => { if (value !== 'down' && radio && radio.unnope) { const x = library.getTrackSync(id) || (player && player.getTrack(id)); if (x) radio.unnope(x).catch(() => {}); } });
+    // One given, from the bar, the full screen or a menu: the song leaves the mix playing and the suggestions, for 90 days.
+    feedback.onChange((id, value, track) => {
+        const x = track || library.getTrackSync(id) || (player && player.getTrack(id));
+        if (x && radio) (value === 'down' ? radio.nope(x, 'song', { quiet: true }) : radio.unnope(x)).catch(() => {});
+    });
     // Ghosts in the lanes everywhere. The iPhone's native list stops at a
     // song still to look for: there, a lane's names are looked for ahead
     // (prepare's `ahead`, below).
@@ -479,16 +489,25 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         if (!others || !player || player.state().ctx.key !== r.key) return;
         toast(t('reco.radio.choices', { title: r.title, n: others }), 9000, { label: t('reco.radio.choose'), onclick: openQueue });
     }
-    // A song's radio opened from « … » (radio-view.js): its seed in memory until the page has it.
-    const radioSeeds = new Map();
     const radioLanes = (tr) => (r) => { if (autoplay) autoplay.radio(tr, r).then((out) => radioChoices(r, out)).catch(() => {}); };
+    // The page shown and those kept for a way back, told what may play now.
+    const siftPages = () => {
+        for (const el of [shown && shown.el, ...[...kept.values()].map((c) => c.el)]) {
+            if (el && typeof el.kaonaSift === 'function') el.kaonaSift(radioMaker.keeps);
+        }
+    };
     const radio = {
-        // Its other lanes (the crossed sources for this song) worked out once it plays: autoplay.choices().
-        // Kept in the library's « Radios » too (radio.js trackRadio); Siri and the lock screen play it at once.
-        track: (tr) => playRadio(() => radioMaker.trackRadio(tr), t('app.radio.waitTrack', { title: tr.title }), radioLanes(tr)),
-        // « Lancer la radio »: its page, to see it before playing.
-        open: (tr, { navigate = go } = {}) => { if (!tr || !tr.id) return; radioSeeds.set(String(tr.id), tr); navigate('/radio/' + encodeURIComponent(tr.id)); },
-        seedOf: async (id) => radioSeeds.get(id) || radioMaker.radioSeed(id),
+        // The tray, Siri and the lock screen: the song, then its page of songs like it (similar-view.js), played at once.
+        track: (tr) => playRadio(async () => {
+            const { ids, key, title } = await similarList(tr, { library, kaona, recommender, feedback, known });
+            const named = ids.filter((id) => String(id).startsWith('named:'));
+            if (library.armNamed) named.forEach((id) => library.armNamed(id));
+            // A phone's own list, screen locked, stops at a song still to look for: those come last there.
+            const list = platform.mobile ? [...ids.filter((id) => !named.includes(id)), ...named] : ids;
+            return { ids: list.length ? [tr.id, ...list.filter((id) => id !== tr.id)] : [], key, title };
+        }, t('mobile.similar.wait')),
+        // The song of a radio kept from before (« Radios »).
+        seedOf: (id) => radioMaker.radioSeed(id),
         build: (tr, opts) => (library.offlineNow ? Promise.reject(new Error(t('app.radio.offline'))) : radioMaker.trackRadio(tr, opts)),
         play: (tr, r, { shuffle = false } = {}) => {
             if (!player || !r.ids.length) return;
@@ -504,14 +523,12 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         // covers, and what plays when that mix is the context: its songs to come, and the song
         // itself when it is the one playing (radio.js planNope). The mix kept for the day needs
         // nothing: it is sifted each time it is asked for (radio.js sift).
-        // Asked by « Moins de titres comme ça » (mobile.js voteOn). `scope`: 'song', that song only; 'artist', the
+        // Asked by « Moins de titres comme ça » (feedback.js, above). `scope`: 'song', that song only; 'artist', the
         // artist made rare (known.js), what plays sifted the same way.
         nope: async (tr, scope = 'song', { quiet = false } = {}) => {
             await known.nope(tr, scope);
             if (!quiet) toast(t(scope === 'artist' ? 'app.radio.nopeArtist' : 'app.radio.nope', { title: tr.title, artist: tr.artist }), 3500);
-            for (const el of [shown && shown.el, ...[...kept.values()].map((c) => c.el)]) {
-                if (el && typeof el.kaonaSift === 'function') el.kaonaSift(radioMaker.keeps);
-            }
+            siftPages();
             if (player) {
                 const plan = planNope(player.queue(), player.state(), tr, (id) => !radioMaker.keeps([id]).length);
                 if (plan.dropNext.length && typeof player.dropUpcoming === 'function') player.dropUpcoming(plan.dropNext);
@@ -521,7 +538,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             views.refreshMixCovers(library, radio);
         },
         // « Plus » or « moins de titres comme ça » taken back or changed: the song may come again.
-        unnope: async (tr) => { if (await known.unnope(tr)) views.refreshMixCovers(library, radio); },
+        unnope: async (tr) => { if (await known.unnope(tr)) { siftPages(); views.refreshMixCovers(library, radio); } },
         daily: () => playRadio(() => radioMaker.dailyMix(), t('app.radio.waitDaily')),
         discover: () => playRadio(() => radioMaker.discoveries(), t('app.radio.waitDiscover')),
         peek: (kind) => radioMaker.peek(kind),
@@ -564,7 +581,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
         albumJournal: albumJournal.journal,
         get autoplay() { return autoplay; },
         dataUsage,
-        book, recommender, feedback, discoverKit,
+        book, recommender, feedback, known, discoverKit,
         // The screens' Spotify: the engine, or on the iPhone its Spotify app
         // (spotify-app.js), for « Lire sur Spotify » on a followed playlist.
         get spotify() { return iphoneSpotify ? spotifyAppScreens : spotify; },
@@ -2352,7 +2369,7 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
             else if (action === 'pause') player.pause();
             else if (action.startsWith('seek:')) { const s = Number(action.slice(5)); if (Number.isFinite(s)) player.seek(s); }
             else if (action === 'mini' && typeof ctx.openMini === 'function') ctx.openMini();
-            // The tray's « Radio de ce titre » and « J'aime ce titre », as Android's tile.
+            // The tray's « Similaires » and « J'aime ce titre », as Android's tile.
             else if (action === 'radio' || action === 'like') {
                 const id = player.state().track;
                 const tr = id ? (library.getTrackSync(id) || player.getTrack(id)) : null;
@@ -2772,7 +2789,8 @@ export function createApp({ sidebar, main, topbar = null, tabbar = null, scrim =
     // A Mac's menu bar and Dock menu come with them (macos.rs, `set_labels`).
     const MAC_MENU = ['about', 'settings', 'services', 'hide', 'hideOthers', 'showAll', 'edit', 'undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'playback', 'window', 'minimize', 'zoom', 'fullscreen', 'closeWindow', 'front'];
     const trayLabels = () => ({
-        ...Object.fromEntries(['show', 'toggle', 'prev', 'next', 'radio', 'like', 'mini', 'quit'].map((id) => [id, t('desktop.tray.' + id)])),
+        ...Object.fromEntries(['show', 'toggle', 'prev', 'next', 'like', 'mini', 'quit'].map((id) => [id, t('desktop.tray.' + id)])),
+        radio: t('row.similar'),
         ...(platform.os === 'macos' ? {
             ...Object.fromEntries(MAC_MENU.map((id) => [id, t('desktop.macMenu.' + id, { name: APP_NAME })])),
             dockPlay: t('common.play'),

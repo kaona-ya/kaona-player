@@ -15,6 +15,7 @@ import { createLibrary } from '../src/app/library.js';
 import { createKaonaClient } from '../src/kaona-client/index.js';
 import { createHost } from '../src/hosts/host-common.js';
 import { createFallback } from '../src/app/fallback.js';
+import { songsAhead } from '../src/app/spotify-engine.js';
 import { createEngine } from '../packages/music-player/index.js';
 import { createMockServer, demoCatalog } from './subsonic-mock.mjs';
 
@@ -119,6 +120,22 @@ export async function runFallbackTests(run) {
         });
         assert.deepEqual(ranked.map((r) => r.track.id), ['local:a', 'sub:nas:9'], 'one copy per source, the track itself and the live take left out, local first');
         assert.deepEqual(rankAlternatives(altitude, [disk, server], { refused: ['local:a'] }).map((r) => r.track.id), ['sub:nas:9'], 'a refused copy is not offered');
+    });
+
+    await test('fallback: an upload that names the label, the artist and the song stands for the song, and only then', () => {
+        const song = T('Slow Ferry', 'pell', 348, { service: 'spotify' });
+        const up = (title, seconds = 348, extra = {}) => T(title, 'some label', seconds, { service: 'soundcloud', ...extra });
+        const found = (title, seconds, extra) => rankAlternatives(song, [up(title, seconds, extra)]);
+        for (const title of ['NORTHQUAY // pell - Slow Ferry', 'pell - Slow Ferry', 'PREMIERE: pell - Slow Ferry [NQ004]', 'NQ004 - pell - Slow Ferry', 'Pell & Oru – Slow Ferry (Original Mix)']) {
+            const [r] = found(title);
+            assert.ok(r && r.upload, title);
+        }
+        for (const title of ['NORTHQUAY // someone - Slow Ferry', 'pell - Slow Ferry [Oru Remix]', 'pell - Slow Ferry (Live)', 'pell - Slow Ferry Two', 'Slow Ferry pell']) assert.equal(found(title).length, 0, title);
+        assert.equal(found('pell - Slow Ferry', 360).length, 0, 'another length: another edit');
+        assert.equal(found('pell - Slow Ferry', 0).length, 0, 'no length to vouch for it');
+        assert.equal(rankAlternatives(song, [{ ...up('pell - Slow Ferry'), service: '' }]).length, 0, 'uploads only');
+        const both = rankAlternatives(song, [up('pell - Slow Ferry', 348, { id: 'up' }), T('Slow Ferry', 'pell', 346, { id: 'plain' })]);
+        assert.deepEqual(both.map((r) => r.track.id), ['plain', 'up'], 'a plain match first');
     });
 
     await test('fallback: YouTube through the Kaolu Account, no key on the device', async () => {
@@ -487,6 +504,17 @@ export async function runFallbackTests(run) {
         const n = calls.length;
         assert.equal(await library.findPublicCover({ id: 'named:2', title: 'Aube', artist: 'Lumière', album: 'Matin' }), 'https://a/600x600bb.jpg');
         assert.equal(calls.length, n, 'remembered');
+        // The failure is said, not taken for « none »; a real miss is « none ».
+        fail = true;
+        assert.deepEqual(await library.lookPublicCover({ title: 'Brume', artist: 'Lumière' }), { url: '', answered: false });
+        fail = false;
+        assert.deepEqual(await library.lookPublicCover({ title: 'Nuit', artist: 'Lumière' }), { url: 'https://dz/nuit.jpg', answered: true });
+        // A long list: Deezer takes 50 requests in 5 seconds, the lookups wait their turn.
+        const at = [];
+        platform.fetchImpl = async (u) => { at.push(Date.now()); const title = /(Titre \d+)/.exec(decodeURIComponent(String(u)))[1]; return json({ data: [{ title, artist: { name: 'Lumière' }, album: { cover_big: 'https://dz/x.jpg' } }] }); };
+        const found = await Promise.all(Array.from({ length: 12 }, (_, i) => library.findPublicCover({ title: 'Titre ' + i, artist: 'Lumière' })));
+        assert.ok(found.every((x) => x === 'https://dz/x.jpg') && at.length === 12);
+        assert.ok(at.at(-1) - at[0] >= 11 * 100, `12 lookups in ${at.at(-1) - at[0]} ms`);
     });
 
     // The iPhone: Spotify plays in its own app only. A song it could not play was « played » by its twin on another
@@ -519,5 +547,50 @@ export async function runFallbackTests(run) {
         assert.equal((library.activeAlternative(library.getTrackSync(one)) || {}).id, two, 'another release of it may still stand for it');
         library.forgetSpotifyFailures();
         assert.ok(library.isPlayable(library.getTrackSync(again)), 'Spotify ready again: tried again');
+    });
+
+    await test('fallback: a song Spotify refuses plays from the likes kept on the device, a song Spotify plays stays there', async () => {
+        const db = createLocalDb({ storage: memoryStorage() });
+        const kaona = createKaonaClient({ db });
+        await kaona.load();
+        const asked = [];
+        Object.assign(kaona, {
+            isSignedIn: () => true, soundcloudToken: async () => ({ accessToken: 'made-up', apiBase: 'https://sc.example' }), spotifyToken: async () => ({ accessToken: 'made-up', apiBase: 'https://sp.example/v1' }),
+            soundcloudStatus: async () => ({ configured: true, linked: true, user: { id: 'u' } }), spotifyStatus: async () => ({ configured: true, linked: true, canPlay: true, user: { id: 'u' } }),
+        });
+        const fetchImpl = async (url) => { asked.push(new URL(url).pathname); return { ok: false, status: 404, headers: { get: () => null }, text: async () => '', json: async () => ({}) }; };
+        await db.servers.add({ id: 'sc', kind: 'soundcloud', name: 'SoundCloud', url: '' });
+        await db.servers.add({ id: 'sp', kind: 'spotify', name: 'Spotify', url: '' });
+        await db.settings.set('playlist:kept:splaylist:sc:likes', { at: Date.now(), wholeAt: Date.now(), entry: [
+            { id: 'soundcloud:tracks:7', title: 'NORTHQUAY // pell - Slow Ferry', artist: 'NORTHQUAY', duration: 348, access: 'playable', service: 'soundcloud' },
+            { id: 'soundcloud:tracks:8', title: 'pell - Takin’ It Slow', artist: 'NORTHQUAY', duration: 200, access: 'playable', service: 'soundcloud' },
+        ] });
+        const library = createLibrary({ db, platform: { kind: 'test', canScanFolders: false, fileUrl: (p) => p, fetchImpl }, kaona });
+        await library.load();
+        library.setSpotifyPlayable(() => true, { webApi: true });
+        const song = (id, title, seconds) => ({ id, title, artist: 'pell', artists: [{ name: 'pell' }], duration: seconds, service: 'spotify' });
+        const [ferry, slow] = library.adoptSongs('sp', [song('A1', 'Slow Ferry', 348), song('A2', 'Takin It Slow', 200)]);
+        // What Spotify's player is given with the song to play, from the real library and the real player.
+        const player = createEngine({ host: createHost({ library, listenRule: { started() {}, onEvent() {} }, app: { onPlayerEvent() {} } }), options: { storageKey: '', mediaSession: false } });
+        const [more, last] = library.adoptSongs('sp', [song('A3', 'Third Quay', 180), song('A4', 'Last Quay', 180)]);
+        const ahead = (sleep) => songsAhead({ player, library, sleep }).map((x) => x.uri);
+        player.playTracks([ferry, slow, more], 0, 'k', 'List');
+        assert.deepEqual(ahead(), ['spotify:track:A2', 'spotify:track:A3']);
+        assert.equal(player.state().trackData.duration, 348, 'in seconds: how the engine knows a song is about to end');
+        player.playNext(last);
+        assert.deepEqual(ahead(), ['spotify:track:A4', 'spotify:track:A2', 'spotify:track:A3'], 'what was asked to play next comes first');
+        assert.deepEqual(ahead({ tracksRemaining: 1 }), [], 'the music stops after this one');
+        library.markFailed(slow);
+        assert.deepEqual(ahead(), ['spotify:track:A4'], 'up to the first song Spotify does not play');
+        library.forgetSpotifyFailures();
+        player.pause();
+        library.markFailed(ferry);
+        asked.length = 0;
+        const alt = await library.resolveFallback(ferry);
+        assert.equal(alt && alt.title, 'NORTHQUAY // pell - Slow Ferry');
+        assert.equal(asked.filter((p) => /tracks/.test(p)).length, 0, 'nothing asked of SoundCloud');
+        assert.equal(library.activeAlternative(library.getTrackSync(slow)), null, 'Spotify plays this one: it stays at Spotify');
+        library.markFailed(slow);
+        assert.equal(((await library.resolveFallback(slow)) || {}).title, 'pell - Takin’ It Slow', 'an apostrophe is not another word');
     });
 }

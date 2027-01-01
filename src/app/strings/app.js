@@ -37,7 +37,6 @@ export default {
     'app.radio.nothing': ['Rien à proposer pour l’instant (Last.fm, ton serveur et SoundCloud n’ont rien donné)', 'Nothing to suggest yet (Last.fm, your server and SoundCloud came up empty)'],
     'app.radio.playing': [({ title, n }) => `${title} : ${n} titre${n > 1 ? 's' : ''}`, ({ title, n }) => `${title}: ${n} song${n === 1 ? '' : 's'}`],
     'app.radio.failed': ['Impossible : {msg}', 'Couldn’t start it: {msg}'],
-    'app.radio.waitTrack': ['Radio de « {title} »…', 'Radio for “{title}”…'],
     'app.radio.waitPlaylist': ['Radio de la playlist…', 'Playlist radio…'],
     'app.radio.nope': ['« {title} » ne te sera plus proposé pendant 90 jours', '“{title}” won’t be suggested for 90 days'],
     'app.radio.nopeArtist': ['{artist} te sera proposé bien moins souvent pendant 90 jours', '{artist} will be suggested much less often for 90 days'],
@@ -553,8 +552,6 @@ export default {
 
     // command-palette.js: the command palette (Ctrl+K)
     'commandPalette.toggleSub': ['Raccourci : Espace', 'Shortcut: Space'],
-    'commandPalette.radio': ['Radio de ce titre', 'Radio of this song'],
-    'commandPalette.radioSub': ['{title} · {artist}', '{title} · {artist}'],
     'commandPalette.daily': ['Lancer le Mix du jour', 'Play the Daily mix'],
     'commandPalette.dailySub': ['Tes classiques et artistes proches', 'Your classics and similar artists'],
     'commandPalette.discover': ['Lancer les Découvertes du jour', 'Play the Daily discoveries'],
@@ -844,6 +841,7 @@ export default {
     'mobile.sheet.lessLike': ["Moins de titres comme ça", "Less songs like this"],
     'row.similar': ["Similaires", "Similar"],
     'similarPage.ctx': ["Similaires · {title}", "Similar · {title}"],
+    'similarPage.mix': ["Dans le même esprit", "In the same spirit"],
     'similarPage.fans': ["Aimés par les mêmes personnes", "Loved by the same people"],
     'similarPage.gems': ["Peu connus, dans le même goût", "Little known, same taste"],
     'similarPage.near': ["Titres proches", "Songs close to it"],

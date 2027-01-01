@@ -548,7 +548,7 @@ export function prefetchArtistPhotos(names) {
 // ----- Covers known by name only -----------------------------------------------------------------------------
 // The profile's Last.fm diary and tops (Lucas, 18 Nov.: « beaucoup de pochettes manquent alors qu'on peut les
 // trouver », « Cloudburst » without its cover): a song's or an album's cover looked up by its artist and title.
-// A song: the library's public cover lookup first (library.findPublicCover: Deezer's song, its album, Apple's,
+// A song: the library's public cover lookup first (library.lookPublicCover: Deezer's song, its album, Apple's,
 // cached with the folder songs' covers); an album, or a song still without: Deezer's album search (the same pace
 // as the artists' photos: one quota), then iTunes Search.
 // Cached on the device: a cover 30 days, « none » a day; a failed source (offline, a quota) is not « none ».
@@ -629,9 +629,15 @@ async function lookCover(q) {
     let answered = true;
     const tries = [];
     const lib = cfg.library;
-    const shared = q.title && lib && typeof lib.findPublicCover === 'function';
-    // It keeps its own answers and asks again after a failure: its null is taken as « not there ».
-    if (shared) tries.push(async () => (await lib.findPublicCover({ title: q.title, artist: q.artist, album: q.album || '' })) || '');
+    const shared = q.title && lib && typeof lib.lookPublicCover === 'function';
+    // It says when a catalogue failed: that is not « none », the song is asked again next time.
+    if (shared) {
+        tries.push(async () => {
+            const r = await lib.lookPublicCover({ title: q.title, artist: q.artist, album: q.album || '' });
+            if (!r.url && !r.answered) answered = false;
+            return r.url;
+        });
+    }
     if (q.album) tries.push(() => deezerSearch('album', q));
     if (q.title && !shared) tries.push(() => deezerSearch('track', q));
     if (q.album) tries.push(() => itunesSearch({ artist: q.artist, album: q.album }));
@@ -665,25 +671,28 @@ export function namedCover(q) {
 }
 
 // Looked up when the row comes near the screen (a diary of hundreds of songs asks only for what is seen).
-const coverJobs = new WeakMap(); // element -> q
+const coverJobs = new WeakMap(); // element -> { q, found }
 const coverIo = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
     for (const e of entries) {
         if (!e.isIntersecting) continue;
         coverIo.unobserve(e.target);
-        const el = e.target;
-        const q = coverJobs.get(el);
-        if (!q) continue;
-        namedCover(q).then((url) => { if (url) show(el, url); });
+        const job = coverJobs.get(e.target);
+        if (job) drawCover(e.target, job);
     }
 }, { rootMargin: '300px', scrollMargin: '300px' }) : null;
 
-/** The picture `el` (an <img>, or art()'s ♪ placeholder) gets q's cover once found, when near the screen. */
-export function fillCover(el, q) {
+function drawCover(el, { q, found }) {
+    namedCover(q).then((url) => { if (!url) return; if (found) found(url); show(el, url); });
+}
+
+/** The picture `el` (an <img>, or art()'s ♪ placeholder) gets q's cover once found, when near the screen.
+ *  `found(url)`: told it too, for whoever keeps it with the song. */
+export function fillCover(el, q, found = null) {
     if (!cfg || !el || !q || !q.artist || !(q.album || q.title)) return el;
     const hit = loadCovers()[coverKey(q)];
     if (hit && !hit.url && Date.now() - hit.at < COVER_MISS_MS) return el; // none lately
-    coverJobs.set(el, q);
+    coverJobs.set(el, { q, found });
     if (coverIo) coverIo.observe(el);
-    else namedCover(q).then((url) => { if (url) show(el, url); });
+    else drawCover(el, { q, found });
     return el;
 }

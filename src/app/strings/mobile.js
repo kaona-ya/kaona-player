@@ -12,7 +12,6 @@ export default {
     'mobile.multi.unlikeAll': ['Retirer de Loved', 'Remove from Loved'],
     'mobile.sheet.addToQueue': ['Ajouter à la file', 'Add to queue'],
     'mobile.sheet.addedToQueue': ['Ajouté à la file', 'Added to queue'],
-    'mobile.sheet.radio': ['Radio à partir de ce titre', 'Radio from this song'],
     'mobile.sheet.radioSub': ['Ses artistes proches, de ton serveur et de SoundCloud', 'Similar artists, from your server and SoundCloud'],
     'mobile.sheet.removeFromPlaylist': ['Retirer de cette playlist', 'Remove from this playlist'],
     'mobile.sheet.removeFromQueue': ['Retirer de la file', 'Remove from queue'],

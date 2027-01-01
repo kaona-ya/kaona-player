@@ -585,7 +585,8 @@ export function createRecommender({ library, kaona = null, db = null, known = nu
                 // in vain (an upload, « Artist - Title [Label] », is on no other service).
                 const sc = c.track && (library.isPlayable(c.track) || (c.track.service === 'soundcloud' && (!c.track.access || c.track.access === 'playable'))) ? c.track.id : '';
                 if (c.own && avoid.has(c.own.id)) continue;
-                if (feedback && feedback.disliked((c.own && c.own.id) || sc)) continue;
+                // Known by its name only: it was turned down under the id of its name.
+                if (feedback && [c.own && c.own.id, sc, typeof library.namedId === 'function' ? library.namedId(c) : ''].some((x) => x && feedback.disliked(x))) continue;
                 const a = fold(firstArtist(c));
                 if ((perArtist.get(a) || 0) >= 2) continue;
                 perArtist.set(a, (perArtist.get(a) || 0) + 1);

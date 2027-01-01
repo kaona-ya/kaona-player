@@ -789,6 +789,10 @@ export function createSpotify({ getToken, apiBase = '', fetchImpl, pageSize = PA
             if (positionMs) body.position_ms = Math.max(0, Math.round(positionMs));
             await call('/me/player/play', { method: 'PUT', query: { device_id: deviceId }, body });
         },
+        /// Spotify's own shuffle, on or off, on a device.
+        async shuffle(deviceId, on) { await call('/me/player/shuffle', { method: 'PUT', query: { state: String(!!on), device_id: deviceId } }); },
+        /// On to the next song of what was last given to play().
+        async next(deviceId) { await call('/me/player/next', { method: 'POST', query: { device_id: deviceId } }); },
         async pause(deviceId) { await call('/me/player/pause', { method: 'PUT', query: { device_id: deviceId } }); },
         async resume(deviceId) { await call('/me/player/play', { method: 'PUT', query: { device_id: deviceId } }); },
         async seek(positionMs, deviceId) { await call('/me/player/seek', { method: 'PUT', query: { position_ms: Math.max(0, Math.round(positionMs)), device_id: deviceId } }); },

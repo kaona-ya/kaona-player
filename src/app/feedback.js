@@ -76,7 +76,7 @@ export function createFeedback({ db, library = null, now = () => Date.now() }) {
         else if (was) state.off.push({ id, at });
         state = trim(state);
         await save();
-        for (const f of listeners) { try { f(id, next); } catch { /* listener */ } }
+        for (const f of listeners) { try { f(id, next, t); } catch { /* listener */ } }
         return next;
     }
 

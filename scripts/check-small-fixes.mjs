@@ -320,6 +320,34 @@ export async function smallFixesTests(test) {
         });
     });
 
+    // A catalogue that fails (offline, past its quota) is not « no cover »: kept as such for a day, a whole list stayed on ♪.
+    await test('covers by name: a failed lookup is asked again, a real miss is kept a day, a cover found is given back', async () => {
+        const store = new Map();
+        const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+        const asked = [];
+        let answer = { url: '', answered: false };
+        const library = { lookPublicCover: async (q) => { asked.push(q.title); return answer; } };
+        await withGlobals({ localStorage, IntersectionObserver: undefined }, async () => {
+            const m = await import('../src/app/artist-photos.js?covers-by-name');
+            m.setupArtistPhotos({ kaona: null, library, works: () => ({ titles: [], albums: [] }), fetchImpl: async () => { throw new Error('nothing else is asked'); } });
+            const q = { artist: 'Vela Nord', title: 'Low Tide' };
+            assert.equal(await m.namedCover(q), '');
+            answer = { url: 'https://img.example.com/1.jpg', answered: true };
+            assert.equal(await m.namedCover(q), 'https://img.example.com/1.jpg', 'asked again after the failure');
+            assert.equal(m.knownCover(q), 'https://img.example.com/1.jpg');
+            answer = { url: '', answered: true };
+            const none = { artist: 'Vela Nord', title: 'Unknown Song' };
+            assert.equal(await m.namedCover(none), '');
+            assert.equal(await m.namedCover(none), '');
+            assert.deepEqual(asked, ['Low Tide', 'Low Tide', 'Unknown Song'], 'a real miss is asked once');
+            // The song keeps the cover its row found.
+            answer = { url: 'https://img.example.com/2.jpg', answered: true };
+            const el = { tagName: 'IMG', isConnected: true, parentNode: {}, className: '', dataset: {}, classList: fakeClassList(), getAttribute: () => null, setAttribute() {}, removeAttribute() {}, src: '' };
+            const url = await new Promise((found) => m.fillCover(el, { artist: 'Aster', title: 'Kelp' }, found));
+            assert.equal(url, 'https://img.example.com/2.jpg');
+        });
+    });
+
     // kaona-api's verdict (GET /v1/music/artist-photo, 8 Dec.), as well as the local filter: it knows the account's
     // listens, so it may confirm an artist this device has no song of; its « none » or its failure leaves the local
     // checks to decide, and a failure is never kept as a sure miss.

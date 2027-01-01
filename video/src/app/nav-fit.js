@@ -62,3 +62,15 @@ export function fitNavTabs({ widths = [], core = [], keep = [], gap = 0, room = 
     for (let i = widths.length - 1; i >= 0 && needOf(widths, gap, hidden, plus) > room; i--) if (!keep.includes(i)) hidden.add(i);
     return { hidden: [...hidden].sort((a, b) => a - b), plus: true };
 }
+
+// Barre d'onglets du téléphone : la taille (1 = normale) à laquelle aucun nom n'en touche un autre. `widths` : la
+// largeur de chaque nom ; `cell` : celle d'un onglet ; 4 px entre deux noms, et les deux bouts ont 6 px de marge.
+export function tabFit(widths, cell) {
+    if (!(cell > 0) || !widths.length) return 1;
+    let fit = 1;
+    widths.forEach((w, i) => {
+        if (i === 0 || i === widths.length - 1) fit = Math.min(fit, (cell + 12) / Math.max(1, w));
+        if (i) fit = Math.min(fit, (2 * (cell - 4)) / Math.max(1, w + widths[i - 1]));
+    });
+    return Math.floor(fit * 100) / 100;
+}

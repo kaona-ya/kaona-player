@@ -6,9 +6,13 @@
 // Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { createSpotify } from '../src/sources/spotify.js';
 import { createAudioBus } from '../src/app/audio-bus.js';
 import { createSpotifyEngine } from '../src/app/spotify-engine.js';
+import { spotifyAhead } from '../src/config/services.js';
+import { createRelayPlayer } from '../src/app/spotify-relay.js';
 
 const until = async (test, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await new Promise((r) => setTimeout(r, 15)); } return false; };
 
@@ -394,5 +398,390 @@ export async function spotifyEngineTests(test) {
         q.play();
         assert.ok(await until(() => !q.player.audio.paused && q.count('GET /v1/me/player') === 1, 500));
         r.engine.stop(); q.engine.stop();
+    });
+
+    // Spotify's player with a list, as the real one: it goes on to the next song by itself or when told to, and passes
+    // over a song it does not play. `answerMs`: how long each request takes, `soundMs`: then the sound.
+    const listRun = async ({ queue, lost = [], ahead = true, answerMs = 20, soundMs = 20, seconds = 200, mute = false, nudgeMs = 2000, place = null, nextMs = 150, doubtMs }) => {
+        const said = [];
+        const spo = { uris: [], at: -1, startedAt: 0, asks: [], heard: [], shuffles: [], volume: 0.8, playing: false, refuseNext: false, deafNext: false };
+        const ev = {};
+        const idOf = (uri) => uri.split(':')[2];
+        const tell = () => { if (spo.playing) spo.heard.push(idOf(spo.uris[spo.at]) + (spo.volume ? '' : ' (silent)')); ev.player_state_changed({ paused: !spo.playing, loading: false, position: Date.now() - spo.startedAt, track_window: { current_track: { id: spo.uris[spo.at] ? idOf(spo.uris[spo.at]) : '' } } }); };
+        const goTo = (i) => { while (i < spo.uris.length && lost.includes(idOf(spo.uris[i]))) i++; spo.playing = i < spo.uris.length; spo.at = Math.min(i, spo.uris.length - 1); spo.startedAt = Date.now(); setTimeout(tell, soundMs); };
+        const answer = (status, body = '') => ({ ok: status < 400, status, headers: { get: () => null }, text: async () => body });
+        const fetchImpl = async (url, init = {}) => {
+            const p = new URL(url).pathname.replace('/v1', '');
+            const body = init.body ? JSON.parse(init.body) : null;
+            if (p === '/me/player/shuffle') { spo.shuffles.push(new URL(url).searchParams.get('state')); return answer(204); }
+            if (p.startsWith('/me/player')) spo.asks.push(p.replace('/me/player', '') + (body && body.uris ? ' ' + body.uris.map(idOf).join(',') : ''));
+            await wait(answerMs);
+            if (p === '/me/player/play' && body && body.uris) {
+                if (body.uris.length === 1 && lost.includes(idOf(body.uris[0]))) return answer(403, JSON.stringify({ error: { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' } }));
+                spo.uris = body.uris;
+                if (mute && lost.includes(idOf(body.uris[0]))) { spo.playing = false; return answer(204); }
+                goTo(0); return answer(204);
+            }
+            if (p === '/me/player/next') { if (spo.refuseNext) return answer(403, '{}'); if (!spo.deafNext) goTo(spo.at + 1); return answer(204); }
+            if (p === '/me/player/pause') { if (spo.refusePause) return answer(500, '{}'); if (spo.playing) { spo.playing = false; tell(); } return answer(204); }
+            if (p === '/me/player/play') { spo.playing = true; tell(); return answer(204); }
+            if (p.startsWith('/tracks/')) return answer(200, JSON.stringify({ id: 'x', is_playable: !lost.includes(p.split('/')[2]), album: { id: 'alb' } }));
+            return answer(204);
+        };
+        const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl });
+        const relayPlayer = () => ({ addListener: (n, f) => { ev[n] = f; }, async connect() { setTimeout(() => ev.ready({ device_id: 'dev-kaolu' }), 0); return true; }, setVolume: async (v) => { spo.volume = v; }, activateElement() {}, disconnect() {},
+            // `place`: what the page does without a request to Spotify ({ can, refuse }).
+            ...(place && { can: (what) => place.can.includes(what),
+                nextTrack: async () => { spo.asks.push('next in place'); if (place.refuse) throw new Error('no'); if (!spo.deafNext) setTimeout(() => goTo(spo.at + 1), spo.lateNext || 0); },
+                pause: async () => { spo.asks.push('pause in place'); if (place.refuse) throw new Error('no'); if (place.deafPause) return; spo.playing = false; tell(); },
+                resume: async () => { spo.asks.push('resume in place'); if (place.refuse) throw new Error('no'); spo.playing = true; tell(); },
+                seek: async (ms) => { spo.asks.push('seek in place ' + ms); if (place.refuse) throw new Error('no'); } }) });
+        const hadDoc = globalThis.document;
+        if (!hadDoc) globalThis.document = { addEventListener() {}, removeEventListener() {} };
+        const fails = [];
+        const k = { queue: queue.slice(), at: -1 };
+        const songOf = (id) => (id.startsWith('own') ? null : { id, uri: 'spotify:track:' + id });
+        const engine = createSpotifyEngine({ library: { spotifyServer: { id: 'sp' }, clientOf: () => client, setSpotifyPlayable: () => {} }, kaona: { isSignedIn: () => true, spotifyStatus: async () => ({ linked: true, canPlay: true, canStream: true }) }, platform: { kind: 'tauri', os: 'windows', mobile: false },
+            onFail: (e) => fails.push(e.trackId), tickMs: 5, nudgeMs, settleMs: 80, startMs: 3000, nextMs, doubtMs, transferMs: 5, pressMs: 25, relayPlayer, widevine: async () => true, log: (l) => said.push(l),
+            upcoming: ahead ? () => { const out = []; for (const id of k.queue.slice(k.at + 1)) { const s = songOf(id); if (!s) break; out.push(s); } return out; } : null });
+        const player = fakePlayer();
+        const playAt = (i) => { k.at = i; const id = k.queue[i]; player.audio.currentTime = 0; player.audio.paused = false; player.set({ track: id, trackData: { spotify: songOf(id) || undefined, duration: seconds }, playing: true }); };
+        let nexts = 0;
+        player.next = () => { nexts++; playAt(k.at + 1); };
+        engine.setAudio(player.audio);
+        engine.attach(player);
+        await engine.start();
+        await until(() => engine.mode === 'sdk');
+        if (!hadDoc) delete globalThis.document;
+        // The song Kaona wants, heard, its clock going.
+        const sounds = (id) => until(() => spo.playing && idOf(spo.uris[spo.at]) === id && player.state().track === id && !engine.starting && !player.audio.paused && spo.volume > 0, 1500);
+        return { engine, player, spo, k, said, fails, playAt, sounds, skip: () => playAt(k.at + 1), end: () => { goTo(spo.at + 1); }, nearEnd: () => { spo.startedAt = Date.now() - (seconds - 0.2) * 1000; tell(); player.audio.currentTime = seconds - 0.2; }, get nexts() { return nexts; } };
+    };
+
+    await test('spotify, the songs that follow given ahead: « Suivant » is a step in the list, three quick ones too', async () => {
+        const r = await listRun({ queue: ['a', 'b', 'c', 'd', 'own1', 'e'] });
+        r.playAt(0);
+        assert.ok(await r.sounds('a'));
+        assert.deepEqual(r.spo.asks, ['/play a,b,c,d'], 'up to the first song Spotify does not play');
+        await wait(20);
+        r.skip();
+        assert.ok(await r.sounds('b'));
+        assert.deepEqual(r.spo.asks.slice(1), ['/next']);
+        assert.match(r.said.at(-1), /son après \d+ ms \(réponse \d+ ms, suivant\)/);
+        r.playAt(0);
+        assert.ok(await r.sounds('a'), 'back: asked for');
+        r.spo.asks.length = 0;
+        r.skip(); await wait(5); r.skip(); await wait(5); r.skip();
+        assert.ok(await r.sounds('d'));
+        assert.deepEqual(r.spo.asks, ['/next', '/play d'], 'the song passed over is not asked for');
+        assert.ok(!r.spo.heard.slice(-3).includes('c'));
+        r.skip();
+        assert.ok(await until(() => !r.spo.playing), 'another source: Spotify stops');
+        assert.deepEqual(r.spo.shuffles, ['false'], 'Spotify\'s own shuffle off, once');
+        assert.equal(r.fails.length, 0);
+        r.engine.stop();
+        const off = await listRun({ queue: ['a', 'b'], ahead: false });
+        off.playAt(0); await off.sounds('a'); off.skip();
+        assert.ok(await off.sounds('b'));
+        assert.deepEqual(off.spo.asks, ['/play a', '/play b'], 'not asked to: one song at a time, as before');
+        assert.equal(off.spo.shuffles.length, 0);
+        off.engine.stop();
+    });
+
+    await test('spotify, the songs that follow given ahead: at the end of a song Spotify goes on, Kaolu follows without asking', async () => {
+        const r = await listRun({ queue: ['a', 'b', 'c'], seconds: 10 });
+        r.playAt(0);
+        assert.ok(await r.sounds('a'));
+        r.nearEnd();
+        r.end();
+        await wait(60);
+        assert.equal(r.nexts, 0, 'its clock is about to end: left to it');
+        r.skip();
+        assert.ok(await r.sounds('b'));
+        assert.deepEqual(r.spo.asks, ['/play a,b,c']);
+        assert.equal(r.spo.heard.filter((x) => x === 'b').length, 1, 'started once');
+        // Sent on from elsewhere in the middle of a song: Kaolu goes along, once.
+        r.end(); await wait(60);
+        assert.ok(await r.sounds('c'));
+        assert.equal(r.nexts, 1);
+        assert.equal(r.spo.asks.length, 1);
+        r.engine.stop();
+    });
+
+    await test('spotify, the songs that follow given ahead: a list changed meanwhile, no song that is not wanted is heard', async () => {
+        const r = await listRun({ queue: ['a', 'b', 'c'], seconds: 10 });
+        r.playAt(0);
+        assert.ok(await r.sounds('a'));
+        r.k.queue = ['a', 'z', 'b'];
+        r.nearEnd();
+        r.end();
+        await wait(40);
+        assert.equal(r.spo.volume, 0, 'gone on to the wrong one: silent at once');
+        r.skip();
+        assert.ok(await r.sounds('z'));
+        assert.equal(r.spo.asks.at(-1), '/play z,b');
+        // The next one is from another source now, then the level is back.
+        r.k.queue = ['a', 'z', 'own1'];
+        r.nearEnd();
+        r.end(); await wait(40);
+        assert.equal(r.spo.volume, 0);
+        r.skip();
+        assert.ok(await until(() => !r.spo.playing && r.spo.volume > 0));
+        // Chosen elsewhere in the list: never by steps.
+        r.k.queue = ['a', 'b', 'c'];
+        r.playAt(0); await r.sounds('a');
+        r.playAt(2);
+        assert.ok(await r.sounds('c'));
+        assert.equal(r.spo.asks.at(-1), '/play c');
+        r.engine.stop();
+    });
+
+    await test('spotify, the songs that follow given ahead: a song Spotify passes over goes to the fallback, the one after it is not heard in its place', async () => {
+        for (const queue of [['a', 'lost', 'c'], ['lost', 'c']]) {
+            const warn = console.warn; console.warn = () => {};
+            const r = await listRun({ queue, lost: ['lost'] });
+            try {
+                r.playAt(0);
+                if (queue[0] === 'a') { assert.ok(await r.sounds('a')); r.skip(); }
+                assert.ok(await until(() => r.fails.length === 1), queue.join());
+                assert.deepEqual(r.fails, ['lost']);
+                assert.ok(await until(() => !r.spo.playing && r.spo.volume > 0), 'Spotify stops, its level as it was');
+                assert.ok(r.spo.asks.includes('/play lost'), 'asked for on its own, for Spotify to say why');
+            } finally { console.warn = warn; r.engine.stop(); }
+        }
+    });
+
+    await test('spotify, the songs that follow given ahead: in the app, not in the browser, not when the build says 0', async () => {
+        assert.equal(spotifyAhead({ kind: 'tauri' }, {}), true);
+        assert.equal(spotifyAhead({ kind: 'tauri' }, { VITE_SPOTIFY_AHEAD: '' }), true);
+        assert.equal(spotifyAhead({ kind: 'tauri' }, { VITE_SPOTIFY_AHEAD: '0' }), false);
+        assert.equal(spotifyAhead({ kind: 'web' }, {}), false);
+    });
+
+    await test('spotify, « Suivant » on a song it does not play: Spotify is asked whether it does, the fallback comes sooner, the song of before stops', async () => {
+        const warn = console.warn; console.warn = () => {};
+        const run = (lost, answerMs) => listRun({ queue: ['a', 'b', 'c'], lost, answerMs, place: { can: ['nextTrack', 'seek', 'pause', 'resume'] }, nextMs: 700, doubtMs: 100 });
+        const r = await run(['b'], 10);
+        const slow = await run([], 10);
+        try {
+            r.playAt(0); assert.ok(await r.sounds('a'));
+            r.spo.deafNext = true; // stays on the song it plays
+            const from = Date.now();
+            r.skip();
+            assert.ok(await until(() => r.fails.length === 1));
+            assert.ok(Date.now() - from < 500, 'before the whole wait is over');
+            assert.deepEqual(r.fails, ['b']);
+            assert.ok(!r.spo.asks.includes('/play b'), 'not asked for: Spotify said it does not play it');
+            assert.ok(await until(() => !r.spo.playing), 'the song of before is not heard under the fallback');
+            // Playable, and late: waited for, asked for once.
+            slow.playAt(0); assert.ok(await slow.sounds('a'));
+            slow.spo.asks.length = 0;
+            slow.spo.lateNext = 250;
+            slow.skip();
+            assert.ok(await slow.sounds('b'));
+            assert.deepEqual(slow.spo.asks, ['next in place']);
+        } finally { console.warn = warn; r.engine.stop(); slow.engine.stop(); }
+    });
+
+    await test('spotify, the songs that follow given ahead: Spotify says nothing of a song it does not play, it is asked for on its own and the fallback takes it', async () => {
+        const warn = console.warn; console.warn = () => {};
+        const r = await listRun({ queue: ['a', 'lost', 'c'], lost: ['lost'], mute: true, nudgeMs: 60 });
+        try {
+            r.playAt(1);
+            assert.ok(await until(() => r.fails.length === 1, 1500), 'well before the wait for a sound is over');
+            assert.deepEqual(r.fails, ['lost']);
+            assert.deepEqual(r.spo.asks.slice(0, 2), ['/play lost,c', '/play lost']);
+            assert.ok(r.spo.volume > 0);
+            r.playAt(2);
+            assert.ok(await r.sounds('c'), 'the song after it plays and is heard');
+        } finally { console.warn = warn; r.engine.stop(); }
+    });
+
+    await test('spotify, the songs that follow given ahead: a step refused or not followed, the song is asked for as before', async () => {
+        const warn = console.warn; console.warn = () => {};
+        try {
+            for (const how of ['refuseNext', 'deafNext']) {
+                const r = await listRun({ queue: ['a', 'b', 'c'] });
+                r.playAt(0); await r.sounds('a');
+                r.spo[how] = true;
+                r.skip();
+                assert.ok(await r.sounds('b'), how);
+                assert.deepEqual(r.spo.asks.slice(1), ['/next', '/play b,c']);
+                assert.equal(r.fails.length, 0);
+                // Paused, then on to the next one: asked for, a step would not start it.
+                r.player.set({ playing: false }); r.player.audio.paused = true;
+                await until(() => !r.spo.playing);
+                r.skip();
+                assert.ok(await r.sounds('c'));
+                assert.equal(r.spo.asks.at(-1), '/play c');
+                r.engine.stop();
+            }
+        } finally { console.warn = warn; }
+    });
+
+    await test('spotify, the bar: a click moves it twice to the same place, Spotify is asked once; another place just after is asked for too', async () => {
+        const seeks = [];
+        const r = await sdkRun({ onPlay: async (state) => { setTimeout(state, 40); }, onSeek: (ms) => seeks.push(ms) });
+        r.play();
+        assert.ok(await r.started());
+        const move = (s) => { r.player.audio.currentTime = s; r.player.audio.fire('seeking'); };
+        move(60); move(60);
+        await wait(30);
+        assert.deepEqual(seeks, [60000]);
+        move(90); move(90); move(60);
+        await wait(30);
+        assert.deepEqual(seeks, [60000, 90000, 60000]);
+        await wait(320);
+        move(60);
+        await wait(30);
+        assert.equal(seeks.length, 4, 'the same place asked for again later is another click');
+        r.engine.stop();
+    });
+
+    await test('spotify in place: « Suivant » and the bar go to the page’s player without a request; an older page or a refusal, as before', async () => {
+        const warn = console.warn; console.warn = () => {};
+        try {
+            const go = async (place, ahead = true) => {
+                const r = await listRun({ queue: ['a', 'b', 'c', 'd'], place, ahead });
+                r.playAt(0); assert.ok(await r.sounds('a'));
+                r.spo.asks.length = 0;
+                r.skip(); assert.ok(await r.sounds('b'));
+                r.player.audio.currentTime = 50; r.player.audio.fire('seeking'); r.player.audio.fire('seeking');
+                await wait(60);
+                return r;
+            };
+            const can = ['nextTrack', 'seek'];
+            const r = await go({ can });
+            assert.deepEqual(r.spo.asks, ['next in place', 'seek in place 50000']);
+            assert.match(r.said.join('\n'), /son après \d+ ms \(suivant sur place\)[^]*déplacé à 50 s \(sur place\)/);
+            r.skip(); await wait(5); r.skip(); // two quick ones
+            assert.ok(await r.sounds('d'));
+            assert.deepEqual(r.spo.asks.slice(2), ['next in place', 'next in place']);
+            r.engine.stop();
+            const old = await go({ can: [] });
+            assert.deepEqual(old.spo.asks, ['/next', '/seek']);
+            old.engine.stop();
+            const no = await go({ can, refuse: true });
+            assert.deepEqual(no.spo.asks, ['next in place', '/play b,c,d', 'seek in place 50000', '/seek']);
+            assert.equal(no.fails.length, 0);
+            no.engine.stop();
+            const off = await go({ can }, false);
+            assert.deepEqual(off.spo.asks, ['/play b', '/seek'], 'the songs not given ahead: nothing in place');
+            off.engine.stop();
+        } finally { console.warn = warn; }
+    });
+
+    await test('spotify, « Suivant » pressed nine times: two requests, only the last song is heard; on to another source, nothing late', async () => {
+        const warn = console.warn; const warned = []; console.warn = (...x) => warned.push(x.join(' '));
+        try {
+            for (const [place, ahead] of [[null, true], [null, false], [{ can: ['nextTrack', 'seek', 'pause', 'resume'] }, true]]) {
+                // From another source: nothing of Spotify's plays yet.
+                const r = await listRun({ queue: ['own0', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], place, ahead, answerMs: 60 });
+                r.playAt(0);
+                for (let i = 0; i < 9; i++) { r.skip(); await wait(12); }
+                assert.ok(await r.sounds('i'));
+                assert.deepEqual(r.spo.asks, [ahead ? '/play a,b,c,d,e,f,g,h,i' : '/play a', '/play i']);
+                assert.deepEqual(r.spo.heard.filter((x) => !x.endsWith('(silent)')), [], 'none of those passed over is heard');
+                r.engine.stop();
+                // A step Spotify does not follow, then on to another source before it is given up.
+                const q = await listRun({ queue: ['a', 'b', 'own1', 'c'], place, ahead });
+                q.playAt(0); await q.sounds('a');
+                await wait(60);
+                q.spo.deafNext = true;
+                q.skip(); await wait(60); q.skip();
+                assert.ok(await until(() => !q.spo.playing));
+                const asks = q.spo.asks.length;
+                await wait(250);
+                assert.equal(q.spo.asks.length, asks, 'the song left behind is not asked for');
+                assert.equal(q.fails.length, 0);
+                q.engine.stop();
+            }
+            assert.ok(!warned.some((x) => /not there/.test(x)));
+        } finally { console.warn = warn; }
+    });
+
+    await test('spotify by Connect: « Suivant » pressed nine times, two requests, the last song plays', async () => {
+        const sp = fakeSpotify();
+        const client = createSpotify({ getToken: async () => ({ accessToken: 'at', expiresAt: Date.now() + 3600e3, apiBase: 'https://spotify.test/v1' }), fetchImpl: sp.fetchImpl });
+        const engine = createSpotifyEngine({ library: { spotifyServer: { id: 'sp' }, clientOf: () => client, setSpotifyPlayable: () => {} }, kaona: { isSignedIn: () => true, spotifyStatus: async () => ({ linked: true, canPlay: true, canStream: false }) }, platform: { kind: 'tauri', mobile: false }, pollMs: 40, tickMs: 10, pressMs: 25 });
+        const player = fakePlayer();
+        engine.setAudio(player.audio);
+        engine.attach(player);
+        await engine.start();
+        for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']) {
+            player.audio.paused = false;
+            player.set({ track: id, trackData: { spotify: { id, uri: 'spotify:track:' + id } }, playing: true });
+            await wait(12);
+        }
+        assert.ok(await until(() => !player.audio.paused && sp.playing && sp.playing.id === 'i'));
+        assert.equal(sp.calls.filter((c) => c.startsWith('PUT /v1/me/player/play')).length, 2);
+        engine.stop();
+    });
+
+    await test('spotify in place: pause and play without a request; a pause refused leaves Spotify silent under the other source', async () => {
+        const can = ['nextTrack', 'seek', 'pause', 'resume'];
+        const r = await listRun({ queue: ['a', 'b'], place: { can } });
+        r.playAt(0); await r.sounds('a');
+        r.spo.asks.length = 0;
+        r.player.audio.paused = true; r.player.set({ playing: false });
+        assert.ok(await until(() => !r.spo.playing));
+        r.player.audio.paused = false; r.player.set({ playing: true });
+        assert.ok(await r.sounds('a'));
+        assert.deepEqual(r.spo.asks, ['pause in place', 'resume in place']);
+        assert.match(r.said.join('\n'), /pause \(sur place\) en \d+ ms[^]*son après \d+ ms \(reprise sur place\)/);
+        r.engine.stop();
+        // Told to pause, it goes on: asked for as before.
+        const deaf = await listRun({ queue: ['a', 'own1'], place: { can, deafPause: true } });
+        deaf.playAt(0); await deaf.sounds('a');
+        deaf.spo.asks.length = 0;
+        deaf.skip();
+        assert.ok(await until(() => !deaf.spo.playing));
+        assert.deepEqual(deaf.spo.asks, ['pause in place', '/pause']);
+        deaf.engine.stop();
+        const q = await listRun({ queue: ['a', 'own1', 'b'] });
+        q.playAt(0); await q.sounds('a');
+        await wait(60);
+        q.spo.refusePause = true;
+        q.skip();
+        assert.ok(await until(() => q.spo.volume === 0), 'still playing at Spotify, not heard');
+        q.spo.refusePause = false;
+        await wait(60);
+        q.skip();
+        assert.ok(await q.sounds('b'), 'its level is back with the next song');
+        q.engine.stop();
+    });
+
+    await test('spotify relay: the page says what it does in place, does it and answers; the two copies are the same', async () => {
+        const page = fs.readFileSync(new URL('../public/sp-relay.js', import.meta.url), 'utf8');
+        assert.equal(fs.readFileSync(new URL('../video/public/sp-relay.js', import.meta.url), 'utf8'), page);
+        const had = { window: globalThis.window, document: globalThis.document };
+        const origin = 'https://relay.test';
+        const did = [];
+        let refuse = false;
+        const hear = new Set();
+        const pageHears = [];
+        const inPage = { postMessage: (data) => setTimeout(() => { for (const f of pageHears) f({ origin: 'http://tauri.localhost', source: appWindow, data }); }, 0) };
+        const appWindow = { postMessage: (data, to) => { if (to === 'http://tauri.localhost') setTimeout(() => { for (const f of [...hear]) f({ origin, source: inPage, data }); }, 0); }, addEventListener: (_, f) => hear.add(f), removeEventListener: (_, f) => hear.delete(f) };
+        class Player { addListener() {} async connect() { return true; } async nextTrack() { did.push('next'); if (refuse) throw new Error('no'); } async seek(ms) { did.push(ms); } async pause() { did.push('pause'); } async resume() { did.push('resume'); } async setVolume() {} }
+        const load = (text) => vm.runInNewContext(text, { window: { parent: appWindow, Spotify: { Player }, addEventListener: (_, f) => { pageHears.length = 0; pageHears.push(f); } }, setTimeout, JSON, Math, Number, String, Promise, Object, Error });
+        try {
+            globalThis.window = appWindow;
+            const run = async (text) => {
+                globalThis.document = { createElement: () => ({ style: {}, setAttribute() {}, remove() {}, contentWindow: inPage }), body: { append() { load(text); } } };
+                const p = createRelayPlayer({ name: 'x', getToken: async () => 't', url: origin + '/sp-relay.html' });
+                assert.equal(await p.connect(), true);
+                return p;
+            };
+            const p = await run(page);
+            assert.ok(['nextTrack', 'seek', 'pause', 'resume'].every((x) => p.can(x)) && !p.can('previousTrack'));
+            await p.nextTrack(); await p.seek(61234.5); await p.pause(); await p.resume();
+            assert.deepEqual(did, ['next', 61235, 'pause', 'resume']);
+            refuse = true;
+            await assert.rejects(p.nextTrack());
+            p.disconnect();
+            const before = await run(page.replace(", can: CAN", ''));
+            assert.equal(before.can('nextTrack'), false, 'a page of before says nothing');
+            before.disconnect();
+        } finally { Object.assign(globalThis, had); if (!had.window) delete globalThis.window; if (!had.document) delete globalThis.document; }
     });
 }

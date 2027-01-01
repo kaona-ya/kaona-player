@@ -1,6 +1,6 @@
 [package]
 name = "kaona-app"
-version = "0.7.1"
+version = "0.7.3"
 license = "GPL-3.0-only"
 description = "Kaolu Player : lecteur de musique pour les fichiers locaux, un serveur personnel et les services de streaming."
 authors = ["Lucas Moreau (Kaonaya)"]

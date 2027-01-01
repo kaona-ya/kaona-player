@@ -8,7 +8,6 @@ export default {
     'desktop.tray.prev': ['Titre précédent', 'Previous song'],
     'desktop.tray.next': ['Titre suivant', 'Next song'],
     'desktop.tray.mini': ['Mini-lecteur', 'Mini player'],
-    'desktop.tray.radio': ['Radio de ce titre', 'Radio from this song'],
     'desktop.tray.like': ["J'aime ce titre", 'Like this song'],
     'desktop.tray.nothing': ['Rien en lecture', 'Nothing playing'],
     'desktop.jump.pinned': ['Épinglées', 'Pinned'],

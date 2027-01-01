@@ -56,6 +56,7 @@ export function createYouTubeDock({ platform = {}, toast = () => {}, onFail = ()
     let dismissed = false;       // closed by the user (and paused)
     let loadedAt = 0;
     let ignoreSeek = null;       // { at, to }: our own seeks of the clock
+    let sentSeek = null;         // { at, to }: the last one sent
     let userSeek = null;         // { at, to }: a seek of the user, sent to the video, not reached yet
     let iosNoted = false;
 
@@ -207,6 +208,9 @@ export function createYouTubeDock({ platform = {}, toast = () => {}, onFail = ()
             if (!cur || !ready) return;
             const ig = ignoreSeek;
             if (ig && Date.now() - ig.at < 1500 && Math.abs(audio.currentTime - ig.to) < 0.5) { ignoreSeek = null; return; }
+            // One click on the bar moves it twice, to the same place: sent once, or its first instant is heard again.
+            if (sentSeek && Date.now() - sentSeek.at < 300 && Math.abs(audio.currentTime - sentSeek.to) < 0.3) return;
+            sentSeek = { at: Date.now(), to: audio.currentTime };
             command('seekTo', [audio.currentTime, true]);
             ytTime = audio.currentTime;
             userSeek = { at: Date.now(), to: audio.currentTime };

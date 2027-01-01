@@ -82,17 +82,17 @@ export async function shortcutsPaletteTests(test) {
         assert.ok(kav.some((x) => x.kind === 'track' && x.id === 't1'));
         assert.ok(!kav.some((x) => x.id === 't2'), 'unavailable tracks are left out');
 
-        // A song playing: « Radio de ce titre » opens its page (radio.open), as the track menu does.
-        assert.ok(!actions.some((a) => a.id === 'act:radio'), 'nothing playing, no song radio');
+        // A song playing: « Trouver des titres similaires » opens its page, as the track menu does.
+        assert.ok(!actions.some((a) => a.id === 'act:similar'), 'nothing playing, nothing like it');
         const opened = [];
         const withSong = defaultPaletteActions({
-            getPlayer: () => ({ state: () => ({ track: 't1' }) }), go: () => {}, radio: { open: (x) => opened.push(x.id) }, sleep: {},
+            getPlayer: () => ({ state: () => ({ track: 't1' }) }), go: (p) => opened.push(p), radio: {}, sleep: {},
             library: { ...library, getTrackSync: (id) => library.allTracks().find((x) => x.id === id) || null }, toast: () => {},
         });
-        const act = withSong.find((a) => a.id === 'act:radio');
+        const act = withSong.find((a) => a.id === 'act:similar');
         assert.ok(act && act.sub.includes('Nightcall'));
         act.run();
-        assert.deepEqual(opened, ['t1']);
+        assert.deepEqual(opened, ['/similar/t1']);
     });
 
     await test('shortcuts: what one of the user’s own can do, each action once, run on the player or a page', async () => {

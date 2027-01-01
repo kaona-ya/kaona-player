@@ -2272,7 +2272,7 @@ html.os-android:not(.is-tv) {
         padding: 0;
         border-radius: 999px;
         color: rgba(255, 255, 255, 0.96);
-        font-size: 10.5px;
+        font-size: calc(10.5px * var(--tab-fit, 1));
         font-weight: 560;
         letter-spacing: 0;
         -webkit-tap-highlight-color: transparent;
@@ -2283,6 +2283,12 @@ html.os-android:not(.is-tv) {
     }
     html.os-android:not(.is-tv) .ios-tabbar__item.is-active {
         color: var(--k-accent-ink, var(--k-accent));
+    }
+    /* Un nom plus large que son onglet reste entier (« Einstellungen » à 360 px) : il dépasse sur la place libre à côté.
+       Quand deux voisins se toucheraient (grandes lettres du téléphone), app.js resserre toute la rangée (--tab-fit). */
+    html.os-android:not(.is-tv) .ios-tabbar__label {
+        max-width: none;
+        overflow: visible;
     }
     html.os-android:not(.is-tv) .ios-tabbar__icon-wrap {
         height: 27px;
@@ -2392,8 +2398,11 @@ html.os-android:not(.is-tv) {
     .ios-tabbar {
         display: grid;
     }
+    /* La rangée va jusqu'aux bords de l'écran : une pilule qui dépasse y glisse, au lieu d'être coupée avant. */
     .ios-subnav {
         display: flex;
+        margin-inline: calc(-16px - var(--safe-left)) calc(-16px - var(--safe-right));
+        padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right));
     }
     .kaona__main {
         padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(92px + var(--safe-bottom)) calc(16px + var(--safe-left));
@@ -4824,9 +4833,6 @@ html.has-native-tabbar .ios-tabbar {
         border-radius: 0;
         background: var(--k-bg);
     }
-    html.os-android .detail-hero.is-phone {
-        margin-top: calc(-62px - var(--safe-top));
-    }
     html .detail-hero.is-phone .detail-hero__backdrop {
         inset: 0 0 auto 0;
         height: min(64vh, 470px);
@@ -5173,6 +5179,7 @@ html.is-tv .hero-card__play:focus {
    ============================================================================ */
 .remote-pad {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* jamais plus large que la page, quels que soient les mots */
     gap: 12px;
     margin-bottom: 20px;
 }
@@ -5204,6 +5211,9 @@ html.is-tv .hero-card__play:focus {
 }
 .remote-pad__hint {
     margin-bottom: 14px;
+    padding-inline: 16px;
+    text-align: center;
+    text-wrap: balance;
     color: var(--k-dim);
     font-size: 12px;
 }
@@ -5241,6 +5251,10 @@ html.is-tv .hero-card__play:focus {
     background: rgba(255, 255, 255, 0.05);
     color: var(--k-fg);
     font-size: 15px;
+    text-overflow: ellipsis;
+}
+.remote-pad__text::placeholder {
+    font-size: 13px;
 }
 
 /* ============================================================================
@@ -9284,7 +9298,8 @@ html.is-tv .video-card__play {
     transform: translateX(calc(var(--offset) * -14%));
 }
 .hero-cards.is-hero .hero-card__scrim {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.62) 78%, rgba(0, 0, 0, 0.85) 100%);
+    /* Un voile en haut, comme le carrousel de Musique : l'heure et « Musique | Vidéo » se lisent sur un ciel clair. */
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.46) 14%, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.62) 78%, rgba(0, 0, 0, 0.85) 100%);
 }
 .hero-cards.is-hero .hero-card__body {
     padding: 0 calc(28px + var(--safe-right)) 40px calc(28px + var(--safe-left));
@@ -11847,8 +11862,8 @@ html.is-tv .choice__tile.tv-focused {
     }
     .catalog-controls {
         width: auto;
-        margin-right: -16px;
-        padding-right: 16px;
+        margin-inline-end: -16px;
+        padding-inline-end: 16px;
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
@@ -12803,9 +12818,9 @@ html .detail-back:has(+ .detail-hero.is-phone) {
     display: flex;
     align-items: center;
 }
-/* L'iPhone : le haut de page a 16 px de plus que la zone de l'heure (.kaona__main, calc(16px + --safe-top)) ; la
+/* Le haut de page du téléphone a 16 px de plus que la zone de l'heure (.kaona__main, calc(16px + --safe-top)) ; la
    fiche les reprend aussi, sinon une bande sombre restait au-dessus de l'image. */
-html.os-ios .detail-hero.is-phone {
+html:is(.os-ios, .os-android:not(.is-tv)) .detail-hero.is-phone {
     margin-top: calc(-78px - var(--safe-top));
 }
 

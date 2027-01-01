@@ -30,6 +30,8 @@ import { createMockServer, demoCatalog } from './subsonic-mock.mjs';
 import { md5 } from '../src/sources/md5.js';
 import { openLayoutBrowser, option, sleep } from './layout-browser.mjs';
 import { LANGS } from '../src/app/i18n.js';
+import { LOCALES } from '../packages/music-player/index.js';
+import { playerStrings } from '../src/app/player-lang.js';
 
 const WIDTHS = [1100, 1500, 1920, 2560];
 const HEIGHT = 940;
@@ -297,6 +299,9 @@ const PANEL_FOOT = `(() => {
     return out;
 })()`;
 
+// What the bar says with nothing playing, in a language: its title, its line.
+const idle = (l) => { const s = playerStrings(l) || LOCALES[l]; return [s.nothingPlaying, s.pickSomething]; };
+
 // ----- The run -------------------------------------------------------------------------------------------------
 
 async function main() {
@@ -554,6 +559,81 @@ async function main() {
                     await width(w);
                     p.push(...(await evaluate(barMeasure(12))).map((x) => `${l}, ${w}px : ${x}`));
                 }
+            }
+            await lang('fr'); await width(1500);
+            return p;
+        });
+        await test('barre de lecture étroite : titre, artiste et avancement gardent leur place, les deux habillages, 15 langues', async () => {
+            const p = [];
+            const measure = () => evaluate(`(() => {
+                const B = document.querySelector('#player-bar'), t = B.querySelector('.mu-np__t'), a = B.querySelector('.mu-np__a'), s = B.querySelector('.mu-range--seek').getBoundingClientRect().width, out = [];
+                for (const [n, e] of [['titre', t], ['artiste', a]]) if (e.scrollWidth > e.clientWidth) out.push(n + ' coupé de ' + (e.scrollWidth - e.clientWidth) + 'px (' + e.textContent + ')');
+                if (s < 100) out.push('avancement : ' + Math.round(s) + 'px');
+                return out;
+            })()`);
+            const look = (l) => evaluate(`(document.documentElement.dataset.look = ${JSON.stringify(l)}, true)`);
+            for (const k of ['uppwind', 'kaona']) {
+                await look(k);
+                for (const l of LANGS) {
+                    await lang(l);
+                    await evaluate(`(([a, b]) => { const B = document.querySelector('#player-bar'); B.querySelector('.mu-np__t').textContent = a; B.querySelector('.mu-np__a').textContent = b; const q = B.querySelector('.np-fmt--bar'); if (q) q.hidden = true; return true; })(${JSON.stringify(idle(l))})`);
+                    for (const w of [1001, 1119, 1120, 1239, 1240, 1400, 1401]) {
+                        await width(w);
+                        p.push(...(await measure()).map((x) => `${k}, ${l}, ${w}px : ${x}`), ...(await evaluate(barMeasure(8))).filter((x) => !x.startsWith('titre')).map((x) => `${k}, ${l}, ${w}px : ${x}`));
+                    }
+                }
+            }
+            // A long title beside its quality: more than a word is read.
+            await lang('fr');
+            await evaluate(`(() => { const B = document.querySelector('#player-bar'), q = B.querySelector('.np-fmt--bar'); B.querySelector('.mu-np__t').textContent = 'La route longue et tranquille qui mène à la mer'; q.hidden = false; q.classList.remove('is-mark-only'); q.innerHTML = 'FLAC 24 bits / 96 kHz<span class="np-fmt__src" data-kind="jellyfin"><svg viewBox="0 0 24 24"></svg></span>'; return true; })()`);
+            for (const k of ['uppwind', 'kaona']) {
+                await look(k);
+                for (const w of [1001, 1119, 1120, 1239, 1240, 1400]) {
+                    await width(w);
+                    const t = await evaluate(`document.querySelector('#player-bar .mu-np__t').clientWidth`);
+                    if (t < 150) p.push(`${k}, ${w}px : titre de ${t}px à côté de sa qualité`);
+                    p.push(...(await evaluate(barMeasure(8))).map((x) => `${k}, ${w}px, qualité : ${x}`));
+                    if (w === 1001 || w === 1240) await shot(`barre-qualite-${k}-${w}`);
+                }
+            }
+            await look('uppwind'); await width(1500);
+            return p;
+        });
+        await test('barre de lecture étroite : « … » dit les boutons rangés, au-dessus de la barre, et les actionne', async () => {
+            const p = [];
+            const menu = () => evaluate(`(() => { const s = [...document.querySelectorAll('.asheet-wrap.is-on .asheet--menu')].pop(); if (!s) return null; const r = s.getBoundingClientRect(), b = document.querySelector('#player-bar').getBoundingClientRect(); return { rows: [...s.querySelectorAll('.asheet__item')].map((e) => e.textContent.trim()), out: r.left < 8 || r.right > innerWidth - 8 || r.top < 8, over: r.bottom > b.top, cut: [...s.querySelectorAll('.asheet__item')].some((e) => e.scrollWidth > e.clientWidth) }; })()`);
+            // A row by the button it stands for (its words), or by its rank.
+            const press = (n) => evaluate(`(() => { const s = [...document.querySelectorAll('.asheet-wrap.is-on .asheet--menu')].pop(), n = ${JSON.stringify(n)}, r = s ? [...s.querySelectorAll('.asheet__item')] : [], say = typeof n === 'string' ? document.querySelector(n).title : ''; const e = say ? r.find((x) => x.textContent.trim() === say) : r[n]; if (e) e.click(); return !!e; })()`);
+            const more = `document.querySelector('#player-bar .k-barmore')`;
+            await width(1500);
+            if (await evaluate(`${more}.getClientRects().length`)) p.push('« … » dans une fenêtre large');
+            for (const l of ['fr', 'de', 'ar']) {
+                await lang(l); await width(1001);
+                const rest = await evaluate(`getComputedStyle(${more}).color`);
+                await evaluate(`${more}.click(), true`); await sleep(260);
+                const m = await menu();
+                if (!m || m.rows.length < 3 || m.rows.some((r) => !r)) p.push(`${l} : menu ${JSON.stringify(m)}`);
+                else if (m.out || m.over || m.cut) p.push(`${l} : menu mal placé ${JSON.stringify(m)}`);
+                if (l !== 'fr' && m && m.rows.includes('Vitesse et effets')) p.push(`${l} : le bouton du son reste en français`);
+                await shot(`barre-menu-${l}`);
+                // The sleep timer, whose choices are a second menu; the second choice starts it.
+                if (!await press('#player-bar .k-sleepbtn')) p.push(`${l} : pas de minuteur dans le menu`);
+                await sleep(300);
+                const c = await menu();
+                if (!c || c.rows.length < 4 || c.over) p.push(`${l} : choix du minuteur ${JSON.stringify(c)}`);
+                await shot(`barre-minuteur-${l}`);
+                await press(1); await sleep(300);
+                const on = await evaluate(`({ on: document.querySelector('#player-bar .k-sleepbtn').classList.contains('is-on'), told: getComputedStyle(${more}).color !== ${JSON.stringify(rest)}, left: document.querySelectorAll('.asheet-wrap').length })`);
+                if (!on.on || !on.told || on.left) p.push(`${l} : le minuteur choisi dans le menu ${JSON.stringify(on)}`);
+                await evaluate(`(() => { const s = document.querySelector('#player-bar .k-sleepbtn select'); s.value = 'off'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+                // The others open their own window, over « … ».
+                await evaluate(`${more}.click(), true`); await sleep(260);
+                if (!await press('#player-bar .rk-bell')) p.push(`${l} : pas de réveil dans le menu`);
+                await sleep(300);
+                const w = await evaluate(`(() => { const e = document.querySelector('.rk-alarm'); if (!e) return null; const r = e.getBoundingClientRect(), b = ${more}.getBoundingClientRect(); return { off: Math.abs(r.left + r.width / 2 - b.left - b.width / 2), gap: b.top - r.bottom }; })()`);
+                if (!w || w.off > 4 || w.gap < 0 || w.gap > 30) p.push(`${l} : la fenêtre du réveil ${JSON.stringify(w)}`);
+                await shot(`barre-reveil-${l}`);
+                await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`); await sleep(200);
             }
             await lang('fr'); await width(1500);
             return p;

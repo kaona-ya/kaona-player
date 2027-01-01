@@ -760,7 +760,9 @@ html, body { overscroll-behavior: none; }
 /* ----- Fast scroll handle (mobile.js, setupFastScroll) ----- */
 .k-fast { display: none; }
 @media (max-width: 860px) {
-    .k-fast { display: grid; place-items: center; position: fixed; top: 0; right: 6px; z-index: 40; width: 44px; height: 44px; border-radius: 50%;
+    /* scroll-margin-top: what it keeps clear at the top of the screen, read by mobile.js (the clock, and the 52 px of
+       « Musique | Vidéo » or of a page's own buttons under it). */
+    .k-fast { scroll-margin-top: calc(var(--k-sa-top, env(safe-area-inset-top, 0px)) + 52px); display: grid; place-items: center; position: fixed; top: 0; inset-inline-end: 6px; z-index: 40; width: 44px; height: 44px; border-radius: 50%;
         background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08)); border: 1px solid rgba(255, 255, 255, 0.22);
         -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px rgba(0, 0, 0, 0.45);
@@ -772,7 +774,7 @@ html, body { overscroll-behavior: none; }
     .k-fast.is-on.is-grab, .k-fast.is-drag { pointer-events: auto; }
     .k-fast.is-drag { scale: 1.12; }
     .k-fast svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .k-fast__bubble { position: fixed; top: 0; right: 62px; z-index: 40; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 22px; display: grid; place-items: center;
+    .k-fast__bubble { position: fixed; top: 0; inset-inline-end: 62px; z-index: 40; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 22px; display: grid; place-items: center;
         font: 700 20px/1 var(--k-font); color: #0b0c10; background: rgba(255, 255, 255, 0.92); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         opacity: 0; pointer-events: none; transition: opacity .15s ease; }
     .k-fast__bubble.is-on { opacity: 1; }
@@ -809,6 +811,8 @@ html, body { overscroll-behavior: none; }
 .top-lib .top-chips { min-width: 0; }
 .top-lib .chip { display: inline-flex; align-items: center; height: 32px; padding: 1px 12px 0; font-size: 12.5px; }
 @media (max-width: 860px) {
+    /* The filters reach the edge of the screen: one that goes past it slides there, not cut before it. */
+    .top-lib .top-chips { margin-inline-end: calc(-16px - var(--k-sa-right, env(safe-area-inset-right, 0px))); padding-inline-end: calc(16px + var(--k-sa-right, env(safe-area-inset-right, 0px))); }
     body[data-tab="library"] .page > .page__head,
     body[data-tab="library"] .page > .chips:not(.chips--src) { display: none; }
     body[data-tab="library"] .page { padding-top: 4px; }
@@ -1398,9 +1402,14 @@ html[data-theme="warm"] .k-rnp { background: #13100d; }
         color: rgba(255, 255, 255, 0.8);
         font-size: 13px;
         font-weight: 500;
-        white-space: nowrap;
+        /* Two lines on a narrow phone rather than « … ». */
+        line-height: 1.35;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
         overflow: hidden;
-        text-overflow: ellipsis;
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
     }
     .hero-card__play {

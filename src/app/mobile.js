@@ -207,7 +207,6 @@ export function trackSheet(t, { addToPlaylist = null, removeFromQueue = null, re
         items: [
             player && a('play', 'playNext', '↳', { label: tr('mobile.sheet.playNext'), onclick: () => { player.playNext([t.id]); toast(tr('mobile.sheet.playNextToast', { title: t.title })); } }),
             player && a('play', 'queueAdd', '≡', { label: tr('mobile.sheet.addToQueue'), onclick: () => { player.addToQueue([t.id]); queueGesture(); toast(tr('mobile.sheet.addedToQueue')); } }),
-            !strict && ctx.radio && player && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t) : ctx.radio.track(t)) }),
             !strict && a('play', 'sparkle', '✨', { label: tr('mobile.sheet.similar'), onclick: () => go('/similar/' + encodeURIComponent(t.id)) }),
             ...voteItems(t, a),
             removeFromQueue && a('more', 'minus', '−', { label: tr('mobile.sheet.removeFromQueue'), onclick: removeFromQueue }, { danger: true }),
@@ -279,12 +278,11 @@ export function tracksSheet(list, { addToPlaylist = null, removeFromPlaylist = n
 }
 
 // « Plus » and « moins de titres comme ça »: the bar's and the full screen's thumbs (feedback.js), one state for all.
-// The same choice again takes it back. A thumb down also takes the song out of the mix playing, for 90 days (known.js).
+// The same choice again takes it back. A thumb down also takes the song out of the mix playing, for 90 days (app.js).
 async function voteOn(t, value) {
     const now = await ctx.feedback.set(t.id, value, t);
     if (np) syncNowPlaying();
     ctx.toast(now === 'up' ? tr('mobile.np.moreLikeToast') : now === 'down' ? tr('mobile.np.lessLikeToast') : tr('mobile.np.feedbackCleared'), 2200);
-    if (now === 'down' && ctx.radio && ctx.radio.nope) await ctx.radio.nope(t, 'song', { quiet: true });
 }
 function voteItems(t, a) {
     if (!ctx.feedback || strictTrack(t) || !ctx.feedback.can(t.id)) return [];
@@ -1419,7 +1417,6 @@ function nowPlayingSheet(root) {
         cover: t.cover || '', title: t.title, sub: [t.artist, t.album].filter(Boolean).join(' · '),
         items: [
             lyrics && a('play', 'lyrics', '♪', { label: tr('mobile.npSheet.lyrics'), onclick: () => lyrics.click() }),
-            !strictTrack(t) && ctx.radio && a('play', 'radio', '📻', { label: tr('mobile.sheet.radio'), onclick: () => (ctx.radio.open ? ctx.radio.open(t, { navigate: leaveTo }) : ctx.radio.track(t)) }),
             !strictTrack(t) && a('play', 'sparkle', '✨', { label: tr('mobile.sheet.similar'), onclick: () => leaveTo('/similar/' + encodeURIComponent(t.id)) }),
             ...voteItems(t, a),
             whyItem(t, a),
@@ -2710,11 +2707,17 @@ function setupFastScroll(main) {
     const box = () => main.getBoundingClientRect();
     const SIZE = 44;
     const MARGIN = 10;
-    function place() {
+    // Where it goes from and how far: a page that starts at the top of the screen has the clock and its
+    // buttons over it (mobile.css .k-fast), the handle stays under them.
+    const rail = () => {
         const r = box();
-        const track = r.height - SIZE - MARGIN * 2;
+        const top = Math.max(r.top + MARGIN, parseFloat(getComputedStyle(thumb).scrollMarginTop) || 0);
+        return { top, track: r.bottom - MARGIN - SIZE - top };
+    };
+    function place() {
+        const { top, track } = rail();
         const max = main.scrollHeight - main.clientHeight;
-        const y = r.top + MARGIN + (max > 0 ? (main.scrollTop / max) * track : 0);
+        const y = top + (max > 0 ? (main.scrollTop / max) * track : 0);
         thumb.style.transform = `translateY(${Math.round(y)}px)`;
         return y;
     }
@@ -2759,9 +2762,8 @@ function setupFastScroll(main) {
     });
     thumb.addEventListener('pointermove', (e) => {
         if (!dragging) return;
-        const r = box();
-        const track = r.height - SIZE - MARGIN * 2;
-        const ratio = Math.min(1, Math.max(0, (e.clientY - r.top - MARGIN - SIZE / 2) / track));
+        const { top, track } = rail();
+        const ratio = Math.min(1, Math.max(0, (e.clientY - top - SIZE / 2) / track));
         main.scrollTop = ratio * (main.scrollHeight - main.clientHeight);
         const y = place();
         const l = topLetter();

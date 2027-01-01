@@ -20,7 +20,8 @@ import { hash } from './dom.js';
 import { localIdFor, planMoves, rewriteStorage, DOCS_KEY } from './local-ids.js';
 import { mergePlaylists } from './playlist-merge.js';
 import { note as journal } from './journal.js';
-import { rankAlternatives, rankVideos, titleKey, cleanTitle, normalizeTitle, fold as foldName } from './match.js';
+import { deezerTurn } from './artist-photos.js';
+import { rankAlternatives, rankVideos, titleKey, uploadKeys, cleanTitle, normalizeTitle, fold as foldName } from './match.js';
 import { createYouTubeSearch, videoTrack } from '../sources/youtube.js';
 import { clockRef } from './silent-clock.js';
 import { createCoverFinder } from '../sources/coverart.js';
@@ -3004,6 +3005,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         const want = norm(String(t.artist || '').split(/,|&| feat\.? | ft\.? /i)[0]);
         const title = normalizeTitle(t.title);
         const q = `${String(t.artist || '').split(/,|&/)[0].trim()} ${cleanTitle(t.title)}`;
+        await deezerTurn(); // one quota with the artists' photos: past it, every answer is an error
         const r = await platform.fetchImpl('https://api.deezer.com/search/track?limit=15&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
         if (!r.ok) throw new Error('Deezer ' + r.status);
         const d = await r.json();
@@ -3065,11 +3067,14 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
     // the user's own server, out of Discord's reach, so the same picture is looked
     // for in a public catalogue: the song (Deezer, then Apple), then its
     // album on Deezer. Kept with the folder songs' covers, asked once.
+    // `lookPublicCover` → { url, answered }: `answered` false when a catalogue failed (offline, a quota), so that
+    // whoever keeps the answer does not take it for « none » (artist-photos.js). `findPublicCover`: the address or null.
     const publicCoverAsked = new Map();
-    function findPublicCover(t) {
-        if (!t || !t.title || platform.kind !== 'tauri' || typeof platform.fetchImpl !== 'function') return Promise.resolve(null);
+    const findPublicCover = (t) => lookPublicCover(t).then((r) => r.url || null);
+    function lookPublicCover(t) {
+        if (!t || !t.title || platform.kind !== 'tauri' || typeof platform.fetchImpl !== 'function') return Promise.resolve({ url: '', answered: true });
         const key = songCoverKey(t);
-        if (key in songCovers) return Promise.resolve(songCovers[key] === 'none' ? null : songCovers[key]);
+        if (key in songCovers) return Promise.resolve({ url: songCovers[key] === 'none' ? '' : songCovers[key], answered: true });
         if (publicCoverAsked.has(key)) return publicCoverAsked.get(key);
         const job = (async () => {
             // The song on Deezer, its album on Deezer, then the song at Apple
@@ -3082,6 +3087,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 const want = norm(String(t.artist || '').split(/,|&| feat\.? | ft\.? /i)[0]);
                 const album = normalizeTitle(t.album);
                 url = await tried((async () => {
+                    await deezerTurn();
                     const r = await platform.fetchImpl('https://api.deezer.com/search/album?limit=15&q=' + encodeURIComponent(`${String(t.artist || '').split(/,|&/)[0].trim()} ${t.album}`), { headers: { Accept: 'application/json' } });
                     if (!r.ok) throw new Error('Deezer ' + r.status);
                     const d = await r.json();
@@ -3096,7 +3102,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 clearTimeout(songCoverTimer);
                 songCoverTimer = setTimeout(() => db.settings.set('covers:songs', songCovers).catch(() => {}), 2000);
             } else publicCoverAsked.delete(key);
-            return url || null;
+            return { url, answered: !!url || !failed };
         })();
         publicCoverAsked.set(key, job);
         return job;
@@ -5187,10 +5193,12 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
             for (const map of [local, subTracks, indexed]) {
                 for (const t of map.values()) {
                     if (map === indexed && subTracks.has(t.id)) continue;
-                    const k = titleKey(t);
-                    if (!k) continue;
-                    if (!index.has(k)) index.set(k, []);
-                    index.get(k).push(t);
+                    // An upload under the song its title names too (« Label // Artist - Title »).
+                    for (const k of new Set([titleKey(t), ...(t.service === 'soundcloud' ? uploadKeys(t) : [])])) {
+                        if (!k) continue;
+                        if (!index.has(k)) index.set(k, []);
+                        index.get(k).push(t);
+                    }
                 }
             }
             indexSig = sig;
@@ -5229,7 +5237,11 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
                 if (ownOnly && s.kind === 'soundcloud') return;
                 if (downServers.has(s.id)) { if (onMissed) onMissed(s.id); return; }
                 try {
-                    const r = await withTimeout(c.search(q, { artistCount: 0, albumCount: 1, songCount: 30 }), 8000);
+                    // SoundCloud's looks in what the device holds: the likes kept there first (nothing asked of SoundCloud).
+                    if (s.kind === 'soundcloud' && typeof c.adoptLikes === 'function' && !c.likesKnown) {
+                        adoptKeptLikes(c, await db.settings.get('playlist:kept:' + serverPlaylistId(s.id, 'likes'), null).catch(() => null));
+                    }
+                    const r = await withTimeout(c.search(q, { artistCount: 0, albumCount: 1, songCount: s.kind === 'soundcloud' ? 200 : 30 }), 8000);
                     for (const song of (r && r.songs) || []) {
                         const nt = normalizeSong(s.id, song);
                         if (!subTracks.has(nt.id)) subTracks.set(nt.id, nt);
@@ -5473,7 +5485,8 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         if (t.service === 'spotify' && fallbackOn) {
             const own = (a) => a && a.source !== 'youtube' && a.service !== 'spotify' && isPlayable(a);
             if (choice && choice.id && own(altTrack(choice.id))) return altTrack(choice.id);
-            const best = findAlternativesSync(t).find((r) => own(r.track));
+            // An upload known by its title only stands in for a song Spotify does not play, never for one it does.
+            const best = findAlternativesSync(t).find((r) => own(r.track) && !(r.upload && isPlayable(t)));
             if (best) { setTimeout(() => remember(t.id, best.track, { auto: true }), 0); return best.track; }
         }
         // Format préféré: a song he has in FLAC (or in mp3) on a server plays from there.
@@ -6386,7 +6399,7 @@ export function createLibrary({ db, platform, kaona, storage = (typeof localStor
         playlistById, createPlaylist, createPlaylistWithId, playlistItemIds, keepable, membershipOf, serverPlaylistsOf: (serverId) => (subPlaylists.get(serverId) || []).slice(), renamePlaylist, removePlaylist, renameServerPlaylist, removeServerPlaylist, createServerPlaylist, canCreateServerPlaylist, playlistTracks, playlistCovers, addToPlaylist, setPlaylistTracks, replacePlaylistItems, playlistsWith, removeTrackFromPlaylist, removeFromPlaylist, playlistDuplicates, cleanPlaylistDuplicates, resumeSpotifyDedupes, movePlaylistItem, copyServerPlaylist, syncPlaylists, setPlaylistMirror, mirrorSpotifyIdOf, spotifySongId,
         logPlay, recentPlays, syncPending, sendLikes, unsentLikes: () => unsent.size, readBack,
         likeState, adoptAccountLikes, adoptAccountListens, setAccountRows, playLogTimes: async () => countable(await db.playLog.all()).map((r) => r.startedAt),
-        requestCovers, requestSongCovers, findPublicCover, instantMix, relatedTracks, soundcloudArtist, soundcloudFeed, spotifyReleases, lyricsFor, stats, report,
+        requestCovers, requestSongCovers, findPublicCover, lookPublicCover, instantMix, relatedTracks, soundcloudArtist, soundcloudFeed, spotifyReleases, lyricsFor, stats, report,
         isOffline, offlineInfo, offlineTracks, downloadTracks, mayDownload, planDownloads, adoptDownloads, removeOffline, offlineUsage,
         get offlineNow() { return offlineNow(); },
         get offlineMode() { return offlineMode; },

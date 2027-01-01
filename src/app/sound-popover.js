@@ -6,7 +6,8 @@
 import { h } from './dom.js';
 import { speedPanel } from './speed-panel.js';
 import { audioOutputSection } from './audio-output-view.js';
-import { t as tr } from './i18n.js';
+import { t as tr, onLangChange } from './i18n.js';
+import { barAnchor } from './bar-more.js';
 
 if (typeof document !== 'undefined') import('./sound-popover.css').catch(() => {});
 
@@ -52,7 +53,7 @@ export function setupSoundPopover({ bar, getAudioOut, getFx, toast, isPlaying = 
         panel = h('div', { class: 'k-devmenu k-soundpop', role: 'dialog', 'aria-label': title() },
             ...soundPanels({ audioOut: getAudioOut(), fx: getFx(), toast, ask, isPlaying }));
         document.body.append(panel);
-        const r = btn.getBoundingClientRect();
+        const r = barAnchor(bar, btn).getBoundingClientRect();
         const top = Math.min(r.top, bar.getBoundingClientRect().top);
         panel.style.right = `${Math.max(8, window.innerWidth - r.right - 8)}px`;
         panel.style.bottom = `${Math.max(8, window.innerHeight - top + 8)}px`;
@@ -94,8 +95,10 @@ export function setupSoundPopover({ bar, getAudioOut, getFx, toast, isPlaying = 
     if (obs) obs.observe(bar, { childList: true, subtree: true });
     const onKey = (e) => { if (e.key === 'Escape' && panel && !asking()) { e.preventDefault(); close(); } };
     document.addEventListener('keydown', onKey);
+    // Réglages › Langue: the button says it in the new language.
+    const offLang = onLangChange(hook);
     return {
         refresh: () => { place(); hook(); },
-        destroy: () => { close(); if (obs) obs.disconnect(); for (const f of [off, offEq]) if (typeof f === 'function') f(); document.removeEventListener('keydown', onKey); },
+        destroy: () => { close(); if (obs) obs.disconnect(); for (const f of [off, offEq, offLang]) if (typeof f === 'function') f(); document.removeEventListener('keydown', onKey); },
     };
 }

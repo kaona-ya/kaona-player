@@ -16,7 +16,7 @@ import { setVideoTermsHook, setVideoAccessHook } from '../kaona-client/index.js'
 import { shareScreenButton, screenCard } from './share-video.js';
 import { setupVideoInbox } from './inbox-video.js';
 import { toWatchButton, toWatchSection, toWatchRow } from './towatch-video.js';
-import { PILL_RESERVE, fitNavTabs, tabletFolds } from './nav-fit.js';
+import { PILL_RESERVE, fitNavTabs, tabFit, tabletFolds } from './nav-fit.js';
 import { sheetBrand, sheetUnderline, sheetSearch, sheetReserve, hiddenMenus, setHiddenMenus, onHiddenMenus } from '../../../player/sheet-bar.js';
 import { createVideoSwipe } from './swipe-video.js';
 import { heroRing, balancedSample } from './hero-mix.js';
@@ -97,6 +97,7 @@ import {
     DEMO_SUBTITLE_CUES,
     DEMO_RECOMMENDATIONS,
     DEMO_JOURNAL_FILMS,
+    backdropStyle,
     createDemoClient,
     createDemoItem,
     parseSubtitleTextToCues,
@@ -4415,7 +4416,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                         go(`#/item/${it.serverId}/${it.rawId}`);
                     },
                 },
-                h('div', { class: 'hero-card__bg', style: { backgroundImage: `url("${it.backdropUrl}")` } }),
+                h('div', { class: 'hero-card__bg', style: backdropStyle(it) }),
                 h('div', { class: 'hero-card__scrim' }),
                 h(
                     'div',
@@ -4624,6 +4625,9 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 bubble.style.setProperty('--tab-index', String(index));
             }
             if (index >= 0) webTabIndex = index;
+            tabbarEl.style.setProperty('--tab-fit', '1');
+            const cell = tabbarEl.querySelector('.ios-tabbar__item')?.getBoundingClientRect().width || 0;
+            tabbarEl.style.setProperty('--tab-fit', String(tabFit([...tabbarEl.querySelectorAll('.ios-tabbar__label')].map((e) => e.scrollWidth), cell)));
         }
     }
 
@@ -8764,7 +8768,7 @@ export function createApp({ root = null, sidebar, main, bar = null, theater, tab
                 item.backdropUrl
                     ? h('div', {
                           class: 'detail-hero__backdrop',
-                          style: { backgroundImage: `url("${item.backdropUrl}")` },
+                          style: backdropStyle(item),
                       })
                     : null,
                 h('div', { class: 'detail-hero__scrim' }),

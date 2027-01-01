@@ -656,6 +656,10 @@ img.is-none:not([src]), img.is-none[src=''] {
     .kaona.is-menu-open .kaona__scrim { display: block; }
     .kaona__main { padding: 12px calc(16px + var(--k-sa-right, env(safe-area-inset-right))) 24px calc(16px + var(--k-sa-left, env(safe-area-inset-left))); }
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* With the phone's large letters, a two-line name and its artist need more than 56 px: the row grows, the cover with it. */
+    .tile { height: auto; min-height: 56px; }
+    .tile__txt { padding-block: 3px; }
+    .tile__art { contain: size; align-self: stretch; height: auto; min-height: 56px; }
     .page__title { font-size: 22px; }
     .page__head { flex-wrap: wrap; }
     .page__actions { width: 100%; margin-left: 0; }
@@ -2571,6 +2575,30 @@ html[data-theme="glass"] .home__shelf .card { -webkit-backdrop-filter: blur(8px)
 }
 @media (min-width: 1240px) {
     .kaona__bar.mu-bar { grid-template-columns: minmax(470px, 1fr) minmax(0, 1fr) minmax(470px, 1fr); }
+}
+/* ----- The bar in a narrow window: what is used now and then goes behind « … » (bar-more.js), the title and the
+   progress take its room. Under 1400 px the timer, the alarm and the download; the thumbs too without the ribbon
+   (its two sides are as wide), and under 1240 with it; under 1120 the sound. « … » takes the accent while a timer or an alarm it hides is set. ----- */
+.k-barmore { display: none; }
+@media (min-width: 1001px) and (max-width: 1400px) {
+    .kaona__bar .k-barmore { display: inline-grid; place-items: center; }
+    .kaona__bar .mu-np__acts > :is(.k-sleepbtn, .rk-bell, .k-offbtn) { display: none; }
+    .kaona__bar .mu-np__acts:has(> :is(.k-sleepbtn, .rk-bell).is-on) > .k-barmore { color: var(--k-accent-ink, var(--k-accent)); }
+    html:is(:not([data-look="uppwind"]), [data-look-off~="ribbon"]) .kaona__bar .mu-np__acts > .k-thumb { display: none; }
+    /* The quality: its dot and the source's mark; the words are in its bubble and in the sheet it opens. */
+    .kaona__bar .np-fmt--bar { font-size: 0; }
+    .kaona__bar.mu-bar { grid-template-columns: minmax(450px, 1fr) minmax(0, 1fr) minmax(450px, 1fr); }
+}
+@media (min-width: 1401px) {
+    .kaona__bar.mu-bar { grid-template-columns: minmax(500px, 1fr) minmax(0, 1fr) minmax(500px, 1fr); }
+}
+@media (min-width: 1001px) and (max-width: 1239px) {
+    .kaona__bar .mu-np__acts > .k-thumb { display: none; }
+    .kaona__bar.mu-bar { grid-template-columns: minmax(420px, 42%) minmax(0, 1fr) minmax(210px, 22%); }
+}
+@media (min-width: 1001px) and (max-width: 1119px) {
+    .kaona__bar .mu-extra > .k-eqbtn { display: none; }
+    .kaona__bar.mu-bar { grid-template-columns: minmax(420px, 42%) minmax(0, 1fr) minmax(200px, 19%); }
 }
 /* « Télécharger pour écouter hors ligne » (bar-offline.js): a ring and an arrow; the ring turning while
    it comes down; a disc of the accent with a tick once it is on the device. */

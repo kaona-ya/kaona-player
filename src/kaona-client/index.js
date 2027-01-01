@@ -674,8 +674,9 @@ function createHttpClient({ db, base, fetchImpl }) {
         // Songs like a song from a frontier model (kaona-api ai.js): the ones it has a key for, then one's picks.
         async aiProviders() { needSession(); return call('GET', '/v1/ai/providers'); },
         async aiSimilar({ provider, artist, title } = {}) { needSession(); return call('GET', '/v1/ai/similar' + query({ provider, artist, title })); },
-        /// Songs like a song, from kaona-api's own index (similar.js, administrator only): { seed, fans, gems }, each
-        /// [{ title, artist, cover }]; seed null when it does not know the song.
+        /// Songs like a song, from kaona-api's own index (similar.js): { seed, fans, gems }, each [{ title, artist,
+        /// cover }]; seed null when it does not know the song. With its second index, also `songs`: all of them in one
+        /// list, best first, each with `from` (['fans' | 'listeners' | 'gems']). A 403 for an account it is not open to.
         async similarSongs({ artist, title } = {}) { needSession(); return call('GET', '/v1/similar' + query({ artist, title })); },
         async deezerSimilar({ artist, title } = {}) { needSession(); return call('GET', '/v1/deezer/similar' + query({ artist, title })); },
         /// The same label, the same style (Discogs, kaona-api's token): { configured, seed, songs: [{ title, artist, by, label, style, year }] }.

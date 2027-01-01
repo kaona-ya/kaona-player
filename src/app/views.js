@@ -699,18 +699,19 @@ export function trackRows({ tracks, ctx, library, player, toast, showAlbum = tru
     const label = { like: t('views.rows.like'), gone: t('views.rows.gone'), here: t('views.rows.onDevice') };
     // A song known by name with no cover (Last.fm's popular songs, a ghost): its album's cover
     // looked up by name when the row comes near (artist-photos.js, Deezer then iTunes; Lucas, 20 Nov.: OutKast's
-    // popular songs had none). Found once, it is kept: the row drawn again (a sort) and the bar show it.
+    // popular songs had none). Found once, it is kept with the song: the row drawn again (a sort), the queue and the
+    // bar show it.
     const rowArt = (t) => {
         const want = !t.cover && t.title && t.artist && (String(t.id || '').startsWith('named:') || t.source === 'ghost');
         if (!want) return art(thumb(t.cover || '', 96), { cls: 'row__art', alt: '', ahead: true });
         const q = { artist: t.artist, title: t.title, album: !subHead && t.album ? t.album : '' };
+        const keep = (url) => {
+            t.cover = url;
+            if (String(t.id || '').startsWith('named:') && typeof library.namedTrack === 'function') library.namedTrack({ title: t.title, artist: t.artist, cover: url });
+        };
         const known = knownCover(q);
-        if (known) {
-            t.cover = known;
-            if (String(t.id || '').startsWith('named:') && typeof library.namedTrack === 'function') library.namedTrack({ title: t.title, artist: t.artist, cover: known });
-            return art(thumb(known, 96), { cls: 'row__art', alt: '', ahead: true });
-        }
-        return fillCover(art('', { cls: 'row__art', alt: '' }), q);
+        if (known) { keep(known); return art(thumb(known, 96), { cls: 'row__art', alt: '', ahead: true }); }
+        return fillCover(art('', { cls: 'row__art', alt: '' }), q, keep);
     };
     const makeRow0 = (t, i) => {
         const isLiked = library.isLiked(t.id);
@@ -2364,7 +2365,7 @@ export async function viewKaonaPlaylist({ library, player, go, toast, rerender, 
                     h('button', { class: 'hero__icon hero__more', 'aria-label': t('views.moreActions'), title: t('views.moreActions'), onclick: more }, dotsIcon())))),
         tracks.length ? likedRows({
             tracks, ctx: { key: 'liked', title }, library, player, toast, covers: true,
-            // More than the queue and the playlists on a song: its radio, and the songs like it.
+            // More than the queue and the playlists on a song: the songs like it.
             // Suppr on the songs selected: out of « Loved », with a way back.
             onDelete: (list) => {
                 const gone = list.filter((x) => library.isLiked(x.id));
@@ -2374,7 +2375,6 @@ export async function viewKaonaPlaylist({ library, player, go, toast, rerender, 
                 toast(t('multi.unloved', { n: gone.length, name: t('common.liked') }), 8000, { label: t('albumMenu.undo'), onclick: () => { for (const x of gone.reverse()) if (!library.isLiked(x.id)) library.toggleLike(x.id); rerender(); } });
             },
             extra: (track) => (strictTrack(track) ? null : [
-                miniBtn(t('views.playlist.radioBtn'), t('mobile.sheet.radio'), () => { const r = shellCtx.radio; if (r) { if (r.open) r.open(track); else r.track(track); } }),
                 miniBtn(t('row.similar'), t('mobile.sheet.similar'), () => go('/similar/' + encodeURIComponent(track.id))),
             ]),
         }) : empty(t('views.kaonaPlaylist.empty'), t(apart ? 'views.kaonaPlaylist.emptySubApart' : 'views.kaonaPlaylist.emptySub')));

@@ -51,6 +51,15 @@ export async function recommendTests(test) {
         assert.equal(library.calls.related, 1);
     });
 
+    await test('a song known by its name only, turned down under that name, is not named again', async () => {
+        const similar = [{ name: 'Kestrel', artist: 'Aune' }, { name: 'Harbour', artist: 'Lisk' }];
+        const library = { getTrackSync: () => null, isPlayable: () => true, findAlternativesSync: () => [], searchCatalogs: async () => [], relatedTracks: async () => [], allLocalTracks: () => [], knownServerTracks: () => [], namedId: (x) => 'named:' + x.title };
+        const kaona = { isSignedIn: () => true, lastfmTrackSimilar: async () => ({ similar }) };
+        const named = async (down) => (await createRecommender({ library, kaona, db: memoryDb(), feedback: { artistScore: () => 0, disliked: (id) => id === down }, fetchImpl: null }).choices([{ id: 's', title: 'Seed', artist: 'Song' }], { n: 10, names: 20 })).names.mix.map((n) => n.title);
+        assert.deepEqual((await named('')).sort(), ['Harbour', 'Kestrel']);
+        assert.deepEqual(await named('named:Kestrel'), ['Harbour']);
+    });
+
     await test('SoundCloud match of a name: a failed search is no « none », and an old « none » is asked again', async () => {
         const db = memoryDb();
         const kept = () => db.settings.get('reco:soundcloud', {});

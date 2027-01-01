@@ -38,6 +38,13 @@ export const DEMO_MEDIA_HOST = 'upload.wikimedia.org';
 // texte à elle ; les films du catalogue portent leurs propres répliques (Tears of Steel : ses sous-titres officiels).
 export const DEMO_SUBTITLE_CUES = { fre: [], eng: [], ai: [] };
 
+// Un téléphone montre ces images larges dans un cadre haut : `backdropFocus` dit où est le sujet (background-position
+// horizontal, en %), sinon le milieu de l'image, qui coupe un visage posé sur le côté. Sans effet dans un cadre large.
+export const backdropStyle = (it) => ({
+    backgroundImage: `url("${it.backdropUrl}")`,
+    ...(Number.isFinite(it.backdropFocus) ? { backgroundPositionX: `${it.backdropFocus}%` } : {}),
+});
+
 /**
  * Convertit un fichier .srt ou .vtt en tableau de répliques `{ start, end, text }`.
  */
@@ -187,6 +194,7 @@ export function createDemoItem(spec) {
         lastPlayedAt: spec.lastPlayedAt || null,
         posterUrl: spec.posterUrl,
         backdropUrl: spec.backdropUrl || spec.posterUrl,
+        backdropFocus: spec.backdropFocus ?? null,
         episodeThumbUrl: spec.episodeThumbUrl || spec.backdropUrl || spec.posterUrl,
         mediaSourceId: `ms-${spec.rawId}`,
         container: spec.container || 'WEBM',
@@ -254,6 +262,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 3.0',
         posterUrl: commonsImage('8/8f', 'Sintel_poster.jpg'),
         backdropUrl: commonsFrame(...SINTEL),
+        backdropFocus: 70,
         durationSec: 888,
         positionSec: 312,
         height: 818,
@@ -275,6 +284,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 3.0',
         posterUrl: commonsImage('7/70', 'Tos-poster.png'),
         backdropUrl: commonsFrame(...TOS),
+        backdropFocus: 72,
         durationSec: 734,
         height: 800,
         subtitles: [
@@ -298,6 +308,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 3.0',
         posterUrl: commonsImage('c/c5', 'Big_buck_bunny_poster_big.jpg'),
         backdropUrl: commonsFrame(...BBB),
+        backdropFocus: 44,
         durationSec: 635,
         audioChannels: 6,
         isFavorite: true,
@@ -317,6 +328,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 4.0',
         posterUrl: commonsImage('0/05', 'Spring2019PillarPosterBlender.jpg'),
         backdropUrl: commonsFrame(...SPRING),
+        backdropFocus: 58,
         durationSec: 464,
         height: 804,
         streamUrl: commonsVideo(...SPRING),
@@ -336,6 +348,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 2.5',
         posterUrl: commonsImage('0/0c', 'ElephantsDreamPoster.jpg'),
         backdropUrl: commonsFrame(...ED),
+        backdropFocus: 27,
         durationSec: 658,
         streamUrl: commonsVideo(...ED),
     }),
@@ -353,6 +366,7 @@ export const DEMO_ITEMS = [
         license: 'CC BY 3.0',
         posterUrl: commonsImage('a/aa', 'Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Cover_thumbnail.png'),
         backdropUrl: commonsFrame(...CAM3),
+        backdropFocus: 19,
         streamUrl: commonsVideo(...CAM1),
     }),
 ];
@@ -381,6 +395,7 @@ const DEMO_EPISODES_BY_SERIES = {
             license: 'CC BY 3.0',
             posterUrl: commonsFrame(...CAM1),
             backdropUrl: commonsFrame(...CAM1),
+            backdropFocus: 27,
             durationSec: 90,
             streamUrl: commonsVideo(...CAM1),
         }),
@@ -393,6 +408,7 @@ const DEMO_EPISODES_BY_SERIES = {
             license: 'CC BY-SA 3.0',
             posterUrl: commonsImage('a/a8', 'Blender_Foundation_-_Caminandes_-_Episode_2_-_Gran_Dillama_-_Cover_thumbnail.png'),
             backdropUrl: commonsFrame(...CAM2),
+            backdropFocus: 29,
             durationSec: 146,
             positionSec: 40,
             streamUrl: commonsVideo(...CAM2),
@@ -406,6 +422,7 @@ const DEMO_EPISODES_BY_SERIES = {
             license: 'CC BY 3.0',
             posterUrl: commonsImage('a/aa', 'Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Cover_thumbnail.png'),
             backdropUrl: commonsFrame(...CAM3),
+            backdropFocus: 19,
             durationSec: 150,
             streamUrl: commonsVideo(...CAM3),
         }),

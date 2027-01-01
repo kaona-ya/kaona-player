@@ -19,6 +19,7 @@
 
 import { t, dateLocale } from '../app/i18n.js';
 import { createPace } from './soundcloud-pace.js';
+import { fold } from '../app/match.js';
 
 export const SOUNDCLOUD_API_URL = 'https://api.soundcloud.com';
 export const LIKES_ALBUM_ID = 'likes';
@@ -438,9 +439,11 @@ export function createSoundCloud({ getToken, apiBase = '', fetchImpl, pageSize =
         // Within what this device holds: the likes and the playlists already read, never a request (a song looked
         // for in every source comes by, several at once).
         async search(queryText, { albumCount = 20, songCount = 50 } = {}) {
-            const needle = String(queryText || '').trim().toLowerCase();
-            if (!needle) return { artists: [], albums: [], songs: [] };
-            const hit = (s) => String(s || '').toLowerCase().includes(needle);
+            // Without accents nor punctuation either: « Takin' » and « Takin » are one word (match.js).
+            const needle = fold(queryText);
+            const raw = String(queryText || '').trim().toLowerCase();
+            if (!raw) return { artists: [], albums: [], songs: [] };
+            const hit = (s) => String(s || '').toLowerCase().includes(raw) || (!!needle && fold(s).includes(needle));
             const songs = [];
             for (const s of tracks.values()) {
                 if (hit(s.title) || hit(s.artist) || hit(s.uploader)) songs.push(s);

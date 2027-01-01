@@ -67,5 +67,9 @@ export function legalUrls() {
     return { terms: b ? b + '/terms' : '', privacy: b ? b + '/privacy' : '', support: b ? b + '/support' : '' };
 }
 
+/** Whether the songs that follow are given to Spotify's player with the one to play (spotify-engine.js `upcoming`): on
+ *  in the app, unless the build says 0; off in the browser. */
+export const spotifyAhead = (platform, env = ENV) => !!platform && platform.kind === 'tauri' && env.VITE_SPOTIFY_AHEAD !== '0';
+
 /** The User-Agent of the services that ask for a way to reach the app's authors. */
 export const userAgent = () => 'Kaona/0.1.0' + (current.contact ? ` (${current.contact})` : '');

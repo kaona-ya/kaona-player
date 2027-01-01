@@ -2,7 +2,9 @@
 // Home that get the side bar's menu (home-hide.js). Run by scripts/check.mjs.
 
 import assert from 'node:assert/strict';
-import { artistSlots, recentArtists, onceEach, repeatIds, mixArtists, songsBy, firstArtist, withoutAlbums } from '../src/app/more-mixes.js';
+import { createFeedback } from '../src/app/feedback.js';
+import { artistSlots, recentArtists, byVotes, onceEach, repeatIds, mixArtists, songsBy, firstArtist, withoutAlbums } from '../src/app/more-mixes.js';
+import { createIndexAsk, indexLists, shownLists } from '../src/app/similar-lists.js';
 import { keptOrder, lovedIndex } from '../src/app/loved-place.js';
 import { playlistIdOf } from '../src/app/home-hide.js';
 
@@ -51,6 +53,47 @@ export async function moreMixTests(test) {
         const [a, b] = onceEach([[s('One', 'Aster'), s('Seed', 'Vela'), s('Two', 'Aster'), s('Three', 'Aster')], [s('one', 'aster'), s('Four', 'Norden')]], s('Seed', 'Vela'));
         assert.deepEqual([a.map((x) => x.title), b.map((x) => x.title)], [['One', 'Two'], ['Four']]);
     });
+    await test('similar songs: the account’s mixed list takes the place of its two readings, in its own order; without it, the two show', () => {
+        const s = (title, artist, more = {}) => ({ title, artist, ...more });
+        const named = (x) => (x.title === 'Lost' ? null : { id: 'named:' + x.title, ...x });
+        const see = (answer, near = [], votes) => shownLists({ ...indexLists(answer, named), near }, s('Seed', 'Vela'), votes).map((x) => [x.kind, x.tracks.map((y) => y.title)]);
+        const fans = [s('One', 'Aster')], gems = [s('Two', 'Norden')], near = [s('Three', 'Kestrel', { id: 'n3' }), s('two', 'norden', { id: 'n2' })];
+        const songs = [s('Two', 'Norden', { from: ['gems'] }), s('Four', 'Lune', { from: ['listeners'] }), s('One', 'Aster', { from: ['fans'] }), s('Seed', 'Vela'), s('Lost', 'Mira'), s('', 'Mira'), null];
+        assert.deepEqual(see({ fans, gems, songs }, near), [['mix', ['Two', 'Four', 'One']], ['near', ['Three']]]);
+        assert.deepEqual(see({ fans, gems }, near), [['fans', ['One']], ['gems', ['Two']], ['near', ['Three']]], 'an index without the mixed list');
+        assert.deepEqual(see({ fans, gems, songs: [] }), [['fans', ['One']], ['gems', ['Two']]], 'an empty one');
+        for (const none of [null, undefined, {}, { songs: 'x', fans: 3 }]) assert.deepEqual(see(none, near), [['near', ['Three', 'two']]]);
+        assert.deepEqual(shownLists({}, s('Seed', 'Vela')), []);
+        assert.equal(indexLists({ songs: [s('Two', 'Norden')] }, named).mix[0].cover, '');
+        assert.deepEqual(see({ songs }, [], { known: { isNope: (a, t) => t === 'Four' } }), [['mix', ['Two', 'One']]], 'one turned down leaves it');
+    });
+    await test('similar songs: any signed-in account asks the index; told it is closed to it, it is left alone an hour, and only for that account', async () => {
+        const song = { artist: 'Vela', title: 'Seed' };
+        const answer = { seed: song, fans: [], gems: [], songs: [{ title: 'One', artist: 'Aster', cover: '', from: ['listeners'] }] };
+        let at = 1000, signed = true, who = 'u_1', fail = 0;
+        const asked = [];
+        // isAdmin says no: the server alone decides.
+        const kaona = { isAdmin: () => false, isSignedIn: () => signed, me: () => (signed ? { id: who } : null), similarSongs: async (q) => { asked.push(q); if (fail) throw Object.assign(new Error('no'), { status: fail }); return answer; } };
+        const ask = createIndexAsk({ kaona, now: () => at });
+        const count = async () => { const n = asked.length; const r = await ask(song); return [asked.length - n, r]; };
+        assert.deepEqual(await count(), [1, answer]);
+        assert.deepEqual(asked[0], song, 'the song’s name, nothing else');
+        for (const status of [500, 429, undefined]) { fail = status || true; assert.deepEqual(await count(), [1, null]); assert.deepEqual(await count(), [1, null], 'a passing failure is asked again'); }
+        for (const status of [403, 404]) {
+            fail = status;
+            assert.deepEqual(await count(), [1, null]);
+            assert.deepEqual(await count(), [0, null], 'closed: not asked at every page');
+            fail = 0; who = 'u_2';
+            assert.deepEqual(await count(), [1, answer], 'another account asks for itself');
+            who = 'u_1'; at += 59 * 60 * 1000;
+            assert.deepEqual(await count(), [0, null]);
+            at += 2 * 60 * 1000;
+            assert.deepEqual(await count(), [1, answer], 'opened since: there within the hour, without a new version');
+        }
+        signed = false;
+        assert.deepEqual(await count(), [0, null], 'signed out: nothing leaves');
+        for (const none of [null, {}, { similarSongs: async () => answer }]) assert.equal(await createIndexAsk({ kaona: none })(song), null);
+    });
     await test('« Loved »: first by default, elsewhere once dragged, and a new playlist still goes under it', () => {
         assert.deepEqual(keptOrder(['liked', 'a', 'b']), ['a', 'b'], 'first is the usual place: not written');
         assert.deepEqual(keptOrder(['a', 'liked', 'b', 'a']), ['a', 'liked', 'b']);
@@ -58,6 +101,24 @@ export async function moreMixTests(test) {
         assert.equal(lovedIndex(['a', 'liked', 'b'], ['a', 'b']), 1);
         assert.equal(lovedIndex(['a', 'gone', 'liked', 'b'], ['new', 'a', 'b']), 2, 'the one before it is gone: after the one above');
         assert.equal(lovedIndex(['gone', 'liked', 'b'], ['b']), 0);
+    });
+    await test('songs like a song: one turned down leaves every list, by its id or its name, an artist turned down comes last, twice goes', async () => {
+        const s = (title, artist, id = 'named:' + title) => ({ id, title, artist });
+        const list = [s('One', 'Aster'), s('Two', 'Norden'), s('Three', 'Vela'), s('Four', 'Aster feat. Lune')];
+        const names = (o) => byVotes(list, o).map((x) => x.title);
+        const feedback = createFeedback({ db: { settings: { get: async (k, d) => d, set: async () => {} } } });
+        const heard = [];
+        feedback.onChange((id, value, track) => heard.push([id, value, track && track.title]));
+        assert.deepEqual(names({}), ['One', 'Two', 'Three', 'Four']);
+        await feedback.set('named:One', 'down', list[0]);
+        assert.deepEqual(heard, [['named:One', 'down', 'One']], 'the song goes with the choice: the library may not have it');
+        assert.deepEqual(names({ feedback }), ['Two', 'Three', 'Four']);
+        assert.deepEqual(names({ feedback, order: true }), ['Two', 'Three', 'Four'], 'its artist last');
+        await feedback.set('named:Three', 'up', list[2]);
+        assert.deepEqual(names({ feedback, order: true }), ['Three', 'Two', 'Four'], 'an artist turned up first');
+        await feedback.set('elsewhere', 'down', s('Five', 'Aster'));
+        assert.deepEqual(names({ feedback, order: true }), ['Three', 'Two'], 'turned down twice: out');
+        assert.deepEqual(names({ known: { isNope: (a, t) => t === 'Two' } }), ['One', 'Three', 'Four'], 'set aside under another id of the same song');
     });
     await test('Home’s right click: a playlist by its route, nothing else', () => {
         assert.equal(playlistIdOf('/playlist/kaona%3Apl1'), 'kaona:pl1');

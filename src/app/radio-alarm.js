@@ -9,6 +9,7 @@
 import { h } from './dom.js';
 import { syncSelect } from './kaona-select.js';
 import { t, getLang, onLangChange } from './i18n.js';
+import { barAnchor } from './bar-more.js';
 
 export const ALARM_KEY = 'radio:alarm';
 export const LATE_MS = 15 * 60000;
@@ -207,7 +208,7 @@ export function setupBarAlarm({ bar, alarm, radios }) {
         paintNext();
         document.body.append(panel);
         // Above the bell, inside the window.
-        const r = btn.getBoundingClientRect();
+        const r = barAnchor(bar, btn).getBoundingClientRect();
         const w = panel.offsetWidth;
         panel.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
         panel.style.bottom = Math.max(8, window.innerHeight - r.top + 10) + 'px';

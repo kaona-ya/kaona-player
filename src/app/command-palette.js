@@ -6,6 +6,7 @@ import { fold } from './match.js';
 import { t as tr } from './i18n.js';
 import { icon as lineIcon } from './icons.js';
 import { GLYPH_ICONS } from './sheet-glyphs.js';
+import { strictTrack } from './spotify-strict.js';
 
 export function buildPaletteItems({ query = '', library, actions = [], limit = 20 }) {
     const q = fold(query).trim();
@@ -102,7 +103,7 @@ export function buildPaletteItems({ query = '', library, actions = [], limit = 2
 }
 
 export function defaultPaletteActions({ getPlayer, go, openSettings = null, radio, sleep, library, toast }) {
-    // The song playing, for « Radio de ce titre » (its page, radio-view.js, as the track menu does).
+    // The song playing, for « Trouver des titres similaires » (its page, similar-view.js, as the track menu does).
     const p = getPlayer && getPlayer();
     const nowId = p && typeof p.state === 'function' ? p.state().track : '';
     const now = nowId && library && typeof library.getTrackSync === 'function' ? library.getTrackSync(nowId) : null;
@@ -111,9 +112,9 @@ export function defaultPaletteActions({ getPlayer, go, openSettings = null, radi
             id: 'act:toggle', title: tr('shortcutsHelp.playPause'), sub: tr('commandPalette.toggleSub'), icon: '⏯', keywords: 'play pause stop',
             run: () => { const pl = getPlayer && getPlayer(); if (pl) pl.toggle(); },
         },
-        now && radio && radio.open ? {
-            id: 'act:radio', title: tr('commandPalette.radio'), sub: tr('commandPalette.radioSub', { title: now.title || '', artist: now.artist || '' }), icon: '📻', keywords: 'radio titre song similaires',
-            run: () => radio.open(now),
+        now && go && !strictTrack(now) ? {
+            id: 'act:similar', title: tr('mobile.sheet.similar'), sub: [now.title, now.artist].filter(Boolean).join(' · '), icon: '✨', keywords: 'radio titre song similaires similar',
+            run: () => go('/similar/' + encodeURIComponent(now.id)),
         } : null,
         {
             id: 'act:daily', title: tr('commandPalette.daily'), sub: tr('commandPalette.dailySub'), icon: '📻', keywords: 'mix radio quotidien',

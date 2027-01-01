@@ -115,6 +115,33 @@ export function matchScore(track, candidate) {
     return score;
 }
 
+// What an uploader writes around a song: « PREMIERE: … », « … [LABEL001] ». A bracket that says which version it is stays.
+const UPLOAD_PREFIX_RE = /^\s*(?:(?:track\s+)?premi[eè]re|exclusive|free\s*(?:dl|download))\s*[:|]\s*/i;
+const uploadNoise = (title) => String(title ?? '').replace(UPLOAD_PREFIX_RE, '')
+    .replace(/\[([^[\]]*)\]/g, (all, inner) => (fold(inner).split(' ').some((w) => VERSION_WORDS.includes(w)) ? all : ' '))
+    .replace(/\(\s*(?:free\s*(?:dl|download)|out now)\s*\)/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+
+/// What an upload's title may hold: « Label // Artist - Title » → [{ artist: 'Label // Artist', title: 'Title' }], one
+/// reading for each dash (« Label - Artist - Title »). Empty without a dash.
+export function uploadReadings(title) {
+    const parts = uploadNoise(title).split(/\s+[-–—]\s+/).map((p) => p.trim()).filter(Boolean);
+    const out = [];
+    for (let i = 1; i < parts.length; i++) out.push({ artist: parts.slice(0, i).join(' / '), title: parts.slice(i).join(' - ') });
+    return out;
+}
+export const uploadKeys = (t) => [...new Set(uploadReadings(t && t.title).map((r) => normalizeTitle(r.title)).filter(Boolean))];
+
+/// How well an upload whose title names both the artist and the song stands for `track`; under any plain match. The
+/// uploader is nobody's artist here, so everything has to agree: the song, one artist, and the length to the second or so.
+export function uploadScore(track, candidate) {
+    const want = normalizeTitle(track && track.title);
+    if (!want || !candidate || candidate.service !== 'soundcloud') return 0;
+    if (durationsMatch(track.durationMs, candidate.durationMs, 0.01) !== true) return 0;
+    const names = new Set([...artistNames(track.artist), ...artistNames(track.albumArtist)]);
+    return uploadReadings(candidate.title).some((r) => normalizeTitle(r.title) === want && artistNames(r.artist).some((n) => names.has(n))) ? 60 : 0;
+}
+
 /// The candidates that stand for `track`, best first, each id once, the
 /// track itself and the refused ids left out. `sourceRank(c)` breaks ties
 /// (a local file before a server, a server before SoundCloud). Two copies of
@@ -127,9 +154,10 @@ export function rankAlternatives(track, candidates, { refused = [], sourceRank =
     for (const c of candidates || []) {
         if (!c || !c.id || no.has(c.id) || seenIds.has(c.id)) continue;
         seenIds.add(c.id);
-        const score = matchScore(track, c);
+        const plain = matchScore(track, c);
+        const score = plain || uploadScore(track, c);
         if (!score) continue;
-        out.push({ track: c, score: score + sourceRank(c) });
+        out.push({ track: c, score: score + sourceRank(c), ...(plain ? {} : { upload: true }) });
     }
     out.sort((x, y) => y.score - x.score || String(x.track.id).localeCompare(String(y.track.id)));
     return out.filter((r) => {

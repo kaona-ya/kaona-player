@@ -1,7 +1,8 @@
 // A song's radio on its own page (#/radio/<id>), and the radios kept in the
-// library (#/radios). « Lancer la radio » (the « … » sheet) opens the page:
-// its songs to see first, then « Lire » or « Aléatoire ». Made once and kept
-// (radio.js trackRadio, `radios:saved`); « Renouveler » makes it anew.
+// library (#/radios): the ones made before « Trouver des titres similaires »
+// took their place in the menus (similar-view.js). Its songs to see first, then
+// « Lire » or « Aléatoire »; « Renouveler » makes it anew. One that holds no
+// more than its own song opens the songs like it instead.
 
 import { h, art, thumb } from './dom.js';
 import { trackRows } from './views.js';
@@ -54,7 +55,7 @@ export async function viewRadio(id, { library, player, toast, radio, go }) {
 
 export async function viewRadios({ radio, go }) {
     const kept = radio && typeof radio.saved === 'function' ? await radio.saved().catch(() => []) : [];
-    const rows = kept.map((e) => h('button', { class: 'shelf', onclick: () => go('/radio/' + encodeURIComponent(e.id)) },
+    const rows = kept.map((e) => h('button', { class: 'shelf', onclick: () => go((e.count > 1 ? '/radio/' : '/similar/') + encodeURIComponent(e.id)) },
         e.seed && e.seed.cover ? art(thumb(e.seed.cover, 168), { cls: 'shelf__art', alt: '' }) : h('span', { class: 'shelf__icon', 'aria-hidden': 'true' }, '📻'),
         h('span', { class: 'shelf__txt' },
             h('span', { class: 'shelf__title' }, (e.seed && e.seed.title) || e.title),
